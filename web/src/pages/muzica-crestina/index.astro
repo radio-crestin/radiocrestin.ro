@@ -5,7 +5,7 @@ import { cleanStationsMetadata, stationsInGroup, toIslandStations } from "@/util
 import { SEO_MUZICA_CRESTINA } from "@/utils/seo";
 import type { IStation } from "@/models/Station";
 
-const { stations: rawStations, station_groups } = await getStations();
+const { stations: rawStations, station_groups, maintenance } = await getStations();
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 const stations = cleanStationsMetadata(rawStations);
 const groupStations = stationsInGroup(stations, station_groups, "muzica");
@@ -41,6 +41,7 @@ const faqs = [
   h1="Muzică creștină online"
   lead="Alege un post din România sau din diaspora care difuzează muzică creștină non-stop. Asculți gratuit, fără cont și fără să descarci nimic."
   stations={toIslandStations(stations)}
+  maintenance={maintenance}
   groupStations={groupStations}
   defaultStationSlug="radio-gosen"
   stationsHeading="Posturi cu muzică creștină în direct"

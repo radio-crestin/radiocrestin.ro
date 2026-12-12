@@ -8,7 +8,7 @@ adds a template under them. Context: module, rail (in the summary rail), origina
 {% endcomment %}<section class="el-module" id="ui-{{ module.key }}" aria-labelledby="ui-{{ module.key }}-title">
     <div class="el-module-head">
         <h2 id="ui-{{ module.key }}-title">{{ module.title }}</h2>
-        {% if module.edit %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.edit }}" data-ui-{{ module.edit_container }} data-no-prefetch aria-label="{{ module.edit_label|capfirst }}" data-tip="{{ module.edit_label|capfirst }}">{% icon "edit" size=14 %}</a>{% endif %}
+        {% if module.edit %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.edit }}" data-ui-{{ module.edit_container }}{% if module.edit_rows %} data-ui-rows="{{ module.edit_rows }}"{% endif %} data-no-prefetch aria-label="{{ module.edit_label|capfirst }}" data-tip="{{ module.edit_label|capfirst }}">{% icon "edit" size=14 %}</a>{% endif %}
     </div>
     {% if module.description %}<p class="el-module-desc">{{ module.description|safe }}</p>{% endif %}
     {% if module.template %}

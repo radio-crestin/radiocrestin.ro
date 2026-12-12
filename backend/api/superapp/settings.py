@@ -372,6 +372,13 @@ ACCOUNT_LOGIN_BY_CODE_ENABLED = False
 SOCIALACCOUNT_PROVIDERS = {}
 # A second factor (passkey or authenticator app) is each account's choice (/accounts/2fa/), not required of staff.
 SUPERAPP_SECOND_FACTOR_REQUIRED = False
+# Staff and partners stay signed in: a year without a visit, a year at most since signing in (the user, 2026-12-12:
+# "to be very friendly, like 1 year and inactivitate 1 year"). The session cookie lives as long, or the browser would
+# drop it after Django's two weeks.
+ONE_YEAR = 365 * 24 * 3600
+SUPERAPP_SESSION_IDLE_SECONDS = ONE_YEAR
+SUPERAPP_SESSION_ABSOLUTE_SECONDS = ONE_YEAR
+SESSION_COOKIE_AGE = ONE_YEAR
 # The authentication app's adapter, plus the partner portal's sign-in redirect and Romanian account emails; its
 # account mail goes out private through the email app's mailboxes (partners/adapters.py).
 ACCOUNT_ADAPTER = "superapp.apps.partners.adapters.PartnerAccountAdapter"

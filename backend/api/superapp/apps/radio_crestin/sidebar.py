@@ -50,9 +50,11 @@ STAFF_GROUPS = (
 )
 STAFF = (
     (DAILY, (
-        # The email inbox (the email app's) opens under Messages: contact messages are mailed to it too.
+        # Messages is the site's contact form (its count: the messages still to handle); the email inbox (the email
+        # app's) opens under it as "Email", with its own count, the conversations with unread mail: contact messages
+        # are mailed to it too. Not "Inbox": next to "Messages" it read as the same mail, counted twice.
         Page(_("Messages"), ("contactmessage",), "inbox", "i", "open_contact_messages", pages=(
-            Page(_("Inbox"), ("email.thread",), count="unread_emails"),
+            Page(pgettext_lazy("sidebar", "Email"), ("email.thread",), count="unread_emails"),
             Page(_("Email contacts"), ("email.contact",)),
         )),
         # A station's own records (uptime, history, streams, scrapers, playlist items, groups) are in the Stations list

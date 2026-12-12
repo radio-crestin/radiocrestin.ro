@@ -1,0 +1,94 @@
+{% load i18n ui %}{% comment %}
+A conversation on its record page (admin/thread.py ui_record_context; the theme draws the header, its actions and
+the rail): a card per email, oldest first. A folded card is one line (who, the start of the message, the date); an
+open one shows who wrote to whom, the message, its files, where it was delivered and what to do with a draft or a
+failed send. The newest email, the unread ones, drafts and failed sends open (views/inbox.py conversation_context).
+Under them, the band to answer: Reply, Reply all, Forward (the composer's page). Styles: static/email/inbox.css;
+"Sending…" turns into "Sent", then "Delivered", without reloading: static/email/inbox.js.
+{% endcomment %}<div class="mail-thread" data-mail-status-url="{{ status_url }}">
+    {% for item in items %}{% with email=item.email %}
+        <details class="mail-card{% if email.is_draft %} is-draft{% endif %}" id="m-{{ email.pk }}"{% if item.open %} open{% endif %}>
+            <summary class="mail-card-head">
+                {% include "ui/components/avatar.html" with name=item.name label="" %}
+                <span class="mail-card-who">
+                    <span class="mail-card-from">
+                        <strong>{{ item.name }}</strong>
+                        {% if email.from_name %}<span class="mail-card-address">{{ email.from_email }}</span>{% endif %}
+                        {% if email.is_draft %}{% pill "warning" _("Draft") %}{% endif %}
+                    </span>
+                    <span class="mail-card-to">{% blocktranslate with people=email.to_emails|join:", " %}to {{ people }}{% endblocktranslate %}{% if email.cc_emails %}, {% blocktranslate with people=email.cc_emails|join:", " %}cc {{ people }}{% endblocktranslate %}{% endif %}</span>
+                    <span class="mail-card-snippet">{% if email.is_private %}{% translate "Sign-in email" %}{% else %}{{ item.snippet }}{% endif %}</span>
+                </span>
+                <span class="mail-card-meta">
+                    {% if item.files %}<span class="mail-card-clip" title="{% translate 'Has attachments' %}">{% icon "paperclip" size=14 %}<span class="el-sr">{% translate "Has attachments" %}</span></span>{% endif %}
+                    {% if not email.is_incoming and not email.is_draft %}<span class="mail-status is-{{ email.status }}" data-mail-status="{{ email.pk }}"{% if item.waiting %} data-mail-waiting{% endif %} role="status"><span class="mail-spinner" aria-hidden="true"></span><span data-mail-status-label>{{ item.status_label }}</span></span>{% endif %}
+                    {% when item.when %}
+                </span>
+            </summary>
+            <div class="mail-card-body">
+                {% if email.is_incoming and email.other_reply_to %}
+                    {% blocktranslate asvar replies_go with people=email.other_reply_to|join:", " %}Replies go to {{ people }}{% endblocktranslate %}
+                    {% include "ui/components/callout.html" with tone="warn" icon="alert" text=replies_go %}
+                {% endif %}
+                {% if email.metadata.sent_by_email_from %}
+                    {% blocktranslate asvar answered with sender=email.metadata.sent_by_email_from %}answered by email from {{ sender }}{% endblocktranslate %}
+                    <p class="mail-note">{% icon "forward_to_inbox" size=14 %}<span>{{ answered|capfirst }}</span></p>
+                {% endif %}
+
+                {% if email.is_private %}
+                    <p class="mail-note">{% icon "lock" size=14 %}<span>{% translate "Sign-in email: its content is not shown or kept." %}</span></p>
+                {% else %}
+                    <div class="mail-body">{{ item.body }}</div>
+                {% endif %}
+
+                {% if item.files %}
+                    <ul class="mail-files">
+                        {% for file in item.files %}
+                            <li><a class="mail-file{% if file.image_type %} is-image{% endif %}" href="{% url 'admin:email_attachment' file.pk %}" title="{% translate 'Download' %} {{ file.filename }}">
+                                {% if file.image_type %}<img src="{% url 'admin:email_attachment' file.pk %}?inline=1" alt="" loading="lazy">{% else %}<span class="mail-file-icon">{% icon "file" size=16 %}</span>{% endif %}
+                                <span class="mail-file-name">{{ file.filename }}</span>
+                                <span class="mail-file-size">{{ file.size|filesizeformat }}</span>
+                            </a></li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if email.metadata.skipped_attachments %}<p class="mail-note">{% icon "block" size=14 %}<span>{% translate "Not kept, too large:" %} {{ email.metadata.skipped_attachments|join:", " }}</span></p>{% endif %}
+                {% if email.metadata.forwarded_to %}<p class="mail-note">{% icon "forward" size=14 %}<span>{% translate "Forwarded to" %} {{ email.metadata.forwarded_to|join:", " }}</span></p>{% endif %}
+                {% if item.delivery %}
+                    <ul class="mail-delivery" aria-label="{% translate 'Delivery' %}">
+                        {% for address, state, label in item.delivery %}
+                            <li><span class="mail-status is-{{ state.status }}">{{ label }}</span><span>{{ address }}</span>{% if state.error %} <span class="mail-muted">{{ state.error }}</span>{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                {% if email.status == 'failed' %}{% include "ui/components/callout.html" with tone="bad" icon="error" text=email.error_message %}{% endif %}
+
+                {% if can_reply and email.is_draft %}
+                    <form method="post" action="{{ email_url }}" class="mail-card-actions">
+                        {% csrf_token %}<input type="hidden" name="email" value="{{ email.pk }}">
+                        <a class="el-btn el-btn-sm el-btn-primary" href="{% url 'admin:email_thread_compose_draft' email.pk %}">{% icon "edit" size=14 %}{% translate "Edit draft" %}</a>
+                        <button class="el-btn el-btn-sm el-btn-ghost" name="action" value="discard">{% icon "trash" size=14 %}{% translate "Discard" %}</button>
+                    </form>
+                {% elif can_reply and email.status == 'failed' and not email.is_private %}
+                    <form method="post" action="{{ email_url }}" class="mail-card-actions">
+                        {% csrf_token %}<input type="hidden" name="email" value="{{ email.pk }}">
+                        <button class="el-btn el-btn-sm el-btn-primary" name="action" value="retry">{% icon "send" size=14 %}{% translate "Send again" %}</button>
+                    </form>
+                {% endif %}
+            </div>
+        </details>
+    {% endwith %}{% endfor %}
+
+    {% if reply_to_email %}
+        <section class="mail-reply-band" aria-label="{% translate 'Answer' %}">
+            {% include "ui/components/avatar.html" with name=thread.mailbox.name|default:thread.mailbox.email label="" %}
+            <a class="mail-reply-prompt" href="{% url 'admin:email_thread_compose' %}?reply={{ reply_to_email.pk }}">{% blocktranslate with name=reply_name %}Reply to {{ name }}…{% endblocktranslate %}</a>
+            <div class="mail-reply-actions">
+                <a class="el-btn el-btn-sm" href="{% url 'admin:email_thread_compose' %}?reply={{ reply_to_email.pk }}">{% icon "reply" size=14 %}{% translate "Reply" context "email action" %}</a>
+                {% if reply_all %}<a class="el-btn el-btn-sm" href="{% url 'admin:email_thread_compose' %}?reply={{ reply_to_email.pk }}&amp;all=1">{% icon "replyall" size=14 %}{% translate "Reply all" %}</a>{% endif %}
+                {% if not reply_to_email.is_private %}<a class="el-btn el-btn-sm" href="{% url 'admin:email_thread_compose' %}?forward={{ reply_to_email.pk }}">{% icon "forward" size=14 %}{% translate "Forward" %}</a>{% endif %}
+            </div>
+        </section>
+    {% endif %}
+</div>

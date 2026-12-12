@@ -11,12 +11,20 @@
   .el-app.is-resizing > .el-main-col { overflow-x: clip; }
   .el-app-bare { grid-template-columns: minmax(0, 1fr); }
   /* The page's width (DESIGN_SYSTEM.md §7), as Stripe's: a list (a change list or history, or the table skeleton
-     while one loads) is as wide as the window, --list-max; every other page is centred in a --page-max box. The top
+     while one loads) is as wide as the window, --list-max; a record is centred in a --record-max box, every other page in
+     a --page-max one. The top
      bar takes the same box, so the search starts at the content's left edge and the buttons end at its right one;
      when the box changes, the page and the top bar's row fade in together (motion.js arrive). The scrollbar's
      gutter is always kept (base.css), so a short page and a long one centre on the same line. */
   .el-main-col { --page-cap: var(--page-max); --page-top: var(--page-pt); min-width: 0; }
   .el-main-col:has(> .el-main > .el-page > :is(.el-dt-page, .el-skel-toolbar)) { --page-cap: var(--list-max); --page-top: var(--list-pt); }
+  /* radiocrestin.ro, for upstream: <html class="el-lists-centred"> (layers.register_html_class) puts lists, and the
+     table skeleton while one loads, in the --page-max box of every other page: for people whose lists are short and
+     narrow (a partner's), so the window's width doesn't change between their pages. Full width still wins. */
+  html.el-lists-centred:not([data-page-width="full"]) .el-main-col:has(> .el-main > .el-page > :is(.el-dt-page, .el-skel-toolbar)) { --page-cap: var(--page-max); }
+  /* A record page (and its skeleton while it loads: ui/shell/skeletons.html) is a step wider than the overview and
+     settings, --record-max: its main column and its rail both need the room. */
+  html:not([data-page-width="full"]) .el-main-col:has(.el-record, .el-skel-record) { --page-cap: var(--record-max, var(--page-max)); }
   /* A person who chose Full width (Settings > Appearance, ui/preferences.py) gets every page as wide as a list. */
   html[data-page-width="full"] .el-main-col { --page-cap: var(--list-max); }
   .el-main { min-width: 0; outline: none; }

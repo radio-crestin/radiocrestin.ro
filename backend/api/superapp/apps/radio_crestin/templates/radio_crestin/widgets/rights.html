@@ -1,0 +1,11 @@
+{% comment %}
+Rights and licences (radio_crestin/widgets/rights.py): a box per choice; a ticked one shows the input its detail asks
+for (a licence's number, a label's name, "Altele"'s text). rcRights (static/radio_crestin/widgets/widgets.js) shows
+them as boxes are ticked and keeps a choice that goes alone (data-alone, "conținut propriu") apart from the others;
+without the script every input shows, and the server checks the same.
+{% endcomment %}<div class="rc-rights" x-data="rcRights" data-alone="{{ widget.alone }}">{% for option in widget.options %}{% with choice=option.choice %}
+<div class="rc-rights-option">
+<label class="el-check-row" for="{{ option.id }}"><input type="checkbox" class="el-check" name="{{ widget.name }}" value="{{ choice.key }}" id="{{ option.id }}"{% if option.ticked %} checked{% endif %} x-on:change="toggled"><span class="rc-rights-text"><span>{{ choice.label }}</span>{% if choice.hint %}<span class="el-hint">{{ choice.hint }}</span>{% endif %}</span></label>
+{% if choice.detail == "short" %}<div class="rc-rights-detail" x-show="has('{{ choice.key }}')"><input type="text" class="{{ widget.attrs.class }}" name="{{ option.detail_name }}" value="{{ option.detail }}" maxlength="{{ widget.detail_max }}" placeholder="{{ choice.detail_placeholder }}" aria-label="{{ option.detail_label }}"></div>{% elif choice.detail == "text" %}<div class="rc-rights-detail" x-show="has('{{ choice.key }}')"><textarea class="el-textarea" name="{{ option.detail_name }}" rows="2" maxlength="{{ widget.text_max }}" placeholder="{{ choice.detail_placeholder }}" aria-label="{{ option.detail_label }}">{{ option.detail }}</textarea></div>{% endif %}
+</div>{% endwith %}{% endfor %}
+</div>

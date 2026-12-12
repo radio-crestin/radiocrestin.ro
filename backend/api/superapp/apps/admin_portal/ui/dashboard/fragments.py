@@ -97,6 +97,7 @@ class WidgetFragment:
             "data": data,
             "chart": chart,
             "empty": empty,
+            "empty_text": widget.empty_words(data) if empty else "",  # the dashed box's words ("" for "No data")
             "query": self.query,
             "filters": self.filters.values,
             "link": widget.link(self.query),

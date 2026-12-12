@@ -2,10 +2,11 @@
 {% load i18n %}
 {% comment %}
 Who owns it (views/onboarding.py OwnerStep): an organization or a person, then its details; an organization's codes
-show only for one (admin.js "partnerOwnerForm"). Its representative is the next step.
+show only for one, and the name and address read as the chosen type's (admin.js "partnerOwnerForm", forms
+OWNER_WORDING). Its representative is the next step.
 {% endcomment %}
 {% block card %}
-<form class="el-auth-form" method="post" novalidate x-data="partnerOwnerForm('{{ form.owner_type.value|default:'' }}')" x-on:change="pick">
+<form class="el-auth-form" method="post" novalidate x-data="partnerOwnerForm('{{ form.owner_type.value|default:'' }}')" x-on:change="pick" data-owner-wording="{{ form.owner_wording }}">
     {% csrf_token %}
     {% include "partners/admin/errors.html" %}
     {% include "partners/admin/owner_type.html" %}

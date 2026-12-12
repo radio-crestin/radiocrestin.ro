@@ -123,8 +123,7 @@ class AccessView(View):
         })
 
     def form(self, data=None):
-        email = accounts.link_email(self.agreement)
-        return PartnerPasswordForm(get_user_model()(email=email), data, initial={'email': email})
+        return PartnerPasswordForm(get_user_model()(email=accounts.link_email(self.agreement)), data)
 
     def answer(self, request, form):
         """The password form, or why there is none: its password is set (sign in), the partner deleted its account (or

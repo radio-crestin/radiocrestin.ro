@@ -28,6 +28,8 @@ works without JavaScript as a plain input.
 - StreamUrlField: the address with a play button; 3 s after the typing stops the browser checks it plays (muted, 10 s
   at most) and says so under it. Cleans with the update page's rules (services/agreements.py): at most 500
   characters, http or https, https:// added when typed without.
+- RightsField: rights and licences as a box per choice (UCMR-ADA, CREDIDAM, UPFR with their numbers, "conținut
+  propriu", "Altele" with its text), cleaned to the text kept as evidence (rights.py says how).
 - WhatsAppField: the number and "Același număr ca la telefon"; ticked, it cleans to `phone_field`'s value (the
   phone field of the same form). The update page's phone rules.
 
@@ -42,10 +44,11 @@ every page instead (UNFOLD["SCRIPTS"]). A page with a StreamUrlField answers wit
 media for hls.js, on that page only. The editor needs nothing more (its previews are data: URLs).
 """
 from .logo import LogoField, LogoInput
+from .rights import RightsField, RightsInput
 from .stream import StreamCheckPolicyMixin, StreamUrlField, StreamUrlInput, allow_stream_checks, stream_check_policy
 from .whatsapp import SameAsPhone, WhatsAppField, WhatsAppInput
 
 __all__ = [
-    'LogoField', 'LogoInput', 'SameAsPhone', 'StreamCheckPolicyMixin', 'StreamUrlField', 'StreamUrlInput', 'WhatsAppField',
+    'LogoField', 'LogoInput', 'RightsField', 'RightsInput', 'SameAsPhone', 'StreamCheckPolicyMixin', 'StreamUrlField', 'StreamUrlInput', 'WhatsAppField',
     'WhatsAppInput', 'allow_stream_checks', 'stream_check_policy',
 ]

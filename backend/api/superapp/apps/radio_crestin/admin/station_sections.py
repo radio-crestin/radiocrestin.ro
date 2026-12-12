@@ -1,9 +1,11 @@
 """A station's page read at a glance: its sections, in the order staff look for things, and the header's facts.
 
-The header says what the station is doing now: its state and since when (the badge), its type, its listeners and the
-song playing. Then one section per question, each a module with a list of labels and values and its own pencil (that
+The header says what the station is doing now and nothing a section says: its state and since when (the badge, and
+"Private" beside a state that doesn't say it), its note for staff, its listeners and the song playing (a disabled
+station plays nothing: no strip). Its type is the Station section's. Then one section per question, each a module with a list of labels and values and its own pencil (that
 section's fields in the drawer), its tables right under it:
 
+    Station          its name, its type and how often the apps refresh a playlist
     Listening        the stream, live transcoding, the HLS playlists and the player, the volume, the uptime check's
                      latency and problem; the streams (type, URL, order, health: edited, moved and added here) and a
                      playlist station's API and items
@@ -15,7 +17,9 @@ section's fields in the drawer), its tables right under it:
     Reviews          the rating, how many, the newest
     Technical        IDs and versions, folded
 
-Nothing is said twice: the header's state, song and listeners aren't rows below. StationsAdmin.ui_record_context
+Every field of the edit form is a row of its fieldset's section ("—" when empty), so a section's pencil edits all of
+it and nothing needs the whole form ("Edit station", in the header's "…"). Nothing is said twice: the header's state,
+song and listeners aren't rows below. StationsAdmin.ui_record_context
 (stations.py) builds them; `stations/sections.html` draws them.
 
 A partner's station page (PartnerStationPage, for partners.PartnerStationAdmin) has the same header strip and
@@ -36,7 +40,7 @@ from django.utils.text import Truncator, capfirst
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from superapp.apps.admin_portal.templatetags.ui import icon, pill, when
-from superapp.apps.admin_portal.ui import record
+from superapp.apps.admin_portal.ui import containers, record
 from superapp.apps.admin_portal.ui.pages import DetailRow
 from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import edit_url
@@ -82,6 +86,7 @@ class Section:
     rows: list[Row] = field(default_factory=list)
     edit: str = ''  # the pencil: this section's fields, in a dialog (edit_container)
     edit_container: str = 'dialog'  # 'drawer': the pencil opens the whole form there
+    edit_rows: str = ''  # the pencil's form's skeleton while it loads (admin_portal ui/containers.py skeleton)
     links: list[Link] = field(default_factory=list)
     empty: Any = ''  # said when there are no rows
     description: Any = ''  # a long text after the rows, folded after four lines
@@ -153,6 +158,15 @@ def status_badge(station):
     return show.STATION_STATUS_LABELS[key], words
 
 
+def badges(station):
+    """The header's badges: the station's state (the list's badge), and "Private" when that state is another one (a
+    disabled or a down station may be private too)."""
+    found = [status_badge(station)]
+    if not station.is_public and show.station_status(station)[0] != show.PRIVATE:
+        found.append((show.STATION_STATUS_LABELS[show.PRIVATE], show.STATION_STATUS_WORDS[show.PRIVATE]))
+    return found
+
+
 def title(station):
     """The header's name, after the station's logo when it has one."""
     return show.named(show.station_logo(station), station.title, size=32) if show.station_logo(station) else station.title
@@ -172,7 +186,9 @@ def now_playing_of(station):
 
 def key_facts(model_admin, request, station):
     """The strip under the header: who listens now and what plays (with how fresh it is); Metadata says what reported
-    it and what it sent."""
+    it and what it sent. None for a disabled station: nothing plays, and its last report is old (Metadata has it)."""
+    if station.disabled:
+        return []
     now_playing = now_playing_of(station)
     song = now_playing.song if now_playing is not None else None
     listeners = now_playing.listeners if now_playing is not None else None
@@ -197,10 +213,36 @@ def key_facts(model_admin, request, station):
 
 # The sections --------------------------------------------------------------------------------------------------------
 
+def with_rows(sections, adminform):
+    """Each pencil's form's skeleton while it loads, from the page's own form (`adminform`): its fieldset's in the
+    dialog, the whole form's in the drawer. The container opens at about its final height."""
+    by_title = {str(fieldset.name): fieldset for fieldset in adminform}
+    for section in sections:
+        if not section.edit or section.edit_rows:
+            continue
+        if section.edit_container != 'dialog':
+            section.edit_rows = containers.adminform_rows(adminform)
+        elif str(section.title) in by_title:
+            section.edit_rows = containers.adminform_rows(adminform, by_title[str(section.title)])
+    return sections
+
+
 def pencil(model_admin, request, station, fieldset):
     if not model_admin.has_change_permission(request, station):
         return ''
     return edit_url(model_admin, station, record.fieldset_slug(fieldset))
+
+
+def station_section(model_admin, request, station):
+    """The form's first fieldset read: its name, its type and how often the apps refresh a playlist."""
+    refresh = station.playlist_refresh_seconds
+    rows = [
+        Row(_("Title"), station.title),
+        Row(_("Type"), station.get_station_type_display()),
+        Row(_("Apps refresh it every"), seconds(refresh) if refresh else None,
+            hint='' if refresh else _("The apps' default: only while its page is open.")),
+    ]
+    return Section('station', STATION, rows, edit=pencil(model_admin, request, station, STATION))
 
 
 def listening(model_admin, request, station, streaming_base, player_base, playlist_api, curl):
@@ -219,9 +261,8 @@ def listening(model_admin, request, station, streaming_base, player_base, playli
         rows.append(Row(_("Live transcoding"), _("Off"), hint=_("No HLS playlists and no player.")))
     rows.append(Row(_("Audio gain"), f'{station.audio_gain_db:+g} dB'.replace('-', '−') if station.audio_gain_db
                     else '0 dB'))
+    rows.append(Row(_("Uptime checks"), _("On") if station.check_uptime else _("Off: no stream checks are running")))
     uptime = station.latest_station_uptime
-    if not station.check_uptime:
-        rows.append(Row(_("Uptime checks"), _("Off: no stream checks are running")))
     if uptime is not None:
         uptime.station = station  # no query
         since = show.state_since(uptime) if show.station_status(station)[0] in (show.LIVE, show.DOWN) else None
@@ -237,9 +278,6 @@ def listening(model_admin, request, station, streaming_base, player_base, playli
         if uptime.raw_data:  # the whole check here: its list and page are no longer staff's way in
             rows.append(Row(_("Check report"), folded_json(uptime.raw_data, _("What the check found"))))
     if station.station_type == StationKind.PLAYLIST:
-        refresh = station.playlist_refresh_seconds
-        rows.append(Row(_("Apps refresh it every"), seconds(refresh) if refresh else None,
-                        hint='' if refresh else _("The apps' default: only while its page is open.")))
         rows += playlist_rows(station, playlist_api, curl)
     return Section('listening', LISTENING, rows, edit=pencil(model_admin, request, station, LISTENING))
 
@@ -257,7 +295,7 @@ def playlist_rows(station, endpoint, curl):
     ]
 
 
-def public_details(model_admin, request, station, edit=None, partner=False):
+def public_details(model_admin, request, station, edit=None):
     owner = station.owner
     rows = [Row(_("Website"), external(station.website))]
     for label, own, owners in (
@@ -265,22 +303,30 @@ def public_details(model_admin, request, station, edit=None, partner=False):
         (_("Public phone"), station.phone, getattr(owner, 'phone', '')),
         (_("WhatsApp"), station.whatsapp, getattr(owner, 'whatsapp', '')),
     ):
-        value, hint = with_owners(own, owners, _("From your public contacts: the station has none of its own")
-                                  if partner else _("The owner's: the station has none of its own"))
+        value, hint = with_owners(own, owners, _("The owner's: the station has none of its own"))
         rows.append(Row(label, value, hint=hint, copy=value or ''))
     page = station.facebook_page_id
     rows.append(Row(_("Facebook page"), external(f'https://www.facebook.com/{page}', page) if page else None))
-    if station.description_link:
-        rows.append(Row(_("Description button"), external(station.description_link,
-                                                          station.description_action_title or station.description_link)))
-    if station.rss_feed:
-        rows.append(Row(_("RSS feed"), external(station.rss_feed),
-                        hint=_("Its latest post is featured.") if station.feature_latest_post else ''))
-    logo = station.thumbnail.url if station.thumbnail else station.thumbnail_url
-    rows.append(Row(_("Logo"), external(logo, _("View the logo")) if logo else None,
-                    hint=_("Uploaded") if station.thumbnail else ''))
+    rows += staff_public_rows(station)
     edit = pencil(model_admin, request, station, PUBLIC_DETAILS) if edit is None else edit
     return Section('public', PUBLIC_DETAILS, rows, edit=edit, description=station.description or '')
+
+
+def staff_public_rows(station):
+    """The rest of Public details' fieldset, each field a row ("—" when empty); the description, when it has one,
+    is the section's folded text after them."""
+    uploaded = station.thumbnail.url if station.thumbnail else ''
+    rows = [
+        Row(_("Description button"), station.description_action_title or None),
+        Row(_("Description link"), external(station.description_link)),
+        Row(_("RSS feed"), external(station.rss_feed)),
+        Row(_("Feature the latest post"), yes_no(station.feature_latest_post)),
+        Row(_("Logo"), external(uploaded, _("View the logo")) if uploaded else None, hint=_("Uploaded") if uploaded else ''),
+        Row(_("Logo URL"), external(station.thumbnail_url)),
+    ]
+    if not station.description:
+        rows.append(Row(_("Description"), None))
+    return rows
 
 
 def owner(model_admin, request, station, can_view_agreements, update_page):
@@ -318,8 +364,9 @@ def metadata(model_admin, request, station):
     and everything it sent (folded). The song, its listeners and when it started are the header's; the songs before
     it are the History table under it."""
     rows = [Row(_("Song changes detected by"), station.get_metadata_timestamp_source_display())]
-    if station.metadata_timestamp_source == MetadataTimestampSource.SCRAPER:
-        rows.append(Row(_("Scraped every"), seconds(station.metadata_scrape_interval)))
+    by_scrapers = station.metadata_timestamp_source == MetadataTimestampSource.SCRAPER
+    rows.append(Row(_("Scraped every"), seconds(station.metadata_scrape_interval),
+                    hint='' if by_scrapers else _("Used when song changes are detected by the scrapers.")))
     rows.append(Row(_("Title offset"), seconds(station.id3_metadata_delay_offset),
                     hint=title_offset_hint(station)))
     now_playing = now_playing_of(station)
@@ -375,10 +422,9 @@ def platforms(model_admin, request, station):
     devices = station.visible_to_devices.count() if not station.is_public else 0
     visibility = _("Public") if station.is_public else ngettext(
         'Private: %(count)d device sees it', 'Private: %(count)d devices see it', devices) % {'count': devices}
-    rows = []
-    if station.disabled:
-        rows.append(Row(_("Disabled"), _("Yes"), hint=_("The apps and the website leave it out.")))
-    rows += [
+    rows = [
+        Row(_("Enabled"), yes_no(not station.disabled),
+            hint=_("The apps and the website leave it out.") if station.disabled else ''),
         Row(_("Visibility"), visibility),
         Row(_("Shows on"), platforms_in_words(station.platforms) if station.platforms else
             _("The API excludes this station because it’s hidden on all platforms or its owner requested removal.")),
@@ -439,10 +485,19 @@ def technical(model_admin, request, station):
         Row(_("Config version"), station.config_version,
             hint=_("Increases whenever the stream or metadata settings change, prompting the streaming pod to "
                    "reload them.")),
+        Row(_("Latest uptime check"), latest_row(station.latest_station_uptime, 'timestamp')),
+        Row(_("Latest now playing"), latest_row(station.latest_station_now_playing, 'timestamp')),
         Row(_("Created"), time_html(station.created_at)),
         Row(_("Updated"), time_html(station.updated_at)),
     ]
     return Section('technical', TECHNICAL, rows, edit=pencil(model_admin, request, station, TECHNICAL))
+
+
+def latest_row(row, stamp):
+    """The latest uptime check or now playing a station points to: "#123 · 5 min ago"; None without one."""
+    if row is None:
+        return None
+    return format_html('<span class="el-mono">#{}</span> · {}', row.pk, show.ago(getattr(row, stamp)))
 
 
 # A partner's station page ---------------------------------------------------------------------------------------------
@@ -466,6 +521,30 @@ def stream_check(station):
     return Row(_("Stream check"), pill(show.UPTIME_LABELS[key], STREAM_WORDS[key]), hint=hint)
 
 
+def partner_public_details(station):
+    """A partner's "Public details": every field its pencil changes (partners forms.STATION_SECTIONS['public']), as
+    listeners see them, "—" for none; the description last, folded."""
+    owner = station.owner
+    rows = [Row(_("Station's name"), station.title), Row(_("Website"), external(station.website))]
+    for label, own, owners in ((_("Email"), station.email, getattr(owner, 'public_email', '')),
+                               (_("Public phone"), station.phone, getattr(owner, 'phone', '')),
+                               (_("WhatsApp"), station.whatsapp, getattr(owner, 'whatsapp', ''))):
+        value, hint = with_owners(own, owners, _("From your public contacts: the station has none of its own"))
+        rows.append(Row(label, value, hint=hint, copy=value or ''))
+    page = station.facebook_page_id
+    link, text = station.description_link, station.description_action_title
+    logo = station.thumbnail_url or (station.thumbnail.url if station.thumbnail else '')
+    rows += [
+        Row(_("Facebook page"), external(f'https://www.facebook.com/{page}', page) if page else None),
+        Row(_("Description button"), external(link, text or link) if link else text or None),
+        Row(_("RSS feed"), external(station.rss_feed)),
+        Row(_("Logo"), external(logo, _("View the logo")) if logo else None),
+    ]
+    if not station.description:
+        rows.append(Row(_("Description"), None))
+    return Section('public', PUBLIC_DETAILS, rows, description=station.description or '')
+
+
 def partner_listening(station, player_base, edit=''):
     rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url), stream_check(station)]
     if station.transcode_enabled:
@@ -487,19 +566,20 @@ def partner_statistics(stats_url):
 
 class PartnerStationPage:
     """A partner's station record page in sections (for partners.PartnerStationAdmin, before its PartnerModelAdmin):
-    the header strip (listeners, the song playing), then Public details, Listening, Reviews and Statistics. Their
-    pencils open that section's fields in a dialog (`partner_section_url(request, obj, key)`), else the whole form
-    in the drawer (`partner_edit_url`); the rail keeps the notes only. The admin gives `partner_reviews_url` and
-    `partner_stats_url` too."""
+    the header strip (listeners, the song playing), then Public details, Listening, Reviews and Statistics. Each
+    section shows every field it holds and its pencil opens only them, in a dialog (`partner_section_url(request,
+    obj, key)`; no whole form, the user 2026-12-12); the rail keeps the notes only. The admin gives
+    `partner_reviews_url` and `partner_stats_url` too."""
 
     change_form_before_template = SECTIONS_TEMPLATE
     player_base = 'https://live.radiocrestin.ro'
 
-    def partner_edit_url(self, request, obj):
-        return ''
-
     def partner_section_url(self, request, obj, key):
         """One section's fields ('public', 'listening') as a dialog's form; '' while the admin has none."""
+        return ''
+
+    def partner_section_rows(self, request, obj, key):
+        """That dialog's form's skeleton while it loads (admin_portal containers.skeleton)."""
         return ''
 
     def partner_reviews_url(self, request, obj):
@@ -516,12 +596,10 @@ class PartnerStationPage:
 
     def ui_record_context(self, request, obj, context):
         found = super().ui_record_context(request, obj, context)
-        whole = self.partner_edit_url(request, obj)
-        public = public_details(self, request, obj, edit=whole, partner=True)
-        listening = partner_listening(obj, self.player_base, edit=whole)
+        public, listening = partner_public_details(obj), partner_listening(obj, self.player_base)
         for section in (public, listening):
-            own = self.partner_section_url(request, obj, section.key)
-            section.edit, section.edit_container = (own, 'dialog') if own else (whole, 'drawer')
+            section.edit = self.partner_section_url(request, obj, section.key)
+            section.edit_rows = self.partner_section_rows(request, obj, section.key)
         found.update(title=tab_title(self), ui_station_sections=[
             public, listening,
             partner_reviews(obj, self.partner_reviews_url(request, obj)),

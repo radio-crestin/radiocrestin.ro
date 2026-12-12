@@ -218,6 +218,12 @@ class AgreementAnswerStation(models.Model):
     whatsapp = models.CharField(
         _("WhatsApp"), max_length=40, blank=True, default='', help_text=_("Its own; empty: the owner's."),
     )
+    # Asked by the partner portal only (the website's page never did): empty changes nothing.
+    description = models.TextField(_("Description"), blank=True, default='')
+    description_action_title = models.CharField(_("Description button text"), max_length=100, blank=True,
+                                                default='')
+    description_link = models.CharField(_("Description button link"), max_length=200, blank=True, default='')
+    rss_feed = models.CharField(_("RSS feed"), max_length=200, blank=True, default='')
     remove = models.BooleanField(
         _("Remove"), default=False,
         help_text=_("The owner asks us to take this station out of Radio Creștin (applied from Review changes)."),

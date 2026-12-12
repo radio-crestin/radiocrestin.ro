@@ -624,6 +624,40 @@
 
   // WhatsApp on the phone's number (WhatsAppField.tsx) ------------------------------------------------------------------
 
+  // Rights and licences (rights.py) -------------------------------------------------------------------------------
+  /* A ticked choice shows its detail (a licence's number, "Altele"'s text); a choice that goes alone (data-alone:
+   * "Difuzăm doar conținut propriu") and the others exclude each other, ticking one unticking the other side, as the
+   * server checks. */
+  function rights() {
+    return {
+      ticked: [],
+      alone: [],
+      init() {
+        this.alone = (this.$root.dataset.alone || "").split(" ").filter(Boolean);
+        this.read();
+      },
+      boxes() {
+        return Array.from(this.$root.querySelectorAll('input[type="checkbox"]'));
+      },
+      read() {
+        this.ticked = this.boxes().filter((box) => box.checked).map((box) => box.value);
+      },
+      has(value) {
+        return this.ticked.includes(value);
+      },
+      toggled(event) {
+        const box = event.target;
+        if (box.checked) {
+          const goesAlone = this.alone.includes(box.value);
+          for (const other of this.boxes()) {
+            if (other !== box && (goesAlone || this.alone.includes(other.value))) other.checked = false;
+          }
+        }
+        this.read();
+      },
+    };
+  }
+
   function whatsAppField() {
     let phone = null;
     let own = ""; // what was typed before the box was ticked
@@ -675,6 +709,7 @@
     Alpine.data("rcLogoField", logoField);
     Alpine.data("rcStreamField", streamField);
     Alpine.data("rcWhatsAppField", whatsAppField);
+    Alpine.data("rcRights", rights);
   }
 
   if (window.Alpine) register(window.Alpine);

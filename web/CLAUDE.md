@@ -47,6 +47,30 @@
   "07…", gets 40); `toIslandStations` passes them only when filled.
 - Stations carry `platforms`; the site shows only those with `"web"` (`isShownOnWeb` in `services/getStations.ts`).
 
+## Server maintenance
+- During a planned maintenance Cloudflare answers every GET to the API and the HLS hosts with a 404 whose JSON has
+  `error: "maintenance"` (or `errors[].extensions.maintenance`); POST and OPTIONS get a bare 405, so only a plain GET
+  can tell. `services/maintenance.ts` reads that body, and only that body: a network failure, a timeout or a 5xx is
+  an ordinary outage. Every API call that meets it reports it (`onMaintenance`).
+- Maintenance mode is `ctx.maintenance`, set by `useUpdateStationsMetadata`: a notification (`MaintenanceNotice`,
+  above the player, or in its place without one) with the site's own text (`utils/maintenanceNotice.ts`; the API's
+  says the stations are down while they play) and a close button that hides it for the rest of that maintenance in
+  the tab (sessionStorage); the stations on the page stay, without song, listeners or "offline" markers
+  (`withoutLiveMetadata`, the build's shape); reviews, the song history and every star rating or review count (station
+  rows, header, the app's rating in the download banner) are hidden; the 10 s metadata poll stops and the station
+  list is asked again once a minute. Its first normal answer ends it and brings all of that back.
+- The player (`utils/playerStreams.ts`) starts no station on HLS during maintenance, and the first play after it
+  starts or ends picks the stream again. Any HLS answer with the maintenance body, and any failure to load the
+  playlist before one was parsed, goes to the next stream type at once (only the start variant's plain 404 still
+  falls back to `index.m3u8`).
+- A plain-http stream plays in its own window on the https site, which browsers open only inside a click
+  (`utils/httpStreamPopup.ts`): the play and station-pick handlers open it themselves; when it can't open (reached
+  after an HLS failure, or no click), the player shows a button that opens it.
+- A build during maintenance works: the announcements read takes the maintenance answer as an empty list, and
+  `getStations` hands every page with the player the maintenance, so they render in it (notice from first paint,
+  bundled stations, no reviews); the client clears it at the API's first normal answer.
+- Try it against a mock: build or run with `PUBLIC_API_BASE=http://localhost:<port>/api/v1`.
+
 ## Announcements
 - Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.
 - No layout shift: pages fetch the list at build (`services/announcementsBuild.ts`, 2 s timeout) and server-render every item; the inline script from `utils/announcementsPrepaintScript.ts` (BaseLayout `<head>`) hides what this visitor must not see before first paint; `AnnouncementsProvider` adopts the same result after hydration. Eligibility lives in one place: `utils/announcementsPrepaint.ts`.

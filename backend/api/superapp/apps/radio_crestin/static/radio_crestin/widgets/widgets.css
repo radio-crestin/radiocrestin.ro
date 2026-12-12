@@ -162,3 +162,9 @@ dialog.rc-dialog::backdrop {
 }
 html[data-motion="reduced"] :is(dialog.rc-dialog[open], .rc-stream-status),
 html[data-motion="reduced"] dialog.rc-dialog::backdrop { animation: none; }
+
+/* Rights and licences (rights.py): a box per choice, its number or text under it, in line with the box's text. ------ */
+.rc-rights { display: flex; flex-direction: column; gap: 10px; max-width: 42rem; } /* as wide as the admin's inputs */
+.rc-rights-option { display: flex; flex-direction: column; gap: 6px; }
+.rc-rights-text { display: flex; flex-direction: column; gap: 2px; }
+.rc-rights-detail { padding-left: 26px; }

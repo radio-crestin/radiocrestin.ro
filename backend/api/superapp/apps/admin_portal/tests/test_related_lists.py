@@ -82,6 +82,8 @@ class ShelfTests(RelatedListTestCase):
         self.assertEqual(module.rows[0].href, _url("book_change", self.rows[1].book_id))
         self.assertEqual(module.rows[0].menu_url, _url("shelfbook_row_menu", self.rows[1].pk))
         self.assertEqual((module.thing, module.add_label, module.add_container), ("book", "Add book", "dialog"))
+        # Its add form's skeleton: the shelf locked on top, then the book; its place isn't asked.
+        self.assertEqual(module.add_rows, "l1 1")
 
     def test_the_related_admins_scoping_hides_rows(self):
         hidden = self._place(self.shelf, "Secret recipes", 1)

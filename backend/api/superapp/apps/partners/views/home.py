@@ -21,6 +21,7 @@ from .. import access
 from ..dashboard_widgets import PAGE
 from ..services import station_reviews, stats
 from .pages import terms_banner
+from .station_review import review_page_url
 
 TITLE = _('Home')
 SEARCH_FROM = 9  # stations: from this many the chip is a list with a search field
@@ -71,15 +72,15 @@ def station_chip(request, owned, chosen) -> dict:
 
 
 def stations_guide(request) -> dict | None:
-    """Its stations waiting for the owner's review, until none is ({text, url}): one is named and opens its page;
-    several open My stations' "To check" tab."""
+    """Its stations waiting for the owner's review, until none is ({text, url}): one is named and opens its page with
+    its review; several open My stations' "To check" tab (each row there opens its review)."""
     owner = access.owner_for(request)
     left = station_reviews.count(owner)
     if not left:
         return None
     if left == 1:
         station = station_reviews.pending(owner)[0]
-        return {'url': reverse('admin:partners_partnerstation_change', args=(station.pk,)),
+        return {'url': review_page_url(station.pk),
                 'text': _('The station %(title)s is waiting for your review: check what listeners see.') % {
                     'title': station.title}}
     total = owner.stations.filter(disabled=False).count()

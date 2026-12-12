@@ -213,6 +213,16 @@ class RenderTests(SimpleTestCase):
         data = data_of(str(chart))
         self.assertEqual(data["total"], ["5"])
 
+    def test_chosen_x_labels_show_at_every_width_with_their_own_text(self):
+        hours = [f"{hour:02d}:00" for hour in range(24)]
+        chart = BarChart(categories=hours, series=[Series("A", [(hour, 1) for hour in hours])], x_ticks={0: "00", 12: "12", 23: "23"})
+        labels = chart.get_context()["x_labels"]
+        self.assertEqual([(label["text"], label["middle"]) for label in labels], [("00", False), ("12", False), ("23", False)])
+        # The first and last start and end at the plot's edges, inside it.
+        self.assertEqual([(label["pct"], label["anchor"]) for label in labels], [("0", "start"), ("52.084", "middle"), ("100", "end")])
+        self.assertEqual(data_of(str(chart))["x"][12], "12:00")  # the tooltip keeps the category's name
+        self.assertEqual(len(BarChart(categories=hours, series=chart.series, x_ticks=(0, 6)).get_context()["x_labels"]), 2)
+
     def test_donut_folds_small_slices(self):
         rows = DonutChart(segments=[(str(i), 10 - i) for i in range(7)]).get_context()["rows"]
         self.assertEqual(len(rows), 5)

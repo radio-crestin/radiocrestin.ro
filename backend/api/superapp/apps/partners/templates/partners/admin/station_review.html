@@ -1,0 +1,11 @@
+{% load i18n ui unfold %}{% comment %}
+A station's review in the dialog (views/station_review.py StationReviewPage, inside ui/containers/frame.html): the
+station above its title, every detail the owner answers for as an input filled in with what stands
+(station_fields.html, the section dialogs' widgets), then Cancel and „Confirm datele”, which posts back into the
+dialog: its problems stay there; saved or confirmed, the station's page loads again.
+{% endcomment %}{% component "ui/containers/frame.html" with title=title eyebrow=station.title summary=summary size="md" action=request.get_full_path submit=submit multipart=True errors=form.non_field_errors errors_shown=form.is_bound %}
+    <div class="el-stack">
+        {% if removal %}{% component "ui/components/callout.html" with tone="warn" icon="warning" %}<span>{% translate "You asked to remove this station. We check it within 7 days. Saving the details below cancels the request." %}</span>{% endcomponent %}{% endif %}
+        {% include "partners/admin/station_fields.html" %}
+    </div>
+{% endcomponent %}

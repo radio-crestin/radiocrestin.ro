@@ -14,6 +14,7 @@ A widget the person may not see is neither on their dashboard nor in its catalog
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
@@ -68,7 +69,13 @@ class Widget:
     instances); ``render(data, query)`` turns it into what the card shows (a chart object) and ``template`` draws the
     body from ``data`` / ``chart`` instead (a list's rows; its context: fragments.py ``WidgetFragment.context``). A
     "metric" widget's ``render`` returns a MetricCard: the whole card. ``empty(data)`` says when to show its
-    ``empty_text`` over a shaded chart of its kind (``placeholder``) instead."""
+    ``empty_text`` instead ("No new messages"; default "No data"), over a shaded chart of its kind (``placeholder``;
+    radiocrestin.ro, for upstream: upstream draws a dashed box), or the words a callable ``empty_text(data)`` gives
+    when the reason can differ (data it couldn't count, nothing counted yet):
+
+        register_widget("listeners", _("Listeners"), compute=listeners, empty=lambda data: not data.total,
+                        empty_text=lambda data: _("Not reported") if data.silent else _("Nobody listened yet"))
+    """
 
     slug: str
     title: str | Promise
@@ -86,9 +93,7 @@ class Widget:
     href: str | Callable[[WidgetQuery], str] = ""  # a URL name or path ("View more"), or a callable
     link_label: str | Promise = ""  # default: "View more" (a list of Rows: "3 of 12 results")
     empty: Callable[[Any], bool] | None = None
-    # The words when there is nothing to show ("No new messages"); default "No data". Added by
-    # radio-crestin (its Overview says what is missing): a candidate for upstream.
-    empty_text: str | Promise = ""
+    empty_text: str | Promise | Callable[[Any], str | Promise] = ""  # the empty card's words (empty_words)
     # The shaded chart under empty_text (components/charts/placeholder.py: line, area, bar, meter, donut, metric,
     # list); default the kind's: a metric's number and line, a chart's line, a list's rows. Added by radio-crestin.
     placeholder: str = ""
@@ -121,6 +126,11 @@ class Widget:
 
     def link_text(self) -> str | Promise:
         return self.link_label or _("View more")
+
+    def empty_words(self, data: Any) -> str | Promise:
+        """The dashed box's words for this data: ``empty_text``, or what it says of the data when it is a callable
+        ("" for the default, "No data")."""
+        return (self.empty_text(data) if callable(self.empty_text) else self.empty_text) or ""
 
     def is_empty(self, data: Any) -> bool:
         if self.empty is not None:
@@ -162,6 +172,9 @@ def register_widget(slug: str, title: str | Promise, **options: Any) -> Widget:
     if widget.kind not in KINDS:
         msg = f"Widget {slug!r}: kind must be one of {KINDS}, not {widget.kind!r}."
         raise ValueError(msg)
+    if callable(widget.empty_text) and not _takes_one(widget.empty_text):
+        msg = f"Widget {slug!r}: empty_text must be words, or a callable of the widget's data (one argument)."
+        raise ValueError(msg)
     _WIDGETS.setdefault(widget.page, {})[slug] = widget
     return widget
 
@@ -178,6 +191,18 @@ def register_dashboard_params(page: str, *names: str) -> None:
 
 def dashboard_params(page: str) -> tuple[str, ...]:
     return _PARAMS.get(page, ())
+
+
+def _takes_one(function: Callable[..., Any]) -> bool:
+    """Whether `function` can be called with one argument (the widget's data), checked when it is registered rather
+    than the first time a card has nothing to show."""
+    try:
+        inspect.signature(function).bind(None)
+    except TypeError:
+        return False
+    except ValueError:  # no signature to read (a builtin): it is called as given
+        return True
+    return True
 
 
 def unregister_widget(page: str, slug: str) -> None:

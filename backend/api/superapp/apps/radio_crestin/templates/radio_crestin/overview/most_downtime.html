@@ -1,11 +1,11 @@
 {% load i18n %}{% comment %}
 "Stations down the longest" (overview_widgets.py): each station's logo and name (a link to it), how many times it went
 down in the period and whether it is down now, and how long it was down on the right, with its uptime.
-Context: data (services/uptime.py Rows of StationUptime).
-{% endcomment %}<ul class="el-wlist">{% for station in data %}<li>
+Context: data (services/uptime.py Rows of StationUptime; none down: services/all_clear.py AllClear, a check).
+{% endcomment %}{% if data.all_clear %}{% include "radio_crestin/overview/_all_clear.html" %}{% else %}<ul class="el-wlist">{% for station in data %}<li>
     <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/overview/_logo.html" with url=station.thumbnail_url name=station.title %}<span class="el-wlist-main">
         <a href="{% url 'admin:radio_crestin_stations_change' station.pk %}">{{ station.title }}</a>
         <span class="el-wlist-sub">{% blocktrans count outages=station.outages %}Down once{% plural %}Down {{ outages }} times{% endblocktrans %}{% if station.down_now %} · {% trans "down now" %}{% endif %}{% if station.percent is not None %} · {% blocktrans with percent=station.percent|floatformat:"2" %}{{ percent }}% up{% endblocktrans %}{% endif %}</span>
     </span></span>
     <span class="el-wlist-end" title="{% trans 'Time down in the period' %}">{{ station.down_for }}</span>
-</li>{% endfor %}</ul>
+</li>{% endfor %}</ul>{% endif %}

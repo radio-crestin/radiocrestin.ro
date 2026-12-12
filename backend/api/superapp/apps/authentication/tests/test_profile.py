@@ -373,6 +373,13 @@ class UntrackedSessionsTests(ProfileTestCase):
         self.assertContains(page, "12 hours")
         self.assertContains(page, reverse("account_logout"))
 
+    @override_settings(SUPERAPP_SESSION_IDLE_SECONDS=365 * 24 * 3600, SUPERAPP_SESSION_ABSOLUTE_SECONDS=2 * 24 * 3600)
+    def test_long_limits_read_in_years_and_days(self):
+        page = self.page()
+        self.assertContains(page, "1 year")
+        self.assertContains(page, "2 days")
+        self.assertNotContains(page, "8760 hours")
+
 
 class FoldedPagesTests(ProfileTestCase):
     def test_the_overview_pages_go_to_their_section(self):

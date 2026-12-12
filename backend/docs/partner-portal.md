@@ -84,10 +84,15 @@ Signing in, out and the forgotten password are the admin's (allauth: lockouts, r
 Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views/onboarding.py`,
 `templates/partners/onboarding/`), one section each under a stepper; the fields at the card's large size.
 
-1. The password (the link above; the address shown, disabled).
+1. The password (the link above): "Vă creați contul cu adresa …", in a sentence (a hidden username field keeps it for
+   password managers).
 2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
    entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
-   phone (not published) and its rights.
+   phone (not published) and its rights. A person's address and phone are optional (the user, 2026-12-12); the name
+   and address read as the type chosen ("Denumirea organizației" / "Numele și prenumele", `forms.OWNER_WORDING`,
+   switched at once by admin.js). The rights are a box per choice (radio_crestin `widgets/rights.py`): a licence from
+   UCMR-ADA, CREDIDAM or UPFR with its number, "Difuzăm doar conținut propriu" (alone), or "Altele" with a text; kept
+   as text in `rights_info`, a line per choice, which reads back into them (an older free text as "Altele").
 3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
    address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").
 4. The terms (`…/termeni/`), accepted by the representative or the person just named ("You accept as …"): each
@@ -100,13 +105,28 @@ guard sends the partner to the step it is on (`services/onboarding.py`, `views/p
 done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
 
 Then a station owner goes to My stations, a producer Home. Each station waits for its owner's review until the owner
-saves its details (the edit drawer) or presses "The details are correct" ("Datele sunt corecte") on its page (the user,
-2026-12-11: the stations guide, one station at a time, is gone; its old addresses lead to My stations or the
-station's page). Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and
-agreement, so a station given to another owner waits for that owner's. One definition, `services/station_reviews.py`,
-drives the station page's banner ("Check this station"), My stations' "To review" tab and column (`needs_review_q`,
-`annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
-station is reviewed, saved or deleted) and Home's "Complete your stations' details" (to the list's `?view=review`). After signing in a partner always lands on Home, unless the link was to one of its own
+saves its details (one section's dialog, or its review) or confirms them in its review (the user, 2026-12-11: the
+stations guide, one station at a time, is gone; its old addresses lead to My stations or the station's review).
+Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and agreement, so a
+station given to another owner waits for that owner's.
+
+The review (2026-12-12, `views/station_review.py`): while the station waits, its page starts with "Check this
+station" right under the header (`ui_next_step_first`), with how many of the owner's stations are checked when it has
+several ("2 din 5 stații verificate", `station_reviews.progress`). "Verifică datele" opens a dialog with every detail
+the owner answers for as an input filled in with what stands (the user: "all the fields should be directly
+editable"): name, logo, stream address, site, Facebook, public email, phone and WhatsApp (empty: the owner's), the
+description, its button's text and link, the RSS feed; the section dialogs' widgets and checks, its problems kept in
+the dialog (StationEditPage's form, `station_review.html`, sized by `forms.station_skeleton`). „Confirm datele” does
+it in one step: what changed is saved as an answer for staff's review (as a section's dialog saves it) and the review
+is recorded as "confirmed"; nothing changed, only the review is, and no answer is made (no email). A section's
+dialog, saved, records it as "saved". Then the page loads
+again, the sidebar's count with it. A station that waits opens with its review at once from `?review=1` (containers.js `data-ui-open-now`, then the address
+drops it): My stations' rows and Home's card link there; a station already reviewed just opens its page.
+
+One definition, `services/station_reviews.py`, drives the station page's review, My stations' "To review" tab and
+column (`needs_review_q`, `annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
+station is reviewed, saved or deleted) and Home's "Complete your stations' details" (one station: its review; several: the list's `?view=to_check`).
+After signing in a partner always lands on Home, unless the link was to one of its own
 pages that isn't a list (`middleware.landing`, from the account adapter).
 
 ## The partner's pages
@@ -115,16 +135,32 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   home has no numbers.
 - **Reviews** (station owners): below, "Reviews and the station's reply".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
-  not disabled, each with where it shows. A station opens straight in its edit form, in the right drawer over the
-  list (`<change url>?_edit=1`, as staff's "Edit"; the user, 2026-12-11): name, logo, website, Facebook, stream
-  address, its own email / phone / WhatsApp (`views/stations.py`; the logo editor, the stream check and "the same
+  not disabled, each with where it shows. A row opens the station's page (its review first while it waits). Its
+  details: name, logo, website, Facebook, stream address, its own email / phone / WhatsApp, the description, its
+  button and the RSS feed (`views/stations.py`, `forms.StationForm`; the logo editor, the stream check and "the same
   number as the phone" are radio_crestin's form fields, `radio_crestin/widgets/`). Their script is in the list's
-  and the record page's head (scripts in a drawer never run; the list loads fully, `ui_boost = False`) and both
-  answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
-  with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
-  remove" (a dialog; never the only station); the pencils of "Public details" and "Listening" open only that
-  section's fields in a dialog (`views/stations.py` StationSectionPage, `forms.STATION_SECTIONS`; t1's
-  `partner_section_url` hook), saved as the whole form is (an answer for staff's review; the station reviewed); the old `<id>/details/` address opens the list with the drawer open.
+  and the record page's head (scripts in a container never run; the list loads fully, `ui_boost = False`) and both
+  answer with the stream check's wider policy. The record page's right column holds the station's numbers (`views/station_stats.py`,
+  `services/station_summary.py`; the user, 2026-12-12: "to the top display the statistics, nicely organized with the
+  most important ones", then "integrate the statistics on the right side"): a card loaded after the page (a skeleton
+  of its size meanwhile, `<id>/stats/`; on a phone under the header, as every record page's rail), with a 7 / 30 days switch kept in the page's `?days=`, five numbers one a row, each a
+  link (listening now; average listeners and listening hours against the days before; uptime and the last outage;
+  the rating and the reviews not opened yet), then two compact bar charts of the home's "Busiest hours" kind, the
+  average listeners each day and at each hour of the day with its busiest four hours in words ("Most listeners:
+  10:00–14:00", `stats.busiest_span`; asked 2026-12-12: per-day bars "like the Home's Ore de vârf", and the hours
+  "integrated nicely": in the column, as the main column is longer than it at 1440 and 1920, and on a phone both read
+  at full width; no previous period, two bars a day don't fit), then the most played songs, and last "All
+  statistics" (a full-width button): the home for this station and these dates, in the same tab (asked 2026-12-12)
+  (`?start=&end=&station=`). So the strip under the header keeps only the song playing. Record pages are a step wider than the overview (a 1440 px
+  content box, the theme's `--record-max`; Full width in Appearance still wins). A partner's lists (My stations, Songs, Reviews) sit
+  in the same centred box as its home, not the whole window as staff's do (asked 2026-12-12; `access.lists_centred`
+  puts `el-lists-centred` on <html>). The main column shows what listeners see,
+  every field the partner changes in its section ("—" for none; the site there, not under the name), and "Ask to
+  remove" in the header's menu (a dialog; never the only station). No "Change details" and no whole form (the user,
+  2026-12-12): the pencils of "Public details" and "Listening" open only that section's fields in a dialog
+  (`views/stations.py` StationSectionPage, `forms.STATION_SECTIONS`, every StationForm field in one of them; t1's
+  `partner_section_url` hook), saved as an answer for staff's review (the station reviewed). The whole form's old
+  addresses (`<id>/details/`, `?_edit=1`) open the station's page; a form posted there still saves.
   Each station waits for the owner's review (above, "The first steps"). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
   page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
@@ -169,9 +205,10 @@ producer's home has no numbers.
   backfill), filled from the 7 days of now-playing history once a Romanian day is over, so today shows tomorrow.
   A count stands until the station's next report, 30 minutes at most. A station's average is its time-weighted count
   while it reported one; stations together add their averages; hours add listeners × time; the peak is one station's.
-  A filled day is a number for every station, 0 without listeners (or before the station existed), so a quiet
-  station's cards draw their zeros; only a period with no filled day (today alone) says so in words. Listening now
-  is always a number. Song days are kept 35 days, listening days for good.
+  A filled day counts 0 for a station without listeners (or before it existed), so a quiet station's numbers are
+  zeros; only a period with no filled day (today alone) says so in words. In the charts a day or hour is a number
+  where the station's server sent a count (0 if nobody listened) and a gap where it sent none; songs played are a
+  number on every filled day. Listening now is always a number. Song days are kept 35 days, listening days for good.
 - Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
   checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
   year). A station counts from when the log began (its migration; no history before it) or when it was made, until

@@ -1,13 +1,18 @@
 """The partners' forms. Each field follows the rules of the website's update pages (radio_crestin
 services/agreements.py: lengths, emails, web addresses, phones, a Facebook page), so a value a partner saves is one
 the page would have saved; the errors are the page's sentences (forms/copy.py; Romanian in the admin's catalogue)."""
+import json
+
 from django import forms
 from django.contrib.auth.forms import SetPasswordForm
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
-from superapp.apps.radio_crestin.models import OwnerType
+from superapp.apps.admin_portal.ui import containers
+from superapp.apps.radio_crestin.models import AgreementKind, OwnerType
 from superapp.apps.radio_crestin.services import agreements as rc, contact_form
-from superapp.apps.radio_crestin.widgets import LogoField, LogoInput, StreamUrlField, StreamUrlInput, WhatsAppField
+from superapp.apps.radio_crestin.widgets import (
+    LogoField, LogoInput, RightsField, StreamUrlField, StreamUrlInput, WhatsAppField,
+)
 
 from . import copy
 
@@ -79,19 +84,12 @@ def show_logo(form, name, *, subject, current_url='', pending_url=''):
 # Signing up and onboarding ---------------------------------------------------------------------------------
 
 class PartnerPasswordForm(SetPasswordForm):
-    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS), under
-    the address the account is made with (shown, never sent: the agreement decides it)."""
-
-    email = forms.EmailField(
-        label=_('Email address'), disabled=True, required=False,
-        help_text=_('The address we sent the link to. For another, write to us at contact@radiocrestin.ro.'),
-        widget=forms.EmailInput(attrs={'class': INPUT, 'autocomplete': 'username'}))
-
-    field_order = ('email', 'new_password1', 'new_password2')
+    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS). The
+    address the account is made with is the user's (the agreement decides it): the page says it in a sentence, never
+    as a field."""
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
-        self.order_fields(self.field_order)
         for name in ('new_password1', 'new_password2'):
             self.fields[name].widget.attrs.update({'class': INPUT, 'autocomplete': 'new-password'})
         large_inputs(self)
@@ -121,8 +119,45 @@ class TermsForm(forms.Form):
 OWNER_PART = ('owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country',
               'representative_phone', 'rights_info')
 REPRESENTATIVE_PART = ('representative_name', 'representative_role')
-INDIVIDUAL_REQUIRED = ('owner_type', 'legal_name', 'address', 'country')
-ORGANIZATION_REQUIRED = (*INDIVIDUAL_REQUIRED, 'tax_id')
+# A person's address and phone are optional (the user, 2026-12-12); an organization's aren't.
+INDIVIDUAL_REQUIRED = ('owner_type', 'legal_name', 'country')
+ORGANIZATION_REQUIRED = (*INDIVIDUAL_REQUIRED, 'tax_id', 'address', 'representative_phone')
+
+
+# What an owner field says for each owner type, and before one is chosen (''): its label, placeholder and hint. The
+# page draws the chosen type's (OwnerForm.word_for_owner_type) and switches them as the radio changes (admin.js
+# partnerOwnerForm, from OwnerForm.owner_wording).
+OWNER_WORDING = {
+    'legal_name': {
+        '': (_("Owner's name"), _('e.g. Elim Christian Association'),
+             _("The organization's name, or the person's full name, as in the documents.")),
+        OwnerType.ORGANIZATION: (_("Organization's name"), _('e.g. Elim Christian Association'),
+                                 _("As in the organization's documents.")),
+        OwnerType.INDIVIDUAL: (pgettext_lazy('a person', 'Full name'), _('e.g. Ion Popescu'),
+                               _('As in the identity card.')),
+    },
+    'address': {
+        '': (_('Address'), _('e.g. 1 Mare Street, Cluj-Napoca'), _('Registered office or home address')),
+        OwnerType.ORGANIZATION: (_('Registered office address'), _('e.g. 1 Mare Street, Cluj-Napoca'),
+                                 _("As in the organization's documents.")),
+        OwnerType.INDIVIDUAL: (_('Home address (optional)'), _('e.g. 1 Mare Street, Cluj-Napoca'),
+                               _('As in the identity card.')),
+    },
+    'representative_phone': {
+        '': (_('Contact phone'), _('e.g. 0712 345 678'), _('For us only: not published.')),
+        OwnerType.ORGANIZATION: (_('Contact phone'), _('e.g. 0712 345 678'), _('For us only: not published.')),
+        OwnerType.INDIVIDUAL: (_('Contact phone (optional)'), _('e.g. 0712 345 678'), _('For us only: not published.')),
+    },
+}
+
+
+# What the rights' list is for (radio_crestin widgets/rights.py has each kind's choices).
+RIGHTS_HINTS = {
+    AgreementKind.STATION: _('What lets the owner broadcast its content: tick each licence and write its number. It '
+                             'helps us show that the owner holds the rights needed.'),
+    AgreementKind.PRODUCER: _('What lets you give us the songs: tick each that applies. It helps us show that the '
+                              'rights are held.'),
+}
 
 
 def own_representative(values: dict) -> dict:
@@ -139,18 +174,35 @@ class OwnerForm(RulesForm):
         label=_('The owner is'), choices=[(key, label) for key, label, _hint in copy.OWNER_TYPES],
         widget=forms.RadioSelect(attrs={'class': 'el-radio'}),
         error_messages={'required': copy.error('required'), 'invalid_choice': copy.error('invalid_choice')})
-    legal_name = text(_("Owner's name"), hint=_("The organization's name, or the person's full name, as in the "
-                                                "documents."))
-    tax_id = text(_('Tax identification code (CUI/CIF)'), placeholder='RO12345678')
-    registration_number = text(_('Registration number (optional)'),
+    legal_name = text(_("Owner's name"))  # its words: OWNER_WORDING
+    tax_id = text(_('Tax identification code (CUI/CIF)'), placeholder=_('e.g. RO12345678'))
+    registration_number = text(_('Registration number (optional)'), placeholder=_('e.g. J12/345/2010'),
                                hint=_('From the Trade Register or the register of associations.'))
-    address = text(_('Address'), hint=_("Registered office or home address"), autocomplete='street-address')
-    country = text(_('Country'), placeholder='România', autocomplete='country-name')
-    representative_phone = text(_('Contact phone'), kind='phone', placeholder='0712 345 678', autocomplete='tel',
-                                hint=_('For us only: not published.'))
-    rights_info = text(_('Rights and licences (optional)'), textarea=True,
-                       hint=_('For example: UCMR-ADA no. …, CREDIDAM no. …, UPFR no. … or "we broadcast only our '
-                              'own content". It helps us show that the owner holds the rights needed.'))
+    address = text(_('Address'), autocomplete='street-address')  # its words: OWNER_WORDING
+    country = text(_('Country'), placeholder=_('e.g. Romania'), autocomplete='country-name')
+    representative_phone = text(_('Contact phone'), kind='phone', autocomplete='tel')  # its words: OWNER_WORDING
+    rights_info = RightsField(label=_('Rights and licences'))  # its choices and hint: the agreement's kind's
+
+    def __init__(self, *args, kind=AgreementKind.STATION, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['rights_info'].set_kind(kind)
+        self.fields['rights_info'].help_text = RIGHTS_HINTS[kind]
+        self.word_for_owner_type(self['owner_type'].value())
+
+    def word_for_owner_type(self, owner_type):
+        """The labels, placeholders and hints of the chosen type, on the first visit, after an error and on reload."""
+        for name, wording in OWNER_WORDING.items():
+            label, placeholder, hint = wording.get(owner_type, wording[''])
+            field = self.fields[name]
+            field.label, field.help_text = label, hint
+            field.widget.attrs['placeholder'] = placeholder
+
+    def owner_wording(self) -> str:
+        """OWNER_WORDING in the page's language, as JSON for the page's script: {field: {"id", type: [label,
+        placeholder, hint]}}."""
+        return json.dumps({name: {'id': self[name].auto_id, **{key: [str(text) for text in words]
+                                                                for key, words in wording.items()}}
+                           for name, wording in OWNER_WORDING.items()}, ensure_ascii=False)
 
     def owner_type_cards(self):
         """Each owner type's radio with its hint, for the cards (owner_fields.html)."""
@@ -175,8 +227,9 @@ class RepresentativeForm(RulesForm):
 
     specs = {name: rc.OWNER_FIELDS[name] for name in REPRESENTATIVE_PART}
     required = REPRESENTATIVE_PART
-    representative_name = text(_("Representative's full name"), autocomplete='name')
-    representative_role = text(_('Job title'), placeholder=_('Director, president or administrator'))
+    representative_name = text(_("Representative's full name"), placeholder=_('e.g. Ion Popescu'), autocomplete='name')
+    representative_role = text(_('Job title'), placeholder=_('e.g. President'),
+                               hint=_('Director, president or administrator'))
 
 
 class OwnershipForm(OwnerForm):
@@ -201,28 +254,67 @@ class OwnershipForm(OwnerForm):
 # The portal's pages ----------------------------------------------------------------------------------------
 
 class StationForm(RulesForm):
-    specs = rc.STATION_FIELDS
+    specs = rc.PORTAL_STATION_FIELDS
     required = rc.STATION_REQUIRED
-    name = text(_("Station's name"))
+    name = text(_("Station's name"), placeholder=_('e.g. Radio Elim'))
     # The logo editor; cleans to a square PNG, None (unchanged) or False (the logo waiting for review dropped).
     logo = LogoField(label=_("Station's logo"), required=False)
     # Played and checked in the browser (its page answers with StreamCheckPolicyMixin's policy).
     stream_url = StreamUrlField(label=_('Live stream address'), required=False, widget=StreamUrlInput(),
                                 help_text=_("Enter the link listeners use to hear your station live. If you send a "
                                             "new link, we’ll check it before updating it for you."))
-    website = text(_('Website'), kind='url', placeholder='radio-exemplu.ro')
-    facebook = text('Facebook', kind='url', placeholder='facebook.com/radio-exemplu')
-    public_email = text(_("Station's public email address"), kind='email', placeholder='contact@radio-exemplu.ro')
-    phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
+    website = text(_('Website'), kind='url', placeholder=_('e.g. radio-exemplu.ro'))
+    facebook = text('Facebook', kind='url', placeholder=_('e.g. facebook.com/radio-exemplu'))
+    public_email = text(_("Station's public email address"), kind='email',
+                        placeholder=_('e.g. contact@radio-exemplu.ro'))
+    phone = text(_('Phone'), kind='phone', placeholder=_('e.g. 0264 123 456'))
     whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
+    description = text(_('Description'), textarea=True,
+                       placeholder=_('A few words about the station: what it broadcasts, who it is for.'))
+    description_action_title = text(_("Button text"), placeholder=_('e.g. Donate'))
+    description_link = text(_("Button link"), kind='url', placeholder=_('e.g. radio-exemplu.ro/doneaza'))
+    rss_feed = text(_('RSS feed'), kind='url', placeholder=_('e.g. radio-exemplu.ro/feed'))
+
+    def clean(self):
+        cleaned = super().clean()
+        # A button needs somewhere to go (the apps name it by its link when it has no text).
+        if cleaned.get('description_action_title') and not cleaned.get('description_link') \
+                and 'description_link' in self.fields and not self.has_error('description_link'):
+            self.add_error('description_link', _("Add the link the button opens."))
+        return cleaned
 
 
-# The station page's sections a partner changes on their own (views/stations.py StationSectionPage): the fields of
-# each, as its rows show them (radio_crestin/admin/station_sections.py: "Public details", "Listening").
+# The station page's sections a partner changes on their own (views/stations.py StationSectionPage), every field of
+# StationForm in one of them (the user, 2026-12-12: no whole form; each section shows all it holds, its pencil changes
+# it): the fields of each, as its rows show them (radio_crestin/admin/station_sections.py partner_public_details,
+# partner_listening).
 STATION_SECTIONS = {
-    'public': ('logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp'),
+    'public': ('name', 'logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp', 'description',
+               'description_action_title', 'description_link', 'rss_feed'),
     'listening': ('stream_url',),
 }
+
+
+# station_fields.html's lines (names side by side in a tuple), the contacts' label and note over the public email,
+# and the description's lines after them, in rows of a plain field (admin_portal containers.skeleton's words).
+STATION_LINES = ('name', 'logo', 'stream_url', ('website', 'facebook'))
+STATION_CONTACT_LINES = ('public_email', ('phone', 'whatsapp'))
+CONTACTS_NOTE = '1.28'
+STATION_DESCRIPTION_LINES = ('description', ('description_action_title', 'description_link'), 'rss_feed')
+
+
+def form_skeleton(form, lines=None) -> str:
+    """A dialog's or drawer's form as admin_portal's skeleton while it loads (`data-ui-rows`): its `lines` as its
+    template draws them (a line of fields it doesn't have is left out), else its fields one under the other."""
+    return containers.skeleton([(None, {'fields': list(lines or form.fields)})], form.fields, titled=False)
+
+
+def station_skeleton(form) -> str:
+    """station_fields.html's skeleton, for the fields `form` has (a section's: only_fields)."""
+    contacts = form_skeleton(form, STATION_CONTACT_LINES)
+    parts = (form_skeleton(form, STATION_LINES), contacts and CONTACTS_NOTE, contacts,
+             form_skeleton(form, STATION_DESCRIPTION_LINES))
+    return ' '.join(part for part in parts if part)
 
 
 def only_fields(form: RulesForm, names) -> RulesForm:
@@ -236,8 +328,8 @@ def only_fields(form: RulesForm, names) -> RulesForm:
 
 class ContactsForm(RulesForm):
     specs = rc.OWNER_CONTACT_FIELDS
-    public_email = text(_('Public email address'), kind='email', placeholder='contact@radio-exemplu.ro')
-    phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
+    public_email = text(_('Public email address'), kind='email', placeholder=_('e.g. contact@radio-exemplu.ro'))
+    phone = text(_('Phone'), kind='phone', placeholder=_('e.g. 0264 123 456'))
     whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 
 
@@ -245,10 +337,10 @@ class ProducerForm(RulesForm):
     specs = {'name': rc.PUBLIC_DETAILS['name'], 'website': rc.PUBLIC_DETAILS['website'],
              'public_email': rc.PUBLIC_DETAILS['public_email'], 'catalogue': rc.OWN_FIELDS['producer'][0]['catalogue']}
     required = ('name', 'catalogue')
-    name = text(_("The artist's, the band's or the producer's name"))
+    name = text(_("The artist's, the band's or the producer's name"), placeholder=_('e.g. Elim Choir'))
     picture = LogoField(label=_("Artist's picture"), required=False, kind='producer')
-    website = text(_('Website'), kind='url', placeholder='artist-exemplu.ro')
-    public_email = text(_('Public email address'), kind='email', placeholder='contact@artist-exemplu.ro')
+    website = text(_('Website'), kind='url', placeholder=_('e.g. artist-exemplu.ro'))
+    public_email = text(_('Public email address'), kind='email', placeholder=_('e.g. contact@artist-exemplu.ro'))
     catalogue = text(_('Where we find the songs'), textarea=True,
                      hint=_("The albums' addresses, a YouTube channel's or a folder of files'; or the list of the "
                             "songs, one per line."))
@@ -262,30 +354,32 @@ class NewStationForm(forms.Form):
         js = ['partners/admin.js']
 
     station_name = forms.CharField(label=_("Station's name"), required=False,
-                                   widget=forms.TextInput(attrs={'class': INPUT}))
+                                   widget=forms.TextInput(attrs={'class': INPUT, 'placeholder': _('e.g. Radio Elim')}))
     website = forms.CharField(label=_('Website'), required=False,
                               widget=forms.TextInput(attrs={'class': INPUT, 'inputmode': 'url',
-                                                            'placeholder': 'radio-exemplu.ro'}))
+                                                            'placeholder': _('e.g. radio-exemplu.ro')}))
     listen_url = forms.CharField(
         label=_('Live stream address'), required=False,
         help_text=_('Or the page it is listened on. Fill in at least the website or the live stream address.'),
         widget=forms.TextInput(attrs={'class': INPUT, 'inputmode': 'url',
-                                      'placeholder': 'https://stream.radio-exemplu.ro/live'}))
+                                      'placeholder': _('e.g. https://stream.radio-exemplu.ro/live')}))
     denomination = forms.ChoiceField(label=_('Which church or denomination does the station belong to?'),
                                      required=False, choices=[('', _('Choose…')), *copy.DENOMINATIONS],
                                      widget=forms.Select(attrs={'class': 'el-select'}))
     denomination_other = forms.CharField(label=_('Which church or denomination? (only for "Another denomination")'),
-                                         required=False, widget=forms.TextInput(attrs={'class': INPUT}))
+                                         required=False, widget=forms.TextInput(
+                                             attrs={'class': INPUT, 'placeholder': _('e.g. Reformed Church')}))
     description = forms.CharField(label=_('Short description (optional)'), required=False,
                                   help_text=_('What the station broadcasts (music, sermons, shows) and from where.'),
                                   widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 3}))
     mission = forms.CharField(label=_("Station's mission (optional)"), required=False,
                               widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 3}))
     station_email = forms.CharField(label=_("Station's email address (optional)"), required=False,
-                                    widget=forms.EmailInput(attrs={'class': INPUT}))
+                                    widget=forms.EmailInput(attrs={'class': INPUT,
+                                                                   'placeholder': _('e.g. contact@radio-exemplu.ro')}))
     facebook_url = forms.CharField(label=_('Facebook (optional)'), required=False,
                                    widget=forms.TextInput(attrs={'class': INPUT, 'inputmode': 'url',
-                                                                 'placeholder': 'facebook.com/radio-exemplu'}))
+                                                                 'placeholder': _('e.g. facebook.com/radio-exemplu')}))
     note = forms.CharField(label=_('Other useful information (optional)'), required=False,
                            widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 3}))
     # The logo editor's input; the file itself is checked with the rest (contact_form.validate_new_station).
