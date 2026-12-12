@@ -2,8 +2,8 @@
 review, services/station_reviews.py): a dialog with every detail the owner answers for, each an input filled in with
 what stands (the user, 2026-12-12: "all the fields should be directly editable"), the section dialogs' widgets and
 checks, its problems kept in the dialog. „Confirm datele” records it in one step: what changed is saved as an answer
-for staff's review (as a section's dialog saves it) and the station counts as reviewed; nothing changed, the details
-are confirmed (as „Datele sunt corecte” did). The station page opens it at once from `?review=1` (review_page_url:
+for staff's review (as a section's dialog saves it) and the review is recorded as confirmed (the lead, 2026-12-12);
+nothing changed, only the review is (no answer, no email). The station page opens it at once from `?review=1` (review_page_url:
 My stations' rows and Home's card of a station that waits). Without JavaScript it is a page."""
 from django.contrib import messages
 from django.shortcuts import redirect
@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from superapp.apps.admin_portal.ui import containers
 
 from ..forms import StationForm, station_skeleton
+from ..models import StationReviewKind
 from ..partner_admin import partner_view
 from ..services import evidence, station_reviews
 from .pages import SAVED
@@ -62,7 +63,7 @@ class StationReviewPage(StationEditPage):
 
     def form_valid(self, form):
         if form.cleaned_data.get('logo') is not None or not same(self.values(form), self.get_initial()):
-            self.save(form)
+            self.save(form, StationReviewKind.CONFIRMED)
             done = str(SAVED)
         else:
             if station_reviews.is_pending(self.station):

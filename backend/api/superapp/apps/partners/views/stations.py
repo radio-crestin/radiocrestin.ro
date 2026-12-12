@@ -93,13 +93,13 @@ class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
         return {name: form.cleaned_data.get(name, '') if name in form.fields else standing.get(name, '')
                 for name in rc.PORTAL_STATION_FIELDS}
 
-    def save(self, form):
+    def save(self, form, kind=StationReviewKind.SAVED):
         """An answer for staff's review, and the station counts as reviewed (it leaves My stations' "To review" tab
-        and count)."""
+        and count): saved, or, from its review, confirmed."""
         proof = evidence.from_request(self.request)
         answers.save_station(self.agreement, self.station, self.values(form), proof,
                              artwork=form.cleaned_data.get('logo'))
-        station_reviews.record(self.account, self.station, StationReviewKind.SAVED, proof)
+        station_reviews.record(self.account, self.station, kind, proof)
 
     def form_valid(self, form):
         self.save(form)

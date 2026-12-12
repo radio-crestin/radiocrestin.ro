@@ -117,8 +117,9 @@ the owner answers for as an input filled in with what stands (the user: "all the
 editable"): name, logo, stream address, site, Facebook, public email, phone and WhatsApp (empty: the owner's), the
 description, its button's text and link, the RSS feed; the section dialogs' widgets and checks, its problems kept in
 the dialog (StationEditPage's form, `station_review.html`, sized by `forms.station_skeleton`). „Confirm datele” does
-it in one step: what changed is saved as an answer for staff's review (as a section's dialog saves it; the station
-reviewed as "saved"); nothing changed, the review is "confirmed" and no answer is made (no email). Then the page loads
+it in one step: what changed is saved as an answer for staff's review (as a section's dialog saves it) and the review
+is recorded as "confirmed"; nothing changed, only the review is, and no answer is made (no email). A section's
+dialog, saved, records it as "saved". Then the page loads
 again, the sidebar's count with it. A station that waits opens with its review at once from `?review=1` (containers.js `data-ui-open-now`, then the address
 drops it): My stations' rows and Home's card link there; a station already reviewed just opens its page.
 
