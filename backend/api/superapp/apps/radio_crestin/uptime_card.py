@@ -30,7 +30,7 @@ def _empty_text() -> str:
     if began is None:
         return gettext('No uptime data yet.')
     return gettext('No uptime data for these dates: uptime is measured from %(day)s.') % {
-        'day': date_format(timezone.localtime(began), 'j M Y')}
+        'day': date_format(timezone.localtime(began).date(), 'DATE_FORMAT')}
 
 
 # What the card says over its placeholder when the whole window is before the log began.
@@ -38,10 +38,11 @@ EMPTY_TEXT = lazy(_empty_text, str)()
 
 
 def measured_since(moment: datetime, interval: str) -> str:
-    """"Measured since 12 Dec", or since a time of day on a chart of hours."""
+    """"Measured since 12 Dec", or since its time too on a chart of hours ("12 Dec, 13:47"), in the language's own
+    date formats (Romanian months are lowercase: "12 dec")."""
     local = timezone.localtime(moment)
     if interval == HOUR:
-        return gettext('Measured since %(time)s') % {'time': date_format(local, 'H:i')}
+        return gettext('Measured since %(time)s') % {'time': short_text(local)}
     return gettext('Measured since %(day)s') % {'day': short_text(local.date())}
 
 

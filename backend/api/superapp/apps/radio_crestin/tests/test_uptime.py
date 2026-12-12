@@ -12,15 +12,17 @@ from django.db.migrations.recorder import MigrationRecorder
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from superapp.apps.admin_portal.ui.dashboard.periods import DAY, HOUR, NO_COMPARISON, PREVIOUS_PERIOD, window_between
 from superapp.apps.radio_crestin_scraping.services.uptime_service import UptimeService
 from superapp.apps.radio_crestin_scraping.utils.data_types import StationUptimeData
 
 from ..models import Stations, StationOutage, StationsUptime
+from .. import uptime_card
 from ..overview_widgets import PAGE
 from ..services import uptime
+from ..services.all_clear import no_outages
 from .helpers import make_station
 
 ZONE = timezone.get_default_timezone()
@@ -236,6 +238,18 @@ class OverviewTests(TestCase):
         self.assertContains(card, 'Measured since')
         self.assertContains(card, 'data-caption')
         self.assertNotContains(card, 'el-chart-ph')
+
+    def test_the_dates_it_is_measured_from_read_as_the_language_writes_them(self, log):
+        """Romanian months are lowercase ("12 dec", never "12 Dec"): staff and owners, days and hours, the empty
+        card and the all-clear."""
+        began = timezone.localtime().replace(month=12, day=9, hour=13, minute=47)  # this year: shown without it
+        log.return_value = began
+        with translation.override('ro'):
+            texts = [uptime_card.measured_since(began, DAY), uptime_card.measured_since(began, HOUR),
+                     str(uptime_card.EMPTY_TEXT), no_outages(3, began).title]
+        self.assertEqual(texts, ['Măsurat din 9 dec', 'Măsurat de la 9 dec, 13:47',
+                                 f'Nu există date despre disponibilitate pentru aceste zile: o măsurăm din 9 dec '
+                                 f'{began.year}.', 'Nicio întrerupere din 9 dec'])
 
     def test_no_outage_is_good_news(self, log):
         log.return_value = timezone.now() - timedelta(hours=1)
