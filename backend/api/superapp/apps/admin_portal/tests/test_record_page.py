@@ -4,6 +4,7 @@ its actions (the default list, permissions, the header's split, the row menu), a
 import datetime as dt
 import re
 import json
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
@@ -666,6 +667,17 @@ class PageBlocksTests(TestCase):
             html = self.client.get(self.url).content.decode()
         self.assertNotIn('class="el-phone-bar"', html)
         self.assertIn("el-record-head is-menu-only", html)
+
+
+class RailOrderTests(SimpleTestCase):
+    """Below 1200 px one column, the rail first, on a phone too: a record's own numbers in the rail (a ui-aside
+    fieldset, an aside card) sit right under the header there, with no class for a page to add."""
+
+    def test_the_rail_comes_first_in_one_column_phones_included(self):
+        css = (Path(__file__).resolve().parent.parent / "static/admin_portal/theme/ui.css").read_text(encoding="utf-8")
+        first = re.findall(r"@media ([^{]*)\{[^@]*?\.el-record-rail\{order:-1\}", css)
+        self.assertEqual(first, ["(max-width:1199.98px)"])
+        self.assertEqual(css.count(".el-record-rail{order:"), 1)  # no other width (a phone) moves it back
 
 
 @override_settings(ROOT_URLCONF=URLS)

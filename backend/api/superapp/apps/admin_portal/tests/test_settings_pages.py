@@ -127,8 +127,8 @@ class InstantApplyTests(TestCase):
         )
 
     def test_page_width_is_centred_unless_the_person_wants_it_full(self):
-        # Stripe's: a record, the overview and settings sit in a centred 1280 px box; Full width makes every page
-        # as wide as a list (shell.css reads data-page-width on <html>).
+        # Stripe's: a record (1440 px), the overview and settings (1280) sit in a centred box; Full width makes
+        # every page as wide as a list (shell.css reads data-page-width on <html>).
         page = self.client.get(reverse("admin:settings_appearance"))
         centred = re.search(r'<input[^>]*name="page_width"[^>]*value="centred"[^>]*>', page.content.decode()).group()
         self.assertIn("checked", centred)  # nothing chosen: centred, as Stripe's

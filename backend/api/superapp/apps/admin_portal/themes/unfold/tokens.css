@@ -58,7 +58,7 @@
   --top-h: 64px; --top-bg: #FFFFFF; --top-border: #E5E7EB;
   --nav-h: 36px; --nav-fg: #4B5563; --nav-icon: #6B7280; --nav-weight: 500; --nav-hover-bg: #F9FAFB;
   --nav-active-bg: #F3F4F6; --nav-active-fg: #9333EA; --nav-active-weight: 600; --nav-label-fg: #6B7280; --nav-label-weight: 600;
-  --page-px: 32px; --page-max: 1440px; --page-pt: 32px; --list-max: 1440px; --list-pt: 32px;
+  --page-px: 32px; --page-max: 1440px; --record-max: 1440px; --page-pt: 32px; --list-max: 1440px; --list-pt: 32px;
   --tab-h: 40px; --tab-fw: 500; --tab-gap: 24px;
   --crumb-fw: 500;
   --row-h: 44px; --row-h-compact: 36px; --row-hover: #F9FAFB;

@@ -3,6 +3,7 @@ fragment (permission, cache, ETag), the "Add charts" catalogue, keeping an arran
 
 import datetime as dt
 import json
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -102,6 +103,19 @@ class RegistryTests(_Dashboard):
         unregister_widget(PAGE, "sized")
         with self.assertRaises(ValueError):
             register_widget("pie", "Pie", page=PAGE, kind="pie", compute=lambda q: 1)
+
+    def test_empty_text_is_words_or_a_callable_of_the_data(self):
+        # Checked when registered, not the first time a card has nothing to show.
+        for wrong in (lambda: "x", lambda data, query: "x"):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                register_widget("worded", "Worded", page=PAGE, compute=lambda q: 1, empty_text=wrong)
+        words = register_widget("worded", "Worded", page=PAGE, compute=lambda q: 1, empty_text="No new messages")
+        self.assertEqual(words.empty_words(None), "No new messages")
+        said = register_widget("worded", "Worded", page=PAGE, compute=lambda q: 1,
+                               empty_text=lambda data, unit="h": f"None in {data} {unit}")  # fmt: skip
+        self.assertEqual(said.empty_words(24), "None in 24 h")
+        self.assertEqual(register_widget("worded", "Worded", page=PAGE, compute=lambda q: 1).empty_words(None), "")
+        unregister_widget(PAGE, "worded")
 
     def test_a_widget_the_person_may_not_see_is_left_out(self):
         request = RequestFactory().get("/")
@@ -279,6 +293,32 @@ class WidgetViewTests(_Dashboard):
 
     def test_no_data_shows_the_dashed_box(self):
         self.assertContains(self.client.get(self._url("groups"), **HTMX), "No data")
+
+    def test_the_dashed_box_says_why_the_card_has_nothing(self):
+        # One card, two reasons: its empty_text reads them from the data; "" keeps "No data"; the words are escaped.
+        data = {}
+        reasons = {"silent": "Not reported", "early": "Not counted yet", "odd": "<b>Odd</b>", "plain": ""}
+        register_widget("reasons", "Reasons", page=PAGE, kind="chart", compute=lambda q: data, filtered=False,
+                        empty=lambda found: not found.get("value"), empty_text=lambda found: reasons[found["why"]])  # fmt: skip
+        try:
+            for why, shown in (("silent", "Not reported"), ("early", "Not counted yet"),
+                               ("odd", "&lt;b&gt;Odd&lt;/b&gt;"), ("plain", "No data")):  # fmt: skip
+                with self.subTest(why):
+                    cache.clear()
+                    data.update(why=why)
+                    body = self.client.get(self._url("reasons"), **HTMX).content.decode()
+                    self.assertIn(f'<span class="el-wcard-pill">{shown}</span>', body)
+            cache.clear()
+            data.update(value=3)  # something to show: no words asked for
+            with mock.patch.dict(reasons, clear=True):
+                self.assertNotContains(self.client.get(self._url("reasons"), **HTMX), "el-wcard-pill")
+        finally:
+            unregister_widget(PAGE, "reasons")
+
+    def test_a_long_reason_wraps_centred_clear_of_the_dashed_edge(self):
+        css = (Path(__file__).resolve().parent.parent / "static/admin_portal/theme/ui.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.el-wcard-empty\{[^}]*padding:16px")
+        self.assertRegex(css, r"\.el-wcard-pill\{[^}]*text-align:center")
 
     def test_unknown_is_404_and_forbidden_is_403_before_anything_is_computed(self):
         self.assertEqual(self.client.get(self._url("nope"), **HTMX).status_code, 404)
