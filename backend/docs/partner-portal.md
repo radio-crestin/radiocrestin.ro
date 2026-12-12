@@ -146,7 +146,9 @@ producer's home has no numbers.
   backfill), filled from the 7 days of now-playing history once a Romanian day is over, so today shows tomorrow.
   A count stands until the station's next report, 30 minutes at most. A station's average is its time-weighted count
   while it reported one; stations together add their averages; hours add listeners × time; the peak is one station's.
-  Song days are kept 35 days, listening days for good.
+  A filled day is a number for every station, 0 without listeners (or before the station existed), so a quiet
+  station's cards draw their zeros; only a period with no filled day (today alone) says so in words. Listening now
+  is always a number. Song days are kept 35 days, listening days for good.
 - Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
   checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
   year). A station counts from when the log began (its migration; no history before it) or when it was made, until

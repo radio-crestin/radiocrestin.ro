@@ -32,6 +32,7 @@ LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMem
 BERLIN = ZoneInfo('Europe/Berlin')
 NOW = datetime(2026, 12, 10, 15, 0, tzinfo=BERLIN)
 TODAY = NOW.date()
+ZEROS = ('listening_now', 'reported_listeners')  # listener cards: a quiet station's are zeros, never words
 
 
 def window(first=TODAY, last=TODAY, interval='hour', compare='none'):
@@ -150,6 +151,12 @@ class ListenerTests(TestCase):
         self.assertEqual((points[nine], points[nine.replace(hour=10)], points[nine.replace(hour=11)]), (25, 8, 0))
         self.assertEqual(metric.value, round((25 + 8) / 2))  # the average of the hours with listeners
         self.assertIsNone(metric.previous)
+
+    def test_quiet_reported_listeners_are_zeros_and_an_unkept_period_is_unknown(self):
+        quiet = overview.reported_listeners(window(), NOW)
+        self.assertEqual((quiet.value, {y for _x, y in quiet.points}, quiet.unknown), (0, {0}, False))
+        gone = overview.reported_listeners(window(TODAY - timedelta(days=40), TODAY - timedelta(days=30), 'day'), NOW)
+        self.assertEqual((gone.value, gone.unknown), (None, True))
 
     def test_top_stations_by_average_listeners(self):
         played(self.one, None, NOW - timedelta(hours=2), listeners=10)
@@ -309,7 +316,14 @@ class OverviewPageTests(TestCase):
         for model in (ContactMessage, Agreement, Reviews, Announcement, StationsNowPlaying, Stations):
             model.objects.all().delete()
         self.client.force_login(self.admin)
+        for slug in ZEROS:  # nobody listening: the real card with its zeros, so the page looks live
+            with self.subTest(widget=slug):
+                response = self.fragment(slug)
+                self.assertNotContains(response, 'el-chart-ph')
+                self.assertContains(response, '<span class="el-mcard-value el-num">0</span>', html=True)
         for widget in registered(PAGE):
+            if widget.slug in ZEROS:
+                continue
             with self.subTest(widget=widget.slug):
                 response = self.fragment(widget.slug)
                 self.assertContains(response, f'<span class="el-wcard-pill">{EMPTY_TEXTS[widget.slug]}</span>',
@@ -335,14 +349,15 @@ class OverviewPageTests(TestCase):
              'reported_listeners': 'metric', 'top_songs': 'list'})
 
     def test_listening_now_counts_only_fresh_reports(self):
-        """A local copy of production's data says "No listeners reported" an hour after its last report: its
-        counts are no longer fresh (FRESH_REPORT), which is the number changing, not a cache race."""
+        """A local copy of production's data reads 0 listeners an hour after its last report: its counts are no
+        longer fresh (FRESH_REPORT), which is the number changing, not a cache race."""
         station = Stations.objects.get(slug='page-station')
         self.client.force_login(self.admin)
-        self.assertNotContains(self.fragment('listening_now'), EMPTY_TEXTS['listening_now'])
+        value = '<span class="el-mcard-value el-num">{}</span>'
+        self.assertContains(self.fragment('listening_now'), value.format(3), html=True)
         StationsNowPlaying.objects.filter(station=station).update(updated_at=timezone.now() - timedelta(hours=2))
         cache.clear()  # what the widget kept for its NOW seconds
-        self.assertContains(self.fragment('listening_now'), EMPTY_TEXTS['listening_now'])
+        self.assertContains(self.fragment('listening_now'), value.format(0), html=True)
 
     def test_a_widget_is_hidden_and_refused_without_its_permission(self):
         self.client.force_login(staff('inbox@example.com', 'view_contactmessage'))

@@ -5258,7 +5258,6 @@ msgstr "Sumă"
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/menus.html
 #: superapp/apps/admin_portal/ui/gallery.py
 #: superapp/apps/admin_portal/ui/gallery_exchange.py
-#: superapp/apps/partners/admin/partner_stations.py
 #: superapp/apps/partners/admin/terms.py
 #: superapp/apps/radio_crestin/admin/agreements.py
 #: superapp/apps/radio_crestin/admin/announcements.py
@@ -6323,6 +6322,7 @@ msgid "Updates by itself"
 msgstr "Se actualizează singur"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/live.html
+#: superapp/apps/partners/admin/partner_station_list.py
 #: superapp/apps/radio_crestin/admin/announcements.py
 #: superapp/apps/radio_crestin/admin/station_display.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -10816,7 +10816,7 @@ msgstr "Ascultător anonim"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/partners/admin/partner_songs.py
-#: superapp/apps/partners/admin/partner_stations.py
+#: superapp/apps/partners/admin/partner_station_list.py
 #: superapp/apps/partners/views/home.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
 #: superapp/apps/radio_crestin/admin/listening_sessions.py
@@ -10928,6 +10928,7 @@ msgid "Message"
 msgstr "Mesaj"
 
 #: superapp/apps/partners/admin/partner_reviews.py
+#: superapp/apps/radio_crestin/admin/reviews.py
 #, python-format
 msgid "Review of %(station)s"
 msgstr "Recenzie pentru %(station)s"
@@ -11020,6 +11021,7 @@ msgstr "Ascultători în medie"
 
 #: superapp/apps/partners/admin/partner_songs.py
 #: superapp/apps/radio_crestin/admin/app_users.py
+#: superapp/apps/radio_crestin/admin/reviews.py
 #: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Reviews"
@@ -11068,9 +11070,128 @@ msgid "Written"
 msgstr "Scrisă"
 
 #: superapp/apps/partners/admin/partner_songs.py
+#: superapp/apps/partners/admin/partner_station_list.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No reviews yet"
 msgstr "Nicio recenzie încă"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Not checked lately"
+msgstr "Neverificat recent"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations_uptime.py
+msgid "Not checked"
+msgstr "Fără verificare"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Station disabled"
+msgstr "Stație dezactivată"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Listeners now"
+msgstr "Ascultători acum"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "With listeners"
+msgstr "Cu ascultători"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "No listeners"
+msgstr "Fără ascultători"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/reviews.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Rating"
+msgstr "Notă"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "4 stars and up"
+msgstr "4 stele sau mai mult"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "Under 3 stars"
+msgstr "Sub 3 stele"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/stations_uptime.py
+#: superapp/apps/radio_crestin/overview_widgets.py
+#: superapp/apps/radio_crestin/services/station_health.py
+msgid "Down"
+msgstr "Nu funcționează"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "To check"
+msgstr "De revizuit"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "With unopened reviews"
+msgstr "Cu recenzii nedeschise"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#, python-format
+msgid "%(count)d listener now"
+msgid_plural "%(count)d listeners now"
+msgstr[0] "%(count)d ascultător acum"
+msgstr[1] "%(count)d ascultători acum"
+msgstr[2] "%(count)d de ascultători acum"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/radio_crestin/admin/station_streams.py
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Stream"
+msgstr "Flux"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "Peak, 7 days"
+msgstr "Vârf, 7 zile"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "Average, 7 days"
+msgstr "Medie, 7 zile"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "Uptime, 7 days"
+msgstr "Disponibilitate, 7 zile"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#, python-format
+msgid "%(count)d review"
+msgid_plural "%(count)d reviews"
+msgstr[0] "%(count)d recenzie"
+msgstr[1] "%(count)d recenzii"
+msgstr[2] "%(count)d de recenzii"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#, python-format
+msgid "%(count)d unopened review"
+msgid_plural "%(count)d unopened reviews"
+msgstr[0] "%(count)d recenzie nedeschisă"
+msgstr[1] "%(count)d recenzii nedeschise"
+msgstr[2] "%(count)d de recenzii nedeschise"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+#: superapp/apps/radio_crestin/admin/station_display.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations.py
+#: superapp/apps/radio_crestin/admin/stations_now_playing.py
+msgid "Now playing"
+msgstr "În difuzare acum"
+
+#: superapp/apps/partners/admin/partner_station_list.py
+msgid "Not updated lately"
+msgstr "Neactualizat recent"
 
 #: superapp/apps/partners/admin/partner_stations.py
 msgid "In the apps"
@@ -11366,17 +11487,6 @@ msgstr "Ascultători"
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Music"
 msgstr "Muzică"
-
-#: superapp/apps/partners/dashboard_widgets.py
-#: superapp/apps/radio_crestin/admin/station_streams.py
-#: superapp/apps/radio_crestin/admin/stations.py
-msgid "Stream"
-msgstr "Flux"
-
-#: superapp/apps/partners/dashboard_widgets.py
-#: superapp/apps/radio_crestin/overview_widgets.py
-msgid "No listeners reported in the last hour"
-msgstr "Niciun ascultător raportat în ultima oră"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "No listener counts on these days yet"
@@ -12356,8 +12466,8 @@ msgid "We are still checking changes you sent. Until then, you see here the deta
 msgstr "Avem modificări de la dumneavoastră pe care încă le verificăm. Până atunci, aici vedeți datele trimise."
 
 #: superapp/apps/partners/templates/partners/admin/home.html
-msgid "A day is counted once it is over: today's numbers show tomorrow. Only totals: nothing about any one listener."
-msgstr "O zi se numără după ce s-a încheiat: cifrele de azi apar mâine. Doar totaluri: nimic despre vreun ascultător anume."
+msgid "A day's numbers appear the next day. We show only totals, never anything about one listener."
+msgstr "Cifrele unei zile apar a doua zi. Arătăm doar totaluri, niciodată date despre un ascultător anume."
 
 #: superapp/apps/partners/templates/partners/admin/home.html
 msgid "Your pages are in the menu on the left."
@@ -12662,13 +12772,22 @@ msgstr "Salvează datele"
 msgid "New picture"
 msgstr "Imagine nouă"
 
+#. Translators: short; on a phone the title has ~160 px beside "+ Add" and "Edit".
 #: superapp/apps/partners/views/home.py
-msgid "All your stations"
-msgstr "Toate stațiile dumneavoastră"
+#, python-format
+msgid "All your stations (%(count)s)"
+msgstr "Toate stațiile (%(count)s)"
 
 #: superapp/apps/partners/views/home.py
-msgid "All stations"
-msgstr "Toate stațiile"
+#, python-format
+msgctxt "stations"
+msgid "All (%(count)s)"
+msgstr "Toate (%(count)s)"
+
+#: superapp/apps/partners/views/home.py
+msgctxt "stations"
+msgid "All"
+msgstr "Toate"
 
 #: superapp/apps/partners/views/onboarding.py
 msgctxt "partner first steps"
@@ -14052,11 +14171,6 @@ msgid "Search by message, station or song"
 msgstr "Căutați după mesaj, stație sau melodie"
 
 #: superapp/apps/radio_crestin/admin/reviews.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Rating"
-msgstr "Notă"
-
-#: superapp/apps/radio_crestin/admin/reviews.py
 msgid "No reply yet."
 msgstr "Încă nu există un răspuns."
 
@@ -14347,14 +14461,6 @@ msgid "Cover check"
 msgstr "Verificarea copertei"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
-#: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/admin/stations_uptime.py
-#: superapp/apps/radio_crestin/overview_widgets.py
-#: superapp/apps/radio_crestin/services/station_health.py
-msgid "Down"
-msgstr "Nu funcționează"
-
-#: superapp/apps/radio_crestin/admin/station_display.py
 #: superapp/apps/radio_crestin/admin/stations_uptime.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 #: superapp/apps/radio_crestin/services/station_health.py
@@ -14365,12 +14471,6 @@ msgstr "Nu raportează"
 #: superapp/apps/radio_crestin/admin/stations.py
 msgid "Private"
 msgstr "Privată"
-
-#: superapp/apps/radio_crestin/admin/station_display.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
-#: superapp/apps/radio_crestin/admin/stations_uptime.py
-msgid "Not checked"
-msgstr "Fără verificare"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
 #, python-format
@@ -14393,11 +14493,6 @@ msgid "No song"
 msgstr "Fără melodie"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Station disabled"
-msgstr "Stație dezactivată"
-
-#: superapp/apps/radio_crestin/admin/station_display.py
 #: superapp/apps/radio_crestin/admin/stations_uptime.py
 msgid "Up"
 msgstr "Funcționează"
@@ -14418,13 +14513,6 @@ msgstr "Sarcina care verifică disponibilitatea"
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Station setup"
 msgstr "Configurarea stațiilor"
-
-#: superapp/apps/radio_crestin/admin/station_display.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
-#: superapp/apps/radio_crestin/admin/stations.py
-#: superapp/apps/radio_crestin/admin/stations_now_playing.py
-msgid "Now playing"
-msgstr "În difuzare acum"
 
 #: superapp/apps/radio_crestin/admin/station_display.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -14660,14 +14748,6 @@ msgid "out of 5"
 msgstr "din 5"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
-#, python-format
-msgid "%(count)d review"
-msgid_plural "%(count)d reviews"
-msgstr[0] "%(count)d recenzie"
-msgstr[1] "%(count)d recenzii"
-msgstr[2] "%(count)d de recenzii"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Newest"
 msgstr "Cea mai nouă"
 
@@ -14679,10 +14759,6 @@ msgstr "%(status)s de %(lasted)s"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "No song information"
 msgstr "Nicio informație despre melodie"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Listeners now"
-msgstr "Ascultători acum"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
@@ -14912,10 +14988,6 @@ msgstr "Funcționează"
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Doesn't work"
 msgstr "Nu funcționează"
-
-#: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Not checked lately"
-msgstr "Neverificat recent"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Stream check"
@@ -17746,6 +17818,10 @@ msgid "No songs reported in this period"
 msgstr "Nicio melodie raportată în această perioadă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
+msgid "Listener counts are kept for 7 days"
+msgstr "Numărul ascultătorilor se păstrează 7 zile"
+
+#: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No listener counts in this period"
 msgstr "Niciun număr de ascultători în această perioadă"
 
@@ -19361,83 +19437,3 @@ msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
 msgctxt "{example_number} is a national phone number."
 msgid "Enter a valid phone number (e.g. {example_number})."
 msgstr "Introduceți un număr de telefon valid (de ex. {example_number})."
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "Peak, 7 days"
-msgstr "Vârf, 7 zile"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "Average, 7 days"
-msgstr "Medie, 7 zile"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "Uptime, 7 days"
-msgstr "Disponibilitate, 7 zile"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "With unopened reviews"
-msgstr "Cu recenzii nedeschise"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "With listeners"
-msgstr "Cu ascultători"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "No listeners"
-msgstr "Fără ascultători"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "4 stars and up"
-msgstr "4 stele sau mai mult"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "Under 3 stars"
-msgstr "Sub 3 stele"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "Not updated lately"
-msgstr "Neactualizat recent"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "%(count)d unopened review"
-msgid_plural "%(count)d unopened reviews"
-msgstr[0] "%(count)d recenzie nedeschisă"
-msgstr[1] "%(count)d recenzii nedeschise"
-msgstr[2] "%(count)d de recenzii nedeschise"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "%(count)d listener now"
-msgid_plural "%(count)d listeners now"
-msgstr[0] "%(count)d ascultător acum"
-msgstr[1] "%(count)d ascultători acum"
-msgstr[2] "%(count)d de ascultători acum"
-
-#: superapp/apps/partners/admin/partner_station_list.py
-msgid "To check"
-msgstr "De revizuit"
-
-#: superapp/apps/partners/templates/partners/admin/home.html
-msgid "A day's numbers appear the next day. We show only totals, never anything about one listener."
-msgstr "Cifrele unei zile apar a doua zi. Arătăm doar totaluri, niciodată date despre un ascultător anume."
-
-#: superapp/apps/partners/templates/partners/admin/station.html
-msgid "The station"
-msgstr "Stația"
-
-#. Translators: on a phone the title has ~160 px beside "+ Add" and "Edit": a soft hyphen (U+00AD) in a long
-#. word says where it may break ("dumnea\u00advoastră").
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgid "All your stations (%(count)s)"
-msgstr "Toate stațiile (%(count)s)"
-
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgctxt "stations"
-msgid "All (%(count)s)"
-msgstr "Toate (%(count)s)"
-
-#: superapp/apps/partners/views/home.py
-msgctxt "stations"
-msgid "All"
-msgstr "Toate"
