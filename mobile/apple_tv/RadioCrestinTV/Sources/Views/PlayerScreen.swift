@@ -302,7 +302,7 @@ struct PlayerScreen: View {
                 AmbientNowPlaying(station: station, player: player,
                                   showsLyricsNotice: lyrics(of: station).showsNotice,
                                   isStationPage: state == .banner,
-                                  glass: glass)
+                                  glass: glass, shelves: shelves)
                     .layoutPriority(1)
                 // The credit's room, past the band's glass: the credit
                 // itself lies under it (`credit`).

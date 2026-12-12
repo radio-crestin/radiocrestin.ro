@@ -112,10 +112,12 @@ struct NowPlayingArtwork: View {
     @ObservedObject var player: AudioPlayer
     let side: CGFloat
     let cornerRadius: CGFloat
+    /// The station's logo, not what plays (`StationArtwork.showsLogo`).
+    var showsLogo = false
 
     var body: some View {
         Group {
-            if station.kind == .playlist,
+            if station.kind == .playlist, !showsLogo,
                let thumb = player.currentPlaylistItem?.thumbnailUrl,
                let url = URL(string: thumb) {
                 ArtworkImage(urls: [url])
@@ -127,7 +129,8 @@ struct NowPlayingArtwork: View {
                     station: station,
                     cornerRadius: cornerRadius,
                     targetSize: CGSize(width: side, height: side),
-                    requestWidth: HomeLayout.tilePictureWidth
+                    requestWidth: HomeLayout.tilePictureWidth,
+                    showsLogo: showsLogo
                 )
             }
         }

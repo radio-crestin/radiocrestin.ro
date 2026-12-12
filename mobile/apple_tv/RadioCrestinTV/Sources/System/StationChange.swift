@@ -33,3 +33,38 @@ extension View {
         }
     }
 }
+
+/// After previous / next, the playing screen's band leads with the new
+/// station for a few seconds, as a TV names the channel it changed to: its
+/// logo for the picture, its name the largest line, its row and place over
+/// it, the song under it (`AmbientNowPlaying`). Then the song leads again,
+/// in place. The user chose it to see the station playing "much easier …
+/// especially when switching channels".
+@MainActor
+final class StationAnnouncement: ObservableObject {
+    static let shared = StationAnnouncement()
+
+    /// How long the band leads with the station after the last press: a
+    /// TV's channel banner stays about as long; longer, it is in the way.
+    static let duration: Duration = .seconds(3)
+    /// The song taking the lead back.
+    static let handOver = Animation.easeInOut(duration: 0.4)
+
+    /// The station the band leads with; nil once the song leads again.
+    @Published private(set) var stationId: Int?
+
+    private var ending: Task<Void, Never>?
+
+    /// Leads with `stationId` from the frame it is tuned in, a cut as the
+    /// station change is (`StationChange`), until `duration` after the last
+    /// press of a run.
+    func announce(_ stationId: Int, for duration: Duration = duration) {
+        StationChange.cut { self.stationId = stationId }
+        ending?.cancel()
+        ending = Task { [weak self] in
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled else { return }
+            withAnimation(Self.handOver) { self?.stationId = nil }
+        }
+    }
+}

@@ -99,3 +99,68 @@ final class PlayerScreenModelTests: XCTestCase {
         XCTAssertFalse(model.showsVerse)
     }
 }
+
+/// After previous / next the band leads with the new station for a few
+/// seconds, then the song leads again.
+@MainActor
+final class StationAnnouncementTests: XCTestCase {
+
+    func test_the_band_leads_with_the_station_from_the_press_then_hands_back() async {
+        let announcement = StationAnnouncement()
+        announcement.announce(7, for: .milliseconds(150))
+
+        XCTAssertEqual(announcement.stationId, 7, "from the frame of the press")
+        let handedBack = await eventually { announcement.stationId == nil }
+        XCTAssertTrue(handedBack)
+    }
+
+    func test_each_press_of_a_run_starts_the_time_again() async {
+        let announcement = StationAnnouncement()
+        announcement.announce(7, for: .milliseconds(150))
+        try? await Task.sleep(for: .milliseconds(100))
+        announcement.announce(8, for: .milliseconds(300))
+        try? await Task.sleep(for: .milliseconds(120))
+
+        XCTAssertEqual(announcement.stationId, 8,
+                       "the first press's end does not end the second's")
+    }
+
+    func test_it_lasts_as_a_tv_channel_banner() {
+        XCTAssertEqual(StationAnnouncement.duration, .seconds(3))
+    }
+}
+
+/// The station's row and place, which the band names after previous / next.
+final class StationPlaceTests: XCTestCase {
+
+    private func station(_ id: Int) -> Station {
+        Station(
+            id: id, slug: "s\(id)", title: "S\(id)", order: 0,
+            thumbnailUrl: nil, totalListeners: nil,
+            stationStreams: [StationStream(order: 0, type: "MP3", streamUrl: "https://x/s\(id).mp3")],
+            uptime: Uptime(isUp: true, timestamp: nil),
+            nowPlaying: nil, reviewsStats: nil, stationType: nil,
+            playlistItems: nil, hlsDvrStreamUrl: nil
+        )
+    }
+
+    private var shelves: [StationShelf] {
+        [
+            StationShelf(id: .favorites, title: "Favorite", stations: [station(1), station(2), station(3)]),
+            StationShelf(id: .forYou, title: "Pentru tine", stations: [station(3), station(4)]),
+        ]
+    }
+
+    func test_a_station_is_named_by_its_row_and_its_place_there() {
+        XCTAssertEqual(shelves.place(of: 2), "Favorite · 2 din 3")
+        XCTAssertEqual(shelves.place(of: 4), "Pentru tine · 2 din 2")
+    }
+
+    func test_a_station_in_two_rows_is_at_its_first_place_as_previous_next_walk_it() {
+        XCTAssertEqual(shelves.place(of: 3), "Favorite · 3 din 3")
+    }
+
+    func test_a_station_no_row_shows_has_no_place() {
+        XCTAssertNil(shelves.place(of: 9))
+    }
+}
