@@ -19,9 +19,10 @@ from ..middleware.body_limit import (
     BodyLimitMiddleware,
     parse_limits,
 )
+from ..package import here
 from . import error_urls
 
-URLS = "superapp.apps.admin_portal.tests.error_urls"
+URLS = here(".tests.error_urls")
 SMALL = {"anonymous": 1 * KB, "signed_in": 100 * KB, "places": None}
 
 
@@ -251,7 +252,7 @@ class SignedInTests(TestCase):
         from django.conf import settings
 
         middleware = settings.MIDDLEWARE
-        ours = middleware.index("superapp.apps.admin_portal.middleware.body_limit.BodyLimitMiddleware")
+        ours = middleware.index(here(".middleware.body_limit.BodyLimitMiddleware"))
         self.assertGreater(ours, middleware.index("django.contrib.sessions.middleware.SessionMiddleware"))
         self.assertLess(ours, middleware.index("django.middleware.csrf.CsrfViewMiddleware"))
 
@@ -283,7 +284,7 @@ class SignedInTests(TestCase):
 
     @override_settings(
         FILE_UPLOAD_MAX_MEMORY_SIZE=1,
-        FILE_UPLOAD_HANDLERS=["superapp.apps.admin_portal.middleware.body_limit.SpoolingHandler"],
+        FILE_UPLOAD_HANDLERS=[here(".middleware.body_limit.SpoolingHandler")],
     )
     def test_spooled_files_are_removed_when_the_request_ends(self):
         error_urls.SPOOLED.clear()

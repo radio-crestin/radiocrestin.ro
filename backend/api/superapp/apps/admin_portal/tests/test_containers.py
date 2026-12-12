@@ -14,10 +14,11 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import resolve, reverse
 
 from ..audit.models import AuditEvent
+from ..package import here
 from ..ui import containers
 from .urls_containers import containers_site, scripted_site
 
-URLS = "superapp.apps.admin_portal.tests.urls_containers"
+URLS = here(".tests.urls_containers")
 DRAWER = {"HX-Request": "true", "X-UI-Container": "drawer"}
 DIALOG = {"HX-Request": "true", "X-UI-Container": "dialog"}
 
@@ -538,6 +539,16 @@ class WidgetMediaTests(TestCase):
         self.assertContains(page, '<script src="/static/shop/widget.js"></script>')  # in the page's head
         quick = self.client.get(reverse("scripted_test:auth_group_add") + "?_quick=Ops", headers=DIALOG)
         self.assertNotIn("data-ui-page", quick.content.decode())  # a picker waits for it in the drawer
+
+    def test_a_phone_hides_the_button_not_the_page(self):
+        # The header's "Open as page" and the page's card once shared .el-c-page: a phone hid every form page.
+        from .test_shell_layout import THEME, rules  # noqa: PLC0415
+
+        body = self.client.get(f"{self.change}?_edit=1", headers=DRAWER).content.decode()
+        self.assertIn('el-c-open-page" href=', body)
+        css = (THEME / "ui.css").read_text(encoding="utf-8")
+        self.assertIn("display:none", rules(css, ".el-c-open-page"))
+        self.assertNotIn("display:none", "".join(rules(css, ".el-c-page")))
 
     def test_a_form_without_widget_media_brings_none(self):
         response = self.client.get(_url("group", "change", Group.objects.create(name="Plain").pk) + "?_fieldset=group",

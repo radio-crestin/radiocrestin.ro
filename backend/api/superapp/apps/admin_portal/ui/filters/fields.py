@@ -37,7 +37,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
-from superapp.apps.admin_portal.components.inputs.date_range_picker import day_label, parse_date, periods, range_label
+from ...components.inputs.date_range_picker import day_label, parse_date, periods, range_label
 
 if TYPE_CHECKING:
     from django.http import HttpRequest

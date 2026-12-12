@@ -14,7 +14,7 @@ Only tokens ([tokens.css](tokens.css)): the same templates, components, patterns
 | Accent | purple `#9333EA` (`--color-primary-600`) | cobalt `#314EF4` |
 | Font | Inter (unfold's static files; Regular and SemiBold preloaded) | the system font |
 | Title | 24/32 semibold, −0.01em | 28/36 bold |
-| Sidebar | 288 px, white with a right border, items 36 px, **active item on a gray pill** in accent text, group labels 600 | 240 px, no border, 30 px items, active in accent text without a pill |
+| Sidebar | 288 px, white with a right border, items 36 px, **active item on a gray pill** in accent text, group labels 600 | 240 px, a 1 px `--border` hairline on its right edge, 30 px items, active in accent text without a pill |
 | Top bar | 64 px with a bottom border | 60 px, a hairline only when scrolled |
 | Feedback colours | Tailwind green / red / amber / blue at 100 and 700 | Stripe's feedback scales |
 | Shadows | Tailwind's (`shadow-sm` … `shadow-xl`) | Sail's |

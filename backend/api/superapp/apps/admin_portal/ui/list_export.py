@@ -25,12 +25,12 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from import_export.widgets import DateTimeWidget
 
-from superapp.apps.admin_portal.components.inputs.date_range_picker import (
+from ..components.inputs.date_range_picker import (
     date_range_picker,
     periods,
     read_range,
 )
-from superapp.apps.admin_portal.ui.exchange_formats import neutralise
+from .exchange_formats import neutralise
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -89,7 +89,7 @@ def short_range(start: dt.date, end: dt.date, today: dt.date) -> str:
     """Stripe's dates beside a range: "9 Dec", "1 Dec–9 Dec"; the year only when it isn't this one."""
     from django.utils import formats  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.table import YEAR  # noqa: PLC0415
+    from .table import YEAR  # noqa: PLC0415
 
     full = formats.get_format("DATE_FORMAT")
 

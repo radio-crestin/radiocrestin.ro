@@ -2,11 +2,9 @@
 the sections of Personal details: profile_sections.py).
 
     Personal details  ProfileForm: a ModelForm of the user model's first and last name, when it has them; a change is
-                      recorded in the audit trail (field names only). The sign-in name and the email address are only
-                      shown (identity_rows): either is how people sign in (or reset their password), so a stolen
-                      session must not change it here. "Change in account settings" leads to the first
-                      UNFOLD["ACCOUNT"]["navigation"] page (the authentication component's), which confirms who is
-                      asking. LanguageForm: the admin's language, "Auto-detect" naming what the browser asks for.
+                      recorded in the audit trail (field names only). The sign-in name, the password and the email
+                      address are only shown (profile_sections.py UserSection). LanguageForm: the admin's language,
+                      "Auto-detect" naming what the browser asks for.
     Appearance        AppearanceForm: mode, density, motion and page width (admin_portal.UserPreference,
                       ui/preferences.py); the theme is the project's (SUPERAPP_THEME) and only shown
     Notifications     NotificationsForm: per kind, in the app and by email (admin_portal.NotificationPreference);
@@ -61,31 +59,6 @@ def profile_fields(user_model: type[Model]) -> list[str]:
     editable = {field.name for field in user_model._meta.get_fields() if getattr(field, "editable", False)}
     never = {getattr(user_model, "USERNAME_FIELD", "username"), user_model.get_email_field_name()}
     return [name for name in PROFILE_FIELDS if name in editable and name not in never]
-
-
-def identity_rows(user: Any, account_links: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The sign-in name and the email address, shown read only; the email (or a sign-in name that is the email) with
-    "Change in account settings" when the project has account pages."""
-    user_model = get_user_model()
-    sign_in, email = user_model.USERNAME_FIELD, user_model.get_email_field_name()
-    # The first account page that isn't a dialog (a dialog link, such as the password change, is not where the email
-    # changes).
-    change = next((link["link"] for link in account_links if not link.get("dialog")), "")
-    rows = [
-        {
-            "label": user_model._meta.get_field(sign_in).verbose_name,
-            "value": user.get_username(),
-            "hint": _("What you sign in with."),
-            "change": change if sign_in == email else "",
-        }
-    ]
-    has_email = any(field.name == email for field in user_model._meta.get_fields())
-    if has_email and email != sign_in:
-        rows.append(
-            {"label": user_model._meta.get_field(email).verbose_name, "value": getattr(user, email, ""), "hint": "",
-             "change": change}
-        )  # fmt: skip
-    return rows
 
 
 def profile_form_class(request: HttpRequest) -> type[forms.ModelForm] | None:

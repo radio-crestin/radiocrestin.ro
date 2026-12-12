@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 from django.db.models import Count, Q
 from django.template.response import TemplateResponse
 
-from superapp.apps.admin_portal.ui.numbers import plain_number
+from .numbers import plain_number
 
 if TYPE_CHECKING:
     from collections.abc import Callable

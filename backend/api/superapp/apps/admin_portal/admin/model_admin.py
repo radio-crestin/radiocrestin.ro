@@ -181,7 +181,7 @@ class SuperAppModelAdmin(
         Return the ChangeList class for use on the changelist page: the theme's (tabs, chips, pages) on its list
         page, Django's plain one otherwise.
         """
-        from superapp.apps.admin_portal.ui.containers import ContainerChangeList
+        from ..ui.containers import ContainerChangeList
 
         if self.ui_list:
             return super().get_changelist(request, **kwargs)

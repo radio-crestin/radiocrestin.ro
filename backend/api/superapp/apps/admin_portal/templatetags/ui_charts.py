@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from django import template
 
-from superapp.apps.admin_portal.components.charts import Chart, ChartSkeleton
+from ..components.charts import Chart, ChartSkeleton
 
 if TYPE_CHECKING:
     from django.utils.safestring import SafeString

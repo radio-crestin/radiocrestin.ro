@@ -87,9 +87,9 @@ from django.utils import formats, timezone
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
-from superapp.apps.admin_portal.ui.containers import EDIT_VAR, FIELDSET_VAR, container_of, go, invalid
-from superapp.apps.admin_portal.ui.htmx import is_htmx
-from superapp.apps.admin_portal.ui.seen import lock_row
+from .containers import EDIT_VAR, FIELDSET_VAR, container_of, go, invalid
+from .htmx import is_htmx
+from .seen import lock_row
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -423,7 +423,7 @@ class UIEditorMixin:
         return response
 
     def _editor_context(self, request: HttpRequest, context: dict[str, Any], obj: Any) -> dict[str, Any]:
-        from superapp.apps.admin_portal.ui import crumbs  # noqa: PLC0415
+        from . import crumbs  # noqa: PLC0415
 
         adminform = context["adminform"]
         name = self.opts.verbose_name
@@ -707,8 +707,8 @@ class UIEditorMixin:
             else:
                 done = self.ui_editor_url("change", obj.pk)
                 return go(done) if container_of(request) or is_htmx(request) else HttpResponseRedirect(done)
-        from superapp.apps.admin_portal.ui import crumbs  # noqa: PLC0415
-        from superapp.apps.admin_portal.ui.pages import PageHeader  # noqa: PLC0415
+        from . import crumbs  # noqa: PLC0415
+        from .pages import PageHeader  # noqa: PLC0415
 
         mode = form["mode"].value() or options[0].value
         title = self.get_review_title(request, obj)

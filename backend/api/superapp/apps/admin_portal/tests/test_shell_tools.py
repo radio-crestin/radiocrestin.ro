@@ -13,13 +13,14 @@ from unfold.dataclasses import SearchResult
 
 from ..notifications import notify
 from ..notifications.models import Notification
+from ..package import here
 from ..templatetags import ui_shell
 from ..templatetags.ui import ui_highlight, ui_rows
 from ..ui import preferences, search
 from ..ui.favicon import favicon_svg
 from .urls import search_site
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 HTMX = {"HTTP_HX_REQUEST": "true"}
 
 

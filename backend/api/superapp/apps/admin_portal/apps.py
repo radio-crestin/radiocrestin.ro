@@ -1,9 +1,15 @@
 from django.apps import AppConfig
 from django.utils.translation import gettext_lazy as _
 
+from .package import APP
+
 
 class AppConfig(AppConfig):
-    name = "superapp.apps.admin_portal"
+    """`label` stays "admin_portal" when the folder is renamed: its tables, migrations and permissions are named
+    by it."""
+
+    name = APP
+    label = "admin_portal"
     verbose_name = _("Administration")
     default = True
 

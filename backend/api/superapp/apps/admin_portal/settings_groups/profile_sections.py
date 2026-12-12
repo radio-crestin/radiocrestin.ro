@@ -1,11 +1,13 @@
-"""The portal's own sections of Personal details (profile.py): User, Sign-in and Language.
+"""The portal's own sections of Personal details (profile.py): User and Language.
 
-    User      the name (the user model's first and last name, when it has them), edited in the dialog; a change is
-              recorded in the audit trail (field names only, personal.py record_profile)
-    Sign-in   the sign-in name and the email address, read only: either is how people sign in (or reset their
-              password), so a stolen session must not change it here. "Change in account settings" leads to the
-              first UNFOLD["ACCOUNT"]["navigation"] page. An app that owns sign-in (the authentication component)
-              registers "sign-in" and replaces this section.
+    User      Stripe's User section: the name (the user model's first and last name, when it has them), edited in the
+              dialog, a change recorded in the audit trail (field names only, personal.py record_profile); then how
+              the person signs in, read only: the sign-in name when it isn't the email address, the password (dots,
+              or "Not set") and the email address. Either is how people sign in (or reset their password), so a stolen
+              session must not change it here. With account pages (UNFOLD["ACCOUNT"]["navigation"]) the dialog
+              offers "Change in account settings". An app that owns sign-in (the authentication component) puts its
+              own "password" and "email" rows in their place (profile.py extend_profile_section), with the ways to
+              change them its flows guard.
     Language  the admin's language (admin_portal.UserPreference, ui/preferences.py): "Auto-detect" follows the
               browser, and the hint names the language it found; saved with the Save on the title's row
 """
@@ -14,13 +16,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from ..ui import preferences
 from ..ui.pages import Action
-from .personal import LanguageForm, browser_language, follow_language, identity_rows, profile_form_class, record_profile
+from .personal import LanguageForm, browser_language, follow_language, profile_form_class, record_profile
 from .profile import ACCOUNT_ID, ORDER, ProfileRow, ProfileSection
 
 if TYPE_CHECKING:
@@ -35,21 +38,49 @@ def account_links(request: HttpRequest) -> list[dict[str, Any]]:
     return superapp_admin_site._get_account_links(request)  # noqa: SLF001 - unfold's own reading of the setting
 
 
+DOTS = "••••••••••"
+
+
 class UserSection(ProfileSection):
     key = "user"
     title = gettext_lazy("User")
-    description = gettext_lazy("How you appear to the people you work with.")
     order = ORDER["user"]
-    edit_title = gettext_lazy("Edit name")
+    edit_title = gettext_lazy("Edit user")
     saved_message = gettext_lazy("Profile saved")
     also_refresh = (ACCOUNT_ID,)  # the sidebar's account shows the name
 
-    def is_visible(self, request: HttpRequest) -> bool:
-        return profile_form_class(request) is not None
-
     def rows(self, request: HttpRequest) -> list[ProfileRow]:
-        name = request.user.get_full_name()
-        return [ProfileRow(_("Name"), name or _("Not set"), muted=not name)]
+        user = request.user
+        user_model = get_user_model()
+        sign_in, email_field = user_model.USERNAME_FIELD, user_model.get_email_field_name()
+        has_email = any(field.name == email_field for field in user_model._meta.get_fields())
+        change = self.account_settings(request)
+        found = []
+        if profile_form_class(request) is not None:
+            name = user.get_full_name()
+            found.append(ProfileRow(_("Name"), name or _("Not set"), muted=not name, key="name"))
+        address = getattr(user, email_field, "") if has_email else ""
+        if sign_in != email_field and (not has_email or user.get_username() != address):
+            label = user_model._meta.get_field(sign_in).verbose_name
+            found.append(ProfileRow(label, user.get_username(), key="username",
+                                    action=None if has_email else change))  # fmt: skip
+        found.append(self.password_row(user))
+        if has_email:
+            found.append(ProfileRow(_("Email"), address or _("Not set"), muted=not address, key="email", action=change))
+        return found
+
+    @staticmethod
+    def password_row(user: Any) -> ProfileRow:
+        info = _("Kept only as a one-way hash: nobody can read it, not even an administrator.")
+        if user.has_usable_password():
+            return ProfileRow(_("Password"), DOTS, info=info, key="password")
+        return ProfileRow(_("Password"), _("Not set"), muted=True, info=info, key="password")
+
+    @staticmethod
+    def account_settings(request: HttpRequest) -> Action | None:
+        """The project's first account page, where the email is changed (UNFOLD["ACCOUNT"]["navigation"])."""
+        links = account_links(request)
+        return Action(_("Change in account settings"), href=links[0]["link"]) if links else None
 
     def get_form(self, request: HttpRequest, data: Any = None) -> forms.ModelForm | None:
         form_class = profile_form_class(request)
@@ -61,20 +92,6 @@ class UserSection(ProfileSection):
         with transaction.atomic():
             form.save()
             record_profile(request, form)
-
-
-class SignInSection(ProfileSection):
-    key = "sign-in"
-    title = gettext_lazy("Sign-in")
-    description = gettext_lazy("What you sign in with. It is never changed here.")
-    order = ORDER["sign-in"]
-
-    def rows(self, request: HttpRequest) -> list[ProfileRow]:
-        found = []
-        for row in identity_rows(request.user, account_links(request)):
-            change = Action(_("Change in account settings"), href=row["change"]) if row["change"] else None
-            found.append(ProfileRow(row["label"], row["value"] or "-", hint=row["hint"], action=change))
-        return found
 
 
 class LanguageSection(ProfileSection):
@@ -102,4 +119,4 @@ class LanguageSection(ProfileSection):
         follow_language(response, request, form.before, form.cleaned_data["language"])
 
 
-BUILT_IN: tuple[ProfileSection, ...] = (UserSection(), SignInSection(), LanguageSection())
+BUILT_IN: tuple[ProfileSection, ...] = (UserSection(), LanguageSection())

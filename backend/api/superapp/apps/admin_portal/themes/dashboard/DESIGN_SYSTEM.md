@@ -70,6 +70,7 @@ casts no blue onto a project's own colours; cobalt keeps the accent's weight whi
 | `--border-strong` | `#D4DEE9` | `#3F3F46` | controls (inputs, secondary buttons), popovers |
 | `--border-hover` | `#95A4BA` | `#52525B` | a hovered control |
 | `--control-edge` / `-hover` | `#818FA5` / `#6E7C91` | `#676770` / `#83838C` | the edge of a checkbox or radio (3:1); the Unfold theme uses `--border-strong` / `--border-hover` |
+| `--tag-bg` / `--tag-hover` | `--bg-sub` / `--border` | `#27272A` / `#3F3F46` | a tag's fill and its ×'s hover (a tags input's, an autocomplete's chips): in dark a step above `--raised`, so a tag shows on its field; the Unfold theme's dark is `#374151` / `#4B5563` |
 | `--divider` | `--border` | `--border` | a line inside a raised surface (a dialog's header and footer, a form's sections); the Unfold theme's dark uses `--border-strong` there |
 | `--bg-inset` | `--bg-sub` | `--bg-sub` | the grey body inside a raised surface (a dialog of fields, the locked strip); the Unfold theme's dark uses `--offset` |
 | `--primary` | `#314EF4` | `#314EF4` | the primary button, selected states, focus |
@@ -253,9 +254,11 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   240 px (64 px collapsed)
 ```
 
-- **Sidebar** 240 px, `--bg`, no border (the content's own whitespace separates it), padding 20 px. Top: the
-  account switcher (24 px square mark, the site name 14/20 600, the environment 12/16 below, chevron). Then the
-  navigation, scrolling on its own with fading edges. Bottom: the person's account.
+- **Sidebar** 240 px, `--bg`, padding 20 px, ending in a 1 px `--border` hairline down its right edge, the
+  window's full height (Stripe's; `--side-border`, an inset shadow, so it takes no width); the top bar's hairline,
+  once the page scrolls under it, meets it. Top: the account switcher (24 px square mark, the site name 14/20 600,
+  the environment 12/16 below, chevron). Then the navigation, scrolling on its own with fading edges. Bottom: the
+  person's account.
 - **Nav item**: 30 px tall, radius 6, 16 px icon + 12 px gap + 14/20 label in `--text`. Hover: `--bg-sub` pill,
   120 ms. **Active: accent text and icon, weight 600, no pill.** Counts right-aligned in caption grey; a badge for
   things waiting (accent pill, 11 px).
@@ -265,12 +268,13 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   group and opens it again (and never animates one).
 - **Collapsed sidebar** (Stripe's; `[` key, or the handle; remembered per person): a 64 px rail of centred icons,
   the brand mark on top; labels as tooltips on hover/focus after 300 ms; groups set apart by 24 px of space (no
-  headings); "All applications" last as "…"; the account becomes its avatar. The column slides to its new width
-  (240 ms `--ease-ui`, at once with reduced motion) and everything in the page lays itself out again under it,
-  clipped sideways while it moves; once it settles, charts redraw at their new size (a window `resize`: ApexCharts
-  and Chart.js listen for it).
+  headings); "All applications" last as "…"; the account becomes its avatar; the hairline runs down the rail's
+  edge. The column slides to its new width (240 ms `--ease-ui`, at once with reduced motion), its hairline and the
+  handle with it (the page draws no edge of its own, so there is only ever one line), and everything in the page
+  lays itself out again under it, clipped sideways while it moves; once it settles, charts redraw at their new
+  size (a window `resize`: ApexCharts and Chart.js listen for it).
 - **The handle** ("Toggle navigation menu", Stripe's): a 40 × 56 button on the sidebar's right edge, in the page's
-  gutter, vertically centred; its mark is a 2 × 14 bar (`--control-edge`) 7 px off the edge that bends into a
+  gutter, vertically centred; its mark is a 2 × 14 bar (`--control-edge`) 7 px off the hairline that bends into a
   chevron (`--text-3`, 100 ms) on hover and keyboard focus: ‹ to collapse, › (12 px out) to expand, with the
   tooltip "Collapse" / "Expand" to its right; `aria-expanded` is the full sidebar. Phones keep the sheet.
 - **Page width** (Stripe's, measured at 1920 px): 40 px gutters (16 on a phone). A **list** (a change list, a
@@ -296,8 +300,9 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
 - **Keys**: `?` opens the keyboard shortcuts drawer (385 px, from the right): an "Enable keyboard shortcuts" switch
   kept per person, then Application, Navigation (`g` then a key: generated from the sidebar), Create (`c` then a key)
   and In search; each row the action on the left, its keys on the right as kbd chips with "then" between.
-- **Phone** (< 900 px): the sidebar becomes a drawer from the left over a scrim (hamburger in the top bar); search
-  becomes an icon; the create button stays.
+- **Phone** (< 900 px): the sidebar becomes a drawer from the left over a scrim (hamburger in the top bar), edged
+  as every drawer is (`--modal`: its 1 px ring and shadow) instead of the hairline; search becomes an icon; the
+  create button stays.
 
 **In this admin** (every measure a token, so the Unfold theme draws the same markup: 288 px, a border, the active
 item on a grey pill; CSS in `themes/base/css/components/shell.css`, behaviour in `themes/base/js/components/shell.js`):
@@ -305,7 +310,7 @@ item on a grey pill; CSS in `themes/base/css/components/shell.css`, behaviour in
 | Part | Template | Classes and behaviour |
 |---|---|---|
 | Frame | `themes/base/template_overrides/admin/base.html` | `#page.el-app` (grid: `--side-w`, or `--side-w-rail` with `.el-rail`), `.el-main-col` (`--page-cap`: `--list-max` when `#content` holds a list `.el-dt-page` or the table skeleton, else `--page-max`), `#main-content.el-main`, `#content.el-page` (`--page-cap`, `--page-px`, `--page-pt` / `--list-pt`); Alpine `elShell` (`sideOpen`, `openSide()`, `closeSide()`, `toggleRail()`) |
-| Sidebar | `themes/base/template_overrides/admin/nav_sidebar.html` | `#nav-sidebar.el-side` (`--side-bg`, `--side-px`, `--side-border`), `.el-side-nav` (`elSideNav`: own scroll, fading edges `.more-above` / `.more-below`), `.el-nav-group`, `.el-nav-label`, `a.el-nav-item` (`--nav-h`; current: `aria-current="page"`, `--nav-active-*`), `.el-nav-text`, `.el-nav-count`, `.el-nav-badge`, `.el-side-foot` |
+| Sidebar | `themes/base/template_overrides/admin/nav_sidebar.html` | `#nav-sidebar.el-side` (`--side-bg`, `--side-px`, `--side-border`: the right edge's hairline, `--border` here), `.el-side-nav` (`elSideNav`: own scroll, fading edges `.more-above` / `.more-below`), `.el-nav-group`, `.el-nav-label`, `a.el-nav-item` (`--nav-h`; current: `aria-current="page"`, `--nav-active-*`), `.el-nav-text`, `.el-nav-count`, `.el-nav-badge`, `.el-side-foot` |
 | Accordion | same | `.el-nav-tree[data-tree]` (`.open`, `.current`), `.el-nav-row`, `.el-nav-chev` / `button.el-nav-item[data-nav-toggle]`, `.el-nav-sub` > `.el-nav-sub-in` > `a.el-nav-subitem`; the groups open on screen in the `ui_nav_open` cookie (shell.js), which the server draws them from (`sites.py` `ui_open`, `ui_current`); the current page's group always open, opened at once in a page change |
 | Account switcher | `themes/base/templates/ui/shell/switcher.html` | `.el-switch`, `.el-switch-btn`, `.el-switch-mark` (24 px), `.el-switch-txt` (name; `ENVIRONMENT`, `SITE_SUBHEADER` or "Admin"), menu `.el-switch-pop`: Overview, `SITE_DROPDOWN`, View site (`SITE_URL`) |
 | Account | `themes/base/templates/ui/shell/account.html` | `.el-acct`, `.el-acct-btn`, `.el-acct-av` (24 px), `.el-acct-txt` (one line each, ellipsis), menu `.el-acct-pop` |
@@ -658,7 +663,15 @@ Where each one is (the gallery shows them with their arguments):
 - While it saves the primary shows its spinner and the form is disabled; `⌘↵` (Ctrl ↵) submits.
 - **Field**: 32 px (in drawers and dialogs too), radius 6, `--ring` (1 px `--border-strong` + hairline shadow), padding 0 10,
   14/20 `--text-body`; hover `--ring-hover`; focus `--ring-primary` + `--focus`; invalid `--ring-danger`; disabled
-  `--bg-sub` with `--text-3`. 16 px text and 44 px boxes on touch screens.
+  `--bg-sub` with `--text-3`. 16 px text and 44 px boxes on touch screens. A widget with a box of its own round an
+  input is one field: an autocomplete's (select2) container and Unfold's file box take the ring, the focus and the
+  invalid ring, and what is inside (the search box among the chips or atop the dropdown, the file's name) draws
+  nothing; each list of the two-box selector shows them in its panel's border (`unfold-skin.css`). An autocomplete
+  is 32 px too (Unfold's is 38), and so is the "⋮" beside a related field on a form page; a multiple's chips are the
+  tags' (24 px, `--tag-bg`, 13/500, "×" first), 4 px apart, each row 28 px more. The two-box selector's panels are
+  on the tokens in both modes: `--raised`, `--border` lines, `--text-body` rows without stripes, a picked row
+  `--primary-soft` with `--primary-text`. An autocomplete's dropdown too: `--raised`, `--border` lines, a `--bg-sub`
+  search box, `--text-body` options, the highlighted one `--primary-soft` with `--primary-text`.
 - **Inputs in components/inputs/** (one row each with an example: [components/README.md](../../components/README.md)):
   affixed text `AffixInput` (prefix/suffix "€", "%", "https://"), search `SearchInput` (icon, clear, `/`), currency
   `CurrencyInput` and `CurrencyAmountWidget` / `CurrencyAmountField` (amount + currency code, right-aligned
@@ -785,17 +798,30 @@ row each with an example: [components/README.md](../../components/README.md)). S
   column, 240 px on a tablet, above the control on a phone) and the control on the right (480 px at most; help or
   the error under it), 1 px hairlines between rows. A group with several independent areas gets tabs that are links
   with their own URLs (none needs them yet).
-- **Personal details** (Stripe's page of that name; `admin:settings_profile`): no cards, 40 px between sections. Each
-  section has its 16/24 700 title and one `--text-3` line on the left, and its actions on the right of that row
-  (small secondary buttons: "Edit" opens the section's form in the dialog, "+ Add passkey", "Sign out all other
-  sessions"; an inline section's "Save" waits disabled until it changes). The body is a list of label / value rows (a
-  180 px 600 label with an optional (i) tooltip, the value with its hint and badge, a text link or a small button at
-  the row's end), the record page's compact table (12/16 600 headers, hairlines between rows, badges after the first
-  cell, the "…" menu at the end; on a phone each row is its first cell over the others, each named), or an inline
-  form; a line with links may end it ("Recovery codes: 8 left. View codes · Generate new codes"). Confirmations open
-  in the small dialog. The portal's sections are User, Sign-in (read only) and Language (when the project has more
-  than one); other apps register theirs (`settings_groups/profile.py`: order, permission, visibility, actions, rows,
-  table, note, a form), and a section under a taken key replaces it (the authentication component's Sign-in).
+- **Personal details** (Stripe's page of that name; `admin:settings_profile`), Stripe's measures: no cards, 32 px
+  between sections (with the list's 8 and a row's 16: 56 px of white from one section's last line to the next
+  title). Each section has its 20/28 700 title, an optional 14/20 `--text-2` line under it, and its actions on the
+  right of that row, centred on the heading: Stripe's small outlined buttons, 28 high, 14/20 600, 8 px a side, a
+  12 px icon before the label ("✎ Edit" opens the section's form in the dialog, "+ Add passkey", "Sign out all other
+  sessions"; a destructive one filled red, "Disconnect Google account"; an inline section's "Save" waits disabled
+  until it changes). 16 px from the title's row to the body. The body is a list 800 px wide (8 px above and under) of
+  label / value rows, each 16 + 28 + 16 (60 px apart): the label in a 208 px column (196 px and 12 of padding), 14/20
+  500, with an optional 12 px (i) tooltip; the value 14/20 with its hint and badge; a row's action at its end, except
+  in a section edited in the dialog, which offers its rows' actions there under its fields (Stripe's User: one
+  "Edit"). Or the record page's compact table (12/16 600 headers, a sortable column's header a link with its arrow,
+  hairlines between rows, badges after the first cell, the "…" menu at the end and always in sight, as Stripe's (other
+  tables bring it in on hover); on a phone each row is its first
+  cell over the others, each named), or an inline form (the same rows, a 240 px select), or a section's own body (a
+  connected account: a 40 px round picture or initials, the name 600 over the email). A line with links may end it
+  ("Recovery codes: 8 left. View codes · Generate new codes"). Confirmations open in the small dialog. On a phone a
+  row's label goes over its value (12 px above and under) and the title row's buttons are 40 high. The portal's
+  sections are User (Name; the sign-in name when it isn't the email; Password with its (i); Email: read only; no line
+  under the title) and Language (when the project has more than one); other apps register theirs
+  (`settings_groups/profile.py`: order, permission, visibility, actions, rows, table, note, a form, `expand` for one
+  per thing, `image_sources` for its pictures), a section under a taken key replaces it, and an app adds rows and
+  title-row actions to another's section (`extend_profile_section`): a row with the key of one of the section's own
+  takes its place (the authentication component's Password and Email, with "Change password" and "Change email" in
+  User's dialog).
 - **Three ways to save**, never mixed in one section:
   1. **Per section** (a group's page): at the end of each section a right-aligned Cancel and Save (small,
      28 px; 40 px on a phone), both disabled until that section changes; Cancel puts its values back; Save posts only
@@ -831,9 +857,9 @@ row each with an example: [components/README.md](../../components/README.md)). S
   the default; or Full width: every page as wide as a list, `html[data-page-width="full"]`), notification
   preferences; the project's theme is shown, never chosen here. Account-wide settings need the permission and are recorded in the
   audit trail.
-- Personal details never change how a person signs in on their own: the portal's Sign-in rows are read only, with
-  "Change in account settings" to the account pages, and an app's Sign-in links to its own flows, which confirm who is
-  asking, so a stolen session can't take the account over.
+- Personal details never change how a person signs in on their own: the portal's Password and Email rows are read
+  only, with "Change in account settings" (in User's dialog) to the account pages, and an app's rows lead to its own
+  flows, which confirm who is asking, so a stolen session can't take the account over.
 
 ## 16. Copy
 

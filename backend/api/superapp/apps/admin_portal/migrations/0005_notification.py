@@ -2,9 +2,10 @@
 
 import django.db.models.deletion
 import django.utils.timezone
-import superapp.apps.admin_portal.notifications.models
 from django.conf import settings
 from django.db import migrations, models
+
+from ..notifications.models import validate_same_site_link
 
 
 class Migration(migrations.Migration):
@@ -49,7 +50,7 @@ class Migration(migrations.Migration):
                         blank=True,
                         help_text="A page of this site the notification opens, e.g. /portal/orders/12/.",
                         max_length=500,
-                        validators=[superapp.apps.admin_portal.notifications.models.validate_same_site_link],
+                        validators=[validate_same_site_link],
                         verbose_name="link",
                     ),
                 ),

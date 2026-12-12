@@ -138,6 +138,9 @@ More are in [docs/screenshots/](docs/screenshots/). [take.mjs](docs/screenshots/
 - **Tests:** `cd example && .venv/bin/python manage.py test superapp.apps.admin_portal superapp.apps.showcase`.
 - **CSS and JS:** after changing a template, stylesheet or script, run `frontend/dist.sh` (Docker). It rebuilds
   `static/admin_portal/theme/`; commit the result. A test fails while that build is out of date.
+- **Own names:** the component never writes its own package's name in code: its imports are relative, and a dotted
+  path is `here(".ui.formats")` ([package.py](package.py)), so it works in a folder of another name
+  ([tests/test_rename_safe.py](tests/test_rename_safe.py) checks it).
 - **Commits:** Conventional Commits. A merge to `main` publishes the release, with notes written from the commits
   ([.github/workflows/on_push.yml](.github/workflows/on_push.yml)).
 

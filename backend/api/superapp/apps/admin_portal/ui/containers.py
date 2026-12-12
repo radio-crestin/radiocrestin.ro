@@ -72,9 +72,8 @@ from django.utils.text import Truncator, capfirst, slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from superapp.apps.admin_portal.ui import policy
-
 from ..widgets.rich_text import RichTextWidget, plain_text
+from . import policy
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -361,7 +360,7 @@ def native_date_widget(widget: Any) -> Any:
     no script and read the same in a container and on a page; None for any other widget (a project's own stays)."""
     from django.contrib.admin import widgets as admin_widgets  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.components.inputs import DateInput, SplitDateTimeInput, TimeInput  # noqa: PLC0415
+    from ..components.inputs import DateInput, SplitDateTimeInput, TimeInput  # noqa: PLC0415
 
     attrs = {k: v for k, v in getattr(widget, "attrs", {}).items() if k in ("disabled", "readonly", "required")}
     if isinstance(widget, admin_widgets.AdminSplitDateTime):
@@ -400,7 +399,7 @@ def own_template(inline: Any) -> bool:
 
 def _row_menu(formset: Any) -> list[Any]:
     """A summary row's "…" (container_inlines.js acts on data-inline-act): Edit, Duplicate, Delete."""
-    from superapp.apps.admin_portal.ui.pages import MenuItem  # noqa: PLC0415
+    from .pages import MenuItem  # noqa: PLC0415
 
     name = str(formset.opts.verbose_name)
     items = [MenuItem(capfirst(_("Edit %(name)s") % {"name": name}), icon="edit", attrs={"data-inline-act": "edit"})]
@@ -620,7 +619,7 @@ class UIContainersMixin:
         (its record locked) isn't asked its place: it goes last (`save_form`)."""
         fieldsets = super().get_fieldsets(request, obj)  # type: ignore[misc]
         if obj is None and (placed := self._ui_place_last(request)):
-            from superapp.apps.admin_portal.ui.related_lists import without_field  # noqa: PLC0415
+            from .related_lists import without_field  # noqa: PLC0415
 
             return without_field(fieldsets, placed[1])
         wanted = self._ui_section(request)
@@ -694,7 +693,7 @@ class UIContainersMixin:
     def _ui_place_last(self, request: HttpRequest) -> tuple[str, str] | None:
         """(foreign key, order field) when this add comes from an ordered list of the record it locks
         (ui/related_lists.py): the new row goes last."""
-        from superapp.apps.admin_portal.ui.related_lists import ordered_by  # noqa: PLC0415
+        from .related_lists import ordered_by  # noqa: PLC0415
 
         for name in self._ui_locked(request):
             order_field = ordered_by(self.admin_site, self.model, name)
@@ -707,7 +706,7 @@ class UIContainersMixin:
         save_model, which may be a service of its own)."""
         obj = super().save_form(request, form, change)  # type: ignore[misc]
         if not change and (placed := self._ui_place_last(request)):
-            from superapp.apps.admin_portal.ui.related_lists import place_last  # noqa: PLC0415
+            from .related_lists import place_last  # noqa: PLC0415
 
             place_last(obj, *placed)
         return obj
@@ -747,7 +746,7 @@ class UIContainersMixin:
     def get_form(self, request: HttpRequest, obj: Any = None, change: bool = False, **kwargs: Any) -> Any:
         """A locked foreign key is pre-filled and disabled; a link row's other key leaves out what that record has
         already when the pair is unique (ui/related_lists.py linked_already)."""
-        from superapp.apps.admin_portal.ui.related_lists import linked_already  # noqa: PLC0415
+        from .related_lists import linked_already  # noqa: PLC0415
 
         form = super().get_form(request, obj, change=change, **kwargs)  # type: ignore[misc]
         if obj is None:
@@ -831,7 +830,7 @@ class UIContainersMixin:
     def _ui_form_context(
         self, request: HttpRequest, context: dict[str, Any], add: bool, obj: Any, kind: str
     ) -> dict[str, Any]:
-        from superapp.apps.admin_portal.ui import crumbs as breadcrumbs  # noqa: PLC0415
+        from . import crumbs as breadcrumbs  # noqa: PLC0415
 
         adminform = context["adminform"]
         form = adminform.form
@@ -890,7 +889,7 @@ class UIContainersMixin:
         from django.core.exceptions import ValidationError  # noqa: PLC0415
         from django.template.loader import render_to_string  # noqa: PLC0415
 
-        from superapp.apps.admin_portal.ui.admin import ADD_PREVIEW_VAR  # noqa: PLC0415
+        from .admin import ADD_PREVIEW_VAR  # noqa: PLC0415
 
         if not self.has_add_permission(request):  # type: ignore[attr-defined]
             raise PermissionDenied

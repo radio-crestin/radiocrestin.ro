@@ -12,7 +12,7 @@ from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.components.inputs import (
+from ..components.inputs import (
     AffixInput,
     AutoTextarea,
     CheckboxCards,

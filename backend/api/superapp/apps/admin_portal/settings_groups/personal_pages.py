@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
@@ -45,7 +46,16 @@ from .personal import (
     follow_language,
     one_field_form,
 )
-from .profile import ACCOUNT_ID, ACCOUNT_TEMPLATE, ShownSection, section_for, section_url, visible_sections
+from .profile import (
+    ACCOUNT_ID,
+    ACCOUNT_TEMPLATE,
+    ShownSection,
+    dialog_actions,
+    image_sources,
+    section_for,
+    section_url,
+    visible_sections,
+)
 
 if TYPE_CHECKING:
     from django import forms
@@ -83,7 +93,9 @@ class ProfileSettingsPage(PersonalPage):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         bound = kwargs.pop("bound", {})
         context = super().get_context_data(**kwargs)
-        shown = [ShownSection.of(found, self.request, bound.get(found.key)) for found in visible_sections(self.request)]
+        sections = visible_sections(self.request)
+        self.image_sources = tuple(image_sources(sections, self.request))
+        shown = [ShownSection.of(found, self.request, bound.get(found.key)) for found in sections]
         self.asked = self.asked_section(shown)
         context.update(
             sections=shown,
@@ -92,6 +104,11 @@ class ProfileSettingsPage(PersonalPage):
             guarded=any(section.inline for section in shown),
         )
         return context
+
+    image_sources: tuple[str, ...] = ()
+
+    def render_to_response(self, context: dict[str, Any], **kwargs: Any) -> HttpResponse:
+        return allow_images(super().render_to_response(context, **kwargs), self.image_sources)
 
     def get_template_names(self) -> list[str]:
         if self.asked is not None:
@@ -105,6 +122,19 @@ class ProfileSettingsPage(PersonalPage):
         if section is None:  # the user model has no name to change here
             raise Http404
         return save_section(request, section)
+
+
+def allow_images(response: HttpResponse, origins: tuple[str, ...]) -> HttpResponse:
+    """The project's Content Security Policy (and its report-only one) with ``origins`` added to img-src, on this
+    answer only: the sections' pictures (profile.py image_sources), never a script or a style."""
+    if not origins:
+        return response
+    for setting, attribute in (("SECURE_CSP", "_csp_config"), ("SECURE_CSP_REPORT_ONLY", "_csp_ro_config")):
+        policy = getattr(response, attribute, None) or getattr(settings, setting, None) or {}
+        if policy:
+            images = list(policy.get("img-src", policy.get("default-src", [])))
+            setattr(response, attribute, {**policy, "img-src": [*images, *(o for o in origins if o not in images)]})
+    return response
 
 
 def render_profile(request: HttpRequest, bound: dict[str, forms.Form], status: int) -> HttpResponse:
@@ -150,6 +180,10 @@ def edit_context(request: HttpRequest, section: ProfileSection, form: forms.Form
         "submit": _("Save"),
         "cancel": section_url(section.key),
         "size": "",
+        # The fields, then the section's other changes, each its own flow ("Change password"): profile.py
+        # dialog_actions.
+        "template": "admin_portal/settings_groups/_profile_edit.html",
+        "actions": dialog_actions(section, request),
     }
 
 

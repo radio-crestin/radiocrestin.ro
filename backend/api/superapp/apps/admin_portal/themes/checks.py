@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core import checks
 
+from ..package import here
 from . import ALIASES, PATHS, colors, find
 
 
@@ -53,7 +54,7 @@ def check_theme_settings(app_configs=None, **kwargs) -> list[checks.CheckMessage
     return errors
 
 
-LOADER = "superapp.apps.admin_portal.themes.loaders.Loader"
+LOADER = here(".themes.loaders.Loader")
 
 
 def _loader_names(loaders) -> list[str]:

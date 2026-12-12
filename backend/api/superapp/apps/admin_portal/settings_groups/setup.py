@@ -8,10 +8,12 @@ from typing import Any
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
-APP = "superapp.apps.admin_portal.settings_groups"
-MAIL_BACKEND = f"{APP}.mail.EmailBackend"
+from ..package import APP, here
+
+SETTINGS_APP = here(".settings_groups")
+MAIL_BACKEND = f"{SETTINGS_APP}.mail.EmailBackend"
 CONSOLE_MAIL = "django.core.mail.backends.console.EmailBackend"
-TIME_ZONE_MIDDLEWARE = f"{APP}.general.TimeZoneMiddleware"
+TIME_ZONE_MIDDLEWARE = f"{SETTINGS_APP}.general.TimeZoneMiddleware"
 DEFAULT_SIDEBAR_GROUP = "administration"
 
 
@@ -25,7 +27,7 @@ def extend_settings(main_settings: dict[str, Any]) -> None:
     from ..sidebar import add_sidebar_item, register_sidebar_group  # noqa: PLC0415
     from .general import SiteName  # noqa: PLC0415
 
-    _insert_after(main_settings["INSTALLED_APPS"], "superapp.apps.admin_portal", APP)
+    _insert_after(main_settings["INSTALLED_APPS"], APP, SETTINGS_APP)
     # The time zone set in General, on every page. After the authentication middleware: nothing before it shows times.
     _insert_after(
         main_settings["MIDDLEWARE"], "django.contrib.auth.middleware.AuthenticationMiddleware", TIME_ZONE_MIDDLEWARE
@@ -55,7 +57,7 @@ def extend_settings(main_settings: dict[str, Any]) -> None:
                 "title": _("Settings"),
                 "icon": "settings",
                 "link": reverse_lazy("admin:settings"),
-                "permission": f"{APP}.registry.may_view_settings",
+                "permission": f"{SETTINGS_APP}.registry.may_view_settings",
             },
             order=10,
         )

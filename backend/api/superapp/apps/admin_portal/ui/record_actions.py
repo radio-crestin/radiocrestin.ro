@@ -155,7 +155,7 @@ def _unfold_actions(model_admin: Any, request: HttpRequest, obj: Any) -> list[Ob
     """The admin's Unfold detail actions (its row actions when it has none) as ObjectActions."""
     from unfold.enums import ActionVariant  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.utils.post_actions import runs_on_post  # noqa: PLC0415
+    from ..utils.post_actions import runs_on_post  # noqa: PLC0415
 
     provided = getattr(model_admin, "actions_detail", None) or ()
     row = not provided and bool(getattr(model_admin, "actions_row", None))
@@ -213,7 +213,7 @@ def default_object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> 
     """The admin's actions, Edit, Duplicate, Archive / Unarchive, View history and Delete, each for whoever may do it.
     Delete is disabled, with the reason, when other records keep the record (containers.delete_blocked; on the
     record page only, never per list row)."""
-    from superapp.apps.admin_portal.ui import containers  # noqa: PLC0415
+    from . import containers  # noqa: PLC0415
     name = str(model_admin.model._meta.verbose_name)
     record_group = _("Actions")
     actions = _unfold_actions(model_admin, request, obj)

@@ -5,11 +5,12 @@ middleware/, the search palette to ui/; CHANGELOG.md): Django would fail to impo
 from django.conf import settings
 from django.core import checks
 
-PACKAGE = "superapp.apps.admin_portal"
+from ..package import APP
+
 MOVED = {
-    f"{PACKAGE}.body_limit.": f"{PACKAGE}.middleware.body_limit.",
-    f"{PACKAGE}.server_timing.": f"{PACKAGE}.middleware.server_timing.",
-    f"{PACKAGE}.search.": f"{PACKAGE}.ui.search.",
+    f"{APP}.body_limit.": f"{APP}.middleware.body_limit.",
+    f"{APP}.server_timing.": f"{APP}.middleware.server_timing.",
+    f"{APP}.search.": f"{APP}.ui.search.",
 }
 SETTINGS = ("MIDDLEWARE", "FILE_UPLOAD_HANDLERS")
 

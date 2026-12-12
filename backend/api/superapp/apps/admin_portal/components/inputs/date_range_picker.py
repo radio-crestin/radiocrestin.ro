@@ -135,7 +135,7 @@ def read_range(params: Mapping[str, Any], start_name: str, end_name: str) -> tup
 def day_label(day: dt.date, today: dt.date | None = None) -> str:
     """A day as the language writes it, the year only when it isn't this one (DESIGN_SYSTEM.md §16: "5 Dec",
     "5 Dec 2025", German "05.12.")."""
-    from superapp.apps.admin_portal.ui.table import short_text  # noqa: PLC0415
+    from ...ui.table import short_text  # noqa: PLC0415
 
     return short_text(day, today)
 
@@ -205,7 +205,7 @@ class DateRangePicker:
     @property
     def date_format_this_year(self) -> str:
         """DATE_FORMAT without the year ("j M"), for a day of this year (range_label)."""
-        from superapp.apps.admin_portal.ui.table import YEAR  # noqa: PLC0415
+        from ...ui.table import YEAR  # noqa: PLC0415
 
         return YEAR.sub("", self.date_format)
 

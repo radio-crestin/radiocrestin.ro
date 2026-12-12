@@ -16,7 +16,7 @@ import logging
 import re
 from typing import TYPE_CHECKING
 
-from superapp.apps.admin_portal.ui.icons import MATERIAL, PATHS, stroke_for
+from .icons import MATERIAL, PATHS, stroke_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable

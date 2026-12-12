@@ -2,6 +2,8 @@ from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
+from .package import APP, here
+
 
 def merge_unfold_settings(defaults, earlier):
     """The component's UNFOLD defaults merged with what was set before admin_portal's settings ran.
@@ -59,7 +61,7 @@ def extend_superapp_settings(main_settings):
             "unfold.contrib.guardian",
             "unfold.contrib.simple_history",
             "django_svelte_jsoneditor",
-            "superapp.apps.admin_portal",
+            APP,
         ]
         + main_settings["INSTALLED_APPS"]
         + [
@@ -88,7 +90,7 @@ def extend_superapp_settings(main_settings):
         "SITE_SYMBOL": "settings",
         "SHOW_HISTORY": False,
         # Unfold's language switch only when there is a language to choose (ui/preferences.py).
-        "SHOW_LANGUAGES": "superapp.apps.admin_portal.ui.preferences.languages_to_choose",
+        "SHOW_LANGUAGES": here(".ui.preferences.languages_to_choose"),
         "SHOW_BACK_BUTTON": True,
         "TABS": [audit_tabs()],
         "SITE_LOGO": {
@@ -105,7 +107,7 @@ def extend_superapp_settings(main_settings):
         "SIDEBAR": {"show_search": False, "show_all_applications": True, "navigation": []},
         # The search palette (Cmd/Ctrl+K) also finds sidebar pages, "New ..." and list actions (ui/search.py), only those
         # the user may open; a search_callback set before this runs wins (merge_unfold_settings).
-        "COMMAND": {"search_callback": "superapp.apps.admin_portal.ui.search.search_callback"},
+        "COMMAND": {"search_callback": here(".ui.search.search_callback")},
         # The theme draws the page itself (ui.css in the skeleton): Unfold's shipped stylesheet is not needed.
         "STYLES": [],
         # ApexCharts for dashboards that draw charts of their own (window.ApexCharts), loaded with defer so it never
@@ -114,7 +116,7 @@ def extend_superapp_settings(main_settings):
     }
     main_settings["UNFOLD"] = merge_unfold_settings(unfold_defaults, main_settings.get("UNFOLD") or {})
     main_settings["MIDDLEWARE"] += [
-        "superapp.apps.admin_portal.middleware.RequestCacheMiddleware",
+        here(".middleware.RequestCacheMiddleware"),
     ]
     # Server-Timing header (superusers only) and slow-request log (middleware/server_timing.py). Right after the security middleware,
     # so it times nearly everything else.
@@ -122,7 +124,7 @@ def extend_superapp_settings(main_settings):
     security = "django.middleware.security.SecurityMiddleware"
     middleware.insert(
         middleware.index(security) + 1 if security in middleware else 0,
-        "superapp.apps.admin_portal.middleware.server_timing.ServerTimingMiddleware",
+        here(".middleware.server_timing.ServerTimingMiddleware"),
     )
     # Request body limits (middleware/body_limit.py), by the declared length before anything reads the body: after the
     # session (it tells a signed-in person) and the locale (its words), before the CSRF check reads the form.
@@ -139,13 +141,13 @@ def extend_superapp_settings(main_settings):
     position = max(after) + 1 if after else len(middleware)
     if csrf in middleware:
         position = min(position, middleware.index(csrf))
-    middleware.insert(position, "superapp.apps.admin_portal.middleware.body_limit.BodyLimitMiddleware")
+    middleware.insert(position, here(".middleware.body_limit.BodyLimitMiddleware"))
     # Who acts and from where, for audit entries recorded without a request (audit/context.py). After the
     # authentication middleware, which sets request.user.
     authentication = "django.contrib.auth.middleware.AuthenticationMiddleware"
     middleware.insert(
         middleware.index(authentication) + 1 if authentication in middleware else len(middleware),
-        "superapp.apps.admin_portal.audit.context.AuditContextMiddleware",
+        here(".audit.context.AuditContextMiddleware"),
     )
     _theme(main_settings)
 
@@ -226,7 +228,7 @@ def storage_sources(main_settings, alias):
     return [f"{endpoint.scheme}://{endpoint.netloc}/{options['bucket_name']}/{path}"]
 
 
-THEME_LOADER = "superapp.apps.admin_portal.themes.loaders.Loader"
+THEME_LOADER = here(".themes.loaders.Loader")
 CACHED_LOADER = "django.template.loaders.cached.Loader"
 FILESYSTEM_LOADER = "django.template.loaders.filesystem.Loader"
 APP_DIRECTORIES_LOADER = "django.template.loaders.app_directories.Loader"
@@ -275,8 +277,8 @@ def _theme(main_settings):
     processors = template.setdefault("OPTIONS", {}).setdefault("context_processors", [])
     for processor in (
         "django.template.context_processors.csp",
-        "superapp.apps.admin_portal.ui.project.context",
-        "superapp.apps.admin_portal.themes.context",
+        here(".ui.project.context"),
+        here(".themes.context"),
     ):
         if processor not in processors:
             processors.append(processor)
@@ -284,16 +286,16 @@ def _theme(main_settings):
     middleware = main_settings["MIDDLEWARE"]
     # Unfold's Material Symbols as inline SVG (ui/material_icons.py): just inside Server-Timing, so it sees every
     # page and fragment as rendered.
-    timing = "superapp.apps.admin_portal.middleware.server_timing.ServerTimingMiddleware"
+    timing = here(".middleware.server_timing.ServerTimingMiddleware")
     middleware.insert(
         middleware.index(timing) + 1 if timing in middleware else 0,
-        "superapp.apps.admin_portal.ui.material_icons.MaterialIconsMiddleware",
+        here(".ui.material_icons.MaterialIconsMiddleware"),
     )
     # htmx (ui/htmx.py): right after the messages (it reads them for its toasts).
     messages = "django.contrib.messages.middleware.MessageMiddleware"
     middleware.insert(
         middleware.index(messages) + 1 if messages in middleware else len(middleware),
-        "superapp.apps.admin_portal.ui.htmx.HtmxMiddleware",
+        here(".ui.htmx.HtmxMiddleware"),
     )
     # Django's Content Security Policy (Django 6.0): right after the security middleware.
     csp = "django.middleware.csp.ContentSecurityPolicyMiddleware"
@@ -307,10 +309,10 @@ def _theme(main_settings):
     insert_language_middleware(middleware)
     # Dates and times in the theme's formats for German and English ("15.10.2026, 11:21", "15 Oct 2026, 11:21"):
     # only while the project hasn't set FORMAT_MODULE_PATH itself (FORMAT_MODULE_PATH = None keeps Django's).
-    main_settings.setdefault("FORMAT_MODULE_PATH", ["superapp.apps.admin_portal.ui.formats"])
+    main_settings.setdefault("FORMAT_MODULE_PATH", [here(".ui.formats")])
 
 
-LANGUAGE_PREFERENCE = "superapp.apps.admin_portal.ui.preferences.LanguagePreferenceMiddleware"
+LANGUAGE_PREFERENCE = here(".ui.preferences.LanguagePreferenceMiddleware")
 LOCALE = "django.middleware.locale.LocaleMiddleware"
 AUTHENTICATION = "django.contrib.auth.middleware.AuthenticationMiddleware"
 

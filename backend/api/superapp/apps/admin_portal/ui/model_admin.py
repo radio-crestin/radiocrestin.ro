@@ -20,19 +20,19 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from django.utils.text import capfirst
 
-from superapp.apps.admin_portal.ui import policy
-from superapp.apps.admin_portal.ui.admin import (
+from . import policy
+from .admin import (
     UIAddDialogMixin,
     UIChangeListMixin,
     UIComboMixin,
     UIDetailMixin,
     UIMessagesMixin,
 )
-from superapp.apps.admin_portal.ui.columns import UIColumnsMixin
-from superapp.apps.admin_portal.ui.containers import UIContainersMixin
-from superapp.apps.admin_portal.ui.editor import UIEditorMixin
-from superapp.apps.admin_portal.ui.seen import SEEN_FIELD, lock_row, seen_form
-from superapp.apps.admin_portal.ui.wizard import UIWizardMixin
+from .columns import UIColumnsMixin
+from .containers import UIContainersMixin
+from .editor import UIEditorMixin
+from .seen import SEEN_FIELD, lock_row, seen_form
+from .wizard import UIWizardMixin
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse

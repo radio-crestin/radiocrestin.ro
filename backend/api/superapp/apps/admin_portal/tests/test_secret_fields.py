@@ -7,6 +7,7 @@ from django.contrib.auth.models import Permission
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from ..package import here
 from ..widgets.secret import SECRET_MASK
 
 EMAIL, FIRST_NAME = "ava-key@example.com", "Keyholder"
@@ -16,7 +17,7 @@ def _user(name, **fields):
     return get_user_model().objects.create(username=name, **fields)
 
 
-@override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.urls")
+@override_settings(ROOT_URLCONF=here(".tests.urls"))
 class SecretFieldTests(TestCase):
     def setUp(self):
         owner = _user("ava", email=EMAIL, first_name=FIRST_NAME)

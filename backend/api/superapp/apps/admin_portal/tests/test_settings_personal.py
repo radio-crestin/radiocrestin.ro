@@ -106,9 +106,11 @@ class PersonalPagesTests(TestCase):
         UNFOLD={**settings.UNFOLD, "ACCOUNT": {"navigation": [{"title": "Account", "link": "/accounts/email/"}]}}
     )
     def test_the_email_links_to_the_account_pages(self):
-        page = self.client.get(reverse(PROFILE))
-        link = '<a class="el-link" href="/accounts/email/">Change in account settings</a>'
-        self.assertContains(page, link, html=True)
+        # In the User section's dialog, under its fields: its one "Edit", as Stripe's.
+        self.assertNotContains(self.client.get(reverse(PROFILE)), "Change in account settings")
+        dialog = self.client.get(edit_url("user"), HTTP_X_UI_CONTAINER="dialog")
+        self.assertContains(dialog, 'href="/accounts/email/"')
+        self.assertContains(dialog, "Change in account settings")
 
     def test_appearance_without_scripts_saves_every_value(self):
         response = self.client.post(reverse(APPEARANCE), {**APPEARANCE_DATA, "language": "de"})

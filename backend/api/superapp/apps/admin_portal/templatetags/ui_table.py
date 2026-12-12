@@ -10,7 +10,7 @@ from typing import Any
 
 from django import template
 
-from superapp.apps.admin_portal.ui.table import row_menu
+from ..ui.table import row_menu
 
 register = template.Library()
 
@@ -28,8 +28,8 @@ def ui_rail_value(field: Any) -> Any:
     show them (ui.table.short_date: "10 Dec, 23:59"), anything else as the main column shows it."""
     import datetime as dt  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.templatetags.ui import ui_value  # noqa: PLC0415
-    from superapp.apps.admin_portal.ui.table import short_date  # noqa: PLC0415
+    from ..ui.table import short_date  # noqa: PLC0415
+    from .ui import ui_value  # noqa: PLC0415
 
     readonly = getattr(field, "is_readonly", False)
     name = field.field["name"] if readonly else field.field.name
@@ -52,8 +52,8 @@ def ui_table_samples() -> dict[str, Any]:
     from django.utils.translation import gettext as _  # noqa: PLC0415
     from unfold.utils import display_for_label  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.pages import Action, DetailRow, MenuItem  # noqa: PLC0415
-    from superapp.apps.admin_portal.ui.table import Cell, Column, Row, Table, copy_id_item, short_date  # noqa: PLC0415
+    from ..ui.pages import Action, DetailRow, MenuItem  # noqa: PLC0415
+    from ..ui.table import Cell, Column, Row, Table, copy_id_item, short_date  # noqa: PLC0415
 
     now = timezone.now()
     tones = {"paid": "success", "failed": "danger", "pending": "info"}

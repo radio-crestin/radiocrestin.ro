@@ -9,9 +9,10 @@ from django.test import Client, RequestFactory, SimpleTestCase, TestCase, overri
 from django.urls import reverse
 
 from .. import errors
+from ..package import here
 from .error_urls import SECRET
 
-URLS = "superapp.apps.admin_portal.tests.error_urls"
+URLS = here(".tests.error_urls")
 
 
 def _user(name, **flags):
@@ -70,7 +71,7 @@ class HandlerTests(PageAssertions, TestCase):
         response = self.client.get("/errors-test/missing/", HTTP_REFERER="https://evil.example/phish/")
         self.assertNotIn("evil.example", response.content.decode())
 
-    @override_settings(CSRF_FAILURE_VIEW="superapp.apps.admin_portal.errors.csrf_failure")
+    @override_settings(CSRF_FAILURE_VIEW=here(".errors.csrf_failure"))
     def test_csrf_failure(self):
         client = Client(enforce_csrf_checks=True)
         response = client.post("/errors-test/form/", {"x": "1"}, HTTP_REFERER="http://testserver/errors-test/form/")
@@ -124,7 +125,7 @@ class DirectTests(PageAssertions, TestCase):
 
     def test_plain_words_when_the_page_cannot_render(self):
         with mock.patch.object(errors.pages, "render_to_string", side_effect=RuntimeError("template broken")):
-            with self.assertLogs("superapp.apps.admin_portal.errors", "ERROR"):
+            with self.assertLogs(here(".errors"), "ERROR"):
                 response = errors.server_error(self._request())
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response["Content-Type"], "text/plain; charset=utf-8")

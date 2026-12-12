@@ -84,6 +84,19 @@ class NothingMovesThePageTests(SimpleTestCase):
         self.assertIn('new Event("resize")', self.js)
 
 
+class SidebarEdgeTests(SimpleTestCase):
+    """The sidebar ends in a 1 px hairline down its right edge, the window's full height, as Stripe's
+    (themes/dashboard/DESIGN_SYSTEM.md §7): an inset shadow, so it takes no width and slides with the column."""
+
+    def test_the_sidebar_ends_in_the_design_systems_hairline(self):
+        css = (THEME / "ui.css").read_text(encoding="utf-8")
+        self.assertIn("box-shadow:inset -1px 0 0 var(--side-border)", "".join(rules(css, ".el-side")))
+        # --border, light and dark: set once on :root, so it takes the dark block's --border in dark mode.
+        tokens = css_tokens("dashboard")
+        self.assertEqual(tokens["light"]["side-border"], "var(--border)")
+        self.assertNotIn("side-border", tokens["dark"])
+
+
 class PageChangeTests(SimpleTestCase):
     """A boosted page change looks like a page load, only faster: a short fade as Stripe's, no settle wait, and
     closed popovers cost nothing to show (motion.js, anchor.js; themes/dashboard/DESIGN_SYSTEM.md §6 "Page change")."""

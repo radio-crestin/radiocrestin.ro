@@ -54,14 +54,14 @@ from django.utils.translation import gettext as _
 from unfold.templatetags.unfold_list import result_headers
 from unfold.utils import display_for_dropdown, display_for_field, display_for_header, display_for_value
 
-from superapp.apps.admin_portal.ui import status
-from superapp.apps.admin_portal.widgets.rich_text import plain_text, shows_rich_text
+from ..widgets.rich_text import plain_text, shows_rich_text
+from . import status
 
 if TYPE_CHECKING:
     from django.contrib.admin.views.main import ChangeList
     from django.http import HttpRequest
 
-    from superapp.apps.admin_portal.ui.pages import MenuItem
+    from .pages import MenuItem
 
 CHECK, KEY, STATUS, NUMBER, DATE, BOOL, TEXT = "check", "key", "status", "number", "date", "bool", "text"
 # Columns whose value decides their kind (a method without @display options): read from the first row that has one.
@@ -473,7 +473,7 @@ def row_menus(cl: ChangeList, request: HttpRequest | None, instance: Any) -> dic
         return {}
     admin = cl.model_admin
     if hasattr(admin, "get_object_actions"):
-        from superapp.apps.admin_portal.ui import record_actions  # noqa: PLC0415
+        from . import record_actions  # noqa: PLC0415
 
         return {"actions": record_actions.row_menu(admin, request, instance)}
     return {"menu": row_menu(cl, request, instance)}
@@ -482,7 +482,7 @@ def row_menus(cl: ChangeList, request: HttpRequest | None, instance: Any) -> dic
 def row_edit(cl: ChangeList, request: HttpRequest | None, instance: Any, url: str) -> str:
     """The hovered row's "Edit": the record's edit form (`?_edit=1`, in the drawer over the list: ui/containers.py),
     for whoever may change the record; "" otherwise or with `ui_row_edit = False`."""
-    from superapp.apps.admin_portal.ui.containers import EDIT_VAR  # noqa: PLC0415
+    from .containers import EDIT_VAR  # noqa: PLC0415
 
     admin = cl.model_admin
     if not url or request is None or cl.is_popup or not getattr(admin, "ui_row_edit", True) or cl.list_editable:
@@ -496,8 +496,8 @@ def row_menu(cl: ChangeList, request: HttpRequest | None, instance: Any) -> list
     """A row's "…" menu (DESIGN_SYSTEM.md §10): Open, the admin's `actions_row` (else its `actions_detail`, as on
     the record page), Copy ID, History (`ui_history_label` names it, e.g. "Log"), then the destructive ones (red)
     and Delete (in its dialog) for whoever may delete the row. `ui_row_menu = False` turns it off."""
-    from superapp.apps.admin_portal.ui.admin import action_nav, dialog_attrs  # noqa: PLC0415
-    from superapp.apps.admin_portal.ui.pages import MenuItem  # noqa: PLC0415
+    from .admin import action_nav, dialog_attrs  # noqa: PLC0415
+    from .pages import MenuItem  # noqa: PLC0415
 
     admin = cl.model_admin
     if not getattr(admin, "ui_row_menu", True) or instance is None or request is None:
@@ -541,6 +541,6 @@ def row_menu(cl: ChangeList, request: HttpRequest | None, instance: Any) -> list
 
 def copy_id_item(pk: Any) -> MenuItem:
     """"Copy ID": copies the record's key (js/components/copy.js)."""
-    from superapp.apps.admin_portal.ui.pages import MenuItem  # noqa: PLC0415
+    from .pages import MenuItem  # noqa: PLC0415
 
     return MenuItem(_("Copy ID"), icon="clipboard", hint=str(pk), attrs={"data-copy": str(pk), "data-copied": _("Copied")})

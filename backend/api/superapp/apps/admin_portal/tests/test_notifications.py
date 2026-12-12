@@ -12,6 +12,7 @@ from django.urls import reverse
 from ..notifications import Kind, mark_read, notify, recent, unread_count
 from ..notifications.models import Notification, NotificationPreference
 from ..notifications.services import CACHE_NAME, preferences_of, save_preferences
+from ..package import here
 from ..ui import shell
 
 LOCMEM = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "notifications"}}
@@ -160,7 +161,7 @@ class BellTests(TestCase):
         self.assertEqual(self.render(AnonymousUser()).strip(), "")
         self.assertEqual(self.render(self.ada, _ui_held=(self.ada.pk, True)).strip(), "")
 
-    @override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.urls")
+    @override_settings(ROOT_URLCONF=here(".tests.urls"))
     def test_no_bell_on_an_admin_site_without_its_urls(self):
         self.assertEqual(self.render(self.ada, current_app="theme_test").strip(), "")
 

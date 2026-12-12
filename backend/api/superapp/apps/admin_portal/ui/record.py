@@ -39,11 +39,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from unfold.utils import display_for_label
 
-from superapp.apps.admin_portal.ui import related_lists, status
-from superapp.apps.admin_portal.ui.pages import DetailRow
-from superapp.apps.admin_portal.ui.record_actions import edit_url
-from superapp.apps.admin_portal.ui.table import short_date
-from superapp.apps.admin_portal.widgets.rich_text import plain_text, shows_rich_text
+from . import related_lists, status
+from .pages import DetailRow
+from .record_actions import edit_url
+from .table import short_date
+from ..widgets.rich_text import plain_text, shows_rich_text
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -151,7 +151,7 @@ def time_html(value: dt.datetime | dt.date | None) -> SafeString | str:
 
 def short_format(local: dt.date) -> str:
     """The language's DATETIME_FORMAT without the year when it is this year (as ui.table.short_date)."""
-    from superapp.apps.admin_portal.ui.table import YEAR  # noqa: PLC0415
+    from .table import YEAR  # noqa: PLC0415
 
     full_format = formats.get_format("DATETIME_FORMAT")
     return YEAR.sub("", full_format) if local.year == timezone.localdate().year else full_format
@@ -339,7 +339,7 @@ def _copyable(value: Any) -> SafeString:
 
 
 def _copy_icon() -> SafeString:
-    from superapp.apps.admin_portal.templatetags.ui import icon  # noqa: PLC0415
+    from ..templatetags.ui import icon  # noqa: PLC0415
 
     return icon("clipboard", size=13)
 
@@ -348,8 +348,8 @@ def field_value(model_admin: Any, request: HttpRequest, obj: Any, admin_field: A
     """A fieldset field's value as the record page shows it: a secret masked (`secret_fields`), dates with their time
     popover, related records as links (when this person may view them), emails with a copy button, choices by their
     label, "—" for none."""
-    from superapp.apps.admin_portal.templatetags.ui import ui_value  # noqa: PLC0415
-    from superapp.apps.admin_portal.widgets.secret import masked  # noqa: PLC0415
+    from ..templatetags.ui import ui_value  # noqa: PLC0415
+    from ..widgets.secret import masked  # noqa: PLC0415
 
     if _name(admin_field) in (getattr(model_admin, "secret_fields", None) or ()):
         return masked(getattr(obj, _name(admin_field), None))
@@ -440,7 +440,7 @@ def _masked(admin_field: Any) -> bool:
 
 def _wide(admin_field: Any) -> bool:
     """A value that takes the module's whole width: `ui_wide`, or text written in lines (a textarea)."""
-    from superapp.apps.admin_portal.templatetags.ui import ui_wide  # noqa: PLC0415
+    from ..templatetags.ui import ui_wide  # noqa: PLC0415
 
     if ui_wide(admin_field):
         return True
@@ -580,7 +580,7 @@ class TableModule:
 
 def _read_row(inline_form: Any) -> tuple[list[str], list[Any]]:
     """An inline form's labels and values as read mode shows them (ui_value: choices' labels, related names)."""
-    from superapp.apps.admin_portal.templatetags.ui import ui_value  # noqa: PLC0415
+    from ..templatetags.ui import ui_value  # noqa: PLC0415
 
     instance = getattr(inline_form.form, "instance", None)
     labels, values = [], []
@@ -811,7 +811,7 @@ def _list_controls(  # noqa: PLR0913 - the module and what it needs
     """An ordered list's (and a list with `remove`'s) controls, for whoever may use them: the handles and "Save order"
     (change permission), the boxes and "Remove" (delete permission), "Add <thing>" in a dialog under the rows (add
     permission); each row's "…" is filled when it opens, so hundreds of rows stay light."""
-    from superapp.apps.admin_portal.ui.record_actions import admin_url  # noqa: PLC0415
+    from .record_actions import admin_url  # noqa: PLC0415
 
     from django.utils.http import urlencode  # noqa: PLC0415
 
@@ -913,7 +913,7 @@ class Eyebrow:
 
 def eyebrow(model_admin: Any, context: dict[str, Any]) -> Eyebrow:
     """The model's name with the icon of the sidebar item that opens its list (`ui_eyebrow_icon` wins; "file")."""
-    from superapp.apps.admin_portal.ui.record_actions import admin_url  # noqa: PLC0415
+    from .record_actions import admin_url  # noqa: PLC0415
 
     href = admin_url(model_admin, "changelist")
     icon = getattr(model_admin, "ui_eyebrow_icon", None) or _sidebar_icon(context.get("sidebar_navigation"), href)
@@ -955,7 +955,7 @@ def field_editable(model_admin: Any, request: HttpRequest, obj: Any, name: str) 
 
 def field_edit_url(model_admin: Any, request: HttpRequest, obj: Any, name: str) -> str:
     """The URL of that field's dialog ("Edit ✎" after its value in the rail), or "" when the person may not."""
-    from superapp.apps.admin_portal.ui.record_actions import admin_url  # noqa: PLC0415
+    from .record_actions import admin_url  # noqa: PLC0415
 
     if not field_editable(model_admin, request, obj, name):
         return ""
@@ -986,6 +986,6 @@ def breakdown_card(title: str, rows: list[BreakdownRow], before: str = "") -> An
     """A "Payment breakdown" module (ui/record/breakdown.html) as a card of the main column (get_ui_cards)."""
     from django.template.loader import render_to_string  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.pages import DetailCard  # noqa: PLC0415
+    from .pages import DetailCard  # noqa: PLC0415
 
     return DetailCard(render_to_string("ui/record/breakdown.html", {"title": title, "rows": rows}), before=before)

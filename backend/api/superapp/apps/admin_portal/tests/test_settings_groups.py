@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..audit.models import AuditEvent
+from ..package import APP, here
 from ..settings_groups import checks as group_checks
 from ..settings_groups import versions
 from ..settings_groups.changes import DirectChanges, Outcome
@@ -143,7 +144,7 @@ class ChecksTests(SimpleTestCase):
     def test_the_built_in_groups_pass(self):
         self.assertEqual(group_checks.problems([GeneralSettings, MailSettings]), [])
 
-    @isolate_apps("superapp.apps.admin_portal.settings_groups")
+    @isolate_apps(here(".settings_groups"))
     def test_mistakes_are_named(self):
         class LostMeta(SettingsGroup):
             secret_destinations = {"value": ("missing",)}
@@ -463,7 +464,7 @@ class SetupTests(SimpleTestCase):
     def _main_settings(self, **extra):
         return {
             "BASE_DIR": Path("/app"),
-            "INSTALLED_APPS": ["superapp.apps.admin_portal", "superapp.apps.billing"],
+            "INSTALLED_APPS": [APP, "superapp.apps.billing"],
             "MIDDLEWARE": [
                 "django.contrib.sessions.middleware.SessionMiddleware",
                 "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -476,9 +477,9 @@ class SetupTests(SimpleTestCase):
     def test_the_app_middleware_backend_site_name_and_sidebar(self):
         main_settings = self._main_settings()
         extend_settings(main_settings)
-        self.assertEqual(main_settings["INSTALLED_APPS"][1], "superapp.apps.admin_portal.settings_groups")
+        self.assertEqual(main_settings["INSTALLED_APPS"][1], here(".settings_groups"))
         self.assertEqual(
-            main_settings["MIDDLEWARE"][2], "superapp.apps.admin_portal.settings_groups.general.TimeZoneMiddleware"
+            main_settings["MIDDLEWARE"][2], here(".settings_groups.general.TimeZoneMiddleware")
         )
         self.assertEqual(main_settings["EMAIL_BACKEND"], MAIL_BACKEND)
         self.assertIsInstance(main_settings["UNFOLD"]["SITE_HEADER"], SiteName)

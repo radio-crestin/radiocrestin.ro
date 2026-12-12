@@ -17,12 +17,13 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
 
+from ..package import here
 from ..ui import admin as ui_admin
 from ..ui import record, table
 from ..ui.pages import DetailRow
 from .urls_list import hidden_rail_site, rail_site, tenant_site
 
-URLS = "superapp.apps.admin_portal.tests.urls_list"
+URLS = here(".tests.urls_list")
 
 
 def _user(name, **flags):
@@ -243,7 +244,7 @@ class ListPageTests(TestCase):
         self.assertEqual(few, many, [query["sql"][:160] for query in self._last])
 
 
-@override_settings(FORMAT_MODULE_PATH="superapp.apps.admin_portal.ui.formats", USE_TZ=True, TIME_ZONE="UTC")
+@override_settings(FORMAT_MODULE_PATH=here(".ui.formats"), USE_TZ=True, TIME_ZONE="UTC")
 class ShortDateTests(TestCase):
     """Dates in cells and the rail: the language's own format, without the year when it is this year."""
 
