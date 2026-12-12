@@ -93,7 +93,21 @@ class AdminPagesInRomanianTests(TestCase):
         with translation.override('ro'):
             self.assertEqual(str(permission).rsplit(' | ', 1)[1], 'Poate adăuga stație')
             self.assertEqual(str(User._meta.get_field('photo_url').verbose_name), 'URL-ul fotografiei')
+            # Apps and models that name nothing themselves: "Guardian | group object permission | …" before
+            guardian = str(Permission.objects.get(codename='add_groupobjectpermission'))
+            self.assertEqual(guardian.split(' | ')[:2],
+                             ['Permisiuni pentru înregistrare', 'permisiune de grup pentru o înregistrare'])
         self.assertEqual(permission.name, 'Can add station')  # the database keeps Django's name
+
+    def test_a_review_without_a_reply_shows_no_none(self):
+        from ..models import Reviews
+
+        review = Reviews.objects.create(station=self.station, ip_address='127.0.0.1', stars=5, message='Frumos')
+
+        response = self.client.get(reverse('admin:radio_crestin_reviews_change', args=(review.pk,)), **ENGLISH_BROWSER)
+
+        self.assertContains(response, 'Răspunsul stației')
+        self.assertNotContains(response, '<dd>None</dd>')
 
     def test_the_admins_javascript_is_romanian(self):
         response = self.client.get(reverse('admin:jsi18n'), **ENGLISH_BROWSER)

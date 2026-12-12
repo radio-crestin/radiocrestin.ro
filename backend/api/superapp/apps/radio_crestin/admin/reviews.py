@@ -157,14 +157,14 @@ class ReviewsAdmin(SuperAppModelAdmin):
     @display(description=_('Written'))
     def reply_written(self, obj):
         if not obj.station_reply:
-            return None
+            return self.get_empty_value_display()  # None would show as "None"
         by = obj.station_reply_by.email if obj.station_reply_by_id else _('a deleted login')
         return _('By %(by)s, %(when)s') % {'by': by, 'when': when(obj.station_reply_at)}
 
     @display(description=_('Visibility'))
     def reply_visibility(self, obj):
         if not obj.station_reply:
-            return None
+            return self.get_empty_value_display()  # None would show as "None"
         if obj.station_reply_hidden_at:
             return _('Hidden by staff since %(when)s') % {'when': when(obj.station_reply_hidden_at, with_time=False)}
         return _('Shown under the review on the website and in the apps')
@@ -172,7 +172,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
     @display(description=_('Emailed to the reviewer'))
     def reply_emailed(self, obj):
         if not obj.station_reply:
-            return None
+            return self.get_empty_value_display()  # None would show as "None"
         if not obj.email:
             return _('No: the reviewer left no email')
         if obj.station_reply_emailed_at:

@@ -1,5 +1,5 @@
-"""Words the admin shows that other apps leave in English: field labels their models never translate, and Django's
-permission names (stored in English in the database). The admin is in Romanian (docs/admin-romanian.md).
+"""Words the admin shows that other apps leave in English: field labels and model and app names they never translate,
+and Django's permission names (stored in English in the database). The admin is in Romanian (docs/admin-romanian.md).
 
 Only labels change, at startup (apps.py): a field's `verbose_name`, never its `_verbose_name`, which is what
 migrations read, so no app gets a migration. A permission reads "Poate adăuga stație" through its __str__, the text
@@ -26,6 +26,14 @@ FIELD_LABELS = {
 }
 MODEL_NAMES = {
     ('mfa', 'authenticator'): (_('second factor'), _('second factors')),
+    ('guardian', 'groupobjectpermission'): (_('group object permission'), _('group object permissions')),
+    ('guardian', 'userobjectpermission'): (_('user object permission'), _('user object permissions')),
+    ('django_celery_results', 'chordcounter'): (_('chord counter'), _('chord counters')),
+}
+# Apps without a verbose name of their own, named after their label ("Guardian | …" in the permission picker).
+APP_NAMES = {
+    'authentication': _('Authentication'),
+    'guardian': _('Object permissions'),
 }
 DEFAULT_PERMISSIONS = {
     'add': _('Can add %(model)s'),
@@ -67,6 +75,11 @@ def apply():
         model = _model(app_label, model_name)
         if model is not None:
             model._meta.verbose_name, model._meta.verbose_name_plural = singular, plural
+    for app_label, name in APP_NAMES.items():
+        try:
+            apps.get_app_config(app_label).verbose_name = name
+        except LookupError:  # an app this project doesn't install
+            pass
     Permission.__str__ = _permission_str
 
 
