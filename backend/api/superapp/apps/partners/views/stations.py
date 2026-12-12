@@ -22,7 +22,7 @@ from superapp.apps.radio_crestin.services import agreement_artwork
 from superapp.apps.radio_crestin.services import agreements as rc
 from superapp.apps.radio_crestin.widgets import StreamCheckPolicyMixin
 
-from ..forms import StationForm, show_logo
+from ..forms import STATION_SECTIONS, StationForm, only_fields, show_logo
 from ..partner_admin import partner_view
 from ..models import StationReviewKind
 from ..services import answers, evidence, station_reviews
@@ -89,9 +89,14 @@ class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
         return {**super().get_context_data(**kwargs), 'station': self.station,
                 'removal': answers.pending_removal(self.agreement, self.station), 'cancel': self.record_url()}
 
+    def values(self, form) -> dict:
+        """Every field of the station's answer: the form's, and what stands for the fields it doesn't ask."""
+        standing = self.get_initial()
+        return {name: form.cleaned_data.get(name, '') if name in form.fields else standing.get(name, '')
+                for name in rc.STATION_FIELDS}
+
     def form_valid(self, form):
-        values = {name: form.cleaned_data.get(name, '') for name in rc.STATION_FIELDS}
-        answers.save_station(self.agreement, self.station, values, evidence.from_request(self.request),
+        answers.save_station(self.agreement, self.station, self.values(form), evidence.from_request(self.request),
                              artwork=form.cleaned_data.get('logo'))
         # Reviewed: it leaves My stations' "To review" tab and count.
         station_reviews.record(self.account, self.station, StationReviewKind.SAVED, evidence.from_request(self.request))
@@ -103,6 +108,31 @@ class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
     def over_the_list(self) -> bool:
         current = urlsplit(self.request.headers.get('HX-Current-URL', '')).path
         return current == reverse('admin:partners_partnerstation_changelist')
+
+
+@partner_view
+class StationSectionPage(StationEditPage):
+    """One section of the station's page in a dialog (the user: "editing a page section to open it in a modal"; its
+    pencil, admin/partner_stations.py partner_section_url): only that section's fields (forms.STATION_SECTIONS),
+    the others kept as they stand. Saved like the whole form: an answer for staff's review, and the station counts as
+    reviewed; the dialog closes and the page's sections load again. Without JavaScript it is a page."""
+
+    TITLES = {'public': _('Public details'), 'listening': _('Listening')}
+
+    def dispatch(self, request, *args, **kwargs):
+        self.section = kwargs.get('section', '')
+        if self.section not in STATION_SECTIONS:
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_title(self):
+        return self.TITLES[self.section]
+
+    def get_form(self, form_class=None):
+        return only_fields(super().get_form(form_class), STATION_SECTIONS[self.section])
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'dialog_size': 'md'}
 
 
 def saved_over_the_list(request) -> HttpResponse:

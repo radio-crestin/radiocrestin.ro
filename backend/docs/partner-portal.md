@@ -122,7 +122,9 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   and the record page's head (scripts in a drawer never run; the list loads fully, `ui_boost = False`) and both
   answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
   with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
-  remove" (a dialog; never the only station); the old `<id>/details/` address opens the list with the drawer open.
+  remove" (a dialog; never the only station); the pencils of "Public details" and "Listening" open only that
+  section's fields in a dialog (`views/stations.py` StationSectionPage, `forms.STATION_SECTIONS`; t1's
+  `partner_section_url` hook), saved as the whole form is (an answer for staff's review; the station reviewed); the old `<id>/details/` address opens the list with the drawer open.
   Each station waits for the owner's review (above, "The first steps"). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
   page of its own (`views/details.py`).
 - **My details** (music producers): name, picture, website, email, where its songs are.
