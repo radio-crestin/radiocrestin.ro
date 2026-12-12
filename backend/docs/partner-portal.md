@@ -53,11 +53,16 @@ used), Active, Deactivated (by the team), Account deleted (by the partner), No l
 ## The link: `/portal/acces/<code>/`
 
 The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`admin:partners_access`,
-`views/access.py`): an account page of the admin, in the sign-in card with the site's logo, as `/accounts/login/`
+`views/access.py`); a station owner's, subject "Actualizare stații radio", also has an HTML part
+(`request_email_station.html`) whose link shows the primary station's `www.radiocrestin.ro/<slug>/actualizare-date`
+and holds `…/actualizare-date/<code>/` behind it, which the website forwards here (without a code, to the admin's
+sign-in: `agreement_emails.update_link`). The page is an account page of the admin, in the sign-in card with the site's logo, as `/accounts/login/`
 (`templates/partners/access/`; its visitor isn't signed in). `Agreement.code` is the secret.
-- Its password not set yet: "Set your password" (the email shown, disabled; the password twice, Django's
-  validators). Saving sets it (`accounts.activate`), activates the login, verifies its address, signs the partner
-  in and opens the admin, at the first step.
+- Its password not set yet: "Create your account", a sign-up form: the email address (the one we wrote to, which
+  the partner may change) and the password twice, Django's validators. Saving sets it (`accounts.activate`),
+  activates the login with that address, verified (only the code opens the form, once), moves the owner's address
+  (a producer's send_to) to it, signs the partner in and opens the admin, at the first step. An address another
+  account has is refused on the form.
 - Its password is set: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
   link can't take the account over.
 - The account deleted: "You deleted your account" (or, for a partner that rejected the terms before 2026-12-11, "You
@@ -70,8 +75,8 @@ The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`
   guessing here or there counts once). Responses are `no-store` with `Referrer-Policy: same-origin` (not
   `no-referrer`: the browser would post `Origin: null` and the CSRF check would refuse the form).
 - "New secret link" (admin) changes the code: the old link stops at once; the login stays.
-- The website's old links, `/actualizare-radio/<slug>/<code>/` and `/actualizare-producator/<slug>/<code>/`,
-  redirect here (`web/src/common/utils/partnerPortal.ts`). So does `/parteneri/acces/<code>/`, the address of emails
+- The website's links, `/<slug>/actualizare-date/<code>/` and the old `/actualizare-radio/<slug>/<code>/` and
+  `/actualizare-producator/<slug>/<code>/`, redirect here (`web/src/common/utils/partnerPortal.ts`). So does `/parteneri/acces/<code>/`, the address of emails
   sent before the move (with the same private headers); every other `/parteneri/…` address (the old portal's pages)
   goes to `/portal/`.
 

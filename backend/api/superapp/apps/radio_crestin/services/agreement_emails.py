@@ -1,15 +1,17 @@
 """The agreements' emails: the request (and reminders), the signer's copy, the team's notice.
 
-Plain text, written as a personal note from the sender: no HTML, just the link. Replies go to
+Plain text, written as a personal note from the sender. A station owner's request also has an HTML part, so its
+link can show the primary station's short address on the site (`update_link`). Replies go to
 CONTACT_EMAIL. Mail goes out through Resend when RESEND_API_KEY is set (authentication/settings.py).
 """
 import logging
 import os
+from dataclasses import dataclass
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMessage, EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
 
@@ -21,6 +23,9 @@ logger = logging.getLogger(__name__)
 TEMPLATES = 'radio_crestin/agreements/'
 ROMANIA = ZoneInfo('Europe/Bucharest')
 SENDER_NAME = 'Iosif Nicolae'
+STATION_SUBJECT = 'Actualizare stații radio'  # the user's words, for every owner
+# The site forwards <this>/<code>/ to the admin's access page (web/src/common/utils/partnerPortal.ts).
+UPDATE_PATH = '/{slug}/actualizare-date'
 SIGNER_COPIES_PER_DAY = 5
 
 # Labels of the signer's copy, in the form's order.
@@ -94,40 +99,51 @@ def _text(name: str, context: dict) -> str:
 
 # The request ----------------------------------------------------------------------------------------------
 
+@dataclass(frozen=True)
+class UpdateLink:
+    text: str
+    url: str
+
+
+def update_link(agreement: Agreement, stations: list) -> UpdateLink:
+    """The station request's link: the primary station's address on the site, shown, and behind it the same with the
+    code, the only way in (without it, the site opens the admin's sign-in). An owner without stations: the code's
+    access page itself."""
+    if not stations:
+        return UpdateLink(terms.page_url(agreement), terms.page_url(agreement))
+    shown = terms.site_url() + UPDATE_PATH.format(slug=stations[0].slug)
+    return UpdateLink(shown, f'{shown}/{agreement.code}/')
+
+
 def request_email(agreement: Agreement, to: str = '') -> EmailMessage:
     """The link to its page; an owner's lists all its stations, which the one page covers."""
-    reminder = agreement.sent_count > 0
-    context = {'page_url': terms.page_url(agreement), 'reminder': reminder}
     if agreement.kind == AgreementKind.STATION:
-        titles = [station.title for station in agreements.stations_of(agreement)] or [_title(agreement)]
-        context['stations'] = titles
-        subject = f'Actualizare date {_named(_title(agreement), titles)}'
-    else:
-        context['title'] = _title(agreement)
-        subject = f'Actualizare date {context["title"]}'
+        return _station_request(agreement, to)
+    reminder = agreement.sent_count > 0
+    title = _title(agreement)
+    context = {'page_url': terms.page_url(agreement), 'reminder': reminder, 'title': title}
     return EmailMessage(
-        subject=_subject(subject, reminder),
+        subject=_subject(f'Actualizare date {title}', reminder),
         body=_text(f'request_email_{agreement.kind}', context), to=[to or agreements.recipient(agreement)],
         reply_to=[terms.CONTACT_EMAIL],
     )
 
 
-def _named(owner: str, titles: list[str]) -> str:
-    """"Radio Elim, Radio Elim Kids și Radio Elim Plus"; past three, "Aripi Spre Cer: 5 stații"."""
-    return _and_list(titles) if len(titles) <= 3 else f'{owner}: {_stations(len(titles))}'
+def _station_request(agreement: Agreement, to: str) -> EmailMultiAlternatives:
+    reminder = agreement.sent_count > 0
+    stations = agreements.stations_of(agreement)
+    context = {'reminder': reminder, 'link': update_link(agreement, stations),
+               'stations': [station.title for station in stations] or [_title(agreement)]}
+    email = EmailMultiAlternatives(
+        subject=_subject(STATION_SUBJECT, reminder), body=_text('request_email_station', context),
+        to=[to or agreements.recipient(agreement)], reply_to=[terms.CONTACT_EMAIL],
+    )
+    email.attach_alternative(render_to_string(f'{TEMPLATES}request_email_station.html', context), 'text/html')
+    return email
 
 
 def _subject(text: str, reminder: bool) -> str:
     return _one_line(('Reamintire: ' if reminder else '') + text)[:180]
-
-
-def _and_list(names: list[str]) -> str:
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} și {names[-1]}"
-
-
-def _stations(count: int) -> str:
-    """"5 stații", "20 de stații": Romanian adds "de" when the last two digits are 00 or 20 and up."""
-    return f'{count} de stații' if count % 100 == 0 or count % 100 >= 20 else f'{count} stații'
 
 
 def send_request(agreement: Agreement) -> bool:

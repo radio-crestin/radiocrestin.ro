@@ -22712,3 +22712,19 @@ msgstr "Această parolă este folosită prea des."
 # Overrides Django's own Romanian ("Introduceți parola precedentă pentru confirmare.": the one before is the old one).
 msgid "Enter the same password as before, for verification."
 msgstr "Introduceți aceeași parolă încă o dată, pentru verificare."
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "You will sign in with this address."
+msgstr "Vă veți autentifica cu această adresă."
+
+#: superapp/apps/partners/views/access.py
+msgid "Create your account"
+msgstr "Creați-vă contul"
+
+#: superapp/apps/partners/templates/partners/access/set_password.html
+msgid "Create the account and continue"
+msgstr "Creați contul și continuați"
+
+#: superapp/apps/partners/views/access.py
+msgid "This address already has an account: sign in with it, or use another."
+msgstr "Această adresă are deja un cont: autentificați-vă cu ea sau folosiți alta."

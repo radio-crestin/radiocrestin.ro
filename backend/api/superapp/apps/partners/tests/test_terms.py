@@ -13,7 +13,7 @@ from superapp.apps.tasks.celery_entrypoint import celery_app
 from ..models import PartnerAccount, TermsDecision, TermsDecisionKind, TermsDecisionMethod, TermsVersion
 from ..services import emails as partner_emails, terms
 from ..tasks import terms as tasks
-from .helpers import PASSWORD, PortalTestCase, first_version, producer_agreement, station_agreement
+from .helpers import PASSWORD, PortalTestCase, first_version, producer_agreement, sign_up, station_agreement
 
 EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
 TERMS_EMAIL = 'superapp.apps.partners.tasks.terms.send_terms_email.delay'
@@ -153,8 +153,7 @@ class DeletingTheAccountTests(TermsTestCase):
         return response, emails
 
     def set_password(self, code):
-        return self.client.post(reverse('admin:partners_access', args=(code,)),
-                                {'new_password1': PASSWORD, 'new_password2': PASSWORD})
+        return self.client.post(reverse('admin:partners_access', args=(code,)), sign_up(code))
 
     def test_the_dialog_names_what_happens_and_asks_to_confirm(self):
         dialog = self.client.get(reverse('admin:partners_account_delete'), **CONTAINER)

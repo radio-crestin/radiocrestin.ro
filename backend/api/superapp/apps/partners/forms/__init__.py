@@ -84,17 +84,29 @@ def show_logo(form, name, *, subject, current_url='', pending_url=''):
 # Signing up and onboarding ---------------------------------------------------------------------------------
 
 class PartnerPasswordForm(SetPasswordForm):
-    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS). The
-    address the account is made with is the user's (the agreement decides it): the page says it in a sentence, never
-    as a field."""
+    """The link's sign-up: the account's address, the one we wrote to until the partner types its own (the user: "let
+    the user put their own email address and use that one"), and its password, twice, checked by Django's password
+    validators (AUTH_PASSWORD_VALIDATORS) against that address. Whether another account has it: accounts.activate."""
+
+    email = forms.EmailField(label=_('Email address'), max_length=254,
+                             help_text=_('You will sign in with this address.'))
+
+    field_order = ('email', 'new_password1', 'new_password2')
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
+        self.fields['email'].initial = user.email
+        self.fields['email'].widget.attrs.update({'class': INPUT, 'autocomplete': 'username'})
         for name in ('new_password1', 'new_password2'):
             self.fields[name].widget.attrs.update({'class': INPUT, 'autocomplete': 'new-password'})
         large_inputs(self)
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        self.user.email = email  # the password validators compare the password with it
+        return email
 
     def save(self, commit=True):  # the password is set by services/accounts.activate
         raise NotImplementedError

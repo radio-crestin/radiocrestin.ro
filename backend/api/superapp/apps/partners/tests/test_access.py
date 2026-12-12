@@ -11,7 +11,7 @@ from superapp.apps.radio_crestin.models import AgreementStatus
 from superapp.apps.radio_crestin.services import agreement_terms, agreements
 
 from ..models import PartnerAccount
-from .helpers import PASSWORD, PortalTestCase, producer_agreement, station_agreement
+from .helpers import PASSWORD, PortalTestCase, producer_agreement, sign_up, station_agreement
 
 
 def access(code: str) -> str:
@@ -23,9 +23,36 @@ class AccessLinkTests(PortalTestCase):
         super().setUp()
         self.agreement = station_agreement('radio-exemplu', 'radio-exemplu-kids')
 
-    def set_password(self, code=None, password=PASSWORD, again=None):
-        return self.client.post(access(code or self.agreement.code),
-                                {'new_password1': password, 'new_password2': again or password})
+    def set_password(self, code=None, password=PASSWORD, again=None, email=''):
+        code = code or self.agreement.code
+        return self.client.post(access(code), sign_up(code, email, password, again or ''))
+
+    def test_the_sign_up_starts_with_the_address_we_wrote_to(self):
+        page = self.client.get(access(self.agreement.code)).content.decode()
+        self.assertIn('name="email"', page)
+        self.assertIn('value="radio@exemplu.test"', page)
+
+    def test_a_partner_signs_up_with_its_own_address_and_our_emails_follow_it(self):
+        response = self.set_password(email=' Eu@Altul.test ')
+        self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
+        user = PartnerAccount.objects.get(agreement=self.agreement).user
+        self.assertEqual(user.email, 'eu@altul.test')
+        self.assertIsNotNone(user.email_verified)
+        self.assertEqual(list(EmailAddress.objects.filter(user=user).values_list('email', 'verified')),
+                         [('eu@altul.test', True)])
+        self.agreement.owner.refresh_from_db()
+        self.assertEqual(self.agreement.owner.email, 'eu@altul.test')
+        self.client.logout()
+        self.assertTrue(self.client.login(email='eu@altul.test', password=PASSWORD))
+
+    def test_an_address_another_account_has_is_refused_and_nothing_changes(self):
+        get_user_model().objects.create_user(email='luat@exemplu.test', password='x')
+        response = self.set_password(email='luat@exemplu.test')
+        self.assertContains(response, 'already has an account')
+        user = PartnerAccount.objects.get(agreement=self.agreement).user
+        self.assertEqual((user.email, user.has_usable_password()), ('radio@exemplu.test', False))
+        self.agreement.owner.refresh_from_db()
+        self.assertEqual(self.agreement.owner.email, 'radio@exemplu.test')
 
     def test_the_mailed_link_is_the_admins_access_page(self):
         with self.settings(PARTNER_PORTAL_URL='https://admin.exemplu.test'):
@@ -44,14 +71,13 @@ class AccessLinkTests(PortalTestCase):
         self.assertIn('class="el-auth-card"', page)
         self.assertIn('el-auth-logo', page)  # radiocrestin.ro's mark, as on the admin's sign-in
         self.assertIn('class="el-auth-form"', page)
-        # The address is said, not shown as a box; a hidden username field holds it for password managers.
-        self.assertIn('You are creating your account with the address <strong>radio@exemplu.test</strong>.', page)
-        self.assertNotIn('name="email"', page)
-        self.assertIn('value="radio@exemplu.test" autocomplete="username"', page)
+        # A sign-up form: the address we wrote to, in a box the partner may change, a password manager's username.
+        self.assertIn('name="email"', page)
+        self.assertRegex(page, r'<input type="email" name="email" value="radio@exemplu.test"[^>]*autocomplete="username"')
 
     def test_a_new_partner_sets_a_password_and_is_signed_in(self):
         page = self.client.get(access(self.agreement.code))
-        self.assertContains(page, 'Set your password')
+        self.assertContains(page, 'Create your account')
         self.assertContains(page, 'radio@exemplu.test')
         self.assertEqual(page['Referrer-Policy'], 'same-origin')
         self.assertIn('no-store', page['Cache-Control'])
@@ -122,13 +148,20 @@ class AccessLinkTests(PortalTestCase):
         self.set_password(code=producer.code)
         self.assertEqual(PartnerAccount.objects.get(agreement=producer).user.email, 'producator@exemplu.test')
 
-    def test_the_request_email_links_to_the_portal_to_make_an_account(self):
+    def test_the_request_email_shows_the_stations_address_with_the_code_behind_it(self):
         from superapp.apps.radio_crestin.services import agreement_emails
 
         agreement_emails.send_request(self.agreement)
-        body = mail.outbox[0].body
-        self.assertIn(f'/portal/acces/{self.agreement.code}/', body)
-        self.assertIn('vă crea un cont', body)
+        message = mail.outbox[0]
+        shown = f'{agreement_terms.site_url()}/radio-exemplu/actualizare-date'
+        behind = f'{shown}/{self.agreement.code}/'
+        self.assertEqual(message.subject, 'Actualizare stații radio')
+        self.assertIn('vă crea un cont', message.body)
+        self.assertIn(behind, message.body)  # plain text can't hide it
+        html, kind = message.alternatives[0]
+        self.assertEqual(kind, 'text/html')
+        self.assertIn(f'<a href="{behind}">{shown}</a>', html)
+        self.assertIn('<li>Radio Exemplu Kids</li>', html)
 
 
 class SignInTests(PortalTestCase):
@@ -244,8 +277,7 @@ class InvitedLoginTests(PortalTestCase):
 
     def test_the_link_sets_its_password_and_activates_the_same_login(self):
         invited = self.login()
-        response = self.client.post(access(self.agreement.code),
-                                    {'new_password1': PASSWORD, 'new_password2': PASSWORD})
+        response = self.client.post(access(self.agreement.code), sign_up(self.agreement.code))
         self.assertRedirects(response, reverse('admin:index'), fetch_redirect_response=False)
         user = self.login()
         self.assertEqual(user.pk, invited.pk)

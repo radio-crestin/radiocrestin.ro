@@ -319,8 +319,11 @@ class EmailTests(AgreementTestCase):
         email = mail.outbox[0]
         self.assertEqual(email.to, ['contact@radiosperanta.ro'])
         self.assertEqual(email.reply_to, [terms.CONTACT_EMAIL])
-        self.assertIn(terms.page_url(self.agreement), email.body)
-        self.assertFalse(getattr(email, 'alternatives', None))  # plain text only
+        link = agreement_emails.update_link(self.agreement, agreements.stations_of(self.agreement))
+        self.assertTrue(link.url.startswith(terms.site_url()))
+        self.assertTrue(link.url.endswith(f'/actualizare-date/{self.agreement.code}/'))
+        self.assertIn(link.url, email.body)
+        self.assertIn(f'<a href="{link.url}">{link.text}</a>', email.alternatives[0][0])
         self.assertNotIn('Reamintire', email.subject)
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.status, AgreementStatus.SENT)
@@ -399,7 +402,7 @@ class AdminTests(AgreementTestCase):
         with patch(REQUEST_TASK) as task:
             page = self.client.post(self.changelist, data)
             self.assertContains(page, 'contact@radiosperanta.ro')
-            self.assertContains(page, 'Actualizare date Radio Speranța')
+            self.assertContains(page, 'Actualizare stații radio')
             task.assert_not_called()
             self.client.post(self.changelist, {**data, 'confirm': 'yes'})
         task.assert_called_once_with(self.agreement.pk)
