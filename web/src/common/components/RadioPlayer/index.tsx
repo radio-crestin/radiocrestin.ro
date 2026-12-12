@@ -49,6 +49,13 @@ import {
   nextStreamType,
 } from "@/utils/playerStreams";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
+import {
+  needsOwnWindow,
+  openStationWindowInGesture,
+  openStreamWindow,
+  ownWindowStreamUrl,
+  openedJustNow,
+} from "@/utils/httpStreamPopup";
 import SkipPreviousIcon from "@/icons/SkipPrevious";
 import SkipNextIcon from "@/icons/SkipNext";
 
@@ -97,6 +104,43 @@ export default function RadioPlayer() {
     setStreamState(type ? { type, slug: station.slug, maintenance: isInMaintenance() } : null);
     setHlsActive(type === STREAM_TYPE.HLS);
   };
+  const streamStateRef = useRef(streamState);
+  streamStateRef.current = streamState;
+  /**
+   * The stream a play starts with: the current one, unless maintenance began
+   * or ended since it was picked (then the best one for now).
+   */
+  const streamTypeForPlay = (): STREAM_TYPE | null => {
+    const current = streamStateRef.current;
+    const maintenance = isInMaintenance();
+    if (current && current.slug === station.slug && current.maintenance === maintenance) {
+      return current.type;
+    }
+    return firstStreamType(streamTypesOf(station), maintenance);
+  };
+  // A plain-http stream the browser would not open in its own window: the
+  // player shows a button that opens it (a click always may).
+  const [blockedStream, setBlockedStream] = useState<{ slug: string; url: string } | null>(null);
+  /** Opens the window of the plain-http stream a play starts with, if it has one. */
+  const openWindowForPlay = () => {
+    if (typeof window === "undefined" || openedJustNow(station.slug)) return;
+    const url = ownWindowStreamUrl(station, streamTypeForPlay(), window.location.protocol);
+    if (url) openStreamWindow(station.slug, url);
+  };
+  const openWindowForPlayRef = useRef(openWindowForPlay);
+  openWindowForPlayRef.current = openWindowForPlay;
+  // Play pressed (player, hero button, space bar): the window must open
+  // inside that gesture, so it opens synchronously in the store update the
+  // handler makes, not in the effects that follow it.
+  useEffect(
+    () =>
+      usePlaybackState.subscribe((state, previous) => {
+        if (state.playbackState === PLAYBACK_STATE.STARTED && previous.playbackState !== PLAYBACK_STATE.STARTED) {
+          openWindowForPlayRef.current();
+        }
+      }),
+    [],
+  );
   const streamType = streamState?.slug === station.slug ? streamState?.type ?? null : null;
   const favouriteItems = useFavourite((s) => s.favouriteItems);
   const toggleFavourite = useFavourite((s) => s.toggleFavourite);
@@ -249,6 +293,7 @@ export default function RadioPlayer() {
 
     // While the API is in maintenance the HLS origin is too: start from the next stream
     selectStream(firstStreamType(streamTypesOf(station), isInMaintenance()));
+    setBlockedStream(null);
 
     return () => {
       setStreamState(null);
@@ -459,27 +504,16 @@ export default function RadioPlayer() {
     audio.volume = playerVolume / 100;
   }, [playerVolume]);
 
-  const isHttpMixedContent = (url: string) => {
-    return (
-      typeof window !== 'undefined' &&
-      window.location.protocol === 'https:' &&
-      url.startsWith('http://')
-    );
-  };
+  const isHttpMixedContent = (url: string) =>
+    typeof window !== "undefined" && needsOwnWindow(url, window.location.protocol);
 
+  // A plain-http stream plays in its own window. The click that started it
+  // usually opened that window already (in its handler, see
+  // openWindowForPlay); a blocked or too-late window leaves a button that
+  // opens it, never silence.
   const openHttpStream = (streamUrl: string) => {
-    // Position popup at bottom center of screen
-    const popupWidth = 420;
-    const popupHeight = 180;
-    const left = Math.round((screen.width - popupWidth) / 2);
-    const top = Math.round(screen.availHeight - popupHeight - 60);
-
-    window.open(
-      streamUrl,
-      `http-player-${station.slug}`,
-      `width=${popupWidth},height=${popupHeight},left=${left},top=${top},menubar=no,toolbar=no,status=no,resizable=yes`,
-    );
-
+    const opened = openedJustNow(station.slug) || openStreamWindow(station.slug, streamUrl);
+    setBlockedStream(opened ? null : { slug: station.slug, url: streamUrl });
     setPlaybackState(PLAYBACK_STATE.STOPPED);
   };
 
@@ -821,7 +855,7 @@ export default function RadioPlayer() {
         // Maintenance began or ended since the stream was picked: start from
         // the best stream for now (no HLS during it, HLS again after it)
         if (streamState && streamState.slug === station.slug && streamState.maintenance !== isInMaintenance()) {
-          selectStream(firstStreamType(streamTypesOf(station), isInMaintenance()));
+          selectStream(streamTypeForPlay());
         }
         setLoadKey(k => k + 1);
         break;
@@ -1134,6 +1168,8 @@ export default function RadioPlayer() {
     });
     if (!nextStation) return;
 
+    // Inside the click: a plain-http stream's window may only open now
+    openStationWindowInGesture(nextStation, !!current.maintenance);
     setCtx({ selectedStation: nextStation });
     if (!current.inPagePlayback) {
       window.history.pushState(null, "", `/${nextStation.slug}/`);
@@ -1179,6 +1215,26 @@ export default function RadioPlayer() {
       )}
       <div className={styles.radio_player_container} ref={playerContainerRef} data-radio-player>
         <MaintenanceNotice />
+        {blockedStream?.slug === station.slug && (
+          <button
+            type="button"
+            className={styles.open_stream}
+            data-open-stream
+            onClick={() => {
+              if (blockedStream && openStreamWindow(station.slug, blockedStream.url)) setBlockedStream(null);
+            }}
+          >
+            <span className={styles.open_stream_icon} aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8.2 5.6v12.8a.7.7 0 0 0 1.06.6l10.2-6.4a.7.7 0 0 0 0-1.2L9.26 5a.7.7 0 0 0-1.06.6z" />
+              </svg>
+            </span>
+            <span>
+              Atinge aici ca să pornești {station.title}
+              <small className={styles.open_stream_hint}>Postul se aude într-o fereastră separată</small>
+            </span>
+          </button>
+        )}
         <div
           className={`${styles.radio_player} ${expanded || menuOpen ? styles.radio_player_open : ""}`}
           onClick={onRowClick}

@@ -4,7 +4,9 @@
 // "retry_after_seconds": …, "until": …, "errors": [{"extensions":
 // {"maintenance": true, …}}]}`. POST and OPTIONS get a bare 405, so only a
 // plain GET can tell. Only that body means maintenance: a network failure, a
-// timeout or a 5xx without it is an ordinary outage.
+// timeout or a 5xx without it is an ordinary outage. The site shows its own
+// text (utils/maintenanceNotice.ts): the API's says the stations are down,
+// while they keep playing.
 
 export interface IMaintenance {
   /** The API's own text, in Romanian. */
@@ -15,11 +17,6 @@ export interface IMaintenance {
   /** When it should end (ISO date), if the API knows. */
   until: string | null;
 }
-
-const BUILT_IN_NOTICE: Record<string, string> = {
-  ro: "Serverele Radio Creștin sunt în mentenanță. Posturile vor reveni în curând — îți mulțumim pentru răbdare.",
-  en: "Radio Crestin's servers are under maintenance. The stations will be back shortly — thank you for your patience.",
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
@@ -69,10 +66,6 @@ export const maintenanceFromResponse = async (response: Response): Promise<IMain
     return null;
   }
 };
-
-/** The text to show: the API's message in `lang`, else its main message, else the built-in one. */
-export const maintenanceNotice = (info: IMaintenance | null | undefined, lang = "ro"): string =>
-  info?.messages[lang] || info?.message || BUILT_IN_NOTICE[lang] || BUILT_IN_NOTICE.ro;
 
 // Every service that meets the maintenance body tells the listeners (the
 // station poller, which puts the site in maintenance mode).
