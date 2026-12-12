@@ -166,7 +166,6 @@ msgid "Email"
 msgstr "E-mail"
 
 #: site-packages/allauth/account/fields.py
-#: superapp/apps/partners/forms/__init__.py
 #: superapp/apps/partners/templates/partners/admin/account.html
 msgid "Email address"
 msgstr "Adresă de e-mail"
@@ -12824,10 +12823,6 @@ msgid "See when each outage started and how long it lasted, starting with the mo
 msgstr "Pentru fiecare întrerupere din perioada aleasă vedeți când a început și cât a durat. Prima din listă este cea mai recentă."
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "The address we sent the link to. For another, write to us at contact@radiocrestin.ro."
-msgstr "Adresa la care v-am trimis linkul. Dacă doriți să folosiți altă adresă, scrieți-ne la contact@radiocrestin.ro."
-
-#: superapp/apps/partners/forms/__init__.py
 msgid "Password again"
 msgstr "Confirmați parola"
 
@@ -12836,28 +12831,37 @@ msgid "Tick this box."
 msgstr "Bifați această căsuță."
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "The owner is"
-msgstr "Titularul este"
-
-#: superapp/apps/partners/forms/__init__.py
 msgid "Owner's name"
 msgstr "Numele titularului"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. Elim Christian Association"
+msgstr "ex. Asociația Creștină Elim"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "The organization's name, or the person's full name, as in the documents."
 msgstr "Denumirea organizației sau numele și prenumele persoanei, așa cum apar în acte."
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "Tax identification code (CUI/CIF)"
-msgstr "Codul de identificare fiscală (CUI/CIF)"
+msgid "Organization's name"
+msgstr "Denumirea organizației"
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "Registration number (optional)"
-msgstr "Numărul de înregistrare (opțional)"
+msgid "As in the organization's documents."
+msgstr "Așa cum apare în actele organizației."
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "From the Trade Register or the register of associations."
-msgstr "Din Registrul Comerțului sau din registrul asociațiilor."
+msgctxt "a person"
+msgid "Full name"
+msgstr "Numele și prenumele"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. Ion Popescu"
+msgstr "ex. Ion Popescu"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "As in the identity card."
+msgstr "Așa cum apare în actul de identitate."
 
 #: superapp/apps/partners/forms/__init__.py
 #: superapp/apps/radio_crestin/foreign_labels.py
@@ -12868,12 +12872,57 @@ msgid "Address"
 msgstr "Adresă"
 
 #: superapp/apps/partners/forms/__init__.py
+msgid "e.g. 1 Mare Street, Cluj-Napoca"
+msgstr "ex. Str. Mare nr. 1, Cluj-Napoca"
+
+#: superapp/apps/partners/forms/__init__.py
 msgid "Registered office or home address"
 msgstr "Adresa sediului social sau, pentru persoane fizice, adresa de domiciliu"
 
 #: superapp/apps/partners/forms/__init__.py
+msgid "Registered office address"
+msgstr "Adresa sediului social"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Home address"
+msgstr "Adresa de domiciliu"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "The owner is"
+msgstr "Titularul este"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Tax identification code (CUI/CIF)"
+msgstr "Codul de identificare fiscală (CUI/CIF)"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. RO12345678"
+msgstr "ex. RO12345678"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Registration number (optional)"
+msgstr "Numărul de înregistrare (opțional)"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. J12/345/2010"
+msgstr "ex. J12/345/2010"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "From the Trade Register or the register of associations."
+msgstr "Din Registrul Comerțului sau din registrul asociațiilor."
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. Romania"
+msgstr "ex. România"
+
+#: superapp/apps/partners/forms/__init__.py
 msgid "Contact phone"
 msgstr "Telefon de contact"
+
+#: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/widgets/whatsapp.py
+msgid "e.g. 0712 345 678"
+msgstr "ex. 0712 345 678"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "For us only: not published."
@@ -12882,6 +12931,10 @@ msgstr "Folosim acest număr doar pentru a vă contacta. Nu îl publicăm."
 #: superapp/apps/partners/forms/__init__.py
 msgid "Rights and licences (optional)"
 msgstr "Drepturi și licențe (opțional)"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. UCMR-ADA licence no. 123/2020"
+msgstr "ex. licența UCMR-ADA nr. 123/2020"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "For example: UCMR-ADA no. …, CREDIDAM no. …, UPFR no. … or \"we broadcast only our own content\". It helps us show that the owner holds the rights needed."
@@ -12896,12 +12949,20 @@ msgid "Job title"
 msgstr "Funcție"
 
 #: superapp/apps/partners/forms/__init__.py
+msgid "e.g. President"
+msgstr "ex. Președinte"
+
+#: superapp/apps/partners/forms/__init__.py
 msgid "Director, president or administrator"
 msgstr "Director, președinte sau administrator"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Station's name"
 msgstr "Numele stației"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. Radio Elim"
+msgstr "ex. Radio Elim"
 
 #: superapp/apps/partners/forms/__init__.py
 #: superapp/apps/radio_crestin/views/partner_widgets_demo.py
@@ -12918,8 +12979,24 @@ msgid "Enter the link listeners use to hear your station live. If you send a new
 msgstr "Introduceți adresa la care se poate asculta stația în direct. Dacă ne trimiteți o adresă nouă, o verificăm înainte de a o actualiza."
 
 #: superapp/apps/partners/forms/__init__.py
+msgid "e.g. radio-exemplu.ro"
+msgstr "ex. radio-exemplu.ro"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. facebook.com/radio-exemplu"
+msgstr "ex. facebook.com/radio-exemplu"
+
+#: superapp/apps/partners/forms/__init__.py
 msgid "Station's public email address"
 msgstr "E-mail public"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. contact@radio-exemplu.ro"
+msgstr "ex. contact@radio-exemplu.ro"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. 0264 123 456"
+msgstr "ex. 0264 123 456"
 
 #: superapp/apps/partners/forms/__init__.py
 #: superapp/apps/radio_crestin/admin/station_sections.py
@@ -12941,8 +13018,20 @@ msgid "The artist's, the band's or the producer's name"
 msgstr "Numele artistului, al formației sau al producătorului"
 
 #: superapp/apps/partners/forms/__init__.py
+msgid "e.g. Elim Choir"
+msgstr "ex. Corul Elim"
+
+#: superapp/apps/partners/forms/__init__.py
 msgid "Artist's picture"
 msgstr "Imaginea artistului"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. artist-exemplu.ro"
+msgstr "ex. artist-exemplu.ro"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. contact@artist-exemplu.ro"
+msgstr "ex. contact@artist-exemplu.ro"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Where we find the songs"
@@ -12957,12 +13046,21 @@ msgid "Or the page it is listened on. Fill in at least the website or the live s
 msgstr "Sau pagina de pe care se ascultă. Completați cel puțin site-ul web sau adresa fluxului live."
 
 #: superapp/apps/partners/forms/__init__.py
+#: superapp/apps/radio_crestin/widgets/stream.py
+msgid "e.g. https://stream.radio-exemplu.ro/live"
+msgstr "ex. https://stream.radio-exemplu.ro/live"
+
+#: superapp/apps/partners/forms/__init__.py
 msgid "Which church or denomination does the station belong to?"
 msgstr "Cărei biserici sau confesiuni aparține stația?"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Which church or denomination? (only for \"Another denomination\")"
 msgstr "Care biserică sau confesiune? (doar pentru „Altă confesiune”)"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. Reformed Church"
+msgstr "ex. Biserica Reformată"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Short description (optional)"
@@ -13669,6 +13767,15 @@ msgstr "Există deja un cont cu adresa la care v-am scris. Scrieți-ne la contac
 #: superapp/apps/partners/templates/partners/access/link.html
 msgid "Have an account? Sign in"
 msgstr "Aveți cont? Intrați în cont"
+
+#: superapp/apps/partners/templates/partners/access/set_password.html
+#, python-format
+msgid "You are creating your account with the address <strong>%(email)s</strong>."
+msgstr "Vă creați contul cu adresa <strong>%(email)s</strong>."
+
+#: superapp/apps/partners/templates/partners/access/set_password.html
+msgid "We sent the link to this address. For another, write to us at contact@radiocrestin.ro."
+msgstr "V-am trimis linkul la această adresă. Dacă doriți să folosiți alta, scrieți-ne la contact@radiocrestin.ro."
 
 #: superapp/apps/partners/templates/partners/access/set_password.html
 msgid "Set the password and continue"
