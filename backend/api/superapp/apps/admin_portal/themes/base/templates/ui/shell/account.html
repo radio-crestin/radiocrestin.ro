@@ -1,7 +1,8 @@
 {% load i18n ui %}{% comment %}
 The account at the bottom of the sidebar and its menu: the
-theme (Light / Dark / System: Unfold's switchTheme at once, and saved as the
-person's preference) and the language (saved as the preference: ui/preferences.py; none to choose from with one language),
+theme (one row: "Theme" and three icon buttons, Light / Dark / System, named by their tooltips: Unfold's
+switchTheme at once, and saved as the person's preference; picking one closes the menu) and the language (saved as
+the preference: ui/preferences.py; none to choose from with one language),
 the person's own settings (admin:settings_profile, when there is such a page), the account pages
 (UNFOLD["ACCOUNT"]["navigation"]) and Sign out. In the rail only the avatar shows. A held
 account (ui_held: it may open only its own account pages for now) gets what
@@ -30,11 +31,13 @@ Its id (ui-account) lets Personal details load it again after the name changes (
     </button>
     <div class="el-pop el-acct-pop el-pop-motion el-pop-up" role="menu" aria-label="{% trans 'Account' %}" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-pop-in" x-transition:enter-start="el-pop-from" x-transition:leave="el-pop-out" x-transition:leave-end="el-pop-from" x-anchor.top-start.offset.6="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
         {% if not theme and not held %}
-            <div class="el-pop-head">{% trans "Theme" %}</div>
-            <div class="el-theme-seg" role="group" aria-label="{% trans 'Theme' %}">
-                <button type="button" role="menuitem" tabindex="-1" x-on:click="switchTheme('light')"{% if prefs_url %} hx-post="{{ prefs_url }}" hx-vals='{"theme": "light"}' hx-swap="none"{% endif %} x-bind:aria-pressed="adminTheme === 'light'">{% icon "sun" size=15 %}{% trans "Light" %}</button>
-                <button type="button" role="menuitem" tabindex="-1" x-on:click="switchTheme('dark')"{% if prefs_url %} hx-post="{{ prefs_url }}" hx-vals='{"theme": "dark"}' hx-swap="none"{% endif %} x-bind:aria-pressed="adminTheme === 'dark'">{% icon "moon" size=15 %}{% trans "Dark" %}</button>
-                <button type="button" role="menuitem" tabindex="-1" x-on:click="switchTheme('auto')"{% if prefs_url %} hx-post="{{ prefs_url }}" hx-vals='{"theme": "system"}' hx-swap="none"{% endif %} x-bind:aria-pressed="adminTheme === 'auto'">{% icon "monitor" size=15 %}{% trans "System" %}</button>
+            <div class="el-acct-theme">
+                <span class="el-acct-theme-label" id="ui-acct-theme">{% trans "Theme" %}</span>
+                <div class="el-theme-seg" role="group" aria-labelledby="ui-acct-theme" x-on:click="close(true)">
+                    <button type="button" role="menuitem" tabindex="-1" x-on:click="switchTheme('light')"{% if prefs_url %} hx-post="{{ prefs_url }}" hx-vals='{"theme": "light"}' hx-swap="none"{% endif %} x-bind:aria-pressed="adminTheme === 'light'" aria-label="{% trans 'Light' %}" data-tip="{% trans 'Light' %}">{% icon "sun" size=15 %}</button>
+                    <button type="button" role="menuitem" tabindex="-1" x-on:click="switchTheme('dark')"{% if prefs_url %} hx-post="{{ prefs_url }}" hx-vals='{"theme": "dark"}' hx-swap="none"{% endif %} x-bind:aria-pressed="adminTheme === 'dark'" aria-label="{% trans 'Dark' %}" data-tip="{% trans 'Dark' %}">{% icon "moon" size=15 %}</button>
+                    <button type="button" role="menuitem" tabindex="-1" x-on:click="switchTheme('auto')"{% if prefs_url %} hx-post="{{ prefs_url }}" hx-vals='{"theme": "system"}' hx-swap="none"{% endif %} x-bind:aria-pressed="adminTheme === 'auto'" aria-label="{% trans 'System' %}" data-tip="{% trans 'System' %}">{% icon "monitor" size=15 %}</button>
+                </div>
             </div>
             <div class="el-pop-sep" role="separator"></div>
         {% endif %}
