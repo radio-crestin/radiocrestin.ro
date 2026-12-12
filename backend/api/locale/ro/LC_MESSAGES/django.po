@@ -19800,3 +19800,21 @@ msgstr "Producător, neinvitat încă"
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Listener counts are kept for 7 days"
 msgstr "Numărul ascultătorilor se păstrează 7 zile"
+
+msgid "Moved up."
+msgstr "Mutat mai sus."
+
+msgid "Moved down."
+msgstr "Mutat mai jos."
+
+msgid "Moved up: the apps show it higher."
+msgstr "Mutat mai sus: aplicațiile îl afișează mai sus."
+
+msgid "Moved down: the apps show it lower."
+msgstr "Mutat mai jos: aplicațiile îl afișează mai jos."
+
+msgid "Check report"
+msgstr "Raportul verificării"
+
+msgid "What the check found"
+msgstr "Ce a găsit verificarea"

@@ -236,5 +236,4 @@ class SongsAdmin(SuperAppModelAdmin):
 
     def get_ui_cards(self, request, obj):
         history = StationsNowPlayingHistory.objects.filter(song=obj).order_by('-timestamp')
-        more = reverse('admin:radio_crestin_stationsnowplayinghistory_changelist') + f'?song__id__exact={obj.pk}'
-        return [recent_plays_module(self, request, history, more)]
+        return [recent_plays_module(self, request, history, '')]  # the history has no list of its own

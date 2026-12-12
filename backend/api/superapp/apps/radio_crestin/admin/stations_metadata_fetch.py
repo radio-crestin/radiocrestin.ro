@@ -1,6 +1,6 @@
 """A station's metadata scrapers: where its now playing is read from (a category of scraper on a URL), with how a
-title splits into artist and song. In the "Station setup" section and as a table on the station's page, the highest
-priority first."""
+title splits into artist and song. A table on the station's page (Metadata), the highest priority first: a row opens
+its form in the drawer, "+" adds one, the "…" deletes it. The list redirects there (ListOnStationPage)."""
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
@@ -38,9 +38,8 @@ class ScraperFilter(admin.SimpleListFilter):
 
 
 @admin.register(StationsMetadataFetch, site=superapp_admin_site)
-class StationsMetadataFetchAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
+class StationsMetadataFetchAdmin(show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
     formfield_overrides = show.ONE_LINE_TEXT
-    ui_section = show.SETUP_SECTION
     ui_parent = 'station'
     ui_add_label = _("Add metadata scraper")
     ui_empty_text = _("A station's scrapers appear here once added from its page.")

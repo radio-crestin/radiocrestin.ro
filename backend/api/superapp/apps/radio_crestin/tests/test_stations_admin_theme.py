@@ -1,6 +1,6 @@
 """The station admins on the dashboard theme: the stations directory (status badges, tabs, its cost), a station's
-page (now playing, stream, playlist API, uptime, tables, actions by state), its edit form, the "Live" and
-"Station setup" lists and their record pages. Station 0 (Aripi Spre Cer in production) is one of them."""
+page (now playing, stream, playlist API, uptime, tables, actions by state), its edit form, and the lists of a
+station's own records (uptime, history, setup), which lead to the Stations list and the station's page. Station 0 (Aripi Spre Cer in production) is one of them."""
 import json
 from datetime import timedelta
 from unittest.mock import patch
@@ -524,7 +524,12 @@ class StationFormTests(StationsThemeTestCase):
         self.assertContains(response, 'django-admin-prepopulated-fields-constants')
 
 
-class LiveListsTests(StationsThemeTestCase):
+class LiveInTheStationsListTests(StationsThemeTestCase):
+    """The user, on the Live list: "everything like this should have been moved in stations". The Stations list has
+    its tabs (Down, Not reporting, Not checked; Live for Up), its badge says for how long, and the check's latency,
+    time and problem are columns to choose; a station's page has its uptime (Listening) and its history (Metadata).
+    Their lists redirect there."""
+
     def test_now_playing(self):
         """On each station's page (the user: "can be removed as it can be integrated directly in stations page"): the
         list leads to the stations."""
@@ -539,68 +544,62 @@ class LiveListsTests(StationsThemeTestCase):
         self.assertContains(response, 'Cântec nou — Artist')
         self.assertContains(response, change(Stations, 0))
 
-    def test_uptime(self):
+    def test_the_stations_list_has_the_uptime_tabs(self):
+        def shown(view):
+            return self.pks(self.client.get(f'{LIST}?view={view}'))
+
+        self.assertEqual(shown('down'), {self.down.pk})
+        self.assertEqual(shown('not_reporting'), {self.quiet.pk})
+        self.assertEqual(shown('not_checked'), {self.unchecked.pk})
+        self.assertNotIn(self.quiet.pk, shown('live'))
+
+    def test_the_uptime_list_leads_to_them(self):
         url = reverse('admin:radio_crestin_stationsuptime_changelist')
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
-        for words in ('Up', 'Down', 'Not reporting', 'Not checked', 'Station disabled'):
-            self.assertContains(response, f'>{words}</span>')
-        self.assertContains(response, 'Its streaming pod')
-        self.assertContains(response, '120 ms')  # on a phone the column's title is hidden: the cell says its unit
-        down = self.client.get(f'{url}?view=down')
-        self.assertEqual({row.station_id for row in down.context['cl'].result_list}, {self.down.pk})
-        quiet = self.client.get(f'{url}?view=not_reporting')
-        self.assertEqual({row.station_id for row in quiet.context['cl'].result_list}, {self.quiet.pk})
-        up = self.client.get(f'{url}?view=up')
-        self.assertNotIn(self.quiet.pk, {row.station_id for row in up.context['cl'].result_list})
-        unchecked = self.client.get(f'{url}?view=not_checked')
-        self.assertEqual({row.station_id for row in unchecked.context['cl'].result_list}, {self.unchecked.pk})
+        for view, tab in (('down', 'down'), ('up', 'live'), ('not_reporting', 'not_reporting'),
+                          ('not_checked', 'not_checked')):
+            with self.subTest(view):
+                self.assertRedirects(self.client.get(url, {'view': view}), f'{LIST}?view={tab}',
+                                     fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(url), LIST, fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(url, {'station__id__exact': 0}), change(Stations, 0),
+                             fetch_redirect_response=False)
         self.assertEqual(self.client.get(change(StationsUptime, self.zero.latest_station_uptime_id)).status_code, 200)
 
-    def test_history_by_station_and_time(self):
-        now = timezone.now()
-        mine = StationsNowPlayingHistory.objects.create(station=self.zero, timestamp=now, listeners=3,
-                                                        song=self.zero.latest_station_now_playing.song)
-        StationsNowPlayingHistory.objects.create(station=self.down, timestamp=now, listeners=4)
-        url = reverse('admin:radio_crestin_stationsnowplayinghistory_changelist')
-        response = self.client.get(f'{url}?station__id__exact=0&timestamp__gte={now.date().isoformat()}')
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.pks(response), {mine.pk})
-        self.assertNotContains(self.client.get(url), reverse('admin:radio_crestin_stationsnowplayinghistory_add'))
-        self.assertEqual(self.client.get(change(StationsNowPlayingHistory, mine.pk)).status_code, 200)
+    def test_the_badge_says_for_how_long_and_the_check_is_there_to_choose(self):
+        StationsUptime.objects.filter(pk=self.zero.latest_station_uptime_id).update(
+            status_since=timezone.now() - timedelta(hours=3))
+        html = self.client.get(LIST).content.decode()
+        self.assertIn('Live for 3 h', html)
+        self.assertNotIn('column-latency_cell', html)  # hidden until chosen (Table settings)
+        with patch.object(StationsAdmin, 'default_hidden_columns', ()):
+            html = self.client.get(LIST).content.decode()
+        for words in ('Latency', 'Checked', 'Problem', '120 ms', 'Connection refused'):
+            self.assertIn(words, html)
 
-    def test_history_pager_counts_only_what_it_shows(self):
-        now = timezone.now()
-        StationsNowPlayingHistory.objects.bulk_create(
-            [StationsNowPlayingHistory(station=self.zero, timestamp=now - timedelta(minutes=i)) for i in range(30)]
-            + [StationsNowPlayingHistory(station=self.down, timestamp=now - timedelta(minutes=i)) for i in range(4)])
-        url = reverse('admin:radio_crestin_stationsnowplayinghistory_changelist') + '?station__id__exact=0'
-        with CaptureQueriesContext(connection) as queries:
-            response = self.client.get(url)
-        self.assertContains(response, '1 – 25 of 30 results')
-        counts = [q['sql'] for q in queries.captured_queries
-                  if 'COUNT(' in q['sql'] and 'stations_now_playing_history' in q['sql']]
-        self.assertEqual(len(counts), 1)  # the station's rows only: no count of the whole history
-        self.assertIn('WHERE', counts[0])
+    def test_a_station_page_has_its_check_whole(self):
+        listening = self.client.get(change(Stations, self.down.pk)).content.decode()
+        listening = listening[listening.index('id="ui-listening"'):listening.index('id="ui-public"')]
+        self.assertIn('Connection refused', listening)
+        self.assertIn('What the check found', listening)  # its report, folded
+        self.assertNotIn('View the uptime check', listening)
+
+    def test_the_history_list_leads_to_the_station_or_the_song(self):
+        url = reverse('admin:radio_crestin_stationsnowplayinghistory_changelist')
+        song = self.zero.latest_station_now_playing.song
+        self.assertRedirects(self.client.get(url), LIST, fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(url, {'station__id__exact': 0}), change(Stations, 0),
+                             fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(url, {'song__id__exact': song.pk}), change(Songs, song.pk),
+                             fetch_redirect_response=False)
+        played = StationsNowPlayingHistory.objects.create(station=self.zero, timestamp=timezone.now(), song=song)
+        self.assertEqual(self.client.get(change(StationsNowPlayingHistory, played.pk)).status_code, 200)
+        self.assertNotIn(f'{url}?', self.client.get(change(Songs, song.pk)).content.decode())  # no "N results" to it
 
     def test_filters_are_named_as_the_columns(self):
-        titles = {
-            'stations': ['Update email', 'Disabled', 'Public', 'Type', 'Live transcoding', 'Check uptime',
-                         'Song changes come from', 'Feature the latest post', 'Groups', 'Created at'],
-            'stationsuptime': ['Up', 'Station', 'Checked'],
-            'stationsnowplayinghistory': ['Started', 'Station', 'Source'],
-            'stationsmetadatafetch': ['Scraper', 'Dirty metadata', 'Station', 'Created at'],
-        }
-        for model, expected in titles.items():
-            with self.subTest(model=model):
-                response = self.client.get(reverse(f'admin:radio_crestin_{model}_changelist'))
-                self.assertEqual([str(spec.title) for spec in response.context['cl'].filter_specs], expected)
-
-    def test_the_section_tabs_are_named(self):
-        response = self.client.get(reverse('admin:radio_crestin_stationsuptime_changelist'))
-        section = response.context['ui_section']
-        self.assertEqual(section['title'], 'Live')
-        self.assertEqual([str(tab['label']) for tab in section['tabs']], ['Uptime', 'History'])
+        response = self.client.get(LIST)
+        self.assertEqual([str(spec.title) for spec in response.context['cl'].filter_specs],
+                         ['Update email', 'Disabled', 'Public', 'Type', 'Live transcoding', 'Check uptime',
+                          'Song changes come from', 'Feature the latest post', 'Groups', 'Created at'])
 
 
 class SetupListsTests(StationsThemeTestCase):
@@ -616,22 +615,31 @@ class SetupListsTests(StationsThemeTestCase):
         cls.category = category
 
     def test_lists_and_pages(self):
+        """A station's own records are on its page, their lists leading there (the user: "everything like this should
+        have been moved in stations"); a group has its list."""
+        membership = StationToStationGroup.objects.get(station=self.zero)
         records = [
-            (StationStreams, self.stream.pk, 'https://example.com/s.mp3'),
-            (StationsMetadataFetch, self.scraper.pk, 'shoutcast'),
-            (StationPlaylistItems, self.item.pk, 'https://example.com/a.mp3'),
-            (StationToStationGroup, StationToStationGroup.objects.get(station=self.zero).pk, 'Muzică'),
-            (StationGroups, self.group.pk, 'Muzică'),
+            (StationStreams, self.stream, 'https://example.com/s.mp3'),
+            (StationsMetadataFetch, self.scraper, 'shoutcast'),
+            (StationPlaylistItems, self.item, 'https://example.com/a.mp3'),
+            (StationToStationGroup, membership, 'Muzică'),
         ]
-        for model, pk, words in records:
+        for model, record, words in records:
             with self.subTest(model=model.__name__):
-                listed = self.client.get(reverse(f'admin:radio_crestin_{model._meta.model_name}_changelist'))
-                if model is StationStreams:  # on its station's page: the list leads there
-                    self.assertRedirects(listed, LIST, fetch_redirect_response=False)
-                    listed = self.client.get(change(Stations, self.stream.station_id))
-                self.assertEqual(listed.status_code, 200)
-                self.assertContains(listed, words)
-                self.assertEqual(self.client.get(change(model, pk)).status_code, 200)
+                listed = reverse(f'admin:radio_crestin_{model._meta.model_name}_changelist')
+                self.assertRedirects(self.client.get(listed), LIST, fetch_redirect_response=False)
+                self.assertRedirects(self.client.get(listed, {'station__id__exact': record.station_id}),
+                                     change(Stations, record.station_id), fetch_redirect_response=False)
+                self.assertContains(self.client.get(change(Stations, record.station_id)), words)
+                self.assertEqual(self.client.get(change(model, record.pk)).status_code, 200)
+        groups = self.client.get(reverse('admin:radio_crestin_stationgroups_changelist'))
+        self.assertContains(groups, 'Muzică')
+        self.assertEqual(self.client.get(change(StationGroups, self.group.pk)).status_code, 200)
+
+    def test_a_groups_memberships_lead_to_its_stations(self):
+        url = reverse('admin:radio_crestin_stationtostationgroup_changelist')
+        self.assertRedirects(self.client.get(url, {'group__id__exact': self.group.pk}),
+                             f'{LIST}?groups__id__exact={self.group.pk}', fetch_redirect_response=False)
 
     def test_the_create_menu_says_what_each_is(self):
         html = self.client.get(LIST).content.decode()
@@ -655,10 +663,9 @@ class SetupListsTests(StationsThemeTestCase):
                 self.assertRegex(html, rf'<input[^>]*name="{name}"')
 
     def test_no_results_says_what_the_search_looks_in(self):
-        url = reverse('admin:radio_crestin_stationplaylistitems_changelist') + '?q=zzzz'
-        response = self.client.get(url)
-        self.assertContains(response, 'Search by title, URL or station')
-        self.assertContains(response, 'Try searching by title, URL or station.')
+        response = self.client.get(LIST + '?q=zzzz')
+        self.assertContains(response, 'Search by name, slug, website or email')
+        self.assertContains(response, 'Try searching by name, slug, website or email.')
 
     def test_labels_are_sentence_case(self):
         pages = {
@@ -679,10 +686,59 @@ class SetupListsTests(StationsThemeTestCase):
         self.assertNotIn('Latest Now Playing', html)
         self.assertIn('name="latest_station_uptime"', self.client.get(change(Stations, 0, '?_edit=1')).content.decode())
 
-    def test_setup_section(self):
-        response = self.client.get(reverse('admin:radio_crestin_stationsmetadatafetch_changelist'))
-        self.assertEqual([str(tab['label']) for tab in response.context['ui_section']['tabs']],
-                         ['Metadata scrapers', 'Playlist items', 'Group memberships'])
+    def test_each_table_is_under_its_section_with_its_actions(self):
+        """Scrapers under Metadata, playlist items under Listening (a playlist station's), groups under Platforms: a
+        row opens its form in the drawer, "+" adds one with the station filled in, the "…" deletes it; playlist items
+        move up and down too."""
+        second = StationPlaylistItems.objects.create(station=self.playlist, url='https://example.com/b.mp3',
+                                                     playlist_item_order=5)
+        membership = StationToStationGroup.objects.get(station=self.zero)
+        pages = [
+            (self.zero, 'ui-metadata', StationsMetadataFetch, self.scraper),
+            (self.zero, 'ui-platforms', StationToStationGroup, membership),
+            (self.playlist, 'ui-listening', StationPlaylistItems, self.item),
+        ]
+        for station, section, model, record in pages:
+            with self.subTest(model=model.__name__):
+                html = self.client.get(change(Stations, station.pk)).content.decode()
+                start = html.index(f'id="{section}"')
+                part = html[start:html.index('</section>', start)]
+                self.assertIn(f'href="{change(model, record.pk, "?_edit=1")}" data-ui-drawer', part)
+                add = reverse(f'admin:radio_crestin_{model._meta.model_name}_add')
+                self.assertIn(f'{add}?station={station.pk}', part)
+                delete = reverse(f'admin:radio_crestin_{model._meta.model_name}_delete', args=(record.pk,))
+                self.assertIn(delete, part)
+        html = self.client.get(change(Stations, self.playlist.pk)).content.decode()
+        # The apps' order, newest first: the higher order on top, moving only down; the other only up.
+        self.assertLess(html.index('https://example.com/b.mp3'), html.index('https://example.com/a.mp3'))
+        move = 'admin:radio_crestin_stationplaylistitems_move_{}'
+        self.assertIn(reverse(move.format('down'), args=(second.pk,)), html)
+        self.assertNotIn(reverse(move.format('up'), args=(second.pk,)), html)
+        self.assertIn(reverse(move.format('up'), args=(self.item.pk,)), html)
+
+    def test_deleting_one_goes_back_to_its_station(self):
+        membership = StationToStationGroup.objects.get(station=self.zero)
+        for model, record in ((StationToStationGroup, membership), (StationStreams, self.stream)):
+            with self.subTest(model=model.__name__):
+                delete = reverse(f'admin:radio_crestin_{model._meta.model_name}_delete', args=(record.pk,))
+                response = self.client.post(delete, {'post': 'yes'})
+                listed = reverse(f'admin:radio_crestin_{model._meta.model_name}_changelist')
+                self.assertRedirects(response, f'{listed}?station__id__exact=0', fetch_redirect_response=False)
+                self.assertRedirects(self.client.get(response['Location']), change(Stations, 0),
+                                     fetch_redirect_response=False)
+                self.assertFalse(model.objects.filter(pk=record.pk).exists())
+
+    def test_moving_a_playlist_item_keeps_the_apps_newest_first(self):
+        second = StationPlaylistItems.objects.create(station=self.playlist, url='https://example.com/b.mp3',
+                                                     playlist_item_order=5)
+        response = self.client.post(reverse('admin:radio_crestin_stationplaylistitems_move_up', args=(self.item.pk,)))
+        self.assertRedirects(response, change(Stations, self.playlist.pk, '#ui-listening'),
+                             fetch_redirect_response=False)
+        from ..services import station_order
+
+        self.assertEqual(station_order.PLAYLIST_ITEMS.ordered_ids(self.playlist.pk), [self.item.pk, second.pk])
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.playlist_item_order, self.item.order), (2, 2))  # the first the highest
 
     def test_a_stream_is_added_from_the_station_in_the_drawer(self):
         url = reverse('admin:radio_crestin_stationstreams_add') + '?station=0'
@@ -760,25 +816,28 @@ class StreamsOnTheStationPageTests(StationsThemeTestCase):
     def test_moving_one_swaps_it_with_its_neighbour_in_the_apps_order(self):
         response = self.client.post(self.move(self.other, 'up'))
         self.assertRedirects(response, change(Stations, 0, '#ui-listening'), fetch_redirect_response=False)
-        from ..services import station_streams
+        from ..services import station_order
 
-        self.assertEqual(station_streams.ordered_ids(0), [self.main.pk, self.other.pk, self.hls.pk, self.disabled.pk])
+        self.assertEqual(station_order.STREAMS.ordered_ids(0),
+                         [self.main.pk, self.other.pk, self.hls.pk, self.disabled.pk])
         self.assertEqual(list(StationStreams.objects.filter(station=self.zero).order_by('order', 'id')
                               .values_list('order', flat=True)), [1, 2, 3, 4])
 
     def test_a_link_to_a_move_asks_first(self):
         response = self.client.get(self.move(self.other, 'up'))
         self.assertEqual(response.status_code, 200)  # the confirmation, whose button POSTs it
-        from ..services import station_streams
+        from ..services import station_order
 
-        self.assertEqual(station_streams.ordered_ids(0), [self.main.pk, self.hls.pk, self.other.pk, self.disabled.pk])
+        self.assertEqual(station_order.STREAMS.ordered_ids(0),
+                         [self.main.pk, self.hls.pk, self.other.pk, self.disabled.pk])
 
     def test_streams_with_the_same_order_get_their_own_places(self):
         StationStreams.objects.filter(station=self.zero).update(station_stream_order=0, order=0)
         self.client.post(self.move(self.disabled, 'up'))
-        from ..services import station_streams
+        from ..services import station_order
 
-        self.assertEqual(station_streams.ordered_ids(0), [self.main.pk, self.hls.pk, self.disabled.pk, self.other.pk])
+        self.assertEqual(station_order.STREAMS.ordered_ids(0),
+                         [self.main.pk, self.hls.pk, self.disabled.pk, self.other.pk])
 
     def test_who_may_only_view_opens_its_page_and_moves_nothing(self):
         from django.contrib.auth.models import Permission
@@ -840,4 +899,4 @@ class NowPlayingOnTheStationPageTests(StationsThemeTestCase):
         self.assertEqual(history.split('</table>')[0].count('<tr'), 21)  # its head and 20 songs
         self.assertIn('Played at', history)
         self.assertIn('<time class="tabular-nums"', history)
-        self.assertIn('25 results', history)
+        self.assertNotIn('25 results', history)  # its list leads back here: no "N results"

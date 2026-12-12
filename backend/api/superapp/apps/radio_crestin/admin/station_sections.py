@@ -43,7 +43,6 @@ from superapp.apps.admin_portal.ui.record_actions import edit_url
 
 from ..forms.platform_choices import platforms_in_words
 from ..models import Agreement, MetadataTimestampSource, Platform, Reviews, StationKind, StationPlatformSettings
-from ..services import station_health
 from . import station_display as show
 
 # The fieldsets (the edit form) behind each section's pencil: StationsAdmin.fieldsets has them in this order.
@@ -150,15 +149,7 @@ def with_owners(own, owners, theirs):
 def status_badge(station):
     """(tone, words): the list's status, and since when it holds where that is known ("Live for 3 h", "Not reporting
     for 2 h", "Down for 45 min")."""
-    key, words = show.station_status(station)
-    uptime = station.latest_station_uptime
-    lasted = ''
-    if uptime is not None and key == show.LIVE:
-        lasted = station_health.lasted(show.state_since(uptime))
-    elif uptime is not None and key == show.NOT_REPORTING:
-        lasted = station_health.lasted(uptime.timestamp)
-    if lasted:
-        words = _("%(status)s for %(lasted)s") % {'status': words, 'lasted': lasted}
+    key, words = show.status_with_since(station)
     return show.STATION_STATUS_LABELS[key], words
 
 
@@ -243,13 +234,11 @@ def listening(model_admin, request, station, streaming_base, player_base, playli
         problem = show.uptime_problem(uptime)
         if problem:
             rows.append(Row(_("Problem"), problem))
-    links = []
-    uptime_url = record.related_link(model_admin, request, uptime) if uptime is not None else ''
-    if uptime_url:
-        links.append(Link(_("View the uptime check"), uptime_url))
+        if uptime.raw_data:  # the whole check here: its list and page are no longer staff's way in
+            rows.append(Row(_("Check report"), folded_json(uptime.raw_data, _("What the check found"))))
     if station.station_type == StationKind.PLAYLIST:
         rows += playlist_rows(station, playlist_api, curl)
-    return Section('listening', LISTENING, rows, edit=pencil(model_admin, request, station, LISTENING), links=links)
+    return Section('listening', LISTENING, rows, edit=pencil(model_admin, request, station, LISTENING))
 
 
 def playlist_rows(station, endpoint, curl):
