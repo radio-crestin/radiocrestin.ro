@@ -25,7 +25,7 @@
   .el-next-bar { display: block; flex: 0 1 160px; min-width: 64px; height: 6px; border-radius: 3px; }
   .el-next-track { fill: var(--border); }
   .el-next-progress > span { white-space: nowrap; }
-  /* The next step right under the header, before the key facts (UIDetailMixin.ui_next_step_first). */
+  /* The next step across the page, after the key facts, before the columns (UIDetailMixin.ui_next_step_first). */
   .el-next-first { margin: 0 0 32px; }
   .el-empty-action { margin-top: 8px; }
 }

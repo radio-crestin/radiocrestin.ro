@@ -264,7 +264,7 @@ class StationReviewTests(PortalTestCase):
         self.assertRedirects(self.client.get('/portal/partener/incepe/statii/'),
                              reverse('admin:partners_partnerstation_changelist'), fetch_redirect_response=False)
         self.assertRedirects(self.client.get(f'/portal/partener/incepe/statii/{self.doi.pk}/'),
-                             f"{reverse('admin:partners_partnerstation_change', args=(self.doi.pk,))}?review=1",
+                             reverse('admin:partners_partnerstation_change', args=(self.doi.pk,)),
                              fetch_redirect_response=False)
 
     def test_saving_a_section_reviews_it_and_records_who_and_when(self):
@@ -315,9 +315,8 @@ class StationReviewTests(PortalTestCase):
         self.confirm(self.doi)
         home = self.client.get(reverse('admin:index'))
         self.assertContains(home, 'The station Radio Trei is waiting for your review: check what listeners see.')
-        # Its page, its review open.
-        self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}'
-                                  f'?review=1"')
+        # Its page, where its review waits.
+        self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}"')
         self.assertNotContains(home, f'href="{to_check}"')
         self.confirm(self.trei)
         self.assertNotContains(self.client.get(reverse('admin:index')), "Complete your stations")
