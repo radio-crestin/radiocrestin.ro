@@ -12,7 +12,7 @@ Find a change across versions with grep, e.g. `grep -n -i "carplay" release-note
 |------|---------------|
 | `vX.Y.Z.md` | One version's changes. The newest file whose status is "not released yet" collects the work in progress. |
 | [`SETUP.md`](SETUP.md) | How to install and set up the app on every device type. Every release links to it; the presentation and video end with it. |
-| `media/vX.Y.Z/` | Screenshots used by that version's notes (JPEG, 720 px wide). |
+| `media/vX.Y.Z/` | Screenshots used by that version's notes (JPEG, 720 px wide; TV screenshots 1280 px). |
 
 ## Writing a version file
 
@@ -30,7 +30,8 @@ Copy the shape of [v1.6.0.md](v1.6.0.md):
   are: the narrator's pronunciations are in `scripts/release-media/src/narrate.ts`.
 - `<!-- slides: skip -->` under a heading keeps it (and its subsections) out of the presentation and video.
 - Screenshots: `<p><img src="media/vX.Y.Z/name.jpg" alt="…" width="240"></p>`; up to three per slide,
-  shown as phones beside the text.
+  shown as phones beside the text. A landscape (TV) screenshot gets `width="480"` and is shown straight,
+  stacked with the slide's other ones.
 
 Keep the Romanian labels exactly as the app shows them (**Încărcare în avans**), with the English meaning
 nearby.
