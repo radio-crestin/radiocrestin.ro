@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
 
-/// Which stations the app lists, chosen in Settings ("Stații afișate").
+/// Which stations the app lists, chosen in Settings ("Posturi afișate").
 enum StationFilterMode {
   /// Every station: the default.
-  all('Toate', 'Se văd toate stațiile.'),
+  all('Toate', 'Se văd toate posturile.'),
 
   /// Every station but the ones the listener hid.
-  hideSome('Ascunde unele', 'Alegi stațiile care nu se mai văd.'),
+  hideSome('Ascunde unele', 'Alegi posturile care nu se mai văd.'),
 
   /// Only the stations the listener chose.
-  onlySome('Doar unele', 'Alegi singurele stații care se văd.');
+  onlySome('Doar unele', 'Alegi doar posturile care se văd.');
 
   const StationFilterMode(this.label, this.explanation);
 

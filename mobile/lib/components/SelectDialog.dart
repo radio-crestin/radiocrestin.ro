@@ -82,7 +82,7 @@ class _SelectDialogState<T> extends State<SelectDialog<T>> {
                           fontSize: 16,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Caută o stație...',
+                          hintText: 'Caută un post',
                           hintStyle: TextStyle(
                             color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
                             fontSize: 16,
@@ -130,7 +130,7 @@ class _SelectDialogState<T> extends State<SelectDialog<T>> {
                     child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Text(
-                        'Nicio stație găsită.',
+                        'Nu am găsit niciun post.',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
                           fontSize: 15,

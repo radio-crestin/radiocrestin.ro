@@ -317,7 +317,7 @@ class RadioApp {
       await cast.disconnect();
     }
     await audio.stop();
-    // Every station listed again ("Stații afișate": "Toate", nothing picked).
+    // Every station listed again ("Posturi afișate": "Toate", nothing picked).
     await audio.stationDataService.setStationFilter(const StationFilter());
     // Rows and every category ("Aranjare", "Categorii").
     await audio.stationDataService.setHomeDisplay(const HomeDisplay());
@@ -522,7 +522,7 @@ class RadioApp {
 
   /// Opens Settings from the home screen's app bar.
   Future<void> openSettings() async {
-    await tapTooltip('Setări aplicație');
+    await tapTooltip('Setări');
     await pumpFor(const Duration(seconds: 1));
   }
 

@@ -31,7 +31,7 @@ class DesktopSearchField extends StatefulWidget {
   /// Clears the field and gives the keyboard back to the screen.
   final VoidCallback onCancel;
 
-  static const String hint = 'Caută stații sau melodii';
+  static const String hint = 'Caută posturi sau melodii';
 
   static const double height = 36;
 

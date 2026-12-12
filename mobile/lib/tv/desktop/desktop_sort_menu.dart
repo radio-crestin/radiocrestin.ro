@@ -86,7 +86,7 @@ class _SortButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = StationSortLabels.labels[value] ?? '';
     return Tooltip(
-      message: 'Ordinea stațiilor',
+      message: 'Ordinea posturilor',
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
@@ -101,7 +101,7 @@ class _SortButton extends StatelessWidget {
           ),
         ),
         child: Semantics(
-          label: 'Ordinea stațiilor: $label',
+          label: 'Ordinea posturilor: $label',
           excludeSemantics: true,
           child: Row(
             mainAxisSize: MainAxisSize.min,
