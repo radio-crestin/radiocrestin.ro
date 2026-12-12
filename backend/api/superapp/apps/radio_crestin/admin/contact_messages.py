@@ -1,15 +1,19 @@
 import unfold.decorators
 from django.contrib import admin, messages
+from django.db.models import Case, Q, When
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
+from unfold.decorators import display
 from unfold.enums import ActionVariant
 
-from superapp.apps.admin_portal.post_actions import shows_own_page
+from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
+from superapp.apps.admin_portal.ui.record import time_html
 from ..models import CLOSED_STATUSES, ContactKind, ContactMessage, ContactStatus
 from ..services import contact_drafts, contact_form
 
@@ -71,69 +75,48 @@ def _answer_html(name, value):
     if name in LINK_ANSWERS:
         # Only http(s) links are accepted by the form, so they are safe to link.
         return format_html('<a href="{0}" target="_blank" rel="noopener noreferrer">{0}</a>', value)
-    return format_html('<span style="white-space:pre-wrap">{}</span>', value)
+    return format_html('<span class="whitespace-pre-line">{}</span>', value)
 
 
-class StatusFilter(admin.SimpleListFilter):
-    """Shows only open messages (New, In progress) until another status or "All" is picked."""
-
-    title = _('Status')
-    parameter_name = 'status'
-    ALL = 'all'
-
-    def lookups(self, request, model_admin):
-        return [(self.ALL, _('All')), *ContactStatus.choices]
-
-    def queryset(self, request, queryset):
-        if self.value() is None:
-            return queryset.exclude(status__in=CLOSED_STATUSES)
-        if self.value() == self.ALL:
-            return queryset
-        return queryset.filter(status=self.value())
-
-    def choices(self, changelist):
-        yield {
-            'selected': self.value() is None,
-            'query_string': changelist.get_query_string(remove=[self.parameter_name]),
-            'display': _('Open'),
-        }
-        for value, label in self.lookup_choices:
-            yield {
-                'selected': self.value() == value,
-                'query_string': changelist.get_query_string({self.parameter_name: value}),
-                'display': label,
-            }
+def _status_is(*statuses):
+    return Q(status__in=statuses)
 
 
-def _status_switch(request):
-    """The Open | All links above the list, keeping the other filters."""
-    status = request.GET.get(StatusFilter.parameter_name)
+# The inbox's tabs: "Open" (New and In progress) unless another is picked; "All" is ?view=all.
+STATUS_VIEWS = (
+    QuickFilter('open', _('Open'), q=~_status_is(*CLOSED_STATUSES)),
+    QuickFilter('new', _('New'), q=_status_is(ContactStatus.NEW)),
+    QuickFilter('in_progress', _('In progress'), q=_status_is(ContactStatus.IN_PROGRESS)),
+    QuickFilter('done', _('Done'), q=_status_is(ContactStatus.DONE)),
+    QuickFilter('rejected', _('Not accepted'), q=_status_is(ContactStatus.REJECTED), more=True),
+    QuickFilter('spam', _('Spam'), q=_status_is(ContactStatus.SPAM), more=True),
+)
 
-    def url(value):
-        query = request.GET.copy()
-        query.pop('p', None)
-        query.pop(StatusFilter.parameter_name, None)
-        if value:
-            query[StatusFilter.parameter_name] = value
-        return '?' + query.urlencode()
 
-    return [
-        {'label': _('Open'), 'url': url(None), 'selected': status is None,
-         'count': ContactMessage.objects.exclude(status__in=CLOSED_STATUSES).count()},
-        {'label': _('All'), 'url': url(StatusFilter.ALL), 'selected': status == StatusFilter.ALL,
-         'count': ContactMessage.objects.count()},
-    ]
+STATUS_LABELS = {
+    ContactStatus.NEW: 'primary',
+    ContactStatus.IN_PROGRESS: 'warning',
+    ContactStatus.DONE: 'success',
+    ContactStatus.REJECTED: '',
+    ContactStatus.SPAM: 'danger',
+}
 
 
 @admin.register(ContactMessage, site=superapp_admin_site)
 class ContactMessageAdmin(SuperAppModelAdmin):
-    list_display = ['subject', 'kind', 'status', 'name', 'email', 'source', 'created_at']
-    list_filter = ['kind', StatusFilter, 'source']
+    ui_summary = _("What people send from the website and the apps: new first. Opening a new one moves it to In "
+                   "progress.")
+    ui_empty_text = _("Messages from the contact form and the apps arrive here.")
+    ui_quick_filters = STATUS_VIEWS
+    ui_default_view = 'open'
+    list_display = ['subject', 'status_badge', 'kind', 'sender_display', 'source', 'created_at']
+    list_filter = ['kind', 'status', 'source']
+    list_select_related = ['created_station', 'created_announcement']
     search_fields = ['subject', 'name', 'email', 'message']
     date_hierarchy = 'created_at'
     actions = ['mark_done', 'mark_rejected', 'mark_spam']
-    list_before_template = 'admin/radio_crestin/contactmessage/list_before.html'
-    actions_detail = ['create_draft_station', 'create_draft_announcement']
+    actions_detail = ['create_draft_station', 'create_draft_announcement', 'mark_done_one', 'mark_rejected_one',
+                      'mark_spam_one']
     fieldsets = [
         (None, {'fields': ['status', 'conversation_display', 'admin_notes', 'drafts_display']}),
         (_('Message'), {'fields': ['kind', 'station_owner', 'name', 'email', 'phone', 'message', 'answers_display',
@@ -153,10 +136,37 @@ class ContactMessageAdmin(SuperAppModelAdmin):
         return False
 
     def changelist_view(self, request, extra_context=None):
-        return super().changelist_view(request, {**(extra_context or {}), 'status_switch': _status_switch(request)})
+        # Links from before the tabs (?status=done) mean that status among all the messages, not among the open.
+        if 'status' in request.GET and 'view' not in request.GET:
+            query = request.GET.copy()
+            if query['status'] == 'all':
+                del query['status']
+            query['view'] = 'all'
+            return redirect(f'{request.path}?{query.urlencode()}')
+        return super().changelist_view(request, extra_context)
+
+    def get_ordering(self, request):
+        # New first, then the newest.
+        return [Case(When(status=ContactStatus.NEW, then=0), default=1).asc(), '-created_at']
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('created_station', 'created_announcement')
+
+    @display(description=_('Status'), ordering='status', label=STATUS_LABELS)
+    def status_badge(self, obj):
+        return obj.status, obj.get_status_display()
+
+    @admin.display(description=_('From'), ordering='name')
+    def sender_display(self, obj):
+        if obj.name and obj.email:
+            return format_html('{}<br><span class="text-text-3">{}</span>', obj.name, obj.email)
+        return obj.name or obj.email or '-'
+
+    def get_ui_detail_facts(self, request, obj):
+        facts = [DetailRow(_('Kind'), obj.get_kind_display()), DetailRow(_('Received'), time_html(obj.created_at))]
+        if obj.email:
+            facts.append(DetailRow(_('Email'), obj.email, copy=True, href=f'mailto:{obj.email}'))
+        return facts
 
     def change_view(self, request, object_id, form_url='', extra_context=None):
         # Opening a new message moves it to "In progress".
@@ -168,21 +178,18 @@ class ContactMessageAdmin(SuperAppModelAdmin):
         rows = _answer_rows(obj)
         if not rows:
             return '-'
-        return format_html(
-            '<table>{}</table>',
-            format_html_join('', '<tr><th style="padding-right:1rem;text-align:left">{}</th><td>{}</td></tr>', rows),
-        )
+        return format_html('<dl class="el-dl">{}</dl>', format_html_join('', '<dt>{}</dt><dd>{}</dd>', rows))
 
     @admin.display(description=_('Images'))
     def images_display(self, obj):
         images = list(obj.images.all())
         if not images:
             return '-'
-        return format_html_join(
+        return format_html('<div class="flex flex-wrap gap-2">{}</div>', format_html_join(
             '', '<a href="{0}" target="_blank" rel="noopener noreferrer" title="{1}">'
-                '<img src="{0}" style="max-height:160px;margin:0 .5rem .5rem 0;border-radius:6px"></a>',
+                '<img src="{0}" alt="{1}" class="max-h-40 w-auto rounded-card"></a>',
             ((image.image.url, image.get_role_display()) for image in images),
-        )
+        ))
 
     @admin.display(description=_('Reply'))
     def conversation_display(self, obj):
@@ -194,13 +201,13 @@ class ContactMessageAdmin(SuperAppModelAdmin):
     @admin.display(description=_('Created from this message'))
     def drafts_display(self, obj):
         links = []
-        if obj.created_station_id:
+        if obj.created_station_id is not None:
             links.append((reverse('admin:radio_crestin_stations_change', args=(obj.created_station_id,)),
                           _('Station: %s') % obj.created_station))
-        if obj.created_announcement_id:
+        if obj.created_announcement_id is not None:
             links.append((reverse('admin:radio_crestin_announcement_change', args=(obj.created_announcement_id,)),
                           _('Announcement: %s') % obj.created_announcement))
-        return format_html_join(' · ', '<a href="{}">{}</a>', links) if links else '-'
+        return format_html_join(' · ', '<a class="el-link" href="{}">{}</a>', links) if links else '-'
 
     @admin.action(description=_('Mark as done'))
     def mark_done(self, request, queryset):
@@ -213,6 +220,29 @@ class ContactMessageAdmin(SuperAppModelAdmin):
     @admin.action(description=_('Mark as spam'))
     def mark_spam(self, request, queryset):
         queryset.update(status=ContactStatus.SPAM)
+
+    def _set_status_one(self, request, object_id, status, done):
+        ContactMessage.objects.filter(pk=object_id).update(status=status)
+        messages.success(request, done)
+        return redirect(reverse('admin:radio_crestin_contactmessage_changelist'))
+
+    def _is_open(self, object_id) -> bool:
+        return ContactMessage.objects.filter(pk=object_id).exclude(status__in=CLOSED_STATUSES).exists()
+
+    def has_close_permission(self, request, object_id=None):
+        return self.has_change_permission(request) and (object_id is None or self._is_open(object_id))
+
+    @unfold.decorators.action(description=_('Mark as done'), icon='check', permissions=['close'])
+    def mark_done_one(self, request, object_id):
+        return self._set_status_one(request, object_id, ContactStatus.DONE, _('Marked as done.'))
+
+    @unfold.decorators.action(description=_('Mark as not accepted'), icon='block', permissions=['close'])
+    def mark_rejected_one(self, request, object_id):
+        return self._set_status_one(request, object_id, ContactStatus.REJECTED, _('Marked as not accepted.'))
+
+    @unfold.decorators.action(description=_('Mark as spam'), icon='report', permissions=['close'])
+    def mark_spam_one(self, request, object_id):
+        return self._set_status_one(request, object_id, ContactStatus.SPAM, _('Marked as spam.'))
 
     def _is_kind(self, object_id, kind) -> bool:
         return ContactMessage.objects.filter(pk=object_id, kind=kind).exists()

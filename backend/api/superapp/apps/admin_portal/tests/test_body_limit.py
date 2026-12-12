@@ -9,9 +9,16 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
-from .. import body_limit
-from ..body_limit import DEADLINE_KEY, FORM, KB, MB, BodyLimitMiddleware, parse_limits
 from ..checks import body_limit_errors
+from ..middleware import body_limit
+from ..middleware.body_limit import (
+    DEADLINE_KEY,
+    FORM,
+    KB,
+    MB,
+    BodyLimitMiddleware,
+    parse_limits,
+)
 from . import error_urls
 
 URLS = "superapp.apps.admin_portal.tests.error_urls"
@@ -34,6 +41,13 @@ def _post(size=0, declared=None, **extra):
     if declared is not None:
         request.META["CONTENT_LENGTH"] = declared
     request.session = SessionStore()  # no account: not signed in
+    return request
+
+
+def _signed_post(account, **extra):
+    """A body from a session naming this account (the pools read the session alone)."""
+    request = _post(10, **extra)
+    request.session[body_limit.SESSION_USER] = account
     return request
 
 
@@ -79,6 +93,8 @@ class SettingTests(SimpleTestCase):
         self.assertEqual(body_limit_errors(True), [])
         self.assertEqual(body_limit_errors(False)[0].id, "admin_portal.E002")
         self.assertEqual(body_limit_errors({"signed_in": -5})[0].id, "admin_portal.E002")
+        self.assertEqual(body_limit_errors({"signed_bytes_per_second": 0})[0].id, "admin_portal.E002")
+        self.assertEqual(body_limit_errors({"places": {"account_signed_readers": 0}})[0].id, "admin_portal.E002")
 
 
 class RefusalTests(SimpleTestCase):
@@ -154,6 +170,18 @@ class PlacesTests(SimpleTestCase):
         first.give_back()
         second.give_back()
 
+    def test_one_account_can_not_fill_the_signed_pool(self):
+        middleware = _middleware()
+        two = [middleware.pools.take(_signed_post("7", REMOTE_ADDR=f"10.0.0.{n}"), anonymous=False) for n in (1, 2)]
+        self.assertNotIn(None, two)  # two uploads at once (two tabs) still go
+        third = _signed_post("7", REMOTE_ADDR="10.0.0.3")
+        self.assertIsNone(middleware.pools.take(third, anonymous=False))
+        other = middleware.pools.take(_signed_post("8", REMOTE_ADDR="10.0.0.3"), anonymous=False)
+        self.assertIsNotNone(other)  # everyone else still gets in
+        for places in (*two, other):
+            places.give_back()
+        self.assertEqual((middleware.pools.signed.taken, middleware.pools.accounts.by_holder), (0, {}))
+
 
 class DeadlineTests(SimpleTestCase):
     def test_slow_anonymous_body_gets_a_deadline_that_is_called_off(self):
@@ -182,6 +210,36 @@ class DeadlineTests(SimpleTestCase):
         sock.shutdown.assert_called()
 
 
+class SignedBodyTests(TestCase):
+    def test_a_third_upload_is_told_to_wait_for_the_others(self):
+        user = _user("busy")
+        self.client.force_login(user)
+        middleware = _middleware()
+        held = [
+            middleware.pools.take(_signed_post(str(user.pk), REMOTE_ADDR=f"10.0.0.{n}"), anonymous=False)
+            for n in (1, 2)
+        ]
+        for accept, words in (("text/html", "Your other upload is still arriving."),
+                              ("application/json", "Try again once your other upload has finished.")):  # fmt: skip
+            request = _post(10, REMOTE_ADDR="10.0.0.3", HTTP_ACCEPT=accept)
+            request.session = self.client.session
+            response = middleware(request)
+            self.assertEqual(response.status_code, 503)
+            self.assertIn(words, response.content.decode())
+        for places in held:
+            places.give_back()
+
+    def test_a_signed_in_body_gets_a_deadline_by_its_declared_length(self):
+        self.client.force_login(_user("slow"))
+        request = _post(64 * KB)
+        request.session = self.client.session
+        sock = mock.Mock()
+        request.META["gunicorn.socket"] = sock
+        self.assertEqual(_middleware(anonymous_seconds=5)(request).content, b"passed")
+        sock.settimeout.assert_called_once_with(7.0)  # 5 seconds, plus 64 KB at 32 KB a second
+        self.assertNotIn(DEADLINE_KEY, request.META)
+
+
 @override_settings(ROOT_URLCONF=URLS, SUPERAPP_BODY_LIMITS=SMALL)
 class SignedInTests(TestCase):
     """Through the project's MIDDLEWARE (settings.py puts the middleware after the session)."""
@@ -193,7 +251,7 @@ class SignedInTests(TestCase):
         from django.conf import settings
 
         middleware = settings.MIDDLEWARE
-        ours = middleware.index("superapp.apps.admin_portal.body_limit.BodyLimitMiddleware")
+        ours = middleware.index("superapp.apps.admin_portal.middleware.body_limit.BodyLimitMiddleware")
         self.assertGreater(ours, middleware.index("django.contrib.sessions.middleware.SessionMiddleware"))
         self.assertLess(ours, middleware.index("django.middleware.csrf.CsrfViewMiddleware"))
 
@@ -225,7 +283,7 @@ class SignedInTests(TestCase):
 
     @override_settings(
         FILE_UPLOAD_MAX_MEMORY_SIZE=1,
-        FILE_UPLOAD_HANDLERS=["superapp.apps.admin_portal.body_limit.SpoolingHandler"],
+        FILE_UPLOAD_HANDLERS=["superapp.apps.admin_portal.middleware.body_limit.SpoolingHandler"],
     )
     def test_spooled_files_are_removed_when_the_request_ends(self):
         error_urls.SPOOLED.clear()

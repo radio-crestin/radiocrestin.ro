@@ -1,0 +1,36 @@
+/* Toasts (shell/toasts.html, toast.html; DESIGN_SYSTEM.md §13), as Stripe's .Toast: --toast-bg (its gray-700; a
+ * raised zinc in the dark theme), white 14/20 at 400, radius 4, its medium shadow (--sh-2), 8 px above the bottom
+ * edge, centred; the icon white (✓ done) or coloured (⚠ caution, ✕ error, ⏱ pending); an action as its own segment
+ * at the end ("Product created | View product"); no ×: it leaves by itself. It fades in and out (300 ms, Stripe's),
+ * stays 4 s (6 s with an action; the pointer or the focus on it pauses that) (toasts.js). Only a toast that stays
+ * until closed (motion.js's refusal) has a ×. */
+@layer components {
+  .el-toast { gap: 8px; min-height: 44px; padding: 12px 16px; font-size: 14px; line-height: 20px; animation: el-toast-in 300ms ease-in-out both; transition: opacity 300ms ease-in-out; }
+  .el-toast > .el-toast-info { color: var(--white); }
+  .el-toast.out { opacity: 0; }
+  .el-toast .el-toast-act {
+    align-self: stretch; display: inline-flex; align-items: center; margin: -12px -16px -12px 8px; padding: 0 16px;
+    border-left: 1px solid rgba(255, 255, 255, 0.16); border-radius: 0 4px 4px 0; background: transparent;
+    color: var(--white); font-weight: 600; white-space: nowrap;
+  }
+  .el-toast .el-toast-act:hover { background: rgba(255, 255, 255, 0.08); }
+  .el-toast:has(.el-toast-x) { padding-right: 8px; }
+  .el-toast .el-toast-act:has(+ .el-toast-x) { margin-right: 0; border-radius: 0; }
+  .el-toast .el-toast-x { width: 28px; height: 28px; margin: -4px 0; padding: 0; display: grid; place-items: center; border-radius: 4px; background: transparent; color: rgba(255, 255, 255, 0.72); }
+  .el-toast .el-toast-x:hover { background: rgba(255, 255, 255, 0.12); color: var(--white); }
+  .el-toast :is(a, button):focus-visible { outline: 2px solid var(--white); outline-offset: -2px; }
+  /* The toasts keep above what else sits at the bottom: the list's bulk bar, a phone's action bar. */
+  body:has(#layer-bulk .el-bulk:not(.out)) .el-toasts { bottom: calc(24px + 52px + 8px + env(safe-area-inset-bottom, 0px)); }
+  @media (max-width: 899.98px) {
+    body:has([data-ui-bottom-bar]) .el-toasts { bottom: calc(64px + 8px + env(safe-area-inset-bottom, 0px)); }
+  }
+  .el-when { white-space: nowrap; }
+  @keyframes el-toast-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .el-toast { animation: none; transition: opacity var(--dur-2) linear; } }
+}
+@layer components {
+  .el-toast > .el-toast-bad { color: var(--bad-dot); }
+  .el-toast > .el-toast-warn { color: var(--warn-dot); }
+  .el-toast > .el-toast-wait { color: var(--info-dot); }
+  html[data-motion="reduced"] .el-toast { animation: none; }
+}

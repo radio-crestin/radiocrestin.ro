@@ -1,5 +1,5 @@
-"""Settings groups (settings_groups/): one row per group, the version cache, the Settings page, the change handler,
-mail through the relay and the General settings' site name and time zone."""
+"""Settings groups (settings_groups/): one row per group, the version cache, the Settings index and each group's page,
+the change handler, mail through the relay, the General settings' site name and time zone, and personal settings."""
 
 from pathlib import Path
 from unittest import mock
@@ -26,6 +26,10 @@ from ..settings_groups.setup import CONSOLE_MAIL, MAIL_BACKEND, extend_settings
 
 LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
 PAGE = "admin:settings"
+
+
+def group_page(key):
+    return reverse("admin:settings_group", args=[key])
 
 
 def _user(name, *permissions, **flags):
@@ -142,6 +146,7 @@ class ChecksTests(SimpleTestCase):
     @isolate_apps("superapp.apps.admin_portal.settings_groups")
     def test_mistakes_are_named(self):
         class LostMeta(SettingsGroup):
+            secret_destinations = {"value": ("missing",)}
             value = models.CharField(max_length=5, default="")
 
             class Meta:
@@ -156,10 +161,26 @@ class ChecksTests(SimpleTestCase):
             class Meta(SettingsGroup.Meta):
                 app_label = "superapp_settings"
 
-        ids = [error.id for error in group_checks.problems([GeneralSettings, LostMeta, NoDefault])]
+        class Personal(SettingsGroup):
+            settings_key = "personal"
+            settings_fieldsets = ((None, {"fields": ("value", "missing")}),)
+            value = models.CharField(max_length=5, default="")
+
+            class Meta(SettingsGroup.Meta):
+                app_label = "superapp_settings"
+
+        ids = [error.id for error in group_checks.problems([GeneralSettings, LostMeta, NoDefault, Personal])]
         self.assertEqual(
             ids,
-            ["superapp_settings.E001", "superapp_settings.E002", "superapp_settings.E003", "superapp_settings.E004"],
+            [
+                "superapp_settings.E001",
+                "superapp_settings.E004",
+                "superapp_settings.E002",
+                "superapp_settings.E003",
+                "superapp_settings.E004",
+                "superapp_settings.E005",
+                "superapp_settings.E004",
+            ],
         )
 
 
@@ -187,46 +208,77 @@ class SettingsPageTests(TestCase):
         response = self.client.get(reverse(PAGE))
         self.assertEqual(response.status_code, 302)
 
-    def test_staff_without_a_group_may_not_open_it(self):
+    def test_staff_without_a_group_see_only_their_own_settings(self):
         user = _user("staff", is_staff=True)
         self.client.force_login(user)
-        self.assertEqual(self.client.get(reverse(PAGE)).status_code, 403)
+        index = self.client.get(reverse(PAGE))
+        self.assertEqual(index.status_code, 200)
+        self.assertContains(index, 'data-settings-group="personal-profile"')
+        self.assertNotContains(index, 'data-settings-group="general"')
+        self.assertEqual(self.client.get(group_page("general")).status_code, 404)
         self.assertFalse(may_view_settings(_request(user)))
+
+    def test_the_index_is_cards_linking_to_each_groups_page(self):
+        self.client.force_login(self.superuser)
+        index = self.client.get(reverse(PAGE))
+        # The component's own sections, in order; a project's apps may add theirs (the example's showcase does).
+        titles = [str(section["title"]) for section in index.context["sections"]]
+        self.assertEqual(titles[0], "Personal settings")
+        self.assertEqual([title for title in titles if title in {"Personal settings", "General", "Integrations"}],
+                         ["Personal settings", "General", "Integrations"])
+        self.assertContains(index, f'href="{group_page("general")}"')
+        self.assertContains(index, f'href="{reverse("admin:settings_appearance")}"')
+        self.assertEqual(reverse("admin:settings_save", args=["general"]), group_page("general"))
 
     def test_a_reader_sees_the_values_read_only(self):
         reader = _user("reader", "view_generalsettings", is_staff=True)
         self.client.force_login(reader)
-        response = self.client.get(reverse(PAGE), {"open": "general"})
+        index = self.client.get(reverse(PAGE))
+        self.assertContains(index, 'data-settings-group="general"')
+        self.assertNotContains(index, 'data-settings-group="mail"')
+        response = self.client.get(group_page("general"))
         self.assertContains(response, 'data-settings-group="general"')
-        self.assertNotContains(response, 'data-settings-group="mail"')
         self.assertContains(response, "Read only")
+        self.assertContains(response, "disabled")
         self.assertNotContains(response, ">Save<", html=False)
+        self.assertEqual(self.client.get(group_page("mail")).status_code, 404)
         self.assertEqual(self.save("general", site_name="Mine", time_zone="").status_code, 403)
         self.assertEqual(GeneralSettings.load().site_name, "")
         self.assertEqual(visible_groups(reader), [GeneralSettings])
         self.assertTrue(may_view_settings(_request(reader)))
 
-    def test_open_groups_and_search(self):
+    def test_older_links_and_search(self):
         self.client.force_login(self.superuser)
-        page = self.client.get(reverse(PAGE), {"open": "mail"})
-        opened = {group["key"]: group["open"] for section in page.context["sections"] for group in section["groups"]}
-        self.assertEqual(opened, {"general": False, "mail": True})
+        self.assertRedirects(
+            self.client.get(reverse(PAGE), {"open": "mail"}), group_page("mail"), fetch_redirect_response=False
+        )
         found = self.client.get(reverse(PAGE), {"q": "time zone"})
         self.assertContains(found, 'data-settings-group="general"')
         self.assertNotContains(found, 'data-settings-group="mail"')
+        self.assertContains(self.client.get(reverse(PAGE), {"q": "dark"}), 'data-settings-group="personal-appearance"')
         self.assertContains(self.client.get(reverse(PAGE), {"q": "nothing like this"}), "No settings match")
+
+    def test_a_groups_page_has_its_sections_and_a_save_each(self):
+        self.client.force_login(self.superuser)
+        page = self.client.get(group_page("mail"))
+        self.assertEqual([section.heading for section in page.context["sections"]], ["Relay", "Sign-in", "Sender"])
+        self.assertContains(page, ">Save<", count=3, html=False)
+        self.assertContains(page, 'href="/portal/settings/"')  # the breadcrumb
+        self.assertContains(page, "Send a test mail")
+        self.assertContains(page, 'type="checkbox" name="mail-enabled"')  # saved with Save: a box, not a switch
 
     def test_saving_applies_audits_and_names_the_site(self):
         self.client.force_login(self.superuser)
         response = self.save("general", site_name="Acme Portal", time_zone="Europe/Vienna")
-        self.assertRedirects(response, f"{reverse(PAGE)}?open=general#general", fetch_redirect_response=False)
+        self.assertRedirects(response, group_page("general"), fetch_redirect_response=False)
         self.assertEqual(GeneralSettings.load().site_name, "Acme Portal")
         event = AuditEvent.objects.get(action="settings.changed")
         self.assertEqual(event.object_type, "superapp_settings.generalsettings")
         self.assertEqual(event.details["fields"], ["Site name", "Time zone"])
         self.assertEqual(event.details["values"]["time_zone"], {"from": "", "to": "Europe/Vienna"})
-        page = self.client.get(reverse(PAGE))
+        page = self.client.get(group_page("general"))
         self.assertEqual(page.context["site_header"], "Acme Portal")
+        self.assertContains(page, "General saved.")
         self.assertContains(page, "Last saved")
 
     def test_nothing_changed_writes_nothing(self):
@@ -239,6 +291,7 @@ class SettingsPageTests(TestCase):
         response = self.save("general", site_name="x", time_zone="Mars/Olympus")
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, "Mars/Olympus", status_code=400)
+        self.assertContains(response, "Couldn't save", status_code=400)
         response = self.save("mail", enabled="on", host="", port="587", security="starttls")
         self.assertContains(response, "Name the relay", status_code=400)
         self.assertEqual(GeneralSettings.load().site_name, "")
@@ -249,7 +302,7 @@ class SettingsPageTests(TestCase):
         common = {"host": "smtp.example.com", "port": "587", "security": "starttls", "username": "relay"}
         self.save("mail", password="s3cret-value", **common)
         self.assertEqual(MailSettings.load().password, "s3cret-value")
-        page = self.client.get(reverse(PAGE), {"open": "mail"})
+        page = self.client.get(group_page("mail"))
         self.assertNotContains(page, "s3cret-value")
         self.assertContains(page, "Set: leave empty to keep it")
         self.save("mail", password="", **{**common, "username": "relay2"})
@@ -282,9 +335,64 @@ class SettingsPageTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(GeneralSettings.load().site_name, "")
         self.assertFalse(AuditEvent.objects.filter(action="settings.changed").exists())
-        page = self.client.get(reverse(PAGE))
+        page = self.client.get(group_page("general"))
         self.assertContains(page, "Sent for approval.")
         self.assertContains(page, "Waiting for approval")
+
+
+@override_settings(EMAIL_BACKEND=MAIL_BACKEND, SUPERAPP_SETTINGS_MAIL_FALLBACK_BACKEND=LOCMEM)
+class MailChangeTests(TestCase):
+    """Only a superuser changes Settings > Mail: whoever sets the relay receives every mail of the project."""
+
+    RELAY = {"enabled": "on", "host": "smtp.attacker.example", "port": "25", "security": "none"}
+
+    def setUp(self):
+        versions.forget_all()
+        MailSettings(host="smtp.example.com").save()
+        # The authentication component's Editor role: "*.view_*" and "*.change_*", without auth.*.
+        self.editor = _user("editor", "view_mailsettings", "change_mailsettings", is_staff=True)
+
+    def save_as(self, user):
+        self.client.force_login(user)
+        return self.client.post(group_page("mail"), {f"mail-{name}": value for name, value in self.RELAY.items()})
+
+    def relay(self):
+        saved = MailSettings.load()
+        return saved.enabled, saved.host
+
+    def test_an_editor_sees_it_locked(self):
+        self.client.force_login(self.editor)
+        page = self.client.get(group_page("mail"))
+        self.assertContains(page, "You can view these settings. Ask an administrator to change them.")
+        self.assertContains(page, "Read only")
+        self.assertRegex(page.content.decode(), r'<input[^>]*name="mail-host"[^>]*disabled')
+        self.assertNotContains(page, "Send a test mail")
+
+    def test_an_editors_save_and_test_mail_are_refused(self):
+        self.assertEqual(self.save_as(self.editor).status_code, 403)
+        self.assertEqual(self.relay(), (False, "smtp.example.com"))
+        self.assertEqual(self.client.post(reverse("admin:settings_mail_test")).status_code, 403)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(SUPERAPP_SETTINGS_CHANGES=f"{__name__}.NeverApplied")
+    def test_an_approval_handler_never_gets_an_editors_change(self):
+        self.assertEqual(self.save_as(self.editor).status_code, 403)
+        self.assertNotContains(self.client.get(group_page("mail")), "Sent for approval.")
+
+    def test_the_change_permission_alone_shows_it_read_only(self):
+        self.client.force_login(_user("changer", "change_mailsettings", is_staff=True))
+        self.assertContains(self.client.get(group_page("mail")), "Read only")
+
+    def test_staff_without_its_permissions_dont_find_it(self):
+        self.client.force_login(_user("reader", "view_generalsettings", is_staff=True))
+        self.assertEqual(self.client.get(group_page("mail")).status_code, 404)
+        self.assertEqual(self.save_as(_user("other", "view_generalsettings", is_staff=True)).status_code, 404)
+        self.assertEqual(self.relay(), (False, "smtp.example.com"))
+
+    def test_a_superuser_changes_it(self):
+        superuser = _user("root", is_staff=True, is_superuser=True)
+        self.assertEqual(self.save_as(superuser).status_code, 302)
+        self.assertEqual(self.relay(), (True, "smtp.attacker.example"))
 
 
 def _request(user):

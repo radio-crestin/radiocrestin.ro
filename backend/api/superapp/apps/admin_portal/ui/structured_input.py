@@ -1,7 +1,7 @@
-"""Structured inputs for JSON- and list-shaped fields (README.md "Structured input").
+"""Structured inputs for JSON- and list-shaped fields.
 
 The field stays an ordinary textarea: it is what the form submits and what shows without JavaScript. The theme's
-script (frontend/js/components/structured_input.js, in ui.js: no script of the widget's own, no inline script)
+script (themes/base/js/components/structured_input.js, in ui.js: no script of the widget's own, no inline script)
 builds an editor next to it from the data the widget puts in the container's `data-structured` attribute: a list
 with add / remove rows, or a name / value table. A "Form / JSON" (or "Form / Text") switch shows the textarea again
 for direct editing. Every change is written back into the textarea, so the server gets exactly what it would get

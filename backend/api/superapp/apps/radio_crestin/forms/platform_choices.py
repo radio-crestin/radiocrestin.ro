@@ -3,7 +3,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget
 
-from ..models import Platform
+from ..models import Platform, StationPlatformSettings
 
 
 class PlatformsField(forms.MultipleChoiceField):
@@ -16,6 +16,20 @@ class PlatformsField(forms.MultipleChoiceField):
         # Stored in the platforms' own order, whatever order the browser sent.
         return [key for key in Platform.values if key in chosen]
 
+    def ui_read(self, value):
+        """The ticked platforms in words, as a record page shows them (admin_portal's ui_value)."""
+        return platforms_in_words(value)
+
+
+def platforms_in_words(keys):
+    """"All platforms", "None", or the platforms' names in their own order."""
+    chosen = set(keys or ())
+    if not chosen:
+        return _('None')
+    if chosen >= set(Platform.values):
+        return _('All platforms')
+    return ', '.join(str(label) for key, label in Platform.choices if key in chosen)
+
 
 class StationPlatformsForm(forms.ModelForm):
     """The station's platforms, ticked where it may show; kept as `hidden_platforms`, the ones left unticked,
@@ -23,8 +37,8 @@ class StationPlatformsForm(forms.ModelForm):
 
     allowed_platforms = PlatformsField(
         label=_("Platforms"),
-        help_text=_("Where the station may show. A station that asked to be removed shows nowhere, and one that "
-                    "hasn't accepted its agreement yet stays off the platforms in Station Platforms settings."),
+        help_text=_("Where the station may show. A station that asked to be removed shows nowhere, and one whose "
+                    "owner hasn't accepted yet stays off the platforms chosen in Station platforms (Configuration)."),
     )
 
     def __init__(self, *args, **kwargs):
@@ -39,4 +53,11 @@ class StationPlatformsForm(forms.ModelForm):
 
 
 class StationPlatformSettingsForm(forms.ModelForm):
-    permission_required_platforms = PlatformsField()
+    permission_required_platforms = PlatformsField(
+        label=_("Keep the station off"),
+        help_text=_("Ticked: the station shows there once its owner accepts. Unticked: it shows there already."),
+    )
+
+    class Meta:
+        model = StationPlatformSettings
+        fields = ['permission_required_platforms']

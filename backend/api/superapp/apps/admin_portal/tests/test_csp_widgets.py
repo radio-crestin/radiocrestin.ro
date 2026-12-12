@@ -22,8 +22,8 @@ UPSTREAM = (
     / "widgets"
     / "svelte_jsoneditor.html"
 )
-# sha256 of django-svelte-jsoneditor 0.4.5's widget template, which template_overrides/ copies without its inline
-# script. When the package changes it, compare our copy with the new one, carry the change over and update this.
+# sha256 of django-svelte-jsoneditor 0.4.5's widget template, which themes/base/template_overrides/ copies without its
+# inline script. When the package changes it, compare our copy with the new one, carry the change over and update this.
 UPSTREAM_SHA256 = "ab3c07395935ed9a1a4bd4dcb91eec278a1b3ce3ef32d71a5b050e270875232d"
 
 

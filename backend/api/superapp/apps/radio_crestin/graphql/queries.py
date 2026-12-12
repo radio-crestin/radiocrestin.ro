@@ -551,6 +551,7 @@ class Query:
             List of verified reviews ordered by created_at descending
         """
         from ..models import Reviews as ReviewsModel
+        from ..services.review_service import reply_time
 
         queryset = ReviewsModel.objects.filter(verified=True, **_ON_PUBLIC_STATION)
 
@@ -572,10 +573,12 @@ class Query:
                 song_id=r.song_id,
                 stars=r.stars,
                 message=r.message,
-                user_identifier=r.user_identifier,
+                user_identifier=None,  # never served: it guards the reviewer's email (review_service.may_set_email)
                 created_at=r.created_at.isoformat(),
                 updated_at=r.updated_at.isoformat(),
-                verified=r.verified
+                verified=r.verified,
+                station_reply=r.public_reply or None,
+                station_reply_at=reply_time(r),
             )
             for r in queryset
         ]

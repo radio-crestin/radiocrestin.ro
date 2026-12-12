@@ -1,11 +1,47 @@
 from typing import Optional, Dict, Any
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
+from django.dispatch import Signal
 import logging
 
 from ..models import Reviews, SongVariant, Stations, Songs
 from . import song_names, song_variants
 
 logger = logging.getLogger(__name__)
+
+MAX_EMAIL_LENGTH = 254
+# Romanian, as the website and the apps show it (the API contract: REVIEWS_CONTRACT in the team's notes).
+INVALID_EMAIL_MESSAGE = 'Adresa de e-mail nu pare corectă. Verificați-o sau lăsați câmpul gol.'
+
+# Sent after a review gets its first message (a new review with one, or a star-only one that gets one), with
+# `review`: the partners app emails the station's owner once the transaction commits.
+review_written = Signal()
+
+
+class InvalidReviewEmail(ValueError):
+    """The reviewer's email is not an address: nothing is saved."""
+
+    def __init__(self):
+        super().__init__(INVALID_EMAIL_MESSAGE)
+
+
+def clean_email(value) -> str:
+    """The reviewer's optional email, trimmed ('' for none); InvalidReviewEmail when it isn't an address."""
+    if value is None:
+        return ''
+    if not isinstance(value, str):
+        raise InvalidReviewEmail()
+    value = value.strip()
+    if not value:
+        return ''
+    if len(value) > MAX_EMAIL_LENGTH:
+        raise InvalidReviewEmail()
+    try:
+        validate_email(value)
+    except ValidationError:
+        raise InvalidReviewEmail()
+    return value
 
 
 class ReviewService:
@@ -19,13 +55,15 @@ class ReviewService:
         stars: int,
         message: Optional[str] = None,
         user_identifier: Optional[str] = None,
-        song_id: Optional[int] = None
+        song_id: Optional[int] = None,
+        email: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Create or update a review for a station, optionally for a specific song.
 
         Reviews are unique per (station, ip_address, song). A user can leave one
         review per station without a song, and one review per station+song combination.
+        Updating a review keeps the station's reply.
 
         Args:
             station_id: The ID of the station being reviewed
@@ -34,10 +72,14 @@ class ReviewService:
             message: Optional review message
             user_identifier: Optional unique identifier from the client
             song_id: Optional song ID to associate the review with
+            email: Optional reviewer email (private: only to send the station's reply). Empty or None keeps the
+                one given before, and so does an update from another device (see may_set_email);
+                InvalidReviewEmail when it isn't an address.
 
         Returns:
             Dict containing review info and whether it was created or updated
         """
+        email = clean_email(email)
         try:
             station = Stations.objects.get(id=station_id)
         except Stations.DoesNotExist:
@@ -58,7 +100,13 @@ class ReviewService:
             'message': message,
         }
 
-        if user_identifier:
+        existing = Reviews.objects.filter(station=station, ip_address=ip_address, song=song).first()
+        had_message = bool(existing and existing.message)
+        if email and may_set_email(existing, user_identifier):
+            review_data['email'] = email
+        # A review with an address keeps its device: otherwise a first update could take the device's id and a
+        # second one the address.
+        if user_identifier and not (existing and existing.email):
             review_data['user_identifier'] = user_identifier
 
         review, created = Reviews.objects.update_or_create(
@@ -73,6 +121,8 @@ class ReviewService:
         logger.info(
             f"Review {action} for station {station.title} (song={song_id}) from IP {ip_address}"
         )
+        if review.message and review.verified and not had_message:
+            review_written.send(sender=Reviews, review=review)
 
         return {
             'review': {
@@ -81,10 +131,11 @@ class ReviewService:
                 'song_id': review.song_id,
                 'stars': review.stars,
                 'message': review.message,
-                'user_identifier': review.user_identifier,
                 'created_at': review.created_at.isoformat(),
                 'updated_at': review.updated_at.isoformat(),
                 'verified': review.verified,
+                'station_reply': review.public_reply or None,
+                'station_reply_at': reply_time(review),
             },
             'created': created,
         }
@@ -149,3 +200,19 @@ def _keys(title: str, artist: str) -> list[str]:
     tidied_title, tidied_artist = song_names.tidy(title, artist)
     keys = [song_variants.key_of(title, artist), song_variants.key_of(tidied_title, tidied_artist)]
     return [key for key in dict.fromkeys(keys) if key]
+
+
+def may_set_email(existing: Optional[Reviews], user_identifier: Optional[str]) -> bool:
+    """A review takes an address when it has none, or when the update comes from the device that wrote it: the same
+    IP (the upsert's key) and the same `user_identifier`, which the API never serves. Anyone else behind that IP
+    can't replace the reviewer's address with theirs."""
+    if existing is None or not existing.email:
+        return True
+    return bool(user_identifier) and user_identifier == existing.user_identifier
+
+
+def reply_time(review: Reviews) -> Optional[str]:
+    """When the public reply was written or last edited (ISO 8601); None without one."""
+    if not review.public_reply or review.station_reply_at is None:
+        return None
+    return review.station_reply_at.isoformat()

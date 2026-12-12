@@ -37,6 +37,8 @@ import 'package:radio_crestin/widgets/inline_markdown.dart';
 import 'package:radio_crestin/widgets/lyrics_sheet.dart';
 import 'package:radio_crestin/widgets/playlist_player_section.dart';
 import 'package:radio_crestin/widgets/shrink_to_fit_text.dart';
+import 'package:radio_crestin/widgets/review_email_field.dart';
+import 'package:radio_crestin/widgets/station_reviews_modal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -2656,6 +2658,120 @@ void main() {
       expect(find.byKey(ValueKey('station-${Stations.alpha.slug}')),
           findsNothing,
           reason: 'only Favorite shows, and it is empty');
+    });
+  });
+
+  group('Reviews', () {
+    test("a review can leave an email for the station's reply, checked "
+        'here and by the API', (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.openFullPlayer();
+      await app.tapSemanticsLabel('Îmi place');
+      await app.waitFor(() => app.showsText(ReviewEmailCopy.label),
+          reason: 'the review sheet to open with its email field');
+      expect(app.showsText(ReviewEmailCopy.hint), isTrue);
+      final email = find.byKey(const ValueKey('review-email'));
+
+      // Not an address: the sheet says so under the field, sends nothing.
+      await app.tester.enterText(email, 'ana@exemplu');
+      await app.tester.pump();
+      final sentBefore = app.server.reviews.length;
+      await app.tapText('Trimite mesajul');
+      expect(app.showsText(ReviewEmailCopy.invalid), isTrue);
+      expect(app.server.reviews.length, sentBefore);
+
+      // The API refuses it: its Romanian message under the field.
+      app.server.refusedReviewEmails.add('ana@respins.ro');
+      await app.tester.enterText(email, 'ana@respins.ro');
+      await app.tester.pump();
+      expect(app.showsText(ReviewEmailCopy.invalid), isFalse,
+          reason: 'typing clears the error');
+      await app.tapText('Trimite mesajul');
+      await app.waitFor(
+          () => app.showsText(FakeRadioServer.refusedEmailMessage),
+          reason: "the API's refusal under the email field");
+      expect(app.server.reviews.last['email'], 'ana@respins.ro');
+
+      // A good one goes with the review, trimmed, and the sheet closes.
+      await app.tester.enterText(email, ' ana@exemplu.ro ');
+      await app.tester.pump();
+      await app.tapText('Trimite mesajul');
+      await app.waitFor(() => !app.showsText(ReviewEmailCopy.label),
+          reason: 'the sheet to close once the review is sent');
+      final sent = app.server.reviews.last;
+      expect(sent['email'], 'ana@exemplu.ro');
+      expect(sent['station_id'], Stations.alpha.id);
+      expect(sent['stars'], 5);
+    });
+
+    test("the player's reviews list them a page at a time, the station's "
+        'reply under its review', (app) async {
+      const reply = 'Vă mulțumim!\nRevenim mâine <b>la 8</b>.';
+      app.server.stationReviews[Stations.alpha.id] = [
+        for (var i = 1; i <= 25; i++)
+          {
+            'id': 500 + i,
+            'stars': i == 1 ? 5 : 4,
+            'message': 'Recenzia $i',
+            'created_at': DateTime.utc(2026, 12, 10, 9)
+                .subtract(Duration(hours: i))
+                .toIso8601String(),
+            'station_reply': i == 1 ? reply : null,
+            'station_reply_at': i == 1 ? '2026-12-10T12:00:00Z' : null,
+          },
+      ];
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.openFullPlayer();
+      await app.tapText('recenzii');
+      await app.waitFor(() => app.showsText('Recenzia 1'),
+          reason: 'the first page of reviews');
+      // The reply as the station wrote it: its line break kept, its
+      // markup shown as text.
+      expect(app.showsText(StationReviewsCopy.replyHeading), isTrue);
+      expect(app.showsText(reply), isTrue);
+      expect(app.showsText('10 decembrie 2026'), isTrue);
+
+      List<Map<String, String>> pages() => [
+            for (final request in app.server.requests)
+              if (request.path == '/api/v1/reviews') request.query,
+          ];
+      expect(pages().single, containsPair('offset', '0'));
+      expect(pages().single, containsPair('limit', '20'));
+      final list = find.byKey(const ValueKey('station-reviews-list'));
+      for (var i = 0; i < 30 && !app.showsText('Recenzia 25'); i++) {
+        await app.tester.drag(list, const Offset(0, -500));
+        await app.pumpFor(const Duration(milliseconds: 400));
+      }
+      expect(app.showsText('Recenzia 25'), isTrue,
+          reason: 'the last review, on the second page');
+      expect(pages().map((query) => query['offset']), ['0', '20'],
+          reason: 'the second page, asked for once, when the list nears '
+              'its end');
+      await app.tapTooltip('Închide');
+      await app.pumpFor(const Duration(seconds: 1));
+
+      // No answer: a way to ask again, which then shows them.
+      app.server.reviewListFails = true;
+      await app.tapText('recenzii');
+      await app.waitFor(() => app.showsText(StationReviewsCopy.failed),
+          reason: 'the error when the reviews do not load');
+      app.server.reviewListFails = false;
+      await app.tapText(StationReviewsCopy.retry);
+      await app.waitFor(() => app.showsText('Recenzia 1'),
+          reason: 'the reviews after asking again');
+      await app.tapTooltip('Închide');
+      await app.pumpFor(const Duration(seconds: 1));
+
+      // A station without reviews says so.
+      await app.tapTooltip('Stația următoare');
+      await app.waitFor(() => app.currentStation != Stations.alpha,
+          reason: 'next to change the station');
+      await app.tapText('recenzii');
+      await app.waitFor(() => app.showsText(StationReviewsCopy.empty),
+          reason: 'the empty list of a station without reviews');
+      await app.tapTooltip('Închide');
     });
   });
 

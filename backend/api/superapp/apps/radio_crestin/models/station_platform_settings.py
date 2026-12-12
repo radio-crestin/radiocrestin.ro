@@ -15,8 +15,8 @@ class StationPlatformSettings(models.Model):
     class Meta:
         managed = True
         db_table = 'station_platform_settings'
-        verbose_name = _("Station Platform Settings")
-        verbose_name_plural = _("Station Platform Settings")
+        verbose_name = _("station platform settings")
+        verbose_name_plural = _("station platform settings")
 
     def __str__(self):
         return str(_("Station Platform Settings"))

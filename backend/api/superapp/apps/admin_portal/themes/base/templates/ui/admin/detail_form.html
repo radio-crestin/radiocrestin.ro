@@ -1,0 +1,93 @@
+{% extends "admin/change_form.html" %}
+{% load i18n admin_urls static unfold ui %}
+{% comment %}
+The theme's record page (ui/admin.py UIDetailMixin; themes/dashboard/DESIGN_SYSTEM.md §8 Detail): read-only. The header
+(_detail_head.html: crumbs, title, status, key facts, actions), an optional strip of key facts, then a 12-column grid
+from 1200 px: the main column (9: a module per fieldset, the inlines and related records as tables) and the right
+column (3): the rail (the pinned note, insights, "Details", the `ui-aside` fieldsets, "Metadata"), then "Recent
+activity" and "Events" (`ui_activity_aside`; else at the end of the main column, or first with `ui_activity_first`).
+On narrower screens one column: the rail, the main column, then the activity. Every change opens a container from a
+button (a pencil, "+", the actions); when one saves (`HX-Trigger: ui:saved`) #ui-detail fetches itself again (with
+the list's filters, so the breadcrumb still goes back to the list as the person left it; the partial `ui-detail`,
+the header out of band). Its htmx attributes aren't inherited (hx-disinherit): a module's own request (a note) keeps
+its own target and selection. Unfold's change_form_(outer_)before/after_template panels keep their places.
+Any other request of the change view (a POST, `?_edit`, `?_fieldset`, a container's) is Unfold's form, as before.
+Outside #ui-detail, so they outlive its refresh: the one "…" menu of ordered lists' rows (ui/list/row_menu_host.html),
+the question before leaving an unsaved order (ui/components/leave_guard.html) and #ui-record-live, where a module says
+what it did to screen readers ("Order saved").
+{% endcomment %}
+{% partialdef ui-activity-end %}{% if ui_activity_on %}
+    {% if not ui_activity_first %}{% include "ui/record/activity.html" %}{% endif %}
+    {% if ui_events_on %}{% include "ui/record/events.html" %}{% endif %}
+{% elif ui_notes_on %}
+    {% include "ui/record/activity.html" %}
+{% endif %}{% endpartialdef %}
+{% block nav-global-side %}{% if not ui_record %}{{ block.super }}{% endif %}{% endblock %}
+{% block content %}
+    {% if not ui_record %}
+        {{ block.super }}
+    {% else %}
+        <div class="el-page-body el-record">
+            {% include "ui/admin/_detail_head.html" %}
+            {% partialdef ui-detail inline %}
+                <div id="ui-detail" class="el-detail" hx-get="{{ request.path }}{% if preserved_filters %}?{{ preserved_filters }}{% endif %}" hx-trigger="ui:saved from:body" hx-target="this" hx-select="#ui-detail" hx-swap="outerHTML" hx-push-url="false" hx-disinherit="*" data-ui-quiet>
+                    {% if ui_key_facts %}{% include "ui/record/key_facts.html" with facts=ui_key_facts %}{% endif %}
+                    {% if adminform.model_admin.change_form_outer_before_template %}{% include adminform.model_admin.change_form_outer_before_template %}{% endif %}
+                    <div class="el-record-cols">
+                        <div class="el-record-main">
+                            {% if ui_next_step %}{% component "ui/components/next_step.html" with step=ui_next_step %}{% endcomponent %}{% endif %}
+                            {% if adminform.model_admin.change_form_before_template %}{% include adminform.model_admin.change_form_before_template %}{% endif %}
+                            {% if ui_activity_on and ui_activity_first %}{% include "ui/record/activity.html" %}{% endif %}
+                            {% for module in ui_main_modules %}
+                                {% for html in ui_cards.before|lookup:module.key|default:"" %}{{ html }}{% endfor %}
+                                {% include "ui/record/module.html" %}
+                            {% endfor %}
+                            {% for html in ui_cards.end %}{{ html }}{% endfor %}
+                            {% for module in ui_table_modules %}{% include "ui/record/table_module.html" %}{% endfor %}
+                            {% if adminform.model_admin.change_form_after_template %}{% include adminform.model_admin.change_form_after_template %}{% endif %}
+                            {% if not ui_activity_aside %}{% partial ui-activity-end %}{% endif %}
+                        </div>
+                        <div class="el-record-side">
+                        <aside class="el-record-rail" aria-label="{% trans 'Summary' %}">
+                            {% if ui_notes_on %}{% include "ui/record/rail_note.html" with note=ui_pinned_note %}{% endif %}
+                            {% if ui_insights %}
+                                <section class="el-module" aria-labelledby="ui-rail-insights">
+                                    <div class="el-module-head"><h2 id="ui-rail-insights">{% trans "Insights" %}</h2></div>
+                                    {% include "ui/components/property_list.html" with rows=ui_insights %}
+                                </section>
+                            {% endif %}
+                            {% if ui_details_rows %}<section class="el-module el-rail-details" aria-labelledby="ui-rail-details">
+                                <div class="el-module-head">
+                                    <h2 id="ui-rail-details">{% trans "Details" %}</h2>
+                                    {% if ui_details_edit %}{% blocktrans asvar edit_all with name=opts.verbose_name %}Edit {{ name }}{% endblocktrans %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ ui_details_edit }}" data-ui-drawer data-no-prefetch aria-label="{{ edit_all }}" data-tip="{{ edit_all }}">{% icon "edit" size=14 %}</a>{% endif %}
+                                </div>
+                                {% include "ui/components/property_list.html" with rows=ui_details_rows shown=ui_details_shown %}
+                            </section>{% endif %}
+                            {% for section in ui_detail_sections %}
+                                <section class="el-module el-rail-details" aria-labelledby="ui-rail-section-{{ forloop.counter }}">
+                                    <div class="el-module-head"><h2 id="ui-rail-section-{{ forloop.counter }}">{{ section.title }}</h2></div>
+                                    {% include "ui/components/property_list.html" with rows=section.rows %}
+                                </section>
+                            {% endfor %}
+                            {% for module in ui_rail_modules %}{% include "ui/record/module.html" with rail=True %}{% endfor %}
+                            {% if ui_metadata %}{% include "ui/record/metadata.html" %}{% endif %}
+                            {% for html in ui_cards.aside %}{{ html }}{% endfor %}
+                        </aside>
+                        {% if ui_activity_aside %}<div class="el-record-activity">{% partial ui-activity-end %}</div>{% endif %}
+                        </div>
+                    </div>
+                    {% if adminform.model_admin.change_form_outer_after_template %}{% include adminform.model_admin.change_form_outer_after_template %}{% endif %}
+                    {% if datasets and datasets|length > 0 %}
+                        <div class="el-stack-lg">{% for dataset in datasets %}{{ dataset.contents }}{% endfor %}</div>
+                    {% endif %}
+                </div>
+                {% if request.htmx.target == "ui-detail" %}{% include "ui/admin/_detail_head.html" with oob=True %}{% endif %}
+            {% endpartialdef %}
+            {% if ui_row_menu_host %}{% include "ui/list/row_menu_host.html" %}{% endif %}
+            {% if ui_order_guard %}{% include "ui/components/leave_guard.html" %}{% endif %}
+            <p class="el-sr" id="ui-record-live" aria-live="polite"></p>
+        </div>
+    {% endif %}
+{% endblock %}
+{% block form_top %}{% if ui_seen %}<input type="hidden" name="{{ ui_seen_field }}" value="{{ ui_seen }}">{% endif %}{{ block.super }}{% endblock %}
+{% block submit_buttons_bottom %}{% if not ui_record %}{{ block.super }}{% endif %}{% endblock %}

@@ -79,6 +79,7 @@ make createsuperuser          # then sign in at http://localhost:8080/portal/
 | `make web-logs`, `make worker-logs` | Follow the API's or the workers' logs |
 | `make makemigrations`, `make migrate` | Create and apply database migrations |
 | `make run-all-scrapers` (in `api/`) | Scrape every station's song once, to test scrapers |
+| `make messages`, `make compilemessages` (in `api/`) | List the admin's texts left to translate; build its Romanian catalogues (`start-docker` and `manage.py runserver` build them too): [docs/admin-romanian.md](docs/admin-romanian.md) |
 | `make dev-stream` | Run one station's live-streaming pod and open its dev player |
 | `make dev-stream-test` | The same, then run the end-to-end HLS tests against it |
 

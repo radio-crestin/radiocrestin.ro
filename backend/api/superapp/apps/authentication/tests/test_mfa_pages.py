@@ -13,7 +13,16 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from ..second_factor import NEXT_SESSION_KEY
-from .helpers import PASSWORD, add_passkey_row, add_totp, confirm_second_factor, make_user, save_session, totp_code
+from .helpers import (
+    PASSWORD,
+    add_passkey_row,
+    add_totp,
+    confirm_second_factor,
+    make_user,
+    save_session,
+    second_factor_required,
+    totp_code,
+)
 
 APP_TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 ALLAUTH_PASSKEY_TEMPLATES = Path(allauth.__file__).resolve().parent / "templates" / "mfa" / "webauthn"
@@ -60,6 +69,12 @@ class PasskeyPageTests(TestCase):
 
     def test_list_edit_and_remove_pages(self):
         key = add_passkey_row(self.user, name="Laptop passkey")
+        # Staff find their passkeys on Personal details (profile_links.folded); the list is for everyone else.
+        listing = self.client.get(reverse("mfa_list_webauthn"))
+        self.assertRedirects(
+            listing, reverse("admin:settings_profile") + "#section-passkeys", fetch_redirect_response=False
+        )
+        type(self.user).objects.filter(pk=self.user.pk).update(is_staff=False)
         listing = self.client.get(reverse("mfa_list_webauthn"))
         self.assertContains(listing, "Laptop passkey")
         self.assertContains(listing, reverse("mfa_edit_webauthn", kwargs={"pk": key.pk}))
@@ -90,6 +105,7 @@ class PasskeyPageTests(TestCase):
         self.assertEqual(_inline_scripts_without_nonce(body), [])
 
 
+@second_factor_required
 class ContinueTests(TestCase):
     def setUp(self):
         self.user = make_user()

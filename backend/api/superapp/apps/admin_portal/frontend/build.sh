@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the admin theme's static files (README.md "Admin theme", "How projects get the CSS").
+# Builds the admin theme's static files.
 #
 #   build.sh <unfold package dir> <output dir> [--scan DIR]... [--css-only]
 #
@@ -9,7 +9,9 @@
 # and --css-only (the scripts, vendor files and fonts are the component's, the same for every project).
 #
 # The stylesheet is compiled from unfold's own Tailwind source (unfold/styles.css in the installed package) plus the
-# theme (entry.css), so every class unfold's templates and Python use exists, as in unfold's shipped file.
+# theme (entry.css: the shared sources in ../themes/base/css/, then each theme's ../themes/<name>/css/index.css), so
+# every class unfold's templates and Python use exists, as in unfold's shipped file. The script bundles
+# ../themes/base/js/index.js, then each theme's ../themes/<name>/js/index.js (themes/README.md "Folders").
 # Every Alpine expression the scanned templates (and the unfold templates the theme renders) hold is parsed with the
 # CSP build's own parser, and inline scripts and handlers are looked for (lint/alpine_csp.mjs): one the Content
 # Security Policy would block fails the build. (--lint strict|warn is still accepted from older Dockerfiles and
@@ -52,12 +54,27 @@ put unfold-source.css < "$unfold/styles.css"
         [ -n "$dir" ] || continue
         printf '@source "%s";\n' "$dir"
         # Templates, Python and the theme's script sources only: never built or vendored files (a minified
-        # library or a built stylesheet holds every class name there is), Node's packages or migrations.
-        for skip in node_modules static staticfiles tailwind migrations locale .work; do
+        # library or a built stylesheet holds every class name there is), Node's packages or migrations, nor an
+        # agent's worktrees of other branches (.claude/worktrees), which would make the build depend on them.
+        for skip in node_modules static staticfiles tailwind migrations locale .work .venv venv .claude; do
             printf '@source not "%s/**/%s";\n' "$dir" "$skip"
         done
+        # The component's example project (example/README.md) is a project of its own, not the component.
+        printf '@source not "%s/example";\n' "$dir"
     done
 } | put sources.generated.css
+# Each theme's own stylesheet and script, after the shared ones (base's), so a theme's rule wins.
+theme_files() {  # theme_files <path under themes/<name>/>: that file of every theme but base
+    for file in ../themes/*/"$1"; do
+        case "$file" in ../themes/base/*) continue ;; esac
+        if [ -f "$file" ]; then printf '%s\n' "$file"; fi
+    done
+}
+theme_files css/index.css | while IFS= read -r file; do printf '@import "%s";\n' "$file"; done | put themes.generated.css
+{
+    printf 'import "../themes/base/js/index.js";\n'
+    theme_files js/index.js | while IFS= read -r file; do printf 'import "%s";\n' "$file"; done
+} | put themes.generated.js
 
 mkdir -p "$(dirname "$final")"
 out=$(mktemp -d "$final.building.XXXXXX")
@@ -68,28 +85,30 @@ test -s "$out/ui.css"
 templates() {  # every template under the scanned folders
     printf '%s\n' "$scans" | while IFS= read -r dir; do
         [ -n "$dir" ] || continue
-        find "$dir" -name '*.html' -path '*templat*' -not -path '*/node_modules/*' -not -path '*/static*/*' -not -path '*/.work/*'
+        find "$dir" -name '*.html' -path '*templat*' -not -path '*/node_modules/*' -not -path '*/static*/*' -not -path '*/.work/*' \
+            -not -path '*/.venv/*' -not -path '*/venv/*' -not -path "$dir/example/*"
     done
 }
 if [ "$css_only" = true ]; then
     # A project's own templates: their Alpine expressions must run under the CSP build too, and they may hold no
-    # inline script without the nonce or inline handler (README.md "Alpine without eval").
-    templates | tr '\n' '\0' | xargs -0 node lint/alpine_csp.mjs --unfold "$unfold" --overrides ../template_overrides
+    # inline script without the nonce or inline handler (themes/base/js/csp.js).
+    templates | tr '\n' '\0' | xargs -0 node lint/alpine_csp.mjs --unfold "$unfold" --overrides ../themes/base/template_overrides
 else
     mkdir -p "$out/vendor" "$out/fonts"
     # The theme's scripts: one bundle (deferred, before Alpine) and the theme's boot script (blocking, in <head>:
     # the theme before the first paint).
-    "$bin/esbuild" js/index.js --bundle --minify --format=iife --target=es2020 \
+    "$bin/esbuild" themes.generated.js --bundle --minify --format=iife --target=es2020 \
         --legal-comments=eof --log-level=warning --outfile="$out/ui.js"
-    "$bin/esbuild" js/boot.js --minify --target=es2020 --log-level=warning --outfile="$out/boot.js"
+    "$bin/esbuild" ../themes/base/js/boot.js --minify --target=es2020 --log-level=warning --outfile="$out/boot.js"
     # htmx and Alpine.js exactly as published (their license headers stay). Alpine's CSP build: no eval, so the
     # Content Security Policy needs no 'unsafe-eval'.
     cp node_modules/htmx.org/dist/htmx.min.js "$out/vendor/htmx.min.js"
+    cp node_modules/htmx.org/LICENSE "$out/vendor/htmx-LICENSE"
     cp node_modules/@alpinejs/csp/dist/cdn.min.js "$out/vendor/alpine.min.js"
     cp alpinejs-LICENSE.md "$out/vendor/alpine-LICENSE.md"
     # ... so every Alpine expression in the theme's templates, and in the unfold templates it renders, must be one
     # the CSP build can run; the planted cases prove each check still finds what it should.
-    templates | tr '\n' '\0' | xargs -0 node lint/alpine_csp.mjs --unfold "$unfold" --overrides ../template_overrides \
+    templates | tr '\n' '\0' | xargs -0 node lint/alpine_csp.mjs --unfold "$unfold" --overrides ../themes/base/template_overrides \
         --self-test lint/planted
     # Roboto and Roboto Mono (OFL-1.1): Latin and Latin Extended only.
     for weight in 400 500 600 700; do
@@ -103,6 +122,7 @@ else
         done
     done
     cp node_modules/@fontsource/roboto/LICENSE "$out/fonts/LICENSE"
+    cp node_modules/@fontsource/roboto-mono/LICENSE "$out/fonts/roboto-mono-LICENSE"
 fi
 
 # Nothing may point at a source map that isn't shipped.

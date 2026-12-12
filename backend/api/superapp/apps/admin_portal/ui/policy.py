@@ -1,4 +1,4 @@
-"""Which of the theme's pages an admin gets (README.md "Admin theme").
+"""Which of the theme's pages an admin gets (ui/model_admin.py).
 
 Every SuperAppModelAdmin gets the theme's list, record page and add dialog unless the admin says `ui_list` /
 `ui_detail` / `ui_add_dialog = False`. An admin left on "auto" (None, the default) also keeps
@@ -7,8 +7,10 @@ Unfold's own page where the theme's could lose something it set up:
 - a template of its own (`change_list_template`, `change_form_template`, `add_form_template`) set by the project's
   class, not by a library's (django-import-export's list template is the library's);
 - a sortable list or inline (`ordering_field`) and horizontal filters: the theme's pages have no drag handles or
-  filter row (Unfold's draw them, without eval: template_overrides/, frontend/js/csp.js);
-- conditional fields (Unfold's `conditional_fields`): expressions of the project's own;
+  filter row (Unfold's draw them, without eval: themes/base/template_overrides/, themes/base/js/csp.js);
+- conditional fields (Unfold's `conditional_fields`): expressions of the project's own, which Alpine's CSP build runs
+  on Unfold's form, so they must be ones it parses (comparisons, `&&`, `||`, no globals); the build's lint reads
+  templates only, so nothing checks these before a page runs them;
 - an add page of its own (`add_view`).
 
 Import and export open as dialogs over the theme's list (`ui_exchange_dialogs`); an
@@ -24,8 +26,6 @@ LIBRARIES = (
     "django.",
     "unfold.",
     "import_export.",
-    "admin_confirm.",
-    "massadmin.",
     "superapp.apps.admin_portal.",
 )
 
@@ -71,7 +71,7 @@ def wants_exchange(admin: Any) -> bool:
 
 
 def form_scripts(form: Any) -> bool:
-    """Whether a form's widgets bring scripts of their own: such a form can't be swapped in by htmx (it runs no
-    scripts from swapped HTML), so it opens as a page and a card's Save reloads the page."""
+    """Whether a form's widgets bring scripts of their own. In a drawer or a dialog they load before the form shows
+    (ui/containers.py widget_media); htmx itself runs no scripts from swapped HTML."""
     media = getattr(form, "media", None)
     return bool(getattr(media, "_js", None))

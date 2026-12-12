@@ -1,0 +1,18 @@
+{% load i18n ui %}{% comment %}
+The bulk bar (themes/dashboard/DESIGN_SYSTEM.md §10 "Selection"), Stripe's: while rows are ticked a dark bar floats at the
+bottom centre: "3 selected", "Select all 844" when the whole page is ticked and there are more pages, the list's
+actions (Django's admin actions, one button each, the destructive ones in red and last) and ✕ (Esc does it too). The
+toolbar stays. The buttons submit the list's form (form="changelist-form") with the action's name, as Django's action
+bar does.
+{% endcomment %}<div class="el-dt-bulk" x-cloak x-show="count" x-transition:enter="el-bulk-in" x-transition:enter-start="el-bulk-from" x-transition:leave="el-bulk-out" x-transition:leave-end="el-bulk-from" role="region" aria-label="{% trans 'Actions for the selected rows' %}" x-on:keydown.escape.window="clear()">
+    <span class="el-dt-bulk-count el-num" aria-live="polite" x-text="label"></span>
+    {% if cl.result_count > cl.result_list|length and not cl.ui_uncounted %}<button type="button" class="el-dt-bulk-link" x-show="allOnPage && !across" x-on:click="selectAcross()">{% blocktrans with total=cl.result_count|floatformat:"g" %}Select all {{ total }}{% endblocktrans %}</button>{% endif %}
+    <span class="el-dt-bulk-sep" aria-hidden="true"></span>
+    <span class="el-dt-bulk-acts">
+        {% for action in ui_bulk_actions %}
+            <button type="submit" form="changelist-form" name="action" value="{{ action.name }}" class="el-dt-bulk-act{% if action.danger %} is-danger{% endif %}">{{ action.label }}</button>
+        {% endfor %}
+    </span>
+    <span class="el-dt-bulk-sep" aria-hidden="true"></span>
+    <button type="button" class="el-dt-bulk-x" x-on:click="clear()" aria-label="{% trans 'Clear the selection (Esc)' %}" data-tip="{% trans 'Clear the selection (Esc)' %}">{% icon "x" size=14 %}</button>
+</div>

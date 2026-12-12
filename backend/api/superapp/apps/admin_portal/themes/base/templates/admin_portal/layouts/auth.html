@@ -1,0 +1,24 @@
+{% extends "unfold/layouts/skeleton.html" %}
+{% load i18n ui %}
+{% comment %}
+The page around the sign-in form and the error pages (themes/dashboard/DESIGN_SYSTEM.md §7, §13): one card in the
+middle of a --bg-sub page, the site's mark and name above it, what a page puts after the card below it
+(themes/base/css/components/auth.css). Works without a request (the error pages render without one) and at 360 px.
+Blocks: auth_card (inside the card), auth_after (under it), auth_wide (" el-wide": a 560 px card).
+{% endcomment %}
+{% block bodyclass %}{{ block.super }} el-auth{% endblock %}
+{% block base %}
+    {% project_name as project_fallback %}{% url "admin:index" as index_url %}
+    <div class="el-auth-wrap">
+        <main class="el-auth-col{% block auth_wide %}{% endblock %}">
+            <a class="el-auth-brand" href="{{ index_url|default:'/' }}">
+                {% if site_icon %}<span class="el-auth-mark el-auth-logo">{% if site_icon.light and site_icon.dark %}<img src="{{ site_icon.light }}" alt="" class="dark:hidden"><img src="{{ site_icon.dark }}" alt="" class="hidden dark:block">{% else %}<img src="{{ site_icon }}" alt="">{% endif %}</span>{% else %}<span class="el-auth-mark" aria-hidden="true">{% icon site_symbol|default:"settings" size=16 %}</span>{% endif %}
+                <span class="el-auth-name">{% firstof site_header site_title project_fallback %}</span>
+            </a>
+            <div class="el-auth-card">
+                {% block auth_card %}{% endblock %}
+            </div>
+            {% block auth_after %}{% endblock %}
+        </main>
+    </div>
+{% endblock %}

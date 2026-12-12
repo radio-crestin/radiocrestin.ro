@@ -36,13 +36,18 @@ from .announcements import (
 )
 from .announcement_events import AnnouncementEvent, AnnouncementEventTarget, AnnouncementEventType
 from .announcement_stat_buckets import AnnouncementStatBucket, StatGranularity
+from .station_listening_days import StationListeningDay
+from .station_outages import StationOutage
+from .station_song_days import StationSongDay
 from .forms import Form, FormKind, FormQuestion, QuestionType
 from .form_submissions import FormSubmission
 from .background_images import BackgroundImage, Season, TimeOfDay
 from .background_videos import BackgroundVideo, BackgroundVideoKind
 from .daily_verses import DailyVerse
 from .contact_messages import CLOSED_STATUSES, ContactImageRole, ContactKind, ContactMessage, ContactMessageImage, ContactStatus
-from .station_owners import LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, OwnerType, StationOwner
+from .station_owners import (
+    LEGACY_COMPANY, LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, OwnerType, StationOwner, owner_type_of,
+)
 from .agreements import Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, Decision
 
 __all__ = [
@@ -81,6 +86,9 @@ __all__ = [
     'StationsNowPlaying',
     'StationsNowPlayingHistory',
     'StationsUptime',
+    'StationListeningDay',
+    'StationOutage',
+    'StationSongDay',
     'ListeningSessions',
     'Reviews',
     'AppUsers',
@@ -125,6 +133,8 @@ __all__ = [
     'AgreementStatus',
     'Decision',
     'OwnerType',
+    'LEGACY_COMPANY',
+    'owner_type_of',
     'Agreement',
     'AgreementAnswer',
     'AgreementAnswerStation',

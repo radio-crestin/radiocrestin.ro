@@ -1,0 +1,633 @@
+/* The theme's components: the same rules in the same
+ * order, every class with the el- prefix (state classes like .open, .sel, .on
+ * stay as they are, always next to an el- class). Colour values are tokens. */
+@layer components {
+  .el-metric-value, .el-qf-count { @apply font-heading; }
+  .el-mono { @apply font-mono text-[13px] tracking-[-0.01em]; }
+  .el-num { @apply tabular-nums; }
+  /* Seen by screen readers only: no padding, border or intrinsic width (a file
+     input kept its own and widened the page, 131). */
+  .el-sr { @apply absolute w-px h-px p-0 -m-px border-0 overflow-hidden whitespace-nowrap; clip: rect(0 0 0 0); min-width: 0; max-width: 1px; }
+  .el-muted { @apply text-text-3; }
+  .el-strong { @apply text-text font-semibold; }
+  .el-skip { @apply absolute left-3 -top-12 z-90 bg-raised py-2 px-3 rounded-md shadow-pop; }
+  .el-skip:focus { @apply top-3; }
+  /* The shell (sidebar, top bar, page): components/shell.css. */
+  .el-grow { @apply flex-1 min-w-0; }
+  .el-dot-count { @apply absolute top-[3px] right-0.5 min-w-[15px] h-[15px] py-0 px-1 rounded-lg bg-primary text-on-primary text-[10px] font-bold leading-[15px] text-center shadow-[0_0_0_2px_var(--bg)]; }
+  .el-avatar { @apply w-7 h-7 rounded-[14px] border-0 bg-brand-bg text-brand-fg font-semibold text-[12px] cursor-pointer flex-none inline-flex items-center justify-center; }
+  /* The page header: components/page-header.css. */
+  .el-sec-title { @apply text-[16px] leading-6 font-semibold text-text; }
+  .el-sec-head { @apply flex flex-wrap items-center justify-between gap-2 min-h-7; }
+  /* Buttons (DESIGN_SYSTEM.md §9): secondary (raised, the control ring), primary (accent, its ring), destructive (red),
+     ghost and link; small 28 / medium 32 / large 40, radius 6, 14/20 600, a 16 px icon left. Hover strengthens the
+     ring or the fill, pressed flips the shadow up (--press), keyboard focus adds the halo. */
+  .el-btn { @apply relative inline-flex items-center justify-center gap-1.5 h-8 py-0 px-3 rounded-control border-0 bg-raised text-text text-[14px] leading-5 font-semibold cursor-pointer whitespace-nowrap select-none transition-[background-color,box-shadow,color] duration-120 ease-ui flex-none; box-shadow: var(--ring); }
+  .el-btn svg { @apply flex-none text-text-2; }
+  /* A trailing arrow says "this takes you to its page". */
+  .el-btn .el-btn-ic-end { @apply -mr-0.5 transition-[color] duration-120 ease-ui; }
+  .el-btn:hover .el-btn-ic-end { @apply text-primary-text; }
+  .el-btn:hover { box-shadow: var(--ring-hover); }
+  .el-btn:active { box-shadow: 0 0 0 1px var(--border-strong), var(--press); @apply bg-bg-sub2; }
+  .el-btn:focus-visible { @apply outline-none; box-shadow: var(--ring), var(--focus); }
+  .el-btn-primary { @apply bg-primary text-on-primary; box-shadow: var(--ring-primary); }
+  .el-btn-primary svg { @apply text-current opacity-90; }
+  .el-btn-primary:hover { @apply bg-primary-hover text-on-primary; box-shadow: var(--ring-primary); }
+  .el-btn-primary:active { @apply bg-primary-pressed; box-shadow: 0 0 0 1px var(--primary-pressed), var(--press); }
+  .el-btn-primary:focus-visible { box-shadow: var(--ring-primary), var(--focus); }
+  .el-btn-danger { @apply bg-danger text-(--white); box-shadow: 0 0 0 1px var(--danger-hover), var(--lift); }
+  .el-btn-danger svg { @apply text-current; }
+  .el-btn-danger:hover { @apply bg-danger-hover; box-shadow: 0 0 0 1px var(--danger-hover), var(--lift); }
+  .el-btn-danger:active { @apply bg-danger-hover; box-shadow: 0 0 0 1px var(--danger-hover), var(--press); }
+  .el-btn-danger:focus-visible { box-shadow: 0 0 0 1px var(--danger-hover), 0 0 0 4px color-mix(in srgb, var(--danger) 28%, transparent); }
+  .el-btn-ghost { @apply bg-transparent text-body; box-shadow: none; }
+  .el-btn-ghost:hover { @apply bg-bg-sub; box-shadow: none; }
+  .el-btn-ghost:active { @apply bg-bg-sub; box-shadow: none; }
+  .el-btn-ghost:focus-visible { box-shadow: var(--focus); }
+  .el-btn-link { @apply h-auto p-0 bg-transparent text-primary-text font-semibold; box-shadow: none; }
+  .el-btn-link svg { @apply text-current; }
+  .el-btn-link:hover { @apply bg-transparent text-primary-hover underline underline-offset-2; box-shadow: none; }
+  .el-btn-link:active { @apply bg-transparent; box-shadow: none; }
+  .el-btn-link:focus-visible { @apply rounded-sm; box-shadow: var(--focus); }
+  .el-btn-dangerous { @apply text-danger-text; }
+  .el-btn-dangerous svg { @apply text-current; }
+  .el-btn-sm { @apply h-7 py-0 px-2.5 text-[13px] gap-[5px]; }
+  .el-btn-lg { @apply h-10 py-0 px-4 gap-2; }
+  .el-btn-icon { @apply w-8 p-0; }
+  .el-btn-sm.el-btn-icon { @apply w-7; }
+  .el-btn-lg.el-btn-icon { @apply w-10; }
+  .el-btn[disabled], .el-btn[aria-disabled="true"] { @apply opacity-50 cursor-not-allowed; }
+  .el-btn[aria-busy="true"] { @apply cursor-progress; }
+  .el-btn .el-spinner { @apply hidden; }
+  .el-btn[aria-busy="true"] .el-spinner { @apply inline-block; }
+  .el-btn[aria-busy="true"] .el-btn-ic { @apply hidden; }
+  .el-spinner { @apply w-3.5 h-3.5 rounded-[50%]; border: 2px solid currentColor; @apply border-r-transparent animate-[spin_.7s_linear_infinite] flex-none opacity-80; }
+  .el-btn-group { @apply inline-flex gap-2 flex-wrap; }
+  /* Inputs (DESIGN_SYSTEM.md §11; the components/inputs/ widgets are in components/inputs.css): 32 px, radius 6,
+     the control ring; hover the stronger ring, focus the accent ring and its halo, invalid red, disabled grey. */
+  .el-field { @apply flex flex-col gap-1.5 min-w-0; }
+  .el-field > label, .el-label { @apply text-[14px] leading-5 font-medium text-text; }
+  .el-hint { @apply text-[12px] leading-4 text-text-3; }
+  .el-err { @apply text-[12px] leading-4 text-danger-text font-medium flex gap-1 items-center; }
+  .el-msg-slot { @apply min-h-4; }
+  .el-input, .el-textarea { @apply w-full h-8 py-1.5 px-2.5 rounded-control border-0 bg-raised text-body transition-[box-shadow] duration-120 ease-ui; box-shadow: var(--ring); }
+  .el-input:hover, .el-textarea:hover { box-shadow: var(--ring-hover); }
+  .el-input::placeholder, .el-textarea::placeholder { color: var(--placeholder); opacity: 1; }
+  .el-input:focus, .el-textarea:focus { @apply outline-none; box-shadow: var(--ring-primary), var(--focus); }
+  .el-input:disabled, .el-textarea:disabled { @apply bg-bg-sub text-text-3 cursor-not-allowed; box-shadow: var(--ring); }
+  .el-pop-search input:focus, .el-pop-search input:focus-visible, .el-palette input:focus, .el-palette input:focus-visible { @apply outline-none rounded-none; box-shadow: none; }
+  .el-pop-search:focus-within { @apply bg-bg-sub2; }
+  .el-ufsearch .el-input:focus, .el-search-field .el-input:focus, .el-snav-search .el-input:focus { box-shadow: var(--ring-primary), var(--focus); }
+  .el-cb[aria-expanded="true"] { box-shadow: var(--ring-primary), var(--focus); }
+  input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { @apply outline-offset-2; box-shadow: none; outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent); }
+  .el-toggle:focus-visible { @apply outline-none; box-shadow: var(--focus); }
+  .el-input[aria-invalid="true"], .el-textarea[aria-invalid="true"] { box-shadow: var(--ring-danger); }
+  .el-input[aria-invalid="true"]:focus, .el-textarea[aria-invalid="true"]:focus { box-shadow: var(--ring-danger), var(--focus); }
+  .el-textarea { @apply h-auto min-h-16 resize-y leading-5; }
+  .el-input.el-mono, .el-textarea.el-mono { @apply font-mono text-[13px]; }
+  .el-input-wrap { @apply relative flex items-center; }
+  .el-input-wrap > svg { @apply absolute left-2.5 text-text-3 pointer-events-none; }
+  .el-input-wrap > .el-input { @apply pl-8; }
+  /* The switch: 32 x 18, the accent when on, the knob slides 120 ms. */
+  .el-toggle { @apply relative w-8 h-4.5 flex-none appearance-none; -webkit-appearance: none; @apply rounded-full bg-border-strong cursor-pointer transition-[background-color,box-shadow] duration-120 ease-ui m-0; }
+  .el-toggle::after { @apply content-[''] absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-(--white) shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[transform] duration-120 ease-ui; }
+  .el-toggle:hover { @apply bg-border-hover; }
+  .el-toggle:checked { @apply bg-primary; }
+  .el-toggle:checked:hover { @apply bg-primary-hover; }
+  .el-toggle:checked::after { @apply transform-[translateX(14px)]; }
+  .el-toggle:disabled { @apply opacity-50 cursor-not-allowed; }
+  /* Checkbox and radio: 16 px, a 1.5 px ring, the accent when chosen. */
+  .el-check { -webkit-appearance: none; @apply appearance-none w-4 h-4 m-0 flex-none rounded cursor-pointer align-middle; background: var(--raised) center / 12px 12px no-repeat; box-shadow: inset 0 0 0 1.5px var(--control-edge); @apply transition-[background-color,box-shadow] duration-120 ease-ui; }
+  .el-check:hover { box-shadow: inset 0 0 0 1.5px var(--control-edge-hover); }
+  .el-check:checked { @apply bg-primary; box-shadow: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+  .el-check:indeterminate { @apply bg-primary; box-shadow: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E"); }
+  .el-check:focus-visible, .el-radio:focus-visible { @apply outline-none; box-shadow: inset 0 0 0 1.5px var(--primary), var(--focus); }
+  .el-check:checked:focus-visible { box-shadow: var(--focus); }
+  .el-check[aria-invalid="true"]:not(:checked), .el-radio[aria-invalid="true"]:not(:checked) { box-shadow: inset 0 0 0 1.5px var(--danger); }
+  .el-check:disabled, .el-radio:disabled { @apply opacity-50 cursor-not-allowed; }
+  .el-radio { -webkit-appearance: none; @apply appearance-none w-4 h-4 m-0 flex-none rounded-full cursor-pointer bg-raised align-middle; box-shadow: inset 0 0 0 1.5px var(--control-edge); @apply transition-[background,box-shadow] duration-120 ease-ui; }
+  .el-radio:hover { box-shadow: inset 0 0 0 1.5px var(--control-edge-hover); }
+  .el-radio:checked { background: radial-gradient(circle, var(--on-primary) 0 3px, transparent 3.5px), var(--primary); box-shadow: none; }
+  .el-radio:checked:focus-visible { box-shadow: var(--focus); }
+  /* Combobox (searchable select) */
+  .el-cb { @apply w-full h-8 flex items-center gap-2 py-0 pr-2 pl-2.5 border-0 rounded-control bg-raised text-body cursor-pointer text-left transition-[box-shadow] duration-120 ease-ui; box-shadow: var(--ring); }
+  .el-cb:hover { box-shadow: var(--ring-hover); }
+  .el-cb:focus-visible { @apply outline-none; box-shadow: var(--ring-primary), var(--focus); }
+  .el-cb[aria-invalid="true"] { box-shadow: var(--ring-danger); }
+  .el-cb .el-cb-val { @apply flex-1 min-w-0 whitespace-nowrap overflow-hidden text-ellipsis; }
+  .el-cb .el-cb-ph { color: var(--placeholder); }
+  .el-cb svg { @apply flex-none text-text-3; }
+  .el-cb-sm { @apply h-7 text-[13px]; }
+  .el-pop { @apply fixed z-85 min-w-[220px] max-w-[min(360px,calc(100vw_-_32px))] bg-raised rounded-lg shadow-pop animate-[fade_.1s_ease-out] overflow-hidden; }
+  .el-pop-search { @apply flex items-center gap-2 py-0 px-2.5 border-b border-b-border; }
+  .el-pop-search svg { @apply text-text-3 flex-none; }
+  .el-pop-search input { @apply flex-1 min-w-0 h-9 border-0 outline-none bg-transparent text-text; }
+  .el-pop-list { @apply max-h-[280px] overflow-y-auto p-1; }
+  .el-pop-opt { @apply flex items-center gap-2 w-full min-h-8 py-1.5 px-2 border-0 rounded-md bg-transparent text-text text-left cursor-pointer; }
+  .el-pop-opt[aria-selected="true"] { @apply bg-bg-sub; }
+  .el-pop-opt .el-opt-main { @apply flex-1 min-w-0 flex flex-col; }
+  .el-pop-opt .el-opt-sub { @apply text-[12px] leading-4 text-text-3; }
+  .el-pop-opt .el-tick { @apply text-primary-text invisible flex-none; }
+  .el-pop-opt[aria-checked="true"] .el-tick { @apply visible; }
+  .el-pop-opt svg.el-opt-ic { @apply text-text-3 flex-none; }
+  .el-pop-opt.danger { @apply text-danger-text; }
+  .el-pop-opt.danger svg.el-opt-ic { @apply text-current; }
+  .el-pop-opt .el-opt-count { @apply text-[12px] text-text-3 flex-none; }
+  .el-pop-empty { @apply p-4 text-center text-text-3 text-[13px]; }
+  .el-pop-head { @apply px-2.5 pt-2 pb-1 text-[12px] font-semibold text-text-3; }
+  .el-pop-sep { @apply h-px bg-border my-1 mx-0; }
+  /* Pills, dots */
+  /* Badges (DESIGN_SYSTEM.md §9), Stripe's current chip: a tint with a 1 px border of the same family, 20 px, radius
+     4, 12/16 500, sentence case; positive, negative, warning (action optional), urgent (action required: solid),
+     info, neutral, brand; an optional 12 px icon after the word (`ui_status_icons`). */
+  .el-pill { @apply inline-flex items-center gap-1 h-5 py-0 px-1.5 rounded-badge text-[12px] leading-4 font-normal whitespace-nowrap normal-case tracking-normal align-middle; border: 1px solid transparent; }
+  .el-pill svg { @apply flex-none -mr-0.5; }
+  .el-p-urgent { @apply bg-danger text-(--white); border-color: var(--danger); }
+  .el-p-ok { @apply bg-ok-bg text-ok-fg; border-color: var(--ok-border); }
+  .el-p-bad { @apply bg-bad-bg text-bad-fg; border-color: var(--bad-border); }
+  .el-p-warn { @apply bg-warn-bg text-warn-fg; border-color: var(--warn-border); }
+  .el-p-info { @apply bg-info-bg text-info-fg; border-color: var(--info-border); }
+  .el-p-neutral { @apply bg-bg-sub text-text-2; border-color: var(--border-strong); }
+  .el-p-brand { @apply bg-brand-bg text-brand-fg; border-color: var(--brand-border); }
+  .el-status { @apply inline-flex items-center gap-2 whitespace-nowrap; }
+  .el-dot { @apply w-2 h-2 rounded flex-none; }
+  .el-d-ok { @apply bg-ok-dot; }
+  .el-d-bad { @apply bg-bad-dot; }
+  .el-d-warn { @apply bg-warn-dot; }
+  .el-d-neutral { @apply bg-neutral-dot; }
+  .el-d-info { @apply bg-info-dot; }
+  .el-warn-ic { @apply inline-grid place-items-center w-5 h-5 rounded text-warn-fg bg-warn-bg align-middle flex-none; }
+  .el-warn-ic.el-bad { @apply text-bad-fg bg-bad-bg; }
+  /* Surfaces */
+  /* Cards and modules (DESIGN_SYSTEM.md §9): raised, radius 8, a 1 px border and no shadow (none at all inside an
+     offset frame), 16 px inside, the title 16/24 700. */
+  .el-card { @apply bg-raised rounded-card min-w-0; box-shadow: 0 0 0 1px var(--border); }
+  :where(.bg-offset, .el-offset) > .el-card { box-shadow: none; }
+  .el-offset { @apply flex flex-col gap-2 p-2 rounded-card bg-offset; }
+  .el-card-pad { @apply p-4; }
+  .el-card-head { @apply flex items-center justify-between gap-2 min-h-13 py-3 px-4 border-b border-b-border; }
+  .el-card-head h2, .el-card-head h3 { @apply text-[16px] leading-6 font-bold text-text; }
+  .el-card-body { @apply py-4 px-4; }
+  .el-grid { @apply grid gap-4; }
+  .el-cols-2 { @apply grid-cols-[repeat(2,minmax(0,1fr))]; }
+  .el-cols-3 { @apply grid-cols-[repeat(3,minmax(0,1fr))]; }
+  .el-cols-4 { @apply grid-cols-[repeat(4,minmax(0,1fr))]; }
+  .el-layout-side { @apply grid grid-cols-[minmax(0,1fr)_320px] gap-6; align-items: start; }
+  .el-todo-bar { @apply block mx-5 mt-3.5 mb-0.5; }
+  .el-stack { @apply flex flex-col gap-4 min-w-0; }
+  .el-stack-lg { @apply flex flex-col gap-6 min-w-0; }
+  .el-stack-sm { @apply flex flex-col gap-2 min-w-0; }
+  .el-row { @apply flex items-center gap-2 flex-wrap; }
+  /* 16 px sides and a 4 px icon gap: "Changed by hand" / "Offene Meldungen" stay on one line at 1440 px. */
+  .el-metric { @apply flex flex-col gap-1 py-4 px-4 text-body min-w-0; }
+  a.el-metric { @apply transition-[background-color] duration-120 ease-[ease]; }
+  a.el-metric:hover { @apply bg-bg-sub2 text-body; }
+  .el-metric-label { @apply text-[13px] leading-4 text-text-2 font-medium flex items-center gap-1; }
+  .el-metric-label svg { @apply text-text-3; }
+  .el-metric-value { @apply text-[24px] leading-8 text-text font-semibold tracking-[-0.01em]; }
+  .el-metric-value small { @apply text-[14px] font-medium text-text-3; }
+  .el-metric-foot { @apply text-[12px] leading-4 text-text-3; }
+  .el-metrics { @apply grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] overflow-hidden; }
+  /* Labels, values and lines under them in rows across the strip: a label on
+     two lines doesn't push its number down. */
+  .el-metrics:has(> .el-metric) { grid-template-rows: auto auto auto; }
+  .el-metrics > .el-metric { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px; align-content: start; }
+  .el-metric-value.el-num, .el-qf-count.el-num { @apply proportional-nums; }
+  .el-metrics > :where(:nth-child(n+2 of :not(template))) { box-shadow: -1px 0 0 var(--border); }
+  .el-dl { @apply grid grid-cols-[minmax(120px,max-content)_minmax(0,1fr)] gap-y-3 gap-x-6 m-0; }
+  .el-dl dt { @apply text-text-3; }
+  .el-dl dd { @apply m-0 text-text min-w-0 wrap-anywhere; }
+  .el-list { @apply list-none m-0 p-0; }
+  .el-list > li { @apply flex items-center gap-3 py-3 px-5 border-t border-t-border min-h-12; }
+  .el-list > li:nth-child(1 of :where(:not(template))) { @apply border-t-0; }
+  .el-li-link { @apply flex items-center gap-3 w-full py-3 px-5 border-0; @apply border-t border-t-border bg-transparent text-body text-left cursor-pointer transition-[background-color] duration-120 ease-[ease] min-h-12 font-normal; }
+  .el-li-link:nth-child(1 of :where(:not(template))) { @apply border-t-0; }
+  .el-li-link:hover { @apply bg-bg-sub2 text-body; }
+  /* Empty state (§9): page level a 52 px tile with an outline icon, the title 20/28 700 (ending in a period), one
+     line, "Learn more", the action; section level a dashed frame with centred caption text. */
+  .el-empty { @apply flex flex-col items-center text-center gap-2 py-12 px-6 text-text-2; }
+  .el-empty-ic { @apply w-13 h-13 rounded-xl grid place-items-center bg-bg-sub text-text-2 mb-2; box-shadow: inset 0 0 0 1px var(--border); }
+  .el-empty b, .el-empty-title { @apply text-text text-[20px] leading-7 font-bold max-w-[40ch]; }
+  .el-empty-text { @apply max-w-[52ch]; }
+  .el-empty-more { @apply inline-flex items-center gap-1; }
+  .el-empty.is-section { @apply gap-1 p-6 rounded-card border border-dashed border-border-strong text-text-3 text-[12px] leading-4; }
+  .el-empty.is-section b, .el-empty.is-section .el-empty-title { @apply text-[14px] leading-5 font-semibold; }
+  .el-empty.is-section .el-empty-action { @apply mt-2; }
+  /* Banners and notes (§9 Banner): default on --bg-sub, caution, critical, positive, info, brand, promo; icon, title
+     14 600, the words, actions at the end, an optional ×. */
+  .el-note { @apply flex gap-3 items-start py-3 px-4 rounded-card bg-bg-sub text-body; }
+  .el-note svg { @apply flex-none text-text-2 mt-0.5; }
+  .el-note.el-warn { @apply bg-warn-bg text-text; box-shadow: inset 0 0 0 1px var(--warn-border); }
+  .el-note.el-warn svg { @apply text-warn-fg; }
+  .el-note.el-bad { @apply bg-bad-bg text-text; box-shadow: inset 0 0 0 1px var(--bad-border); }
+  .el-note.el-bad svg { @apply text-bad-fg; }
+  .el-note.el-info { @apply bg-info-bg text-text; box-shadow: inset 0 0 0 1px var(--info-border); }
+  .el-note.el-info svg { @apply text-info-fg; }
+  .el-example { @apply text-[11px] leading-4 font-semibold tracking-[.02em] uppercase text-text-3 py-0 px-1.5 rounded shadow-[0_0_0_1px_var(--border-strong)] whitespace-nowrap; }
+  /* Toolbar + filters */
+  .el-toolbar { @apply flex flex-col gap-3; }
+  .el-qf-row { @apply flex flex-wrap gap-2; }
+  .el-qf { @apply inline-flex items-center gap-2.5 h-14 min-w-[156px] py-0 pr-3.5 pl-3 rounded-lg border-0 bg-raised text-body cursor-pointer text-left transition-[box-shadow,background-color] duration-120 ease-[ease]; box-shadow: var(--ring); }
+  .el-qf:hover { @apply bg-bg-sub2; }
+  .el-qf[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--primary); }
+  .el-qf-ic { @apply w-7 h-7 rounded-md grid place-items-center flex-none; }
+  .el-qf-text { @apply flex flex-col leading-4; }
+  .el-qf-label { @apply text-[13px] text-text-2 font-medium; }
+  .el-qf-count { @apply text-[16px] leading-5 font-semibold text-text; }
+  .el-filter-row { @apply flex flex-wrap items-center gap-2 min-h-8; }
+  .el-chip { @apply inline-flex items-center h-7 rounded-[14px] bg-raised shadow-[0_0_0_1px_var(--border-strong)] text-body text-[13px] overflow-hidden animate-[fade_.12s_ease-out]; }
+  .el-chip-main { @apply inline-flex items-center gap-1.5 h-full py-0 pr-1 pl-2.5 border-0 bg-transparent cursor-pointer text-inherit; }
+  .el-chip-main svg { @apply text-text-3; }
+  .el-chip-main b { @apply text-primary-text font-semibold; }
+  .el-chip-x { @apply grid place-items-center w-6.5 h-full border-0 bg-transparent text-text-3 cursor-pointer; }
+  .el-chip-x:hover { @apply text-text bg-bg-sub; }
+  .el-chip-add { @apply inline-flex items-center gap-1.5 h-7 py-0 px-2.5 rounded-[14px] border border-dashed border-border-strong bg-transparent text-text-2 text-[13px] font-medium cursor-pointer; }
+  .el-chip-add:hover { @apply text-text bg-bg-sub; }
+  .el-search-field { @apply relative flex-[0_1_260px] min-w-0; }
+  .el-search-field svg { @apply absolute left-2.5 top-[7px] text-text-3 pointer-events-none; }
+  .el-search-field .el-input { @apply pl-7.5 h-7 text-[13px]; }
+  /* Tables (borderless, full width) */
+  .el-table-wrap { @apply relative overflow-x-auto w-full; }
+  table.el-table { @apply w-full border-collapse; }
+  .el-table th { @apply text-left text-[12px] leading-4 font-semibold text-text-2 py-2 px-3 border-b border-b-border whitespace-nowrap; }
+  .el-table td { @apply py-2.5 px-3 h-12 border-b border-b-border align-middle text-body; }
+  .el-table th:nth-child(1 of :where(:not(template))), .el-table td:nth-child(1 of :where(:not(template))) { @apply pl-2; }
+  .el-table th:nth-last-child(1 of :where(:not(template))), .el-table td:nth-last-child(1 of :where(:not(template))) { @apply pr-2; }
+  .el-table tbody tr { @apply transition-[background-color] duration-100 ease-[ease]; }
+  .el-table tbody tr.clickable { @apply cursor-pointer; }
+  .el-table tbody tr.clickable:hover { @apply bg-bg-sub2; }
+  .el-table tbody tr.sel, .el-table tbody tr.sel:hover { background: color-mix(in srgb, var(--primary) 7%, var(--raised)); }
+  .el-table .el-right { @apply text-right; }
+  .el-table .el-nowrap { @apply whitespace-nowrap; }
+  .el-table .el-cell-main { @apply text-text font-medium; }
+  .el-table .el-cell-sub { @apply text-[12px] leading-4 text-text-3; }
+  .el-table .el-w-check { @apply w-9; }
+  .el-table-foot { @apply flex flex-wrap items-center justify-between gap-3 text-text-3 text-[13px]; }
+  /* Selection bar: floats at the bottom over the page (never pushes the table), fades in and out. */
+  .el-bulk { @apply fixed z-60 bottom-[calc(24px_+_env(safe-area-inset-bottom,0px))] left-[calc(232px_+_(100vw_-_232px)_/_2)] transform-[translateX(-50%)] max-w-[calc(100vw_-_232px_-_32px)] flex items-center gap-0.5 p-1.5 rounded-xl bg-raised shadow-pop text-text overflow-x-auto animate-[fade_.14s_ease-out]; scrollbar-width: none; }
+  .el-bulk.out { @apply opacity-0 pointer-events-none; animation: none; }
+  .el-bulk .el-btn { @apply whitespace-nowrap; }
+  .el-bulk-count { @apply inline-flex items-center gap-2 py-0 pr-2.5 pl-0.5 whitespace-nowrap; }
+  .el-bulk-count b { @apply font-semibold; }
+  .el-bulk-x { @apply w-6 h-6 border-0 rounded-md grid place-items-center bg-bg-sub text-text-2 cursor-pointer transition-[background-color,color] duration-120 ease-[ease]; }
+  .el-bulk-x:hover { @apply bg-border text-text; }
+  .el-bulk-sep { @apply flex-none w-px h-5 my-0 mx-1 bg-border; }
+  .el-bulk-acts { @apply contents; }
+  body:has(#layer-bulk .el-bulk:not(.out)) .el-page { @apply pb-[104px]; }
+  /* Problem flag after a record's name: red round icon = error, amber triangle = warning; hover lists them. */
+  .el-row-flag { @apply inline-grid place-items-center w-5.5 h-5.5 rounded-md cursor-default transition-[background-color] duration-120 ease-[ease]; }
+  .el-row-flag.is-err { @apply text-bad-fg; }
+  .el-row-flag.is-warn { @apply text-warn-dot; }
+  .el-row-flag:hover, .el-row-flag:focus-visible { @apply bg-bg-sub; }
+  .el-row-flag:focus-visible { @apply outline-2 outline-solid outline-primary outline-offset-1; }
+  .el-flag-item { @apply flex items-center gap-2 text-text whitespace-nowrap; }
+  .el-flag-item svg { @apply flex-none; }
+  .el-flag-item.is-err svg { @apply text-bad-fg; }
+  .el-flag-item.is-warn svg { @apply text-warn-dot; }
+  .el-note-ok { @apply bg-ok-bg text-ok-fg; }
+  .el-plat { @apply gap-[3px] align-[1px] ml-1 text-[10px] py-0 px-1.5; }
+  .el-card-head .el-plat { @apply ml-0; }
+  /* Small shared controls: segmented switches, "show more" details. */
+  .el-vt-in { @apply animate-[fade_.14s_ease-out]; }
+  .el-vt-mode { @apply inline-flex gap-0.5 p-0.5 rounded-[7px] bg-bg-sub mr-1; }
+  .el-vt-mode button { @apply inline-flex items-center gap-1 h-6 py-0 px-2 border-0 rounded-[5px] bg-transparent text-text-2 text-[12px] font-medium cursor-pointer; }
+  .el-vt-mode button svg { @apply text-text-3; }
+  .el-vt-mode button[aria-pressed="true"] { @apply bg-raised text-text; box-shadow: var(--ring); }
+  .el-vt-seg { @apply inline-flex flex-wrap gap-0.5 p-0.5 rounded-[7px] bg-bg-sub self-start; }
+  .el-vt-seg button { @apply h-6.5 py-0 px-2.5 border-0 rounded-[5px] bg-transparent text-text-2 font-mono text-[12px] cursor-pointer; }
+  .el-vt-seg button[aria-pressed="true"] { @apply bg-raised text-text font-semibold; box-shadow: var(--ring); }
+  .el-vt-more > summary { @apply list-none inline-flex items-center gap-1.5 cursor-pointer text-[13px] font-medium text-text-2; }
+  .el-vt-more > summary::-webkit-details-marker { @apply hidden; }
+  .el-vt-more[open] > summary svg { @apply transform-[rotate(180deg)]; }
+  .el-vt-more > .el-vt-fields { @apply mt-2.5; }
+  .el-vt-pre { @apply m-0 py-2 px-3 font-mono text-[13px] leading-5 bg-code-bg text-code-fg whitespace-pre overflow-x-auto; }
+  /* Edit in place: view and form share these rows, so switching to Edit keeps everything where it is. */
+  /* Edit and Save + Cancel take turns in one place: the buttons of the mode
+   * not shown keep their room (hidden = invisible here, see the base layer
+   * at the end), and Edit sits over that room at its right. So the head is
+   * as wide in both modes and the title wraps the same: no layout shift, at
+   * 390 px too. */
+  .el-ecard-btns { @apply relative inline-flex items-center gap-1.5 ml-auto; }
+  .el-ecard-btns:has(> :not(.el-ecard-edit)) > .el-ecard-edit { @apply absolute right-0 top-1/2 -translate-y-1/2; }
+  .el-ecard-btns:is(:empty, :has(> template):not(:has(> :not(template)))) { @apply hidden; }
+  .el-ecard .el-card-head { @apply gap-2; }
+  .el-ecard .el-card-body:has(> .el-erows), .el-ecard .el-card-body:has(> form > .el-erows) { @apply pt-1 pb-1; }
+  .el-ecard.editing { box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 40%, var(--border-strong)), 0 1px 2px rgba(0,0,0,0.04); }
+  .el-erows { @apply flex flex-col; }
+  .el-erow { @apply grid grid-cols-[minmax(150px,200px)_minmax(0,1fr)] gap-y-1 gap-x-6 items-center min-h-12 py-2 px-0 border-b border-b-border; }
+  .el-erow[hidden], .el-field[hidden] { @apply hidden; }  /* ui_show_when */
+  .el-erow:nth-last-child(1 of :where(:not(template))) { @apply border-b-0; }
+  .el-erow-l { @apply flex flex-col gap-0.5 min-w-0; }
+  .el-erow-l > label, .el-erow-l > span:nth-child(1 of :where(:not(template))) { @apply text-text-2 font-medium text-[13px]; }
+  .el-erow-v { @apply flex flex-wrap items-center gap-y-1.5 gap-x-2.5 min-h-8 min-w-0 text-text wrap-anywhere; }
+  .el-erow-v > .el-input, .el-erow-v > .el-cb { @apply w-[340px] max-w-full; }
+  .el-erow-msg { @apply basis-full min-h-0; }
+  .el-erow-msg:is(:empty, :has(> template):not(:has(> :not(template)))) { @apply hidden; }
+  .el-nm-row { @apply flex flex-wrap items-center gap-y-2 gap-x-2.5 min-w-0; }
+  .el-nm-parts { @apply flex flex-wrap items-stretch gap-1 basis-full; }
+  .el-nm-part { @apply flex flex-col items-center gap-px min-w-16 px-2.5 pt-1.5 pb-[5px] rounded-lg bg-bg-sub shadow-[inset_0_0_0_1px_var(--border)]; }
+  .el-nm-part b { @apply text-[15px] leading-5 font-semibold text-text tracking-[.02em]; }
+  .el-nm-part .el-nm-l { @apply text-[12px] leading-4 font-medium text-text-2; }
+  .el-nm-part .el-nm-s { @apply text-[11px] leading-3.5 text-text-3; }
+  .el-nm-part.own { @apply bg-brand-bg; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent); }
+  .el-nm-part.own .el-nm-s { @apply text-brand-fg; }
+  .el-nm-fix { @apply self-center text-text-3 py-0 px-0.5; }
+  .el-tvx-row { @apply grid grid-cols-[minmax(200px,1fr)_minmax(0,1.3fr)] gap-y-1.5 gap-x-5 items-center py-2.5 px-0 border-b border-b-border; }
+  .el-tvx-row:nth-last-child(1 of :where(:not(template))) { @apply border-b-0; }
+  .el-tvx-name { @apply flex flex-col gap-0.5 min-w-0; }
+  .el-tvx-name .el-hint.el-mono { @apply text-[12px] wrap-anywhere; }
+  .el-tvx-val { @apply flex flex-wrap items-center gap-y-1.5 gap-x-2.5 min-h-8 min-w-0 text-text wrap-anywhere; }
+  .el-tvx-val > .el-input { @apply w-full max-w-[420px]; }
+  .el-tvx-from { @apply inline-flex items-center gap-1 text-[12px] text-text-3 whitespace-nowrap; }
+  .el-tvx-from svg { @apply text-text-3; }
+  @media (max-width: 700px) {
+    .el-erow, .el-tvx-row { @apply grid-cols-[minmax(0,1fr)]; }
+  }
+  /* Live status: a calm "Live" mark, and a short highlight where a value just changed (fade only). */
+  .el-live-pill { @apply inline-flex items-center gap-1.5 h-5.5 py-0 px-2 rounded-[11px] bg-ok-bg text-ok-fg text-[12px] font-semibold; }
+  .el-live-pill i { @apply w-[7px] h-[7px] rounded-[50%] bg-ok-dot animate-[live-pulse_2s_ease-in-out_infinite]; }
+  .el-live-st { @apply inline-flex rounded-md p-0.5 -m-0.5; }
+  .el-live-st.live-flash { @apply animate-[live-flash_1.6s_ease-out]; }
+  .el-live-ago { @apply text-text-3; }
+  @media (prefers-reduced-motion: reduce) {
+    .el-live-pill i { @apply animate-none; }
+  }
+  /* New release page */
+  .el-rn-bar { @apply flex items-center gap-2; }
+  .el-rn-sites { @apply grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2; }
+  .el-rn-site { @apply flex items-center gap-3 py-3 px-3.5 rounded-lg cursor-pointer transition-[box-shadow,background-color] duration-120 ease-[ease]; box-shadow: 0 0 0 1px var(--border); }
+  .el-rn-site:hover { box-shadow: 0 0 0 1px var(--border-strong); }
+  .el-rn-site.on { box-shadow: 0 0 0 1.5px var(--primary); background: color-mix(in srgb, var(--primary) 5%, var(--raised)); }
+  .el-rn-tools { @apply flex flex-wrap items-center gap-y-2.5 gap-x-4; }
+  .el-rn-tools .el-ufsearch { @apply flex-[0_1_240px]; }
+  .el-rn-fgroup { @apply inline-flex flex-wrap items-center gap-1; }
+  .el-rn-flabel { @apply text-[12px] font-semibold text-text-3 mr-0.5; }
+  .el-rn-chip { @apply h-6.5 py-0 px-2.5 border-0 rounded-[13px] bg-transparent text-text-2 text-[12px] font-medium cursor-pointer transition-[background-color,color,box-shadow] duration-120 ease-[ease]; box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .el-rn-chip:hover { @apply text-text; }
+  .el-rn-chip[aria-pressed="true"] { @apply bg-primary-soft text-primary-text; box-shadow: inset 0 0 0 1px var(--primary); }
+  #rn-who.el-vt-in { @apply animate-[fade_.14s_ease-out]; }
+  .el-imp-spec .el-table td { @apply h-auto pt-2.5 pb-2.5 align-top; }
+  .el-imp-spec .el-table th { @apply text-[13px]; }
+  .el-imp-desc { @apply text-text-2 text-[13px] leading-4.5 min-w-[220px]; }
+  .el-fv td { @apply align-middle h-auto pt-2 pb-2; }
+  .el-fv .el-input { @apply min-w-[140px]; }
+  /* Update window editor */
+  .el-we { @apply flex flex-col gap-4 max-w-[640px]; }
+  .el-sec-block { @apply mt-4 gap-3.5; }
+  .el-pager { @apply flex flex-wrap items-center gap-y-1 gap-x-1.5 py-2.5 pr-3 pl-4 border-t border-t-border; }
+  .el-pager-n { @apply min-w-7.5 h-7 py-0 px-1.5 border-0 rounded-md bg-transparent text-text-2 font-medium cursor-pointer; }
+  .el-pager-n:hover { @apply bg-bg-sub text-text; }
+  .el-pager-n[aria-current="page"] { @apply bg-primary-soft text-primary-text font-semibold; }
+  .el-pager-gap { @apply py-0 px-1 text-text-3; }
+  .el-pager-per { @apply inline-flex items-center gap-2 ml-3; }
+  html.el-over-dialog #layer-drawer .el-scrim { @apply z-86!; }
+  html.el-over-dialog #layer-drawer .el-drawer { @apply z-87; }
+  .el-linkish { @apply border-0 p-0; background: none; font: inherit; @apply text-[13px] text-primary-text cursor-pointer; }
+  .el-linkish:hover { @apply underline; }
+  .el-rn-foot { @apply px-1 pt-3.5 pb-0.5; }
+  .el-table-wrap + .el-table-foot, .el-table-wrap + :where(template) + .el-table-foot { @apply mt-1; }
+  .el-rules-top .el-vt-seg button, .el-pager-per .el-vt-seg button { @apply font-ui text-[13px]; }
+  #rn-side [data-act=rn-list] { @apply self-start -ml-2; }
+  .el-rules { @apply list-none m-0 p-0 flex flex-col gap-2; }
+  .el-rule { @apply flex items-center gap-2.5 py-2 px-2.5 rounded-lg shadow-[0_0_0_1px_var(--border)] animate-[fade_.14s_ease-out] flex-wrap; }
+  /* Label colours for sites and groups */
+  .el-sw-gray { --c: var(--label-gray); }
+  .el-sw-blue, .el-tc-blue { --c: var(--label-blue); }
+  .el-sw-teal, .el-tc-teal { --c: var(--label-teal); }
+  .el-sw-green, .el-tc-green { --c: var(--label-green); }
+  .el-sw-yellow, .el-tc-yellow { --c: var(--label-yellow); }
+  .el-sw-orange, .el-tc-orange { --c: var(--label-orange); }
+  .el-sw-red, .el-tc-red { --c: var(--label-red); }
+  .el-sw-pink, .el-tc-pink { --c: var(--label-pink); }
+  .el-sw-purple, .el-tc-purple { --c: var(--label-purple); }
+  .el-p-tag.el-tc { background: color-mix(in srgb, var(--c) 12%, var(--raised)); color: color-mix(in srgb, var(--c) 72%, var(--text)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); }
+  .el-swatches { @apply flex flex-wrap gap-2; }
+  .el-swatch { @apply w-7 h-7 border-0 rounded-[50%] p-0 grid place-items-center cursor-pointer bg-(color:--c) text-(--white) transition-[box-shadow] duration-120 ease-[ease]; box-shadow: 0 0 0 0 transparent; }
+  .el-swatch svg { @apply opacity-0 transition-[opacity] duration-120 ease-[ease]; }
+  .el-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--c); }
+  .el-swatch[aria-checked="true"] svg { @apply opacity-100; }
+  .el-swatch:hover { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px color-mix(in srgb, var(--c) 45%, transparent); }
+  .el-swatch[aria-checked="true"]:hover { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--c); }
+  .el-swatch.el-sw-gray { @apply bg-raised text-text-2; box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+  .el-swatch.el-sw-gray[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--border-strong), 0 0 0 2px var(--raised), 0 0 0 4px var(--text-3); }
+  .el-swatch:focus-visible { @apply outline-2 outline-solid outline-primary outline-offset-4; }
+  /* Side panel and dialogs */
+  .el-scrim { @apply fixed inset-0 z-70 bg-(color:--scrim) animate-[fade_.24s_ease-out]; }
+  /* A page's own drawer (ui/components/drawer.html: a quick look): the containers' right drawer, full height, 673 px
+   * (wide: 730), sliding in from the right; a full-screen sheet on a phone. */
+  .el-drawer { @apply fixed z-75 top-0 right-0 bottom-0 w-[min(673px,calc(100vw_-_48px))] bg-raised shadow-modal flex flex-col animate-[el-drawer-in_.24s_cubic-bezier(.16,1,.3,1)_both]; border-radius: var(--r-card) 0 0 var(--r-card); }
+  .el-drawer.wide { @apply w-[min(730px,calc(100vw_-_48px))]; }
+  @keyframes el-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+  .el-drawer-body .el-dl { @apply grid-cols-[minmax(140px,max-content)_minmax(0,1fr)]; }
+  .el-drawer-head { @apply flex items-start gap-3 px-5 pt-5 pb-4 border-b border-b-border; }
+  .el-drawer-head .el-grow { @apply flex flex-col gap-1.5; }
+  .el-drawer-head h2 { @apply text-[20px] leading-7 font-bold; }
+  .el-drawer-body { @apply flex-1 overflow-y-auto p-5 flex flex-col gap-6; }
+  .el-drawer-foot { @apply flex flex-wrap gap-2 justify-end py-3 px-5 border-t border-t-border; }
+  .el-drawer-sec { @apply flex flex-col gap-3; }
+  .el-drawer-sec > h3 { @apply text-[13px] leading-4 font-semibold text-text-2; }
+  .el-dialog-wrap { @apply fixed inset-0 z-80 grid px-4 pt-[12vh] pb-4 pointer-events-none; place-items: start center; }
+  .el-dialog { @apply pointer-events-auto w-[min(480px,100%)] max-h-[76vh] overflow-y-auto bg-raised rounded-xl shadow-modal animate-[el-dialog-in_.24s_cubic-bezier(.16,1,.3,1)_both]; }
+  .el-dialog.wide { @apply w-[min(640px,100%)]; }
+  .el-dialog.xwide { @apply w-[min(880px,100%)]; }
+  .el-dialog-head { @apply px-5 pt-5 pb-0 flex flex-col gap-1.5; }
+  .el-dialog-head h2 { @apply text-[20px] leading-7 font-bold; }
+  .el-dialog-body { @apply py-4 px-5 flex flex-col gap-4; }
+  .el-dialog-foot { @apply px-5 pt-3 pb-4 flex flex-wrap justify-end gap-2; }
+  .el-done-ic { @apply w-9 h-9 mb-1 rounded-full grid place-items-center bg-ok-bg text-ok-fg; }
+  .el-palette { @apply w-[min(600px,100%)] overflow-hidden; }
+  .el-palette .el-pop-search input { @apply h-12 text-[15px]; }
+  .el-palette .el-pop-list { @apply max-h-[48vh]; }
+  .el-palette-foot { @apply flex flex-wrap gap-4 py-2 px-3 border-t border-t-border text-[12px] text-text-3; }
+  .el-toasts { @apply fixed z-95 left-[50%] transform-[translateX(-50%)] bottom-[calc(8px_+_env(safe-area-inset-bottom,0px))] flex flex-col gap-2 items-center pointer-events-none; }
+  .el-toast { @apply pointer-events-auto flex items-center gap-3 min-h-10 py-1.5 pr-1.5 pl-3.5 rounded-[4px] bg-(--toast-bg) text-(--white) shadow-(--sh-2) max-w-[min(576px,calc(100vw_-_32px))] font-normal transition-[opacity] duration-140 ease-[ease]; }
+  .el-toast svg { @apply text-(--toast-ic) flex-none; }
+  .el-toast button { @apply h-7 py-0 px-2.5 border-0 rounded-md bg-[rgba(255,255,255,0.12)] text-(--white) font-semibold cursor-pointer; }
+  .el-toast button:hover { @apply bg-[rgba(255,255,255,0.2)]; }
+  /* A phone: the region spans the page between its 16 px gutters (centred on the page, it could
+     only take half the width), so a long toast, a refusal's note too, uses the whole width. */
+  @media (max-width: 700px) {
+    .el-toasts { @apply left-4 right-4 transform-none; }
+    .el-toast { @apply max-w-full; }
+  }
+  /* Setup checklist */
+  .el-cl-head { @apply flex items-center gap-3 px-4 pt-4 pb-3; }
+  .el-cl-progress { @apply h-1 rounded-xs bg-border overflow-hidden mx-4 mt-0 mb-2; }
+  .el-cl-progress > i { @apply block h-full bg-primary rounded-xs transition-[width] duration-500 ease-[cubic-bezier(.2,.8,.2,1)]; }
+  .el-cl-item { @apply flex items-center gap-2.5 w-full min-h-11 py-2 px-4 border-0 bg-transparent text-left text-body cursor-pointer transition-[background-color] duration-120 ease-[ease]; }
+  .el-cl-item:hover { @apply bg-bg-sub2; }
+  .el-cl-item .el-cl-text { @apply flex-1 min-w-0 flex flex-col leading-4.5; }
+  .el-cl-item .el-cl-title { @apply text-text font-medium; }
+  .el-cl-item .el-cl-sub { @apply text-[12px] leading-4 text-text-3; }
+  .el-cl-item.is-done .el-cl-title { @apply text-text-3 font-normal; }
+  .el-cl-item.is-problem .el-cl-sub { @apply text-bad-fg; }
+  .el-sc { @apply w-5 h-5 flex-none block overflow-visible; }
+  .el-sc .el-sc-ring { @apply fill-none stroke-border-strong stroke-[1.5]; }
+  .el-sc .el-sc-fill { @apply fill-primary transform-fill origin-center transform-[scale(0)] transition-[transform] duration-300 ease-[cubic-bezier(.3,1.5,.5,1)]; }
+  .el-sc .el-sc-tick { @apply fill-none stroke-(--white) stroke-[2.2]; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .24s ease-out .14s; }
+  .el-sc.done .el-sc-fill { @apply transform-[scale(1)]; }
+  .el-sc.done .el-sc-tick { stroke-dashoffset: 0; }
+  .el-sc.problem .el-sc-ring { @apply stroke-bad-dot stroke-2; }
+  .el-sc .el-sc-bang { @apply fill-bad-dot opacity-0; }
+  .el-sc.problem .el-sc-bang { @apply opacity-100; }
+  .el-ring-prog { @apply transform-[rotate(-90deg)] flex-none; }
+  .el-ring-prog circle { @apply fill-none stroke-4; }
+  .el-ring-prog .el-rp-bg { @apply stroke-border; }
+  .el-ring-prog .el-rp-fg { @apply stroke-primary transition-[stroke-dashoffset] duration-600 ease-[cubic-bezier(.2,.8,.2,1)]; stroke-linecap: round; }
+  .el-ob-body { @apply pt-0 pr-5 pb-5 pl-14 flex flex-col gap-4 animate-[fade_.12s_ease-out]; }
+  .el-checks { @apply list-none m-0 p-0 flex flex-col gap-2; }
+  .el-checks li { @apply flex items-start gap-2; }
+  .el-checks svg { @apply flex-none mt-0.5; }
+  /* Code editor */
+  .el-editor { @apply grid grid-cols-[220px_minmax(0,1fr)] min-h-[520px] rounded-lg shadow-ring overflow-hidden bg-raised; }
+  .el-tree { @apply border-r border-r-border p-2 bg-bg-sub2 overflow-y-auto text-[13px]; }
+  .el-tree-dir { @apply px-2 pt-2 pb-1 text-[12px] font-semibold text-text-3; }
+  .el-gd-target { @apply outline-2! outline-solid! outline-primary! outline-offset-4 rounded-lg relative z-1; }
+  .el-gd-target.gd-pulse { @apply animate-[gd-pulse_1.6s_ease-out_2]; }
+  @media (prefers-reduced-motion: reduce) {
+    .el-gd-target.gd-pulse { @apply animate-none; }
+  }
+  /* Code editor file tree: nested folders, a "…" menu per row, drag a row onto a folder to move it. */
+  .el-editor { @apply grid-cols-[252px_minmax(0,1fr)]; }
+  .el-tree { @apply flex flex-col py-2 px-1.5; }
+  /* Charts */
+  .el-chart { @apply w-full h-auto block; }
+  .el-chart text { @apply fill-text-3 text-[11px] font-ui; }
+  .el-chart .el-grid-line { @apply stroke-chart-grid stroke-1; }
+  .el-legend { @apply flex flex-wrap gap-3 text-[12px] text-text-2; }
+  .el-legend i { @apply inline-block w-2 h-2 rounded-xs mr-1.5; }
+  /* Day and time pickers */
+  .el-days { @apply inline-flex gap-1 flex-wrap; }
+  .el-day { @apply w-10 h-8 border-0 rounded-md bg-raised text-body font-semibold text-[13px] cursor-pointer transition-[background-color,color,box-shadow] duration-120 ease-[ease]; box-shadow: var(--ring); }
+  .el-day[aria-pressed="true"] { @apply bg-primary text-on-primary; box-shadow: var(--ring-primary); }
+  .el-time-scale { @apply flex justify-between text-[11px] text-text-3 mt-1; }
+  .el-font-sample .el-table td { @apply h-10 p-2; }
+  .el-fp { @apply overflow-hidden flex flex-col max-h-[min(70vh,560px)]; }
+  .el-fp-body { @apply overflow-y-auto py-2 px-3 flex flex-col gap-1; }
+  .el-fp-sec { @apply border-0 m-0 py-2 px-0; @apply border-b border-b-border flex flex-col gap-1 min-w-0; }
+  .el-fp-sec:nth-last-child(1 of :where(:not(template))) { @apply border-b-0; }
+  .el-fp-sec legend { @apply flex items-center gap-1.5 px-0 pt-0 pb-1 text-[12px] font-semibold text-text-2; }
+  .el-fp-sec legend svg { @apply text-text-3; }
+  .el-fp-q { @apply h-7 text-[13px] mb-1; }
+  .el-fp-opt { @apply flex items-center gap-2.5 min-h-8 py-0 px-2 rounded-md cursor-pointer text-text; }
+  .el-fp-opt:hover { @apply bg-bg-sub; }
+  .el-fp-foot { @apply flex justify-between gap-2 py-2.5 px-3 border-t border-t-border; }
+  .el-sq-row { @apply grid gap-2; }
+  .el-sq { @apply flex items-center justify-center gap-2 h-11 py-0 px-3 border-0 rounded-lg bg-raised text-text-2 font-medium cursor-pointer whitespace-nowrap overflow-hidden transition-[box-shadow,color] duration-120 ease-[ease]; box-shadow: var(--ring); }
+  .el-sq svg { @apply flex-none text-text-3; }
+  .el-sq:hover { @apply text-text; }
+  .el-sq[aria-selected="true"] { @apply text-primary-text; box-shadow: 0 0 0 1.5px var(--primary); }
+  .el-sq[aria-selected="true"] svg { @apply text-primary-text; }
+  .el-sq-count { @apply text-[12px] font-semibold text-text-3; }
+  .el-sq[aria-selected="true"] .el-sq-count { @apply text-primary-text; }
+  .el-chip-plus { @apply text-text-3; }
+  .el-chip-sep { @apply w-px h-3 bg-border-strong my-0 mx-0.5; }
+  /* A key hint on a button ("N"): an 18 px chip, light on the accent, grey on the others. */
+  .el-btn-kbd { @apply inline-grid place-items-center min-w-4.5 h-4.5 ml-1 -mr-1 px-1 rounded-badge bg-[rgba(255,255,255,0.2)] text-inherit text-[11px] leading-4 font-medium font-ui shadow-none; }
+  .el-btn:not(.el-btn-primary, .el-btn-danger) .el-btn-kbd { @apply bg-bg-sub text-text-3; box-shadow: inset 0 0 0 1px var(--border); }
+  /* Touch screens: every button answers a 44 px area without looking bigger (themes/dashboard/CLAUDE.md "Mobile"): an
+   * invisible ::after, centred, at least 44 × 44. Neighbours sit 44 px minus their size apart so areas never overlap. */
+  @media (pointer: coarse) {
+    .el-btn::after {
+      content: ""; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+  /* No key hints where there is no keyboard: phones and touch screens (any kbd in a button: "N", "⌘↵"). */
+  @media (max-width: 639.98px), (hover: none) { .el-btn kbd { display: none; } }
+  /* A key (DESIGN_SYSTEM.md §9 Kbd): 18 px, --bg-sub, 11/16 500, radius 4. */
+  .el-kbd { @apply inline-grid place-items-center min-w-4.5 h-4.5 px-1 rounded-badge bg-bg-sub text-text-2 text-[11px] leading-4 font-medium font-ui whitespace-nowrap; box-shadow: inset 0 0 0 1px var(--border), 0 1px 0 var(--border); }
+  @media (max-width: 900px) {
+    .el-sq-row { @apply grid-cols-[repeat(2,minmax(0,1fr))]!; }
+  }
+  .el-ufbar { @apply flex flex-wrap items-center gap-2; }
+  .el-ufbar { @apply flex-nowrap; }
+  .el-ufsearch { @apply relative flex-[0_0_260px] min-w-0; }
+  .el-ufsearch > svg { @apply absolute left-2.5 top-[9px] text-text-3 pointer-events-none; }
+  .el-ufsearch .el-input { @apply pl-8 pr-8; }
+  .el-ufsearch kbd { @apply absolute right-2 top-2; }
+  .el-useg { @apply inline-flex flex-initial min-w-0 gap-0.5 p-0.5 rounded-lg bg-raised shadow-ring overflow-x-auto; scrollbar-width: none; }
+  .el-useg::-webkit-scrollbar { @apply hidden; }
+  .el-useg button { @apply h-7 py-0 px-2.5 border-0 rounded-md bg-transparent text-text-2 font-medium whitespace-nowrap cursor-pointer transition-[background-color,color] duration-120 ease-[ease]; }
+  .el-useg button:hover { @apply text-text; }
+  .el-useg button[aria-selected="true"] { @apply bg-bg-sub text-text font-semibold; }
+  .el-useg button .el-num { @apply text-text-3 font-medium; }
+  .el-useg button[data-act="qf-more"] { @apply inline-flex items-center gap-1; }
+  .el-btn .el-nav-badge { @apply ml-0.5; }
+  @media (max-width: 900px) {
+    .el-ufbar { @apply flex-wrap; }
+    .el-ufsearch { @apply flex-[1_1_100%]; }
+    .el-useg { @apply order-3 flex-[1_1_100%]; }
+  }
+  /* Plain shadow: Tailwind's shadow stack draws the rounded corner a little differently under a tinted (selected) row. */
+  .el-table-wrap { @apply rounded-lg bg-raised; box-shadow: var(--ring); }
+  .el-table th { @apply text-[14px] leading-5 font-semibold text-text py-3 px-4; }
+  .el-table td { @apply py-2.5 px-4 h-14; }
+  .el-table th:nth-child(1 of :where(:not(template))), .el-table td:nth-child(1 of :where(:not(template))) { @apply pl-4; }
+  .el-table th:nth-last-child(1 of :where(:not(template))), .el-table td:nth-last-child(1 of :where(:not(template))) { @apply pr-3; }
+  .el-table tbody tr:nth-last-child(1 of :where(:not(template))) td { @apply border-b-0; }
+  .el-p-tag { @apply bg-raised text-text shadow-[inset_0_0_0_1px_var(--border-strong)] normal-case tracking-[0] font-medium; }
+  .el-radio-card { @apply flex items-center gap-3 py-3 px-3.5 rounded-lg cursor-pointer transition-[box-shadow,background-color] duration-120 ease-[ease]; box-shadow: var(--ring); }
+  .el-radio-card:hover { @apply bg-bg-sub2; }
+  .el-radio-card.on { @apply bg-primary-soft; box-shadow: 0 0 0 1.5px var(--primary); }
+  .el-range { @apply flex-1 min-w-0 accent-primary h-5; }
+  .el-sheet { @apply fixed z-85 top-0 right-0 bottom-0 w-[min(380px,100vw)] bg-raised shadow-pop flex flex-col animate-[sheet-in_.16s_cubic-bezier(.2,.8,.2,1)] pt-[env(safe-area-inset-top,0px)]; }
+  .el-sheet-head { @apply flex items-center justify-between gap-2 pt-4 pr-4 pb-3 pl-5 border-b border-b-border; }
+  .el-sheet-head h2 { @apply text-[16px] leading-6 font-semibold; }
+  .el-sheet .el-fp-body { @apply flex-1 overflow-y-auto py-2 px-5; }
+  .el-sheet .el-fp-foot { @apply px-5 pt-3 pb-[calc(12px_+_env(safe-area-inset-bottom,0px))]; }
+  .el-sheet.el-fp { @apply max-h-none rounded-none; }
+  .el-dropzone { @apply flex flex-col items-center gap-1.5 py-7 px-4 rounded-lg border border-dashed border-border-strong bg-bg-sub2 text-text-3 text-center cursor-pointer transition-[background-color,border-color] duration-120 ease-[ease]; }
+  .el-dropzone:hover { @apply bg-bg-sub border-primary; }
+  .el-dropzone:focus-within { @apply shadow-focus; }
+  .el-ie-fields { @apply border-0 m-0 p-0 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-y-0.5 gap-x-3; }
+  .el-ie-fields legend { @apply px-0 pt-0 pb-1.5; }
+  .el-ie-more { @apply mt-1; }
+  .el-ie-more > summary { @apply cursor-pointer py-1.5 text-primary-text; }
+  .el-dialog-foot .el-grow { @apply flex-1; }
+  @media (max-width: 900px) {
+    .el-ie-fields { @apply grid-cols-[minmax(0,1fr)]; }
+  }
+  .el-palette .el-pop-list { @apply h-[min(48vh,420px)] max-h-none; }
+  .el-search-ic { @apply relative inline-grid place-items-center w-4 h-4 text-text-3 flex-none; }
+  .el-search-ic .el-spinner { @apply absolute w-3.5 h-3.5 hidden; }
+  .el-search-ic.busy > svg { @apply invisible; }
+  .el-search-ic.busy .el-spinner { @apply block; }
+  .el-ufsearch.busy > svg, .el-search-field.busy > svg { @apply invisible; }
+  .el-ufsearch.busy::after, .el-search-field.busy::after { @apply content-[''] absolute left-[11px] top-2.5 w-3 h-3 rounded-[50%]; border: 2px solid var(--text-3); @apply border-r-transparent animate-[spin_.7s_linear_infinite]; }
+  .el-list-in > * { @apply animate-[fade_.14s_ease-out_both]; }
+  .el-table.el-rows-in tbody tr { @apply animate-[fade_.16s_ease-out_both]; }
+  .el-theme-seg { @apply grid grid-cols-[repeat(3,minmax(0,1fr))] gap-0.5 p-1; }
+  .el-theme-seg button { @apply inline-flex items-center justify-center gap-1.5 h-8 border-0 rounded-md bg-transparent text-text-2 font-medium cursor-pointer; }
+  .el-theme-seg button:hover { @apply text-text; }
+  .el-theme-seg button[aria-pressed="true"] { @apply bg-bg-sub text-primary-text; }
+  .el-pop-opt.current { @apply text-primary-text; }
+  .el-pop-opt.danger .el-opt-ic { @apply ml-auto; }
+  .el-proto-bar { @apply flex flex-wrap items-center gap-2 text-[12px] text-text-3 pt-3 border-t border-t-border; }
+  @media (max-width: 1100px) {
+    .el-layout-side { @apply grid-cols-[minmax(0,1fr)]; }
+    .el-cols-4 { @apply grid-cols-[repeat(2,minmax(0,1fr))]; }
+  }
+  @media (max-width: 900px) {
+    .el-bulk { @apply left-[50%] max-w-[calc(100vw_-_24px)] bottom-[calc(12px_+_env(safe-area-inset-bottom,0px))]; }
+    .el-cols-2, .el-cols-3, .el-cols-4 { @apply grid-cols-[minmax(0,1fr)]; }
+    .el-metrics > :where(:nth-child(n+2 of :not(template))) { box-shadow: 0 -1px 0 var(--border); }
+    .el-drawer, .el-drawer.wide { @apply w-[min(673px,calc(100vw_-_24px))]; }
+    .el-editor { @apply grid-cols-[minmax(0,1fr)]; }
+    .el-tree { @apply border-r-0 border-b border-b-border max-h-[180px]; }
+    .el-ob-body { @apply pl-5; }
+    .el-qf { @apply min-w-0 flex-[1_1_140px]; }
+    .el-btn, .el-cl-item, .el-pop-opt { @apply min-h-10; }
+    .el-btn-icon, .el-btn-sm.el-btn-icon, .el-btn-lg.el-btn-icon, .el-btn-square { @apply w-10 h-10; } /* square at the taller height */
+    .el-search-field { @apply flex-[1_1_100%]; }
+  }
+}
+
+/* An edit card's buttons of the mode not shown (the `hidden` attribute)
+ * keep their room, invisible (.el-ecard-btns above). In the base layer: the
+ * preflight's important [hidden] { display: none } lives there, and only a
+ * more specific important rule of the same layer outranks it. Invisible
+ * buttons can't be clicked or focused, and screen readers skip them. */
+@layer base {
+  .el-ecard-btns > [hidden] { display: inline-flex !important; visibility: hidden; }
+}

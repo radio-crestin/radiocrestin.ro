@@ -1,0 +1,16 @@
+{% load i18n ui unfold %}{% comment %}
+A wizard step's content (body.html in the drawer, page.html as a page): the step's fields (help and errors under each),
+its notice (a caution: "Voiding is permanent."), and on a summary step the summary column beside them. Earlier answers
+travel as hidden fields.
+{% endcomment %}{% with wizard=ui_wizard form=ui_wizard.form %}<div class="el-wizard-body{% if wizard.summary %} has-summary{% endif %}" data-ui-wizard>
+    <input type="hidden" name="_wizard_step" value="{{ wizard.step.name }}">
+    {% for key, value in wizard.kept %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <div class="el-wizard-main">
+        {% if not wizard.blocked %}
+            {% for bound in form.visible_fields %}{% include "ui/editor/input.html" with optional=True %}{% endfor %}
+            {% for bound in form.hidden_fields %}{{ bound }}{% endfor %}
+            {% if wizard.step.notice %}{% component "ui/components/callout.html" with tone="warn" icon="alert" text=wizard.step.notice %}{% endcomponent %}{% endif %}
+        {% endif %}
+    </div>
+    {% if wizard.summary %}{% include "ui/wizard/summary.html" with summary=wizard.summary %}{% endif %}
+</div>{% endwith %}

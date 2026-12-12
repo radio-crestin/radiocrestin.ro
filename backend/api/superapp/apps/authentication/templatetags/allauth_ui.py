@@ -39,6 +39,23 @@ def page_messages(context):
     return list(get_messages(request))
 
 
+@register.filter
+def second_factor_default(user):
+    """The method the second step offers first: "totp" or "webauthn" (second_factor.default_kind)."""
+    from ..second_factor import default_kind
+
+    return default_kind(user) if user is not None and getattr(user, "pk", None) else ""
+
+
+@register.simple_tag(takes_context=True)
+def profile_back_url(context):
+    """Personal details, for an account page's way back, when the person may open it (profile_links.py); else ""."""
+    from ..profile_links import profile_url
+
+    request = context.get("request")
+    return profile_url(request) if request is not None else ""
+
+
 @register.simple_tag(takes_context=True)
 def unfold_site_context(context):
     """The admin site's unfold context (colours, border radius, styles, scripts, favicons) for the allauth pages.

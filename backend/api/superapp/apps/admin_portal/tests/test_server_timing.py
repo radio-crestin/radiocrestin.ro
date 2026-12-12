@@ -3,14 +3,15 @@ from django.db import connection
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
-from ..server_timing import QueryCounter, ServerTimingMiddleware
+from ..middleware.server_timing import QueryCounter, ServerTimingMiddleware
 
 
 class _User:
     is_authenticated = True
 
-    def __init__(self, is_staff):
+    def __init__(self, is_staff, is_superuser=False):
         self.is_staff = is_staff
+        self.is_superuser = is_superuser
 
 
 def _request(user):
@@ -24,11 +25,12 @@ class ServerTimingHeaderTests(SimpleTestCase):
     def _middleware(self):
         return ServerTimingMiddleware(lambda request: HttpResponse("ok"))
 
-    def test_staff_gets_the_header(self):
-        response = self._middleware()(_request(_User(is_staff=True)))
+    def test_a_superuser_gets_the_header(self):
+        response = self._middleware()(_request(_User(is_staff=True, is_superuser=True)))
         self.assertRegex(response["Server-Timing"], r'^db;desc="0 queries";dur=[\d.]+, total;dur=[\d.]+$')
 
     def test_others_do_not(self):
+        self.assertNotIn("Server-Timing", self._middleware()(_request(_User(is_staff=True))))  # a partner may be staff
         self.assertNotIn("Server-Timing", self._middleware()(_request(_User(is_staff=False))))
         self.assertNotIn("Server-Timing", self._middleware()(_request(AnonymousUser())))
 
@@ -38,7 +40,7 @@ class ServerTimingHeaderTests(SimpleTestCase):
 
     @override_settings(SUPERAPP_SERVER_TIMING_SLOW_MS=0)
     def test_slow_request_is_logged(self):
-        with self.assertLogs("superapp.apps.admin_portal.server_timing", "WARNING") as logs:
+        with self.assertLogs("superapp.apps.admin_portal.middleware.server_timing", "WARNING") as logs:
             self._middleware()(_request(AnonymousUser()))
         self.assertIn("Slow request: GET '/somewhere/'", logs.output[0])
 
@@ -48,7 +50,7 @@ class ServerTimingHeaderTests(SimpleTestCase):
         request = RequestFactory().get("/x%0D%0AWARNING:forged/")
         request.user = AnonymousUser()
         self.assertIn("\n", request.path)
-        with self.assertLogs("superapp.apps.admin_portal.server_timing", "WARNING") as logs:
+        with self.assertLogs("superapp.apps.admin_portal.middleware.server_timing", "WARNING") as logs:
             self._middleware()(request)
         message = logs.records[0].getMessage()
         self.assertNotIn("\n", message)
@@ -57,7 +59,7 @@ class ServerTimingHeaderTests(SimpleTestCase):
 
     @override_settings(SUPERAPP_SERVER_TIMING_SLOW_MS=None)
     def test_slow_log_can_be_turned_off(self):
-        with self.assertNoLogs("superapp.apps.admin_portal.server_timing", "WARNING"):
+        with self.assertNoLogs("superapp.apps.admin_portal.middleware.server_timing", "WARNING"):
             self._middleware()(_request(AnonymousUser()))
 
     def test_counter_counts_each_query(self):
@@ -76,5 +78,5 @@ class ServerTimingQueryTests(TestCase):
                 cursor.execute("SELECT 2")
             return HttpResponse("ok")
 
-        response = ServerTimingMiddleware(view)(_request(_User(is_staff=True)))
+        response = ServerTimingMiddleware(view)(_request(_User(is_staff=True, is_superuser=True)))
         self.assertIn('db;desc="2 queries"', response["Server-Timing"])

@@ -9,15 +9,11 @@
     {% #container heading=heading subheading=subheading %}
     {% block reauthenticate_content %}{% endblock %}
     {% if reauthentication_alternatives %}
-        <div class="divider divider-neutral"></div>
-        <h2 class="text-lg my-3">{% translate "Alternative options" %}</h2>
-        <ul>
-            {% for alt in reauthentication_alternatives %}
-                <li>
-                    <a class="font-medium text-blue-600 dark:text-blue-500 hover:underline" href="{{ alt.url }}">{{ alt.description }}</a>
-                </li>
-            {% endfor %}
-        </ul>
+        {# The other ways to confirm, after a divider, as buttons (radiocrestin.ro, for upstream: allauth-ui's daisyUI divider and a link in raw blue had no style in the sign-in card). #}
+        <p class="el-auth-or">{% translate "Alternative options" %}</p>
+        <div class="el-auth-actions">
+            {% for alt in reauthentication_alternatives %}<a class="el-btn el-auth-submit" href="{{ alt.url }}">{{ alt.description }}</a>{% endfor %}
+        </div>
     {% endif %}
     {% /container %}
 {% endblock content %}

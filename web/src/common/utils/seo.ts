@@ -179,23 +179,6 @@ export const SEO_CONTACT = {
   announcement: contactSeo("announcement"),
 };
 
-// A station's secret agreement page: kept out of search engines.
-export const SEO_STATION_UPDATE = {
-  title: "Actualizare date stație | Radio Creștin",
-  description: "Verificați și actualizați datele stației din Radio Creștin.",
-  imageUrl: DEFAULT_SHARE_IMAGE,
-  fullURL: `${SITE_URL}/actualizare-radio/`,
-  noindex: true,
-};
-
-export const SEO_PRODUCER_UPDATE = {
-  title: "Actualizare date producător | Radio Creștin",
-  description: "Verificați și actualizați datele pentru muzica la cerere din Radio Creștin.",
-  imageUrl: DEFAULT_SHARE_IMAGE,
-  fullURL: `${SITE_URL}/actualizare-producator/`,
-  noindex: true,
-};
-
 export const SEO_STATION_TERMS = {
   title: "Termenii pentru stații | Radio Creștin",
   description:

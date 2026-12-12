@@ -1,6 +1,6 @@
 """The diff view for pages that show changes (a record's history, a config file's revisions, a change waiting for
-approval): computed here with difflib, rendered by `templates/ui/components/diff.html`, made interactive by the
-theme's script (frontend/js/components/diff.js). README.md "Diff view".
+approval): computed here with difflib, rendered by `themes/base/templates/ui/components/diff.html`, made interactive by
+the theme's script (themes/base/js/components/diff.js).
 
     view = diffs.build([diffs.Change("settings.toml", before, after), ...])
     {% include "ui/components/diff.html" with view=view %}

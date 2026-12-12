@@ -6,6 +6,8 @@ import { submitReview } from "@/services/submitReview";
 import { toast } from "react-toastify";
 import { useRefreshStations } from "@/hooks/useUpdateStationsMetadata";
 import { getUserId, trackReviewSubmitted } from "@/utils/posthog";
+import { reviewEmailError } from "@/components/Reviews/reviewEmail";
+import EmailField from "./EmailField";
 
 
 // Panel content only — the portal, backdrop, scroll lock and Escape/backdrop
@@ -31,9 +33,12 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
   const [selectedStars, setSelectedStars] = useState(0);
   const [hoveredStars, setHoveredStars] = useState(0);
   const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   const onBusyChangeRef = useRef(onBusyChange);
   onBusyChangeRef.current = onBusyChange;
@@ -43,6 +48,15 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
   }, [isSubmitting]);
 
   useEffect(() => () => onBusyChangeRef.current?.(false), []);
+
+  // Rendered at once, with the form enabled again, so the field can take the focus.
+  const showEmailError = (error: string) => {
+    flushSync(() => {
+      setIsSubmitting(false);
+      setEmailError(error);
+    });
+    emailRef.current?.focus();
+  };
 
   const sendReview = async (stars: number, msg: string) => {
     flushSync(() => {
@@ -54,12 +68,16 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
       stars,
       message: msg,
       user_identifier: getUserId(),
+      email,
     });
 
     if (result.success && result.data && result.data.__typename === "SubmitReviewResponse") {
       await refreshStations();
       setIsSubmitting(false);
       return true;
+    } else if (result.field === "email" && result.error) {
+      showEmailError(result.error);
+      return false;
     } else {
       setIsSubmitting(false);
       toast.error(result.error || "A apărut o eroare. Te rugăm să încerci din nou.");
@@ -71,6 +89,12 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
     e.preventDefault();
 
     if (selectedStars < 1 || selectedStars > 5) return;
+
+    const invalidEmail = reviewEmailError(email);
+    if (invalidEmail) {
+      showEmailError(invalidEmail);
+      return;
+    }
 
     const success = await sendReview(selectedStars, message.trim());
     if (success) {
@@ -155,7 +179,8 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className={styles.form}>
+      {/* noValidate: the email's error is ours, under the field, not the browser's bubble */}
+      <form onSubmit={handleSubmit} className={styles.form} noValidate>
         <div className={styles.stars_section}>
           <label className={styles.label}>Evaluarea ta</label>
           <div className={styles.stars_container}>
@@ -186,6 +211,17 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
           </div>
           <span className={styles.char_count}>{message.length}/500</span>
         </div>
+
+        <EmailField
+          ref={emailRef}
+          value={email}
+          error={emailError}
+          disabled={isSubmitting}
+          onChange={(value) => {
+            setEmail(value);
+            setEmailError(undefined);
+          }}
+        />
 
         <div className={styles.actions_row}>
           <button

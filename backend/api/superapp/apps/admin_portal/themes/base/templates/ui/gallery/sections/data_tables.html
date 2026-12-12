@@ -1,0 +1,35 @@
+{% load i18n ui ui_table unfold %}{% comment %}
+The gallery's "Data tables" section (data_tables.html) (themes/dashboard/DESIGN_SYSTEM.md §10): the list page's parts with sample data
+(templatetags/ui_table.py ui_table_samples), drawn by the same templates: view tabs, count cards, the toolbar, pills and
+the bulk bar, the table with each column kind and its row menu, the pagination, the loading, empty, "No results"
+and failed states, and the property list of a record's summary rail.
+{% endcomment %}{% ui_table_samples as samples %}
+<section class="el-gallery-sec el-dt-page" aria-labelledby="g-data">
+    <h2 id="g-data" class="el-sec-title">{% trans "Data tables" %}</h2>
+    <p class="el-hint">{% trans "Every admin list is built from these: saved views as tabs with “+ Save as”, the search with one Filter button and Table settings, the applied filters as pills, the table, the pagination, a dark bar while rows are ticked, and the states. Count cards are the review queue's tabs (ui_view_counts)." %}</p>
+    <div class="el-views">
+        <nav class="el-vtabs" aria-label="{% trans 'Saved views' %}">{% for tab in samples.views %}<a class="el-vtab" href="#"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+        <button type="button" class="el-vsave-btn">{% icon "plus" size=14 %}{% trans "Save as" %}</button>
+        <button type="button" class="el-vtab el-vmore-btn" aria-label="{% trans 'All views' %}">{% icon "dots" size=16 %}</button>
+    </div>
+    {% include "ui/components/count_cards.html" with items=samples.views label=_("Saved views") %}
+    <div class="el-dt-toolbar">
+        <div class="el-dt-search">{% icon "search" size=15 %}<input class="el-input" type="search" placeholder="{% trans 'Search by name, email, etc.' %}" aria-label="{% trans 'Search' %}"><kbd aria-hidden="true">/</kbd></div>
+        <div class="el-dt-tool-btns"><button type="button" class="el-btn el-filter-btn is-active">{% icon "filter" size=14 %}<span>{% blocktrans count n=1 %}{{ n }} filter{% plural %}{{ n }} filters{% endblocktrans %}</span></button></div>
+        <button type="button" class="el-btn el-btn-icon el-tset-btn" aria-label="{% trans 'Table settings' %}">{% icon "sliders" size=16 %}</button>
+    </div>
+    <div class="el-fpills">{% for pill in samples.pills %}<span class="el-fpill is-applied"><span class="el-fpill-main"><span class="el-fpill-title">{{ pill.title }}</span><span class="el-fpill-sep" aria-hidden="true"></span><span class="el-fpill-value">{{ pill.value }}</span></span><a class="el-fpill-x" href="#" aria-label="{% trans 'Remove' %}">{% icon "circlex" size=14 %}</a></span>{% endfor %}<a class="el-fpills-clear" href="#">{% trans "Clear filters" %}</a></div>
+    <div class="el-dt-bulk is-static"><span class="el-dt-bulk-count el-num">{% blocktrans with n=3 %}{{ n }} selected{% endblocktrans %}</span><button type="button" class="el-dt-bulk-link">{% trans "Select all 844" %}</button><span class="el-dt-bulk-sep" aria-hidden="true"></span><span class="el-dt-bulk-acts"><button type="button" class="el-dt-bulk-act">{% trans "Export" %}</button><button type="button" class="el-dt-bulk-act is-danger">{% trans "Delete" %}</button></span><span class="el-dt-bulk-sep" aria-hidden="true"></span><button type="button" class="el-dt-bulk-x" aria-label="{% trans 'Clear the selection (Esc)' %}">{% icon "x" size=14 %}</button></div>
+    <div class="el-dt-results">{% include "ui/admin/results.html" with table=samples.table cl=samples.cl table_id="g-data-table" %}{% include "ui/admin/pager.html" with cl=samples.cl %}</div>
+    <h3 class="el-label">{% trans "Loading (after 150 ms)" %}</h3>
+    <div class="el-dt-results is-loading" aria-busy="true">{% include "ui/admin/results.html" with table=samples.table cl=samples.cl table_id="g-data-loading" %}</div>
+    <div class="el-grid el-cols-2">
+        <div class="el-stack-sm"><h3 class="el-label">{% trans "Nothing yet" %}</h3>{% include "ui/admin/list_empty.html" with cl=samples.cl ui_page=samples.empty_page ui_empty_text=_("Payments appear here after the first charge.") empty_state="" %}</div>
+        <div class="el-stack-sm"><h3 class="el-label">{% trans "Nothing matches" %}</h3>{% include "ui/admin/list_empty.html" with cl=samples.filtered ui_search_hint=_("name, email or ID") %}</div>
+    </div>
+    <h3 class="el-label">{% trans "Failed" %}</h3>
+    {% capture as retry silent %}<button type="button" class="el-btn el-btn-sm">{% icon "refresh" size=14 %}{% trans "Try again" %}</button>{% endcapture %}
+    {% component "ui/components/callout.html" with tone="bad" icon="error" heading=_("The list didn't load.") text=_("Check your connection, then try again.") action=retry %}{% endcomponent %}
+    <h3 class="el-label">{% trans "Property list (a record's summary rail)" %}</h3>
+    <div class="el-module el-rail-details">{% include "ui/components/property_list.html" with rows=samples.rail %}</div>
+</section>

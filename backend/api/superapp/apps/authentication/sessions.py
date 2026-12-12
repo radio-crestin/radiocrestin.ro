@@ -15,6 +15,7 @@ Django's own SESSION_COOKIE_AGE and SESSION_EXPIRE_AT_BROWSER_CLOSE still apply;
 import time
 
 from django.conf import settings
+from django.utils.translation import ngettext
 
 STARTED_SESSION_KEY = "superapp_session_started"
 ACTIVITY_SESSION_KEY = "superapp_session_activity"
@@ -35,3 +36,12 @@ def start(request) -> None:
     now = int(time.time())
     session[STARTED_SESSION_KEY] = now
     session[ACTIVITY_SESSION_KEY] = now
+
+
+def duration(seconds: int) -> str:
+    """``seconds`` in words: whole hours when they divide evenly, else minutes."""
+    if seconds % 3600 == 0:
+        hours = seconds // 3600
+        return ngettext("%(count)d hour", "%(count)d hours", hours) % {"count": hours}
+    minutes = max(1, seconds // 60)
+    return ngettext("%(count)d minute", "%(count)d minutes", minutes) % {"count": minutes}

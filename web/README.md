@@ -64,7 +64,7 @@ All optional. Put them in your shell or in `web/.env`:
 |---|---|---|
 | `PUBLIC_ANNOUNCEMENTS_API_BASE` | production API | Point announcements at a local backend: `http://localhost:8080/api/v1` |
 | `PUBLIC_CONTACT_API_URL` | production API | Send the contact form to a local backend |
-| `PUBLIC_AGREEMENT_API_BASE` | production API | Point the agreement pages at a local backend: `http://localhost:8080/api/v1/agreements/` |
+| `PUBLIC_PARTNER_PORTAL_URL` | `https://admin.radiocrestin.ro` | Where the old update links redirect: a local backend, `http://localhost:8080` |
 | `PUBLIC_TURNSTILE_SITE_KEY` | empty (no captcha) | Cloudflare Turnstile on the contact form |
 | `POSTHOG_API_KEY`, `POSTHOG_PROJECT_ID` | empty (skipped) | Upload source maps to PostHog during `npm run build` |
 
@@ -91,9 +91,8 @@ Conventions, SEO rules and how announcements work: [`CLAUDE.md`](CLAUDE.md).
 
 The site is a **Cloudflare Worker with static assets**, `radiocrestin-ro` ([`wrangler.jsonc`](wrangler.jsonc)): every
 page but one is prerendered and served from Cloudflare's asset store and edge cache, free and unmetered. Only the
-agreement pages (`/actualizare-radio/…`, `/actualizare-producator/…`, `assets.run_worker_first`) run Worker code,
-which renders them with the API's data; it needs the secret `AGREEMENT_PROXY_KEY`
-(`npx wrangler secret put AGREEMENT_PROXY_KEY`, the same value as the backend's).
+old update links (`/actualizare-radio/…`, `/actualizare-producator/…`, `assets.run_worker_first`) run Worker code,
+which redirects them to the partner portal on the admin's address.
 
 - **Workers Builds** builds and deploys it on every push to `main`, whatever folder it changes (root `web`,
   `npm run build`, then `npx wrangler deploy`), and uploads a preview version for every pull request.

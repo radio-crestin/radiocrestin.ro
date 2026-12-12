@@ -218,6 +218,63 @@
   margin-top: 4px;
 }
 
+// The optional email: the message box's look, one line high, red when the address is wrong.
+.email_section {
+  display: flex;
+  flex-direction: column;
+}
+
+.email_section .label {
+  margin-bottom: 2px;
+}
+
+.hint {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--subtext-metadata-color);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid rgba(128, 128, 128, 0.2);
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.05);
+  color: var(--text-color);
+  font-size: 16px; // below 16px iOS Safari zooms the page into the field
+  font-family: inherit;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &:focus {
+    border-color: rgba(237, 138, 25, 0.55);
+    box-shadow: 0 0 0 3px rgba(237, 138, 25, 0.14);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+
+  [data-invalid] > & {
+    border-color: #e5484d;
+  }
+
+  [data-invalid] > &:focus {
+    box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.18);
+  }
+}
+
+.field_error {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #e5484d;
+}
+
 .actions_row {
   display: flex;
   align-items: center;

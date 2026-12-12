@@ -1,0 +1,10 @@
+{% extends "partners/admin/form.html" %}
+{% load i18n ui unfold %}
+{% comment %}A station's details as a page (views/stations.py StationEditPage, without JavaScript; in the drawer:
+station_drawer.html).{% endcomment %}
+{% block before %}
+    {% if removal %}{% component "ui/components/callout.html" with tone="warn" icon="warning" %}<span>{% translate "You asked to remove this station. We check it within 7 days. Saving the details below cancels the request." %}</span>{% endcomponent %}{% endif %}
+{% endblock %}
+{% block fields %}
+    <section class="el-card"><div class="el-card-body">{% include "partners/admin/station_fields.html" %}</div></section>
+{% endblock %}

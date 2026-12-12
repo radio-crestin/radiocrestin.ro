@@ -1,0 +1,32 @@
+{% load i18n ui unfold %}{% comment %}
+The delete confirmation (delete.html; themes/dashboard/DESIGN_SYSTEM.md §13 Confirm): a question naming the thing
+("Delete customer Jane Diaz?"), what happens, what goes with it, then Cancel and a red button repeating the verb
+("Delete customer"), or why it can't. In the dialog Cancel closes it; on a page it goes back.
+{% endcomment %}<form class="el-add el-delete" method="post" novalidate>
+    {% csrf_token %}<input type="hidden" name="post" value="yes">
+    <div class="el-dialog-head el-add-head">
+        <div class="el-add-title">
+            <h2>{% blocktrans with kind=object_name name=object %}Delete {{ kind }} {{ name }}?{% endblocktrans %}</h2>
+            <p class="el-muted">{% blocktrans with kind=object_name %}The {{ kind }} is removed for good. This can't be undone.{% endblocktrans %}</p>
+        </div>
+        {% if dialog %}<button type="button" class="el-btn el-btn-ghost el-btn-icon el-btn-sm" x-on:click="openModal = false" title="{% trans 'Close' %}" aria-label="{% trans 'Close' %}">{% icon "x" size=16 %}</button>{% endif %}
+    </div>
+    <div class="el-dialog-body el-stack-sm">
+        {% if perms_lacking or protected %}
+            {% component "ui/components/callout.html" with tone="bad" icon="error" role="alert" %}<span>{% if perms_lacking %}{% trans "Other records go with it that you may not delete:" %} {{ perms_lacking|join:", " }}.{% else %}{% trans "Other records still use it; remove those first:" %} {% for item in protected|slice:":5" %}{{ item|striptags }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if protected|length > 5 %} …{% endif %}{% endif %}</span>{% endcomponent %}
+        {% elif ui_goes %}
+            <p>{% trans "These go with it:" %}</p>
+            <ul class="el-stack-sm">{% for line in ui_goes %}<li class="el-num">{{ line }}</li>{% endfor %}</ul>
+        {% else %}
+            <p>{% trans "Nothing else goes with it." %}</p>
+        {% endif %}
+    </div>
+    <div class="el-dialog-foot el-add-foot">
+        {% if dialog %}
+            <button type="button" class="el-btn" x-on:click="openModal = false">{% trans "Cancel" %}</button>
+        {% else %}
+            <a class="el-btn" href="{{ back }}">{% trans "Cancel" %}</a>
+        {% endif %}
+        {% if not perms_lacking and not protected %}<button type="submit" class="el-btn el-btn-danger"><span class="el-btn-ic">{% icon "trash" size=14 %}</span><span class="el-spinner" aria-hidden="true"></span>{% blocktrans with kind=object_name %}Delete {{ kind }}{% endblocktrans %}</button>{% endif %}
+    </div>
+</form>

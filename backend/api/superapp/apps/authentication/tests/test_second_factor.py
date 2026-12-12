@@ -1,11 +1,20 @@
 from allauth.mfa.adapter import get_adapter as get_mfa_adapter
 from allauth.mfa.models import Authenticator
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ..second_factor import SETUP_SESSION_KEY
-from .helpers import add_passkey_row, add_totp, make_user, mark_reauthenticated, sign_in, totp_code, wrong_code
+from .helpers import (
+    add_passkey_row,
+    add_totp,
+    make_user,
+    mark_reauthenticated,
+    second_factor_required,
+    sign_in,
+    totp_code,
+    wrong_code,
+)
 
 ADMIN_INDEX = "admin:index"
 
@@ -17,6 +26,7 @@ class SecondFactorSettingsTests(TestCase):
         self.assertEqual(set(settings.MFA_SUPPORTED_TYPES), {"totp", "webauthn", "recovery_codes"})
 
 
+@second_factor_required
 class SetupHoldTests(TestCase):
     def test_staff_without_factor_is_held_on_the_setup_after_signing_in(self):
         user = make_user()
@@ -86,6 +96,7 @@ class SignInWithTotpTests(TestCase):
         self.assertEqual(self.client.get(reverse(ADMIN_INDEX)).status_code, 200)
 
 
+@second_factor_required
 class LastFactorTests(TestCase):
     def test_staff_cannot_remove_their_last_factor(self):
         user = make_user()
@@ -112,3 +123,26 @@ class LastFactorTests(TestCase):
         response = self.client.post(reverse("mfa_remove_webauthn", args=[passkey.pk]))
         self.assertRedirects(response, reverse("mfa_list_webauthn"), fetch_redirect_response=False)
         self.assertTrue(Authenticator.objects.filter(pk=passkey.pk).exists())
+
+
+@override_settings(SUPERAPP_SECOND_FACTOR_REQUIRED=False)
+class OptionalSecondFactorTests(TestCase):
+    """A project that sets SUPERAPP_SECOND_FACTOR_REQUIRED = False: the second factor is each account's choice."""
+
+    def test_staff_without_factor_are_not_held(self):
+        sign_in(self.client, make_user())
+        self.assertNotIn(SETUP_SESSION_KEY, self.client.session)
+        self.assertEqual(self.client.get(reverse(ADMIN_INDEX)).status_code, 200)
+
+    def test_staff_can_remove_their_last_factor(self):
+        user = make_user()
+        add_totp(user)
+        totp = Authenticator.objects.get(user=user, type=Authenticator.Type.TOTP)
+        self.assertTrue(get_mfa_adapter().can_delete_authenticator(totp))
+
+    def test_staff_with_a_factor_are_still_asked_for_it(self):
+        user = make_user()
+        add_totp(user)
+        response = sign_in(self.client, user)
+        self.assertRedirects(response, reverse("mfa_authenticate"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)

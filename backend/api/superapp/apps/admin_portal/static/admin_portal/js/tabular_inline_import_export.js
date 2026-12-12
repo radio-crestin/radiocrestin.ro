@@ -1,7 +1,34 @@
+// The rule of the portal's exports (ui/exchange_formats.py neutralise, FORMULA_START and _NUMBER): text a spreadsheet
+// would run as a formula gets a leading '; plain numbers, negative ones too, stay as they are. Functions only, no
+// top-level const, which a second run of this file would declare again.
+function startsLikeFormula(str) {
+    return /^[=+\-@\t\r]/.test(str);
+}
+
+function isFormula(str) {
+    return startsLikeFormula(str) && !/^[+-]?(\d+([.,]\d+)*|[.,]\d+)([eE][+-]?\d+)?$/.test(str);
+}
+
+function isNeutralised(str) {
+    return /^'+[=+\-@\t\r]/.test(str);
+}
+
+// A value that paste would take a ' from gets one too, so it pastes back whole.
+function neutralise(str) {
+    return isFormula(str) || isNeutralised(str) ? "'" + str : str;
+}
+
+// Paste takes back the ' that copy added.
+function restoreNeutralised(str) {
+    return isNeutralised(str) ? str.slice(1) : str;
+}
+
 function escapeCSV(str) {
     if (typeof str !== 'string') {
         str = String(str);
     }
+    // Cells are joined with tabs: a tab inside a value would start a cell of its own.
+    str = neutralise(str.replace(/\t/g, ' '));
     // If the string contains quotes, commas, or newlines, wrap in quotes and escape internal quotes
     if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
         return '"' + str.replace(/"/g, '""') + '"';
@@ -108,7 +135,8 @@ function placeInlineCopyPasteButtons() {
     });
 }
 
-$(function() {
+// Django's own jQuery (admin/js/jquery.init.js takes the global $ away): the inline's Media loads this file after it.
+django.jQuery(function($) {
     placeInlineCopyPasteButtons();
 
     $(document).on('click', '.export-tabularinline', function (event) {
@@ -211,7 +239,7 @@ $(function() {
             const data = text.split(/[\r\n]+/)
                 .map(line => line.trim())
                 .filter(line => line !== '')
-                .map(line => line.split('\t'));
+                .map(line => line.split('\t').map(restoreNeutralised));
 
             if (!data.length) {
                 alert('No data to import');

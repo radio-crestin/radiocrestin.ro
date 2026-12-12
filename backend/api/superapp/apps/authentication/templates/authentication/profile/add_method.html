@@ -1,0 +1,4 @@
+{% load i18n unfold %}{% comment %}
+"Add authentication method" in admin-portal's dialog (profile_views.py add_method): the methods the account can add,
+each a link to allauth's page for it; only Cancel in the footer. Context: title, choices.
+{% endcomment %}{% component "ui/containers/frame.html" with title=title %}{% include "authentication/profile/_choices.html" %}{% endcomponent %}

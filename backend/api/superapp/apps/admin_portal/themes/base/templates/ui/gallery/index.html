@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}
+The component gallery (ui/gallery.py): every theme component with sample data, as page builders use it, in sections
+with a nav on the left. Light/dark: the account menu; German: the language switch.
+
+Each section is a template in ui/gallery/sections/ and one include line below; add yours the same way, and its
+anchor and name to SECTIONS in ui/gallery.py so the nav lists it. The edit cards stay in this file: htmx asks for
+their partials (`card-sample`, `card-rules`) by this template's name.
+{% endcomment %}
+{% block content %}
+<div class="el-gallery">
+    {% capture as header_actions silent %}
+        {% component "ui/components/menu.html" with items=menu_items title=_("More actions") %}{% endcomponent %}
+        {% component "unfold/components/button.html" with href=toast_url variant="default" icon="check" %}{% trans "Show a toast" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with href=dialog_url variant="primary" icon="plus" kbd="N" %}{% trans "Add order" %}{% endcomponent %}
+    {% endcapture %}
+    {% component "ui/components/page_header.html" with title=_("Component gallery") summary=_("Every part the pages are built from, with sample data. Nothing here changes the platform.") crumbs=crumbs actions=header_actions live=True %}{% endcomponent %}
+
+    <div class="el-gallery-layout">
+        <nav class="el-gallery-nav" aria-label="{% trans 'Gallery sections' %}" x-data="elGalleryNav">
+            <ul>{% for anchor, label in gallery_sections %}<li><a href="#{{ anchor }}" data-section="{{ anchor }}">{{ label }}</a></li>{% endfor %}</ul>
+        </nav>
+        <div class="el-gallery-main">
+            {% include "ui/gallery/sections/foundations.html" %}
+            {% include "ui/gallery/sections/buttons.html" %}
+            {% include "ui/gallery/sections/badges.html" %}
+            {% include "ui/gallery/sections/banners.html" %}
+            {% include "ui/gallery/sections/cards.html" %}
+            {% include "ui/gallery/sections/menus.html" %}
+            {% include "ui/gallery/sections/feedback.html" %}
+            {% include "ui/gallery/sections/inputs.html" %}
+
+            <section class="el-gallery-sec" aria-labelledby="g-select">
+                <h2 id="g-select" class="el-sec-title">{% trans "Selectors" %}</h2>
+                <p class="el-muted">{% trans "Every selector can be searched: type to narrow the list, arrows to move, Enter to pick. Several values: the list stays open while you tick." %}</p>
+                <form id="g-select-form" class="el-gallery-fields" method="get">
+                    {% for field in select_form %}<div class="el-stack-sm"><label for="{{ field.id_for_label }}" class="el-label">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+                </form>
+            </section>
+
+            {% include "ui/gallery/sections/containers.html" %}
+
+            <section class="el-gallery-sec" aria-labelledby="g-edit">
+                <h2 id="g-edit" class="el-sec-title">{% trans "Edit in place" %}</h2>
+                {% partialdef card-sample inline %}
+                    {% component "ui/components/edit_card.html" with id="card-sample" card="sample" form=card_forms.sample title=_("Sample card") open=ui_open.sample %}{% endcomponent %}
+                {% endpartialdef %}
+            </section>
+
+            <section class="el-gallery-sec" aria-labelledby="g-structured">
+                <h2 id="g-structured" class="el-sec-title">{% trans "Structured input" %}</h2>
+                <p class="el-muted">{% trans "A list or a set of names and values, edited row by row; the switch shows the text or JSON underneath, which is what the form sends." %}</p>
+                {% partialdef card-rules inline %}
+                    {% component "ui/components/edit_card.html" with id="card-rules" card="rules" form=card_forms.rules title=_("Invoice rules") open=ui_open.rules %}{% endcomponent %}
+                {% endpartialdef %}
+            </section>
+
+            {% include "ui/gallery/sections/notifications.html" %}
+            {% include "ui/gallery/sections/charts.html" %}
+            {% include "ui/gallery/sections/data_tables.html" %}
+            {% include "ui/gallery/sections/data.html" %}
+            {% include "ui/gallery/sections/icons.html" %}
+        </div>
+    </div>
+</div>
+{% endblock %}

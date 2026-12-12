@@ -1,0 +1,23 @@
+{% load slippers allauth_ui widget_tweaks i18n %}
+{% comment %}
+An account page's form in the admin theme's sign-in card: what went wrong above the fields, the labels above them,
+one full-width primary button. Overrides the authentication app's component of the same name.
+{% endcomment %}
+{% var render_fields=render_fields|default:"true" %}
+{% var use_default_button=use_default_button|default:"true" %}
+<form class="el-auth-form" method="post" action="{{ url }}">
+    {% if form.non_field_errors %}
+        <div class="el-auth-err" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    {% elif form.errors %}
+        <div class="el-auth-err" role="alert"><p>{% translate "Please correct the errors below." %}</p></div>
+    {% endif %}
+    {% if render_fields == "true" %}
+        {% for field in form.visible_fields %}
+            {% if field.name != "remember" %}{% #form_field field=field %}{% /form_field %}{% endif %}
+        {% endfor %}
+    {% endif %}
+    {{ children }}
+    {% if use_default_button == "true" %}
+        <button type="submit" class="el-btn el-btn-primary el-auth-submit">{{ button_text }}</button>
+    {% endif %}
+</form>

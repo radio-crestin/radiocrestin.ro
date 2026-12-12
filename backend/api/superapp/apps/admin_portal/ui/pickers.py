@@ -1,4 +1,4 @@
-"""The record picker (README.md "Record picker"): search, filter chips with counts, a
+"""The record picker: search, filter chips with counts, a
 table of the first 50 with "select all shown", each name a quick look
 (Ctrl/⌘ or the middle button: the record's page in a new tab), "First 50
 of N. Search to narrow.". Ticked records are `<name>` values of the form

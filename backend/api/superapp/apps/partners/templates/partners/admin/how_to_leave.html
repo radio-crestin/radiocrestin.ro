@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %}
+A new version of the terms waits (terms_banner.html, terms.html): who doesn't agree deletes its account before `day`.
+{% endcomment %}{% url 'admin:partners_account_delete' as delete_url %}<span>{% blocktranslate with day=day|date:"DATE_FORMAT" %}If you don't agree, <a class="el-link" href="{{ delete_url }}" data-ui-dialog data-no-prefetch>delete your account</a> before {{ day }}.{% endblocktranslate %}</span>

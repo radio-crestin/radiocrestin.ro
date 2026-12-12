@@ -7,6 +7,7 @@ import os
 
 from django.core.mail import EmailMessage
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from ..models import ContactMessage
 
@@ -31,10 +32,12 @@ def _one_line(text: str) -> str:
 
 def summary(message: ContactMessage) -> str:
     """The message as plain text: who sent it, what they wrote and answered, the admin's link."""
+    source = f'{message.source or "web"} {message.platform} {message.app_version}'.rstrip()
     lines = [
-        f'{message.get_kind_display()} from {message.name or "-"} <{message.email}>',
-        f'Phone: {message.phone or "-"}',
-        f'Source: {message.source or "web"} {message.platform} {message.app_version}'.rstrip(),
+        _('%(kind)s from %(name)s <%(email)s>') % {
+            'kind': message.get_kind_display(), 'name': message.name or '-', 'email': message.email},
+        _('Phone: %(phone)s') % {'phone': message.phone or '-'},
+        _('Source: %(source)s') % {'source': source},
         '',
     ]
     if message.message:
@@ -42,8 +45,8 @@ def summary(message: ContactMessage) -> str:
     lines += [f'{name}: {value}' for name, value in message.details.items()]
     image_count = message.images.count()
     if image_count:
-        lines += ['', f'Images: {image_count}']
-    lines += ['', f'Open in the admin: {admin_url(message)}']
+        lines += ['', _('Images: %(count)d') % {'count': image_count}]
+    lines += ['', _('Open in the admin: %(url)s') % {'url': admin_url(message)}]
     return '\n'.join(lines)
 
 

@@ -502,11 +502,13 @@ def api_schema_view(request):
             "/api/v1/reviews": {
                 "get": {
                     "summary": "Get reviews",
-                    "description": "Returns verified reviews. Filter by `station_id` or `station_slug`. If `timestamp` is omitted, redirects to a timestamped URL for CDN caching.",
+                    "description": "Returns verified reviews. Filter by `station_id` or `station_slug`. If `timestamp` is omitted, redirects to a timestamped URL for CDN caching. `station_reply` is the station's public reply (plain text, newlines kept, at most 2000 characters) and `station_reply_at` when it was written or last edited; both are null when there is no reply or it was hidden. The reviewer's email is never returned.",
                     "operationId": "getReviews",
                     "parameters": [
                         {"name": "station_id", "in": "query", "description": "Filter by station ID", "schema": {"type": "integer"}, "example": 0},
                         {"name": "station_slug", "in": "query", "description": "Filter by station slug (alternative to station_id)", "schema": {"type": "string"}, "example": "aripi-spre-cer"},
+                        {"name": "limit", "in": "query", "description": "Reviews per page, newest first (at most 500)", "schema": {"type": "integer"}, "example": 20},
+                        {"name": "offset", "in": "query", "description": "Reviews to skip (page × limit)", "schema": {"type": "integer"}, "example": 0},
                         {"name": "timestamp", "in": "query", "description": "Unix timestamp for cache control", "schema": {"type": "integer"}},
                     ],
                     "responses": {
@@ -515,8 +517,8 @@ def api_schema_view(request):
                             "content": {"application/json": {"example": {
                                 "data": {
                                     "reviews": [
-                                        {"id": 1, "station_id": 0, "stars": 5, "message": "Foarte frumos!", "created_at": "2026-02-20T10:00:00+00:00", "updated_at": "2026-02-20T10:00:00+00:00"},
-                                        {"id": 2, "station_id": 0, "stars": 4, "message": "Bun", "created_at": "2026-02-19T08:00:00+00:00", "updated_at": "2026-02-19T08:00:00+00:00"},
+                                        {"id": 1, "station_id": 0, "stars": 5, "message": "Foarte frumos!", "created_at": "2026-02-20T10:00:00+00:00", "updated_at": "2026-02-20T10:00:00+00:00", "station_reply": "Mulțumim mult! Vă așteptăm și mâine.", "station_reply_at": "2026-02-20T18:30:00+00:00"},
+                                        {"id": 2, "station_id": 0, "stars": 4, "message": "Bun", "created_at": "2026-02-19T08:00:00+00:00", "updated_at": "2026-02-19T08:00:00+00:00", "station_reply": None, "station_reply_at": None},
                                     ]
                                 }
                             }}},
@@ -528,7 +530,7 @@ def api_schema_view(request):
             "/api/v1/reviews/": {
                 "post": {
                     "summary": "Submit a review",
-                    "description": "Submit or update a station review. Reviews are unique per IP address and station. Provide either `station_id` or `station_slug`.",
+                    "description": "Submit or update a station review. Reviews are unique per IP address and station. Provide either `station_id` or `station_slug`. Updating a review keeps the station's reply. `email` is optional and private: kept only to email the reviewer the station's reply, never returned; empty or missing keeps the one given before.",
                     "operationId": "submitReview",
                     "requestBody": {
                         "required": True,
@@ -542,7 +544,10 @@ def api_schema_view(request):
                                         "station_slug": {"type": "string", "description": "Station slug (provide this or station_id)"},
                                         "stars": {"type": "integer", "minimum": 0, "maximum": 5},
                                         "message": {"type": "string", "nullable": True},
-                                        "user_identifier": {"type": "string", "nullable": True},
+                                        "user_identifier": {"type": "string", "nullable": True, "maxLength": 255,
+                                                            "description": "The device's own id. Private: never returned (null in every answer); only an update with the same id, from the same IP, may change the review's email."},
+                                        "email": {"type": "string", "format": "email", "maxLength": 254, "nullable": True,
+                                                  "description": "Optional, private: only to email the reviewer the station's reply."},
                                     },
                                 },
                                 "examples": {
@@ -553,6 +558,10 @@ def api_schema_view(request):
                                     "with_station_slug": {
                                         "summary": "Using station_slug",
                                         "value": {"station_slug": "aripi-spre-cer", "stars": 5, "message": "Foarte frumos!"},
+                                    },
+                                    "with_email": {
+                                        "summary": "With the reviewer's email, for the station's reply",
+                                        "value": {"station_id": 0, "stars": 5, "message": "Foarte frumos!", "email": "ascultator@example.com"},
                                     },
                                 },
                             },
@@ -565,9 +574,15 @@ def api_schema_view(request):
                                 "data": {
                                     "submit_review": {
                                         "success": True, "message": "Review created successfully", "created": True,
-                                        "review": {"id": 42, "station_id": 0, "stars": 5, "message": "Foarte frumos!", "user_identifier": None, "created_at": "2026-02-23T12:00:00+00:00", "updated_at": "2026-02-23T12:00:00+00:00", "verified": False},
+                                        "review": {"id": 42, "station_id": 0, "stars": 5, "message": "Foarte frumos!", "user_identifier": None, "created_at": "2026-02-23T12:00:00+00:00", "updated_at": "2026-02-23T12:00:00+00:00", "verified": False, "station_reply": None, "station_reply_at": None},
                                     }
                                 }
+                            }}},
+                        },
+                        "400": {
+                            "description": "`email` is not an address: nothing is saved",
+                            "content": {"application/json": {"example": {
+                                "error": "Adresa de e-mail nu pare corectă. Verificați-o sau lăsați câmpul gol.", "field": "email",
                             }}},
                         },
                     },

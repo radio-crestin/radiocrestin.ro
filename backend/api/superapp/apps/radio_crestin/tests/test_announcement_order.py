@@ -43,11 +43,39 @@ class DragAndDropTests(TestCase):
     def order(self):
         return list(Announcement.objects.order_by('position', 'id').values_list('slug', 'position'))
 
-    def test_the_changelist_is_sortable_by_position(self):
-        response = self.client.get(reverse('admin:radio_crestin_announcement_changelist'))
-        self.assertContains(response, 'data-ordering-field="position"')
-        self.assertContains(response, 'drag_indicator')
-        self.assertContains(response, 'Drag rows to change the order, then press Save')
+    def test_the_change_order_page_lists_every_announcement_in_order(self):
+        reorder_url = reverse('admin:radio_crestin_announcement_reorder')
+        self.assertContains(self.client.get(reverse('admin:radio_crestin_announcement_changelist')), reorder_url)
+        response = self.client.get(reorder_url)
+        self.assertContains(response, 'Drag rows to change the order, then press Save order')
+        self.assertContains(response, 'radio_crestin/announcements/reorder.js')
+        for index, slug in enumerate(['a', 'b', 'c']):
+            row = Announcement.objects.get(slug=slug)
+            self.assertContains(response, f'name="form-{index}-id" value="{row.pk}"')
+            self.assertContains(response, f'name="form-{index}-position" value="{index}"')
+
+    def test_the_change_order_page_saves_and_moves_one_without_scripts(self):
+        reorder_url = reverse('admin:radio_crestin_announcement_reorder')
+        b = Announcement.objects.get(slug='b')
+        self.assertRedirects(self.client.post(reorder_url, {'move': f'{b.pk}:up'}), reorder_url,
+                             fetch_redirect_response=False)
+        self.assertEqual([slug for slug, _ in self.order()], ['b', 'a', 'c'])
+        by_slug = {row.slug: row for row in Announcement.objects.all()}
+        data = {'form-TOTAL_FORMS': '3', '_save': '1'}
+        for index, slug in enumerate(['c', 'b', 'a']):
+            data[f'form-{index}-id'] = str(by_slug[slug].pk)
+            data[f'form-{index}-position'] = str(index)
+        response = self.client.post(reorder_url, data)
+        self.assertRedirects(response, reverse('admin:radio_crestin_announcement_changelist'),
+                             fetch_redirect_response=False)
+        self.assertEqual([slug for slug, _ in self.order()], ['c', 'b', 'a'])
+
+    def test_changing_the_order_needs_change_permission(self):
+        staff = get_user_model().objects.create_user(email='viewer@example.com', password='x')
+        staff.is_staff = True
+        staff.save()
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(reverse('admin:radio_crestin_announcement_reorder')).status_code, 403)
 
     def test_a_filtered_reorder_keeps_the_hidden_rows(self):
         Announcement.objects.all().delete()

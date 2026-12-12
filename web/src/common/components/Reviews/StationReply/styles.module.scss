@@ -1,0 +1,40 @@
+// The station's reply sits under the review it answers, indented behind a quiet rule and in
+// smaller, quieter type, so the listener's review stays the main text of the card.
+.reply {
+  margin: 10px 0 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid rgba(128, 128, 128, 0.35);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.author {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--text-color);
+  overflow-wrap: anywhere;
+}
+
+.date {
+  color: var(--subtext-metadata-color);
+  white-space: nowrap;
+}
+
+// pre-line keeps the reply's own line breaks; long links wrap instead of widening the card.
+.text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--subtext-metadata-color);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

@@ -511,6 +511,15 @@ class RadioApp {
     return at;
   }
 
+  /// Taps the control a screen reader reads as [label], such as the full
+  /// player's like button, which has no tooltip.
+  Future<void> tapSemanticsLabel(String label) async {
+    final control = find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == label);
+    await tester.tap(control.hitTestable().first);
+    await pumpFor(const Duration(seconds: 1));
+  }
+
   /// Opens Settings from the home screen's app bar.
   Future<void> openSettings() async {
     await tapTooltip('Setări aplicație');

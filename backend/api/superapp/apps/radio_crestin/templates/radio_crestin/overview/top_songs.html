@@ -1,0 +1,10 @@
+{% load i18n %}{% comment %}
+"Top songs" (overview_widgets.py): each song (a link to it), its artist and plays, and on how many stations it played.
+Context: data (services/overview.py list of Played).
+{% endcomment %}<ul class="el-wlist">{% for song in data %}<li>
+    <span class="el-wlist-main">
+        <a href="{% url 'admin:radio_crestin_songs_change' song.pk %}">{{ song.name }}</a>
+        <span class="el-wlist-sub">{{ song.artist }} · {% blocktrans count plays=song.plays %}{{ plays }} play{% plural %}{{ plays }} plays{% endblocktrans %}</span>
+    </span>
+    <span class="el-wlist-end">{% blocktrans count stations=song.stations %}{{ stations }} station{% plural %}{{ stations }} stations{% endblocktrans %}</span>
+</li>{% endfor %}</ul>

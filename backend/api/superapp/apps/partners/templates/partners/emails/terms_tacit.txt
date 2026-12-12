@@ -1,0 +1,13 @@
+{% autoescape off %}Bună ziua,
+
+De azi, {{ effective_on }}, termenii noi ({{ version.title }}) se aplică și pentru {{ name }}. Ați păstrat contul în cele 30 de zile de la publicare, așa că îi considerăm acceptați.
+
+Textul complet: {{ terms_url }}
+
+Puteți vedea oricând termenii acceptați și vă puteți retrage din Radio Creștin din contul dumneavoastră:
+{{ link }}
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

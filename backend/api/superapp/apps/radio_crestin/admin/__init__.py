@@ -11,6 +11,7 @@ from .contact_messages import ContactMessageAdmin
 from .content_categories import ContentCategoryAdmin
 from .agreements import AgreementAdmin, AgreementAnswerAdmin
 from .station_owners import StationOwnerAdmin
+from .people import PeopleInviteAdmin, PeopleUserAdmin
 from .station_platform_settings import StationPlatformSettingsAdmin
 from .listening_sessions import ListeningSessionsAdmin
 from .posts import PostsAdmin
@@ -26,7 +27,6 @@ from .song_without_lyrics import SongsWithoutLyricsAdmin
 from .lyrics_reports import LyricsReportAdmin
 from .song_thumbnail_checks import SongThumbnailChecksAdmin
 from .station_groups import StationGroupsAdmin
-from .station_metadata_fetch_categories import StationMetadataFetchCategoriesAdmin
 from .station_playlist_items import StationPlaylistItemsAdmin
 from .station_streams import StationStreamsAdmin
 from .station_to_station_group import StationToStationGroupAdmin
@@ -39,6 +39,8 @@ from .stations_uptime import StationsUptimeAdmin
 __all__ = [
     'AppUsersAdmin',
     'StationOwnerAdmin',
+    'PeopleInviteAdmin',
+    'PeopleUserAdmin',
     'AnnouncementCategoryAdmin',
     'AnnouncementSettingsAdmin',
     'AnnouncementAdmin',
@@ -66,7 +68,6 @@ __all__ = [
     'LyricsReportAdmin',
     'SongThumbnailChecksAdmin',
     'StationGroupsAdmin',
-    'StationMetadataFetchCategoriesAdmin',
     'StationPlaylistItemsAdmin',
     'StationStreamsAdmin',
     'StationToStationGroupAdmin',

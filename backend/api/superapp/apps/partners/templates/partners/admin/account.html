@@ -1,0 +1,69 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+"My account" (views/account.py AccountPage): the sign-in, the owner, a station owner's public contacts, the terms,
+the emails, and "Delete account". Each "Change" opens its form in admin_portal's centered dialog (data-ui-dialog;
+views/pages.py SectionDialogMixin), which, saved, loads only its section again: each is a partial named by its id.
+{% endcomment %}
+{% block extrahead %}{{ block.super }}{{ dialog_media }}{% endblock %}
+{% block page %}
+<div class="el-stack-lg max-w-2xl">
+    {% if terms_banner %}{% include "partners/admin/terms_banner.html" with version=terms_banner.version %}{% endif %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "Sign-in" %}</h2></div>
+        <div class="el-card-body">
+            <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
+                <div><dt class="el-hint">{% translate "Email address" %}</dt><dd class="m-0 text-text">{{ request.user.email }}</dd></div>
+                <div><dt class="el-hint">{% translate "Account created on" %}</dt><dd class="m-0 text-text">{{ account.created_at|date:"DATE_FORMAT" }}</dd></div>
+            </dl>
+        </div>
+    </section>
+    {% partialdef account-owner inline %}
+    <section class="el-card" id="account-owner">
+        <div class="el-card-head"><h2>{% translate "Owner" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_account_owner' %}" data-ui-dialog data-no-prefetch>{% translate "Change" %}</a></div>
+        <div class="el-card-body">
+            <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
+                <div><dt class="el-hint">{% translate "Name" %}</dt><dd class="m-0 text-text">{{ legal.legal_name|default:"—" }}</dd></div>
+                <div><dt class="el-hint">{% translate "Representative" %}</dt><dd class="m-0 text-text">{{ legal.representative_name|default:"—" }}{% if legal.representative_role %}, {{ legal.representative_role }}{% endif %}</dd></div>
+            </dl>
+        </div>
+    </section>
+    {% endpartialdef %}
+    {% if contacts is not None %}
+    {% partialdef contacts inline %}
+    <section class="el-card" id="contacts">
+        <div class="el-card-head"><h2>{% translate "Public contacts" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_contacts' %}" data-ui-dialog data-no-prefetch>{% translate "Change" %}</a></div>
+        <div class="el-card-body el-stack">
+            <p class="m-0 text-text-2">{% translate "Shown for your stations that have no contact details of their own." %}</p>
+            <dl class="grid grid-cols-1 md:grid-cols-3 gap-4 m-0">
+                <div><dt class="el-hint">{% translate "Public email address" %}</dt><dd class="m-0 text-text break-all">{{ contacts.public_email|default:"—" }}</dd></div>
+                <div><dt class="el-hint">{% translate "Phone" %}</dt><dd class="m-0 text-text">{{ contacts.phone|default:"—" }}</dd></div>
+                <div><dt class="el-hint">WhatsApp</dt><dd class="m-0 text-text">{{ contacts.whatsapp|default:"—" }}</dd></div>
+            </dl>
+        </div>
+    </section>
+    {% endpartialdef %}
+    {% endif %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "Terms" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_terms' %}">{% translate "See the terms" %}</a></div>
+        <div class="el-card-body">{% include "partners/admin/decisions.html" %}</div>
+    </section>
+    {% if review_emails is not None %}
+    {% partialdef account-emails inline %}
+    <section class="el-card" id="account-emails">
+        <div class="el-card-head"><h2>{% translate "Emails" %}</h2><a class="el-btn el-btn-sm" href="{% url 'admin:partners_account_emails' %}" data-ui-dialog data-no-prefetch>{% translate "Change" %}</a></div>
+        <div class="el-card-body">
+            <dl class="m-0"><div><dt class="el-hint">{% translate "An email for each new review with a message" %}</dt><dd class="m-0 text-text">{% if review_emails %}{% translate "On" %}{% else %}{% translate "Off" %}{% endif %}</dd></div></dl>
+        </div>
+    </section>
+    {% endpartialdef %}
+    {% endif %}
+    <section class="el-card" id="delete">
+        <div class="el-card-head"><h2>{% translate "Delete account" %}</h2></div>
+        <div class="el-card-body flex flex-wrap items-center justify-between gap-3">
+            <p class="m-0 text-text-2 flex-1">{% if is_station %}{% translate "We’ll deactivate your stations, remove them from the website and apps and delete your account. We’ll keep a copy of what you signed as evidence." %}{% else %}{% translate "We’ll remove your songs from Radio Creștin and delete your account. We’ll keep a copy of what you signed as evidence." %}{% endif %}</p>
+            <a class="el-btn el-btn-danger" href="{% url 'admin:partners_account_delete' %}" data-ui-dialog data-no-prefetch>{% translate "Delete account" %}</a>
+        </div>
+    </section>
+</div>
+{% endblock %}

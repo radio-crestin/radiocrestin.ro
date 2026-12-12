@@ -1,7 +1,11 @@
 from django.test import SimpleTestCase
 
 from ..checks import check_offline_assets
-from ..offline_assets import external_assets, stylesheet_findings, template_findings
+from ..utils.offline_assets import (
+    external_assets,
+    stylesheet_findings,
+    template_findings,
+)
 
 
 class OfflineAssetTests(SimpleTestCase):

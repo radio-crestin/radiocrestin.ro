@@ -1,0 +1,34 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n allauth_ui ui %}
+{% comment %}
+A first step's page, and the stations guide's: the admin's sign-in card (components/container.html's markup, in its
+wide column), the site's mark and name above it, the steps at its top, then the step's title and its section. No
+sidebar, no top bar. A page's form media (the logo editor, the stream check, admin.js) go in the head.
+{% endcomment %}
+{% block head_title %}{{ title }}{% endblock head_title %}
+{% block extrahead %}{{ form.media }}{% endblock extrahead %}
+{% block content %}
+<div class="el-auth-wrap bg-bg-sub" id="page">
+    <main class="el-auth-col el-wide">
+        {% project_name as project_fallback %}
+        {% unfold_site_context as unfold %}
+        <a class="el-auth-brand" href="{% url 'admin:index' %}">
+            {% if unfold.site_icon %}<span class="el-auth-mark el-auth-logo"><img src="{{ unfold.site_icon.light|default:unfold.site_icon }}" alt="" width="32" height="32"></span>{% else %}<span class="el-auth-mark" aria-hidden="true">{% icon "wave" size=16 %}</span>{% endif %}
+            <span class="el-auth-name">{{ project_fallback }}</span>
+        </a>
+        <div class="el-auth-card">
+            {% if steps %}{% include "partners/onboarding/steps.html" %}{% endif %}
+            <div>
+                {% block kicker %}{% endblock %}
+                <h1 class="el-auth-title">{% block heading %}{{ title }}{% endblock %}</h1>
+                {% if summary %}<p class="el-auth-text mt-1">{{ summary }}</p>{% endif %}
+            </div>
+            {% page_messages as page_messages_list %}
+            {% for message in page_messages_list %}
+                <p class="{% if message.level_tag == 'error' %}el-auth-err{% else %}el-auth-note{% endif %}" role="status">{{ message }}</p>
+            {% endfor %}
+            {% block card %}{% endblock %}
+        </div>
+    </main>
+</div>
+{% endblock content %}

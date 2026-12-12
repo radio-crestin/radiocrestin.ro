@@ -16,24 +16,20 @@ from django.utils.translation import gettext_lazy as _
 from ..models import Agreement, StationOwner
 from ..services import agreement_emails, agreement_terms as terms, agreements
 from ..tasks.agreement_emails import send_agreement_request
-from .agreements import _utc, badge, status_badge
+from .agreements import _utc, page_header, status_badge
 
 VIEW_AGREEMENTS = 'radio_crestin.view_agreement'
 CHANGE_AGREEMENTS = 'radio_crestin.change_agreement'
 
-# The buttons in the update page column and page.
-BUTTON_STYLE = ('display:inline-flex;align-items:center;padding:2px 10px;border-radius:6px;font-size:12px;'
-                'font-weight:600;border:1px solid rgba(127,127,127,.4);white-space:nowrap;cursor:pointer')
-
 
 def copy_button(text: str, label=_('Copy'), done=_('Copied')):
     """The admin theme copies a [data-copy] button's text and shows data-copied for two seconds."""
-    return format_html('<button type="button" style="{}" data-copy="{}" data-copied="{}">{}</button>',
-                       BUTTON_STYLE, text, done, label)
+    return format_html('<button type="button" class="el-btn el-btn-sm" data-copy="{}" data-copied="{}">{}</button>',
+                       text, done, label)
 
 
 def link_button(url: str, label):
-    return format_html('<a href="{}" style="{}">{}</a>', url, BUTTON_STYLE, label)
+    return format_html('<a class="el-btn el-btn-sm" href="{}">{}</a>', url, label)
 
 
 def mailto(email) -> str:
@@ -66,9 +62,9 @@ def update_page(owner: StationOwner | None, back: str = ''):
     sent = _('Sent %(count)d times, last on %(when)s.') % {
         'count': agreement.sent_count, 'when': _utc(agreement.last_sent_at)} if agreement.sent_count else ''
     return format_html(
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
-        '<a href="{0}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">{0}</a>'
-        '{1}{2}<a href="{3}">{4}</a>{5}<span style="opacity:.7">{6}</span></div>',
+        '<div class="flex flex-wrap items-center gap-2">'
+        '<span class="el-mono wrap-anywhere">{0}</span>'
+        '{1}{2}<a href="{3}">{4}</a>{5}<span class="text-text-3">{6}</span></div>',
         url, copy_button(url, _('Copy link')), link_button(update_email_url(owner, back), _('Email')),
         reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,)),
         status_badge(agreement.status, agreement.get_status_display()), review, sent,
@@ -103,10 +99,14 @@ def update_email_page(model_admin, request, owner: StationOwner, back: str):
             messages.success(request, _('Counted as sent to %(to)s.') % {'to': to})
             return redirect(back)
     email = agreement_emails.request_email(agreement, to)
+    title = _('Update email for %(name)s') % {'name': owner.name}
     return TemplateResponse(request, 'admin/radio_crestin/stationowner/update_email.html', {
         **model_admin.admin_site.each_context(request),
         'opts': StationOwner._meta,
-        'title': _('Update email for %(name)s') % {'name': owner.name},
+        'title': title,
+        'ui_page': page_header(model_admin, request, title, summary=_(
+            'One email for all its stations, with its link to the partner portal: the owner sets a password, accepts '
+            'the terms and checks its stations there.')),
         'owner': owner,
         'stations': agreements.stations_of(agreement),
         'agreement': agreement,
@@ -143,6 +143,7 @@ def send_requests(model_admin, request, chosen: list[Agreement], *, action_name:
             **model_admin.admin_site.each_context(request),
             'opts': model_admin.model._meta,
             'title': _('Send the update email'),
+            'ui_page': page_header(model_admin, request, _('Send the update email?')),
             'with_address': with_address,
             'without_address': without_address,
             'preview': agreement_emails.request_email(with_address[0]) if with_address else None,

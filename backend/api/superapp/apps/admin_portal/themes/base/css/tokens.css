@@ -1,0 +1,36 @@
+/* The tokens every theme shares, and their Tailwind names. Each theme's own values (colours, type, shape, layout,
+ * motion) are in themes/<name>/tokens.css, imported by entry.css; components use only the names below.
+ * The only place, with themes/, where a colour value is written. */
+/* The same in light and dark: white text on colour, the toast, the approve
+ * button, and the label colours. */
+:root {
+  --white: #FFFFFF;
+  --toast-bg: #414552; --toast-ic: #FFFFFF; /* Stripe's toast: its gray-700, a white icon (dark: the theme's) */
+  --approve: #0A7D46; --approve-hover: #086A3B;
+  --label-gray: #8792A2; --label-blue: #0073E6; --label-teal: #0E9AA7; --label-green: #1EA672; --label-yellow: #C99700;
+  --label-orange: #E5650B; --label-red: #DF1B41; --label-pink: #D6409F; --label-purple: #635BFF;
+}
+/* Tailwind names for the tokens (bg-raised, text-text-3, shadow-ring, font-mono, ...).
+ * "inline" keeps the var(), so light and dark switch with the page. */
+@theme inline {
+  --color-bg: var(--bg); --color-bg-sub: var(--bg-sub); --color-bg-sub2: var(--bg-sub2); --color-raised: var(--raised);
+  --color-text: var(--text); --color-body: var(--text-body); --color-text-2: var(--text-2); --color-text-3: var(--text-3);
+  --color-border: var(--border); --color-border-strong: var(--border-strong); --color-control-edge: var(--control-edge); --color-control-edge-hover: var(--control-edge-hover); --color-divider: var(--divider); --color-bg-inset: var(--bg-inset);
+  --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-primary-text: var(--primary-text); --color-primary-soft: var(--primary-soft); --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger); --color-danger-hover: var(--danger-hover); --color-danger-text: var(--danger-text);
+  --color-ok-bg: var(--ok-bg); --color-ok-fg: var(--ok-fg); --color-bad-bg: var(--bad-bg); --color-bad-fg: var(--bad-fg); --color-warn-bg: var(--warn-bg); --color-warn-fg: var(--warn-fg);
+  --color-info-bg: var(--info-bg); --color-info-fg: var(--info-fg); --color-neutral-bg: var(--neutral-bg); --color-neutral-fg: var(--neutral-fg); --color-brand-bg: var(--brand-bg); --color-brand-fg: var(--brand-fg);
+  --color-ok-dot: var(--ok-dot); --color-bad-dot: var(--bad-dot); --color-warn-dot: var(--warn-dot); --color-neutral-dot: var(--neutral-dot); --color-info-dot: var(--info-dot);
+  --color-code-bg: var(--code-bg); --color-code-fg: var(--code-fg); --color-code-key: var(--code-key); --color-code-str: var(--code-str); --color-code-com: var(--code-com); --color-code-tpl: var(--code-tpl); --color-code-num: var(--code-num);
+  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-grid: var(--chart-grid);
+  --color-offset: var(--offset); --color-placeholder: var(--placeholder); --color-border-hover: var(--border-hover); --color-primary-pressed: var(--primary-pressed);
+  --color-ok-border: var(--ok-border); --color-bad-border: var(--bad-border); --color-warn-border: var(--warn-border); --color-info-border: var(--info-border); --color-neutral-border: var(--neutral-border); --color-brand-border: var(--brand-border);
+  --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5); --color-chart-6: var(--chart-6); --color-chart-compare: var(--chart-compare); --color-chart-band: var(--chart-band);
+  --color-note-bg: var(--note-bg); --color-note-border: var(--note-border);
+  --color-skeleton: var(--skeleton); --color-row-hover: var(--row-hover); --color-nav-hover: var(--nav-hover-bg); --color-nav-active: var(--nav-active-bg);
+  --radius-control: var(--r-control); --radius-card: var(--r-card); --radius-badge: var(--r-badge);
+  --shadow-elev-1: var(--sh-1); --shadow-elev-2: var(--sh-2); --shadow-elev-3: var(--sh-3); --shadow-press: var(--press); --shadow-lift: var(--lift);
+  --ease-ui: var(--ease-ui); --ease-out-ui: var(--ease-out);
+  --shadow-ring: var(--ring); --shadow-ring-primary: var(--ring-primary); --shadow-ring-hover: var(--ring-hover); --shadow-ring-danger: var(--ring-danger); --shadow-focus: var(--focus); --shadow-pop: var(--pop); --shadow-modal: var(--modal);
+  --font-ui: var(--font); --font-heading: var(--font-head); --font-mono: var(--mono);
+}

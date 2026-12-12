@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %}
+A record's actions on a phone (DESIGN_SYSTEM.md §17; Stripe's app): a bar stuck to the bottom of the screen, above the
+safe area: the first action wide and filled ("Refund"), then "…" with the rest. Hidden from 768 px, where the header
+has them. None when there are no buttons: the header's "…" stays. Argument: header (HeaderActions).
+{% endcomment %}{% if header.phone_primary %}<div class="el-phone-bar" data-ui-bottom-bar role="toolbar" aria-label="{% trans 'Actions' %}">
+    {% with action=header.phone_primary %}{% if action %}{% include "ui/record/action_button.html" with primary=True css="el-phone-primary" %}{% endif %}{% endwith %}
+    {% if header.phone_menu %}{% include "ui/record/actions_menu.html" with sections=header.phone_menu title=_("More actions") size=None teleport=None label=None ghost=None %}{% endif %}
+</div>{% endif %}

@@ -1,0 +1,22 @@
+{% load i18n unfold %}{% comment %}
+"Send push notification": the question with its reach, the notification as phones will show it, and what to know
+before sending (sent already, waits for the start time, not showing now). In a dialog (record_views.dialog_response),
+a page without scripts; the POST with confirm=yes sends.
+{% endcomment %}<input type="hidden" name="confirm" value="yes">
+<div class="flex flex-col gap-4">
+    <p class="font-semibold">{% blocktrans with title=push_title count total=reach.total %}Send "{{ title }}" to {{ total }} phone?{% plural %}Send "{{ title }}" to {{ total }} phones?{% endblocktrans %}</p>
+    <p>{% blocktrans with android=reach.android ios=reach.ios without=reach.without_token %}Android {{ android }} · iPhone {{ ios }} · {{ without }} matching devices have no push token yet (older app version or notifications turned off).{% endblocktrans %}</p>
+    {% component "ui/components/callout.html" with heading=push_title text=push_body|default:"—" icon="bell" %}{% endcomponent %}
+    {% if announcement.push_sent_at %}
+        {% blocktrans with when=announcement.push_sent_at sent_count=announcement.push_sent_count asvar again %}It was already sent on {{ when }} to {{ sent_count }} phones. Confirming sends it again.{% endblocktrans %}
+        {% component "ui/components/callout.html" with tone="caution" text=again %}{% endcomponent %}
+    {% endif %}
+    {% if waits_for_start %}
+        <p class="font-semibold">{% blocktrans with when=announcement.starts_at %}It will be sent automatically at the start time, {{ when }}.{% endblocktrans %}</p>
+    {% endif %}
+    {% if not_live %}
+        {% trans "This announcement is not showing right now (inactive or outside its dates), so tapping the notification will find nothing to open." as not_showing %}
+        {% component "ui/components/callout.html" with tone="critical" text=not_showing %}{% endcomponent %}
+    {% endif %}
+    {% if not reach.total and not waits_for_start %}<p class="text-text-2">{% trans "No phone matches its filters yet, so there is nothing to send." %}</p>{% endif %}
+</div>

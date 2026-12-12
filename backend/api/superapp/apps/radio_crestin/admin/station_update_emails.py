@@ -10,7 +10,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.post_actions import shows_own_page
+from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from ..models import AgreementStatus, StationOwner, Stations
 from ..services import station_owners
 from . import update_emails
@@ -82,7 +82,7 @@ class StationUpdateEmailsMixin:
     @admin.display(description=_('Update page'))
     def update_page_display(self, obj):
         """The owner's secret update link (one for all its stations), to copy, and its state."""
-        if not obj or not obj.pk:
+        if obj is None or obj.pk is None:
             return '-'
         station_page = reverse('admin:radio_crestin_stations_change', args=(obj.pk,))
         if obj.owner_id is None:

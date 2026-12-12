@@ -1,0 +1,11 @@
+{% load i18n ui unfold %}{% comment %}The gallery's inputs (ui/gallery_inputs.py): every input of components/inputs/ in one real form, opened with a few mistakes so the error states show.{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-inputs">
+    <div class="el-sec-head"><h2 id="g-inputs" class="el-sec-title">{% trans "Inputs" %}</h2></div>
+    <p class="el-muted">{% trans "Every input of components/inputs/ in one Django form. It opens with three mistakes so you can see the errors; fix them and check again to see what each field cleans to. Nothing is saved." %}</p>
+    <form method="post" action="{{ request.path }}#g-inputs" enctype="multipart/form-data" class="el-card el-card-pad el-gallery-form" novalidate>
+        {% csrf_token %}<input type="hidden" name="_inputs" value="1">
+        {% if inputs_form.errors %}{% component "ui/components/callout.html" with tone="bad" icon="error" role="alert" text=_("Some fields need a fix. They are marked below.") css="is-wide" %}{% endcomponent %}{% endif %}
+        {% for field in inputs_form %}{% if field.name in inputs_wide %}{% include "components/inputs/field.html" with css="is-wide" %}{% else %}{% include "components/inputs/field.html" %}{% endif %}{% endfor %}
+        <div class="el-gallery-form-foot is-wide">{% component "unfold/components/button.html" with submit=1 %}{% trans "Check the form" %}{% endcomponent %}<a class="el-btn" href="{{ request.path }}#g-inputs">{% trans "Start again" %}</a></div>
+    </form>
+    {% if inputs_cleaned %}<div class="el-card el-card-pad"><h3 class="el-sec-title">{% trans "Cleaned values" %}</h3><dl class="el-dl">{% for label, value in inputs_cleaned.items %}<dt>{{ label }}</dt><dd class="el-mono">{{ value }}</dd>{% endfor %}</dl></div>{% endif %}
+</section>

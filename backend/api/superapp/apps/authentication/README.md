@@ -68,6 +68,9 @@ every copier update):
 - Any of the allauth, user-session and phone-number options set in `settings.py` (`ACCOUNT_*`, `SOCIALACCOUNT_*`,
   `ACCOUNT_ADAPTER`, `ACCOUNT_FORMS`, `ALLAUTH_UI_THEME`, `USERSESSIONS_TRACK_ACTIVITY`, `PHONENUMBER_*`) is applied
   with `setdefault`: a value defined by the project wins.
+- `ACCOUNT_REAUTHENTICATION_REQUIRED` (default `True`): adding, removing or making primary an email address, and
+  connecting or disconnecting a social account, ask for the password (or the second factor) again unless the session
+  confirmed it in the last 5 minutes (`ACCOUNT_REAUTHENTICATION_TIMEOUT`).
 
 Example, email and password only:
 ```python
@@ -104,6 +107,16 @@ it) becomes the console. Tests use Django's in-memory backend (`mail.outbox`) wh
 `RESEND_API_KEY=` counts as not set.
 
 ### Upgrading
+- `ACCOUNT_REAUTHENTICATION_REQUIRED` is now `True` by default: changing the account's email addresses or connected
+  accounts asks for the password again (Configuring login). A project that wants allauth's old default sets it to
+  `False`.
+- With admin-portal's Settings › Personal details, staff manage their own sign-in, passkeys, two-step authentication
+  and sessions there; `/accounts/2fa/`, the passkey list, `/accounts/sessions/` and `/accounts/3rdparty/` send them
+  there (Personal details, below).
+- Directory sign-in is off unless the project turns it on: a project that signs in with a directory sets
+  `SUPERAPP_DIRECTORY_SIGN_IN = True` in its settings (or the environment variable) before it updates. Its connection
+  and accounts stay as they are; while it is off, directory accounts can't sign in and any that are signed in are
+  signed out at their next request.
 - Passkey answers are read by their shape and failed tries counted by address: `MFA_FORMS` gains this app's forms for
   the passkey pages (a project's own entry for the same page wins; see Passkey answers). No migration.
 - Migration `0011_directory_sign_in` adds `User.source` ("local" for every existing account),
@@ -130,6 +143,8 @@ it) becomes the console. Tests use Django's in-memory backend (`mail.outbox`) wh
   setup page until one is added (every other page redirects there; other methods get 403). The first factor can be
   added right after signing in without typing the password again. Sessions not made by allauth (existing ones,
   `force_login` in tests, a project's own `login()`) are not held. `SUPERAPP_MFA_SETUP_EXEMPT_PATHS` lists path prefixes that open while held.
+  `SUPERAPP_SECOND_FACTOR_REQUIRED = False` (default `True`) makes it optional for everyone: nobody is held, and
+  anyone may remove their last factor. An account that has one is still asked for it at every sign-in.
 - **Continue after the setup.** The recovery codes page (where allauth ends the first authenticator app or passkey)
   and the setup page, once a factor exists, offer **Continue** (`/accounts/2fa/continue/`): it goes to where the
   held sign-in was headed (the sign-in's `next`, else the first page the hold redirected) when that is a page of this
@@ -149,6 +164,29 @@ it) becomes the console. Tests use Django's in-memory backend (`mail.outbox`) wh
 - Passkeys need HTTPS (browsers allow `localhost`). Passkey-only sign-in is off (`MFA_PASSKEY_LOGIN_ENABLED`).
   While sign-up is closed, `MFA_ALLOW_UNVERIFIED_EMAIL` defaults to `True` so staff with an unverified address can
   finish the setup. Every `MFA_*` setting of the project wins (`setdefault`).
+
+### Personal details
+With admin-portal's **Settings › Personal details** (a portal with `settings_groups/profile.py`), everything about the
+account's own sign-in is there, in this app's sections (`profile_sections.py`), and every change goes through the flow
+that already guards it:
+
+| Section | Shows | Changes through |
+|---|---|---|
+| Sign-in | the email address (verified or not), the password; a directory account's are the directory's | allauth's email page, and password change or set (it asks for the password again) |
+| Connected accounts | with `allauth.socialaccount` on: each connected account, Connect for the other configured providers | allauth's connections (Disconnect: it keeps a way to sign in), the provider's sign-in |
+| Passkeys | name, type (passkey or security key), date added, last used | allauth's add (asks who you are first) and rename, this app's remove (the last second factor stays) |
+| Two-step authentication | the authenticator app and the passkeys as methods, the default one marked, the recovery codes left | allauth's activate and deactivate, add passkey, view and generate codes; Make default |
+| Sessions | each signed-in browser (`allauth.usersessions`), or the session limits (signed cookie sessions) | allauth's sign out of the other sessions, and ending one session (allauth's `end_sessions`) |
+
+- Confirmations (remove, disconnect, sign out) open in the portal's dialog. Their form posts as a page to the view that
+  does the change, so a reauthentication on the way (allauth's) comes back and finishes the action.
+- The default method is the one the sign-in's second step offers first (the authenticator app unless the account
+  chose its passkeys); every method still works. It is a mark in `mfa_authenticator.data`, next to `last_step`.
+- The account pages Personal details shows (`/accounts/2fa/`, `/accounts/2fa/webauthn/`, `/accounts/sessions/`,
+  `/accounts/3rdparty/`) send there whoever may open the admin, except a sign-in held on the second-factor setup;
+  everyone else keeps them, under the same URL names. The other account pages lead back ("← Personal details"), and a
+  changed password and Continue after the recovery codes come back to it.
+- With an admin-portal without Personal details nothing of this is added and the account pages stay as they were.
 
 ### Account lockout
 Five failed sign-ins in a row (wrong password or wrong second-factor code) lock the account for 15 minutes; each
@@ -183,7 +221,7 @@ before count from their next request. Token-authenticated API requests are not t
 For another staff or superuser account, only a superuser sets the password, resets the second factor (Users ›
 "Reset second factor"), removes a single factor, sends an invite or changes the email address. Nobody sets the
 password or resets the second factor of an account with a pending invite. `is_superuser` is read only for
-non-superusers. Your own second factor is changed on `/accounts/2fa/`, not in the admin.
+non-superusers. Your own second factor is changed on Settings › Personal details (below), not in the user admin.
 
 **Step-up:** setting a password, resetting or removing a second factor, sending an invite and unlocking ask for the
 second factor again when the last confirmation (or the sign-in) is older than `SUPERAPP_STEP_UP_SECONDS` (`300`;
@@ -270,9 +308,19 @@ the scope narrows to that tenant. multi-tenant keeps filtering its tenant-aware 
 adds the object checks, the admin mixin and models that reach the tenant through a relation.
 
 ### Directory sign-in
-Optional sign-in with the password of an Active Directory or other LDAP directory account. Off until an administrator
-enables the connection on **Users › Directory sign-in**; before that nothing talks to a directory and local accounts
-sign in as always. The client is ldap3 (pure Python, no system libraries), imported only when it is used.
+Optional sign-in with the password of an Active Directory or other LDAP directory account. Off unless the project turns
+it on, then off until an administrator enables the connection on **Users › Directory sign-in**; before that nothing
+talks to a directory and local accounts sign in as always. The client is ldap3 (pure Python, no system libraries),
+imported only when it is used.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `SUPERAPP_DIRECTORY_SIGN_IN` | `False` (the environment variable of the same name: `true`, `1`, `yes` or `on`) | `True` turns directory sign-in on and shows **Users › Directory sign-in**. Off, the page, its sidebar item and its URLs are gone (404), no directory is asked and directory accounts can't sign in in any way; a saved connection keeps its settings, and `manage.py check --database default` (also run by `migrate`) warns while it is enabled (`authentication.W030`). |
+
+Turning it off later signs out every directory account at its next request, however it signed in (the directory
+password, a passkey, a code by email, a social account), and refuses its API tokens (401); the audit trail records
+`auth.directory_check` with the reason "off", as for a connection turned off. Local accounts are unaffected. The directory backend and its middleware
+stay installed whether it is on or off: off, they ask no directory and only end those sessions.
 
 ![The directory connection](docs/screenshots/directory-connection.png)
 
@@ -308,6 +356,11 @@ How a sign-in goes:
 The directory stays the authority after the sign-in:
 - A signed-in directory account is asked about again every 5 minutes; a "no" signs it out with the reason, a directory
   that can't be asked keeps the session and is asked again a minute later. Its role follows the directory.
+- A directory account's API token (`Authorization: Token ...`, `TokenAuthenticationMiddleware`) answers the same way,
+  at most every 5 minutes per account (the answer is kept in the cache): a "no" refuses its requests with 401 and the
+  reason until it is asked again. While another request of the account asks, the directory's last answer (of the
+  last hour) stands; without one the request gets 503 with `Retry-After: 1`. A directory that can't be asked keeps
+  the last answer, and without one lets the requests through.
 - A sign-in without the directory password (a passkey, a code by email, a social account) asks the directory first and
   works only for an account already tied to its directory object.
 - The step-up before dangerous admin actions asks the directory too.

@@ -1,7 +1,9 @@
-"""The theme's small template tags (`{% load ui %}`, README.md "Components").
+"""The theme's small template tags (`{% load ui %}`, themes/dashboard/DESIGN_SYSTEM.md).
 
-- `{% icon "search" %}`: one of our icons, inline (size=16 stroke=1.8 class=""
-  label=""); Material Symbols names are mapped to ours (icons.MATERIAL).
+- `{% icon "search" %}`: one of our icons, inline (size=16 class="" label="");
+  the stroke follows the size (icons.stroke_for); Material Symbols names are
+  mapped to ours (icons.MATERIAL). `stroke=` is deprecated: still accepted
+  and ignored; drop it, a later version will refuse it.
 - `{% pill "ok" text %}`: a status pill, word plus colour.
 - `{% when value %}`: a time as "6h ago" in the reader's language, the exact
   time on hover; ui.js keeps it current. `{{ value|ago }}` gives the text alone.
@@ -21,8 +23,7 @@ from django.utils.html import format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
-
-from superapp.apps.admin_portal.ui.icons import MATERIAL, PATHS
+from superapp.apps.admin_portal.ui.icons import MATERIAL, PATHS, stroke_for
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -42,7 +43,7 @@ def project_name() -> str:
 TONES = {
     "ok": "ok", "success": "ok", "warn": "warn", "warning": "warn", "bad": "bad",
     "danger": "bad", "error": "bad", "info": "info", "neutral": "neutral", "brand": "brand",
-    "primary": "brand",
+    "primary": "brand", "urgent": "urgent", "positive": "ok", "negative": "bad",
 }  # fmt: skip
 
 
@@ -57,7 +58,9 @@ def icon_name(name: str) -> str | None:
 
 
 @register.simple_tag
-def icon(name: str, size: int = 16, stroke: float = 1.8, css: str = "", label: str = "") -> SafeString:
+def icon(name: str, size: int = 16, stroke: object = None, css: str = "", label: str = "") -> SafeString:
+    """`stroke` is deprecated: accepted for older templates and ignored, the weight follows `size` (icons.stroke_for)."""
+    del stroke
     found = icon_name(name)
     hidden = mark_safe(' aria-hidden="true"')
     a11y = format_html(' role="img" aria-label="{}"', label) if label else hidden
@@ -79,7 +82,7 @@ def icon(name: str, size: int = 16, stroke: float = 1.8, css: str = "", label: s
         f" {css}" if css else "",
         size,
         size,
-        stroke,
+        stroke_for(size),
         a11y,
         mark_safe(PATHS[found]),  # noqa: S308 - our own constant SVG paths
     )
@@ -140,6 +143,10 @@ _PAST = {
            "day": "vor {n} Tagen", "day1": "gestern", "day2": "vorgestern",
            "week": "vor {n} Wochen", "week1": "letzte Woche",
            "month": "vor {n} Monaten", "month1": "letzten Monat"},
+    # Romanian in Intl's short style, as German (when.js): "acum 5 min.", not the narrow "-5 m".
+    "ro": {"now": "acum", "minute": "acum {n} min.", "hour": "acum {n} h", "day": "acum {n} zile",
+           "day1": "ieri", "day2": "alaltăieri", "week": "acum {n} săpt.", "week1": "săpt. trecută",
+           "month": "acum {n} luni", "month1": "luna trecută"},
 }  # fmt: skip
 _FUTURE = {
     "en": {"minute": "in {n}m", "hour": "in {n}h", "day": "in {n}d", "day1": "tomorrow",
@@ -147,6 +154,9 @@ _FUTURE = {
     "de": {"minute": "in {n} Min.", "hour": "in {n} Std.", "day": "in {n} Tagen",
            "day1": "morgen", "day2": "übermorgen", "week": "in {n} Wochen",
            "week1": "nächste Woche", "month": "in {n} Monaten", "month1": "nächsten Monat"},
+    "ro": {"minute": "peste {n} min.", "hour": "peste {n} h", "day": "peste {n} zile", "day1": "mâine",
+           "day2": "poimâine", "week": "peste {n} săpt.", "week1": "săpt. viitoare", "month": "peste {n} luni",
+           "month1": "luna viitoare"},
 }  # fmt: skip
 _SECONDS = {"minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000}
 
@@ -164,6 +174,15 @@ def relative(value: dt.datetime, now: dt.datetime | None = None, lang: str = "")
     if n in (1, 2) and f"{unit}{n}" in table:
         return table[f"{unit}{n}"]
     return table[unit].format(n=n)
+
+
+@register.filter
+def ui_short_date(value: dt.date | dt.datetime | None) -> SafeString | str:
+    """{{ payment.created|ui_short_date }}: "10 Dec, 14:11" (the year only when it isn't this one; the project's
+    formats) in a <time> with the full date on hover, as tables and record pages write dates (ui.table.short_date)."""
+    from superapp.apps.admin_portal.ui.table import short_date  # noqa: PLC0415
+
+    return short_date(value)
 
 
 @register.filter
@@ -259,6 +278,14 @@ def ui_held(context: Any) -> bool:
     return shell.held(context.get("request"))
 
 
+@register.simple_tag(takes_context=True)
+def ui_role_label(context: Any) -> str:
+    """The account's role in the project's words (shell.role_label: SUPERAPP_ROLE_LABEL), or "" for the theme's."""
+    from superapp.apps.admin_portal.ui import shell  # noqa: PLC0415
+
+    return shell.role_label(context.get("request"))
+
+
 @register.filter
 def ui_not_while_held(item: Mapping[str, Any]) -> bool:
     """A sidebar item a held account is not offered: every other link sends
@@ -324,30 +351,49 @@ def url_or_empty(name: str) -> str:
         return ""
 
 
+PATH_SEPARATOR = " › "  # a page's place in a "Go to" result's title: "Settings › Mail"
+
+
 @register.filter
 def ui_rows(results: Any) -> list[dict[str, Any]]:
-    """Palette results as rows numbered 1, 2, ... in the order shown (the
-    keyboard's position in Unfold's searchCommand)."""
-    return [
-        {
-            "title": item.title,
-            "description": item.description,
-            "link": item.link,
-            "icon": item.icon,
-            "sub": getattr(item, "sub", ""),
-            "tag": getattr(item, "tag", ""),
-            "ui_index": index,
-        }
-        for index, item in enumerate(results or (), start=1)
-    ]
+    """Palette results as rows grouped by kind (``description``), "Go to" first, the other kinds in the order they
+    first come, numbered 1, 2, ... in the order shown (the keyboard's position in Unfold's searchCommand). A title
+    written as a path ("Settings › Mail") is split into its ancestors (``crumbs``) and its ``name``."""
+    rows = []
+    for item in results or ():
+        title = str(item.title)
+        *crumbs, name = title.split(PATH_SEPARATOR)
+        rows.append({
+            "title": title, "name": name, "crumbs": crumbs, "description": item.description, "link": item.link,
+            "icon": item.icon, "sub": getattr(item, "sub", ""), "tag": getattr(item, "tag", ""),
+        })  # fmt: skip
+    go_to = str(_("Go to"))
+    first: dict[str, int] = {}
+    for row in rows:
+        first.setdefault(str(row["description"]), len(first))
+    rows.sort(key=lambda row: (str(row["description"]) != go_to, first[str(row["description"])]))
+    for index, row in enumerate(rows, start=1):
+        row["ui_index"] = index
+    return rows
+
+
+@register.filter
+def ui_highlight(text: Any, term: Any) -> SafeString:
+    """``text`` escaped, each match of ``term`` (any case) marked: the palette's results."""
+    text, term = str(text or ""), str(term or "").strip()
+    if not term:
+        return format_html("{}", text)
+    parts = re.split(f"({re.escape(term)})", text, flags=re.IGNORECASE)
+    marked = [format_html('<mark class="el-pal-mark">{}</mark>', part) if i % 2 else part for i, part in enumerate(parts)]
+    return format_html_join("", "{}", ((part,) for part in marked))
 
 
 @register.simple_tag(takes_context=True)
 def palette_suggestions(context: Any) -> list[Any]:
     """What the palette offers before anything is typed: pages and actions
     (nothing for a held account, shell.held: it has no palette)."""
-    from superapp.apps.admin_portal.search import suggestions  # noqa: PLC0415
     from superapp.apps.admin_portal.ui import shell  # noqa: PLC0415
+    from superapp.apps.admin_portal.ui.search import suggestions  # noqa: PLC0415
 
     request = context.get("request")
     return [] if shell.held(request) else suggestions(request)
@@ -355,7 +401,7 @@ def palette_suggestions(context: Any) -> list[Any]:
 
 @register.simple_tag(takes_context=True)
 def ui_prefs(context: Any) -> dict[str, str]:
-    """The signed-in person's stored theme, density and motion (or {})."""
+    """The signed-in person's stored theme, density, motion and page width (or {})."""
     from superapp.apps.admin_portal.ui.preferences import prefs_of  # noqa: PLC0415
 
     request = context.get("request")
@@ -372,10 +418,26 @@ def ui_theme(context: Any) -> str:
 
 
 @register.filter
+def ui_without_drawer(path: str) -> str:
+    """A path with its query, without the open drawer (`?drawer=`, ui/containers.py): for a form's `next` or a
+    refresh of the page's own content, which must not reopen the drawer."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit  # noqa: PLC0415
+
+    from superapp.apps.admin_portal.ui.containers import DRAWER_VAR  # noqa: PLC0415
+
+    parts = urlsplit(str(path))
+    query = [(name, value) for name, value in parse_qsl(parts.query, keep_blank_values=True) if name != DRAWER_VAR]
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+@register.filter
 def ui_keep_params(query: Any, drop: str = "q,p,look") -> list[tuple[str, str]]:
     """The query's (name, value) pairs except `drop` (comma-separated): the
-    hidden inputs that keep a list's state when its search changes."""
-    dropped = set(drop.split(","))
+    hidden inputs that keep a list's state when its search changes. The open
+    drawer (`?drawer=`, ui/containers.py) is the page's state, never kept."""
+    from superapp.apps.admin_portal.ui.containers import DRAWER_VAR  # noqa: PLC0415
+
+    dropped = {*drop.split(","), DRAWER_VAR}
     return [(name, value) for name, values in query.lists() if name not in dropped for value in values]
 
 
@@ -425,6 +487,8 @@ def ui_value(bound: Any) -> object:
     initial value."""
     from django import forms  # noqa: PLC0415
     from django.contrib.auth.forms import ReadOnlyPasswordHashWidget  # noqa: PLC0415
+
+    from superapp.apps.admin_portal.widgets.rich_text import RichTextWidget, rich_text_html  # noqa: PLC0415
     from django.utils.translation import gettext  # noqa: PLC0415
 
     form = getattr(bound, "form", None)
@@ -437,7 +501,9 @@ def ui_value(bound: Any) -> object:
         return bound.as_widget()
     if isinstance(widget, forms.PasswordInput) or "secret" in type(widget).__name__.lower():
         # Credentials (admin_portal's secret_fields, password inputs) stay masked in read mode.
-        return format_html('<span class="el-muted">{}</span>', "••••••••" if initial else "-")
+        from superapp.apps.admin_portal.widgets.secret import masked  # noqa: PLC0415
+
+        return masked(initial)
     if instance is not None and getattr(instance, "pk", None) is not None:
         display = getattr(instance, f"get_{name}_display", None)
         value = display() if callable(display) else getattr(instance, name, initial)
@@ -452,6 +518,8 @@ def ui_value(bound: Any) -> object:
         return gettext("Yes") if value else gettext("No")
     if isinstance(value, dict | list):
         return ngettext("%(count)d value", "%(count)d values", len(value)) % {"count": len(value)}
+    if isinstance(widget, RichTextWidget):
+        return rich_text_html(str(value))
     if isinstance(widget, forms.Textarea) or "markdown" in type(widget).__name__.lower():
         # Text written in lines (notes, Markdown) keeps its lines.
         return format_html('<span class="whitespace-pre-line">{}</span>', value)
@@ -466,7 +534,6 @@ def ui_boost_safe(link: object) -> bool:
     from urllib.parse import urlsplit  # noqa: PLC0415
 
     from django.urls import Resolver404, resolve  # noqa: PLC0415
-
     from superapp.apps.admin_portal.ui.htmx import is_boost_safe  # noqa: PLC0415
 
     path = urlsplit(str(link or "")).path
@@ -550,7 +617,6 @@ def ui_row_menu(context: Any, cl: Any, instance: Any) -> list[Any]:
     `ui_row_menu = False` turns it off."""
     from django.urls import NoReverseMatch, reverse  # noqa: PLC0415
     from django.utils.translation import gettext  # noqa: PLC0415
-
     from superapp.apps.admin_portal.ui.admin import action_nav  # noqa: PLC0415
     from superapp.apps.admin_portal.ui.pages import MenuItem  # noqa: PLC0415
 
@@ -610,7 +676,7 @@ def _children(item: dict[str, Any]) -> list[Any]:
 @register.simple_tag
 def ui_paginator_number(cl: Any, i: Any) -> str:
     """Unfold's paginator_number (unfold/helpers/pagination_default.html) without eval: a page link that keeps the
-    address's #tab through $goKeepingHash (frontend/js/csp.js), not an expression reading window.location."""
+    address's #tab through $goKeepingHash (themes/base/js/csp.js), not an expression reading window.location."""
     from django.contrib.admin.views.main import PAGE_VAR  # noqa: PLC0415
     from django.template.loader import render_to_string  # noqa: PLC0415
     from unfold.views import DatasetChangeList  # noqa: PLC0415
@@ -629,7 +695,7 @@ def ui_paginator_number(cl: Any, i: Any) -> str:
 @register.filter
 def ui_changeform_condition(field: Any) -> Any:
     """Unfold's changeform_condition (unfold/helpers/fieldset_row.html) without eval: a select2 or related-field
-    select writes its value into the form's conditional-fields data through x-select-model (frontend/js/csp.js),
+    select writes its value into the form's conditional-fields data through x-select-model (themes/base/js/csp.js),
     where Unfold writes jQuery statements into x-init."""
     from django.contrib.admin.widgets import RelatedFieldWidgetWrapper  # noqa: PLC0415
     from unfold.templatetags.unfold import changeform_condition  # noqa: PLC0415

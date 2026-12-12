@@ -1,0 +1,57 @@
+/* An ordered related list on a record page (ui/record/table_module.html `.el-ordered`, ui/related_lists.py,
+ * js/components/related_list.js; themes/dashboard/DESIGN_SYSTEM.md §8 Detail): every row with its place number,
+ * which the CSS counts (it follows a row as it moves); a handle that drags the row (it lifts: --raised with --sh-2,
+ * the others slide past it), the boxes of `remove`, "Add <thing>" under the rows, and the list page's dark bar at the
+ * bottom (above a phone's action bar). Touch screens get 44 px handles and boxes. Tokens only. */
+@layer components {
+  .el-module-count {
+    display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: var(--r-badge); background: var(--bg-sub);
+    color: var(--text-2); font-size: 12px; line-height: 20px; font-weight: 500; vertical-align: 3px;
+  }
+  .el-dt-related tbody > tr > td.el-dt-check, .el-dt-related tbody > tr > td.el-dt-place { font-weight: 400; }
+  .el-dt-related tbody td.el-dt-key { color: var(--text); font-weight: 600; }
+  /* Above the row's link (.el-row-link::after covers the row). */
+  .el-dt-related :is(.el-dt-check, .el-dt-place) { position: relative; z-index: 1; }
+
+  .el-ordered tbody { counter-reset: place; }
+  .el-ordered tbody > tr { position: relative; counter-increment: place; }
+  .el-dt-related .el-dt-place { width: 1%; padding-right: 12px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .el-dt-related th.el-dt-check + .el-dt-place, .el-dt-related td.el-dt-check + .el-dt-place { padding-left: 4px; }
+  .el-place-no { display: inline-block; min-width: 2ch; vertical-align: middle; text-align: right; }
+  .el-place-no::before { content: counter(place); }
+
+  .el-grip {
+    position: relative; display: inline-grid; place-items: center; width: 24px; height: 32px; margin: 0 4px 0 -4px; padding: 0;
+    border: 0; border-radius: var(--r-control); background: none; color: var(--text-3); cursor: grab; touch-action: none;
+    vertical-align: middle; transition: color var(--dur-1) var(--ease-ui), background-color var(--dur-1) var(--ease-ui);
+  }
+  .el-grip:hover { background: var(--bg-sub); color: var(--text); }
+  .el-grip:focus-visible { outline: none; box-shadow: var(--focus); color: var(--text); }
+  .el-ordered tbody.is-sorting, .el-ordered tbody.is-sorting * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+  .el-ordered tbody > tr.is-dragging { z-index: 3; box-shadow: var(--sh-2); }
+  .el-ordered tbody > tr.is-dragging > td { background: var(--raised); }
+  .el-ordered tbody > tr.is-dragging .el-grip { background: var(--bg-sub); color: var(--text); }
+  .el-ordered tbody.is-sorting > tr:not(.is-dragging):hover > td { background: transparent; }
+
+  .el-ordered-add { display: flex; margin-top: 12px; }
+  .el-ordered-add .el-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+
+  /* The bar's own primary ("Save order") on its dark ground. */
+  .el-dt-bulk-act.is-primary { margin-left: 4px; background: var(--primary); color: var(--on-primary); }
+  .el-dt-bulk-act.is-primary:hover { background: var(--primary-hover); color: var(--on-primary); }
+  .el-dt-bulk-act[aria-busy="true"] { opacity: .7; cursor: progress; }
+
+  /* "Remove 2 stations?": the rows by name. */
+  .el-remove-names { margin: 12px 0 0; padding-left: 20px; color: var(--text); list-style: disc; }
+  .el-remove-names li { line-height: 24px; overflow-wrap: anywhere; }
+  .el-remove-names .el-remove-more { margin-left: -20px; color: var(--text-2); list-style: none; }
+
+  @media (pointer: coarse) {
+    .el-grip { width: 32px; height: 44px; margin-right: 0; }
+  }
+  @media (max-width: 767.98px) {
+    body:has(.el-phone-bar) .el-ordered-bar { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .el-grip { transition: none; } }
+  html[data-motion="reduced"] .el-grip { transition: none; }
+}

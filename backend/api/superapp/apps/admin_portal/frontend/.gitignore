@@ -2,5 +2,9 @@ node_modules/
 .work/
 unfold-source.css
 sources.generated.css
+themes.generated.css
+themes.generated.js
 unfold-source.css.*
 sources.generated.css.*
+themes.generated.css.*
+themes.generated.js.*

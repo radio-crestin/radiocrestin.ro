@@ -1,5 +1,4 @@
-"""``manage.py clear_import_uploads``: remove import files whose preview was never confirmed (README.md "Import and
-export").
+"""``manage.py clear_import_uploads``: remove import files whose preview was never confirmed (ui/data_exchange.py).
 
 Every new import removes the expired ones itself; run this from cron on a site where nobody imports for a long time,
 so a file never waits longer than ``SUPERAPP_IMPORT_UPLOAD_LIFETIME``.

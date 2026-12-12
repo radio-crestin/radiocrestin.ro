@@ -1,0 +1,36 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}The partner widgets' try-out page (views/partner_widgets_demo.py), only while DEBUG is on.{% endcomment %}
+{% block extrahead %}{{ block.super }}{{ form.media }}{% endblock %}
+{% block page %}
+<div class="el-stack-lg max-w-xl">
+    {% if result %}
+        {% component "ui/components/callout.html" with tone="ok" icon="check" heading=_("The form is valid") %}
+            {% if result.logo %}<span>{% blocktrans with w=result.logo.width h=result.logo.height f=result.logo.format m=result.logo.mode kb=result.logo.kb %}Logo to save: {{ w }} × {{ h }} {{ f }} ({{ m }}), {{ kb }} KB.{% endblocktrans %}</span>{% elif result.logo_dropped %}<span>{% trans "The pending logo is dropped." %}</span>{% else %}<span>{% trans "No new logo." %}</span>{% endif %}
+            <span>{% trans "Stream address:" %} {{ result.stream_url|default:"—" }}</span>
+            <span>{% trans "WhatsApp:" %} {{ result.whatsapp|default:"—" }}</span>
+        {% endcomponent %}
+        {% if result.logo %}<img class="w-32 rounded-card shadow-ring" src="{{ result.logo.src }}" alt="{% trans 'The logo the server would save' %}" width="128" height="128">{% endif %}
+    {% endif %}
+    <form class="el-card" method="post" enctype="multipart/form-data" novalidate data-dirty-guard x-data="elDirtyForm">
+        {% csrf_token %}
+        <div class="el-card-body el-stack-lg">
+            {% include "components/inputs/field.html" with field=form.logo %}
+            {% include "components/inputs/field.html" with field=form.stream_url %}
+            {% include "components/inputs/field.html" with field=form.phone %}
+            {% include "components/inputs/field.html" with field=form.whatsapp %}
+        </div>
+        <div class="el-card-body flex justify-end gap-2 border-t border-border">
+            <button type="reset" class="el-btn" data-dirty-cancel>{% trans "Cancel" %}</button>
+            <button type="submit" class="el-btn el-btn-primary" data-dirty-save>{% trans "Check form" %}</button>
+        </div>
+    </form>
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% trans "Stream addresses to try" %}</h2></div>
+        <dl class="el-card-body el-stack-sm">
+            {% for label, url in samples %}<div><dt class="el-hint">{{ label }}</dt><dd class="el-hint break-words">{{ url|default:"—" }}</dd></div>{% endfor %}
+        </dl>
+    </section>
+</div>
+{% include "ui/components/leave_guard.html" %}
+{% endblock %}

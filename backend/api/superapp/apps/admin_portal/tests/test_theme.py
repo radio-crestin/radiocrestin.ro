@@ -1,4 +1,4 @@
-"""The admin theme (README.md "Admin theme"): which pages an admin gets, Alpine without eval and its CSP, the icons,
+"""The admin theme (ui/model_admin.py): which pages an admin gets, Alpine without eval and its CSP, the icons,
 the static files and the shell's defaults."""
 
 import re
@@ -14,6 +14,7 @@ from django.template import Context, Template
 from django.templatetags.static import static
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils.csp import CSP as CSP_SOURCE
 from import_export.admin import ImportExportModelAdmin
 from unfold.sites import UnfoldAdminSite
 
@@ -149,28 +150,37 @@ class ThemePageTests(TestCase):
         self.assertEqual(re.findall(r"\s(on[a-z]+)=[\"']", body), [])
 
     def test_unfolds_array_widget_renders_our_csp_template(self):
-        # The form renderer reads template_overrides/ too, so unfold.contrib.forms' ArrayWidget gets the copy whose
-        # expressions Alpine's CSP build runs (no `new`, no statements).
+        # The form renderer reads the themes' template_overrides/ too, so unfold.contrib.forms' ArrayWidget gets the
+        # copy whose expressions Alpine's CSP build runs (no `new`, no statements).
         from unfold.contrib.forms.widgets import ArrayWidget  # noqa: PLC0415
 
         html = ArrayWidget().render("tags", ["one", "two"])
         self.assertIn('x-data="unfoldArrayWidget"', html)
         self.assertNotIn("new Date", html)
 
-    def test_list_record_and_add_dialog(self):
+    def test_unfolds_colour_widget_keeps_its_value_out_of_alpine_expressions(self):
+        from unfold.widgets import UnfoldAdminColorInputWidget  # noqa: PLC0415
+
+        html = UnfoldAdminColorInputWidget().render("form-0-accent", "#fff' + x + '")
+        self.assertIn('x-data="unfoldColorWidget" data-value="#fff&#x27; + x + &#x27;"', html)
+        self.assertNotIn("colorWidget", html.replace("unfoldColorWidget", ""))
+        self.assertIn('data-value=""', UnfoldAdminColorInputWidget().render("accent", None))
+
+    def test_list_record_and_add_drawer(self):
         self.assertIn("Editors", self._get("theme_test:auth_group_changelist").content.decode())
         self.assertIn("Editors", self._get("theme_test:auth_group_change", self.group.pk).content.decode())
-        dialog = self._get("theme_test:auth_group_add", **{"HX-Request": "true", "HX-Target": "modal-content"})
-        self.assertIn('name="name"', dialog.content.decode())
-        self.assertNotIn("<html", dialog.content.decode()[:200].lower())
+        drawer = self._get("theme_test:auth_group_add", **{"HX-Request": "true", "X-UI-Container": "drawer"})
+        self.assertIn('name="name"', drawer.content.decode())
+        self.assertNotIn("<html", drawer.content.decode()[:200].lower())
 
-    def test_adding_in_the_dialog(self):
+    def test_adding_in_the_drawer(self):
         response = self.client.post(
             reverse("theme_test:auth_group_add"),
             {"name": "Writers"},
-            headers={"HX-Request": "true", "HX-Target": "modal-content"},
+            headers={"HX-Request": "true", "X-UI-Container": "drawer"},
         )
-        self.assertLess(response.status_code, 400)
+        self.assertEqual(response.status_code, 204)
+        self.assertIn("/change/", response["HX-Redirect"])  # the new record's page
         self.assertTrue(Group.objects.filter(name="Writers").exists())
 
     def test_gallery(self):
@@ -255,14 +265,17 @@ class CheckTests(SimpleTestCase):
             self.assertEqual({w.id for w in check_theme_middleware()}, {"admin_portal.W102"})
 
 
+def _s3(**options):
+    return {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": options}
+
+
 class SettingsTests(SimpleTestCase):
     """What the theme adds to a project's settings, wherever its app sorts."""
 
     def _settings(self, **extra):
-        app = Path("/app/superapp/apps/admin_portal")
         main_settings = {
             "BASE_DIR": Path("/app"),
-            "TEMPLATES": [{"DIRS": [app / "templates"], "OPTIONS": {"context_processors": []}}],
+            "TEMPLATES": [{"DIRS": [Path("/app/superapp/templates")], "OPTIONS": {"context_processors": []}}],
             "INSTALLED_APPS": [],
             "MIDDLEWARE": ["django.middleware.security.SecurityMiddleware", MESSAGES],
             **extra,
@@ -276,39 +289,69 @@ class SettingsTests(SimpleTestCase):
         self.assertEqual(middleware.index(CSP), middleware.index("django.middleware.security.SecurityMiddleware") + 1)
         self.assertGreater(middleware.index(HTMX), middleware.index(MESSAGES))
         self.assertIn(ICONS, middleware)
-        dirs = main_settings["TEMPLATES"][0]["DIRS"]
-        self.assertEqual(dirs.index(Path("/app/superapp/apps/admin_portal/template_overrides")), 0)
+        self.assertEqual(main_settings["TEMPLATES"][0]["DIRS"], [Path("/app/superapp/templates")])
+        loaders = main_settings["TEMPLATES"][0]["OPTIONS"]["loaders"]
+        self.assertIn("superapp.apps.admin_portal.themes.loaders.Loader", loaders[0][1])  # tests/test_theme_folders.py
         processors = main_settings["TEMPLATES"][0]["OPTIONS"]["context_processors"]
         self.assertIn("django.template.context_processors.csp", processors)
         self.assertNotIn("unsafe-eval", str(main_settings["SECURE_CSP"]))
         self.assertNotIn("SECURE_CSP_REPORT_ONLY", main_settings)
 
-    def test_the_policy_allows_the_projects_s3_bucket(self):
-        main_settings = self._settings(
+    def test_static_in_its_location_of_the_media_bucket(self):
+        # The default project's layout: the AWS_* settings describe media, static files are in static/ of that bucket.
+        policy = self._settings(
             AWS_STORAGE_BUCKET_NAME="assets",
             AWS_S3_ENDPOINT_URL="https://objects.example.com",
             AWS_S3_ADDRESSING_STYLE="path",
-        )
-        policy = main_settings["SECURE_CSP"]
-        for directive in ("script-src", "style-src", "img-src", "font-src"):
-            self.assertIn("https://objects.example.com/assets/", policy[directive])
-        self.assertNotIn("https://objects.example.com/assets/", policy["connect-src"])
-        self.assertEqual(
-            admin_portal_settings.storage_sources(
-                {"AWS_STORAGE_BUCKET_NAME": "assets", "AWS_S3_CUSTOM_DOMAIN": "cdn.example.com"}
-            ),
-            ["https://cdn.example.com"],
-        )
-        self.assertEqual(
-            admin_portal_settings.storage_sources(
-                {"AWS_STORAGE_BUCKET_NAME": "assets", "AWS_S3_ADDRESSING_STYLE": "virtual"}
-            ),
-            ["https://assets.s3.amazonaws.com"],
-        )
-        self.assertEqual(admin_portal_settings.storage_sources({}), [])
+            STORAGES={"default": _s3(), "staticfiles": _s3(location="static")},
+        )["SECURE_CSP"]
+        static, media = "https://objects.example.com/assets/static/", "https://objects.example.com/assets/"
+        for directive in ("script-src", "style-src", "font-src"):
+            self.assertEqual(policy[directive][-1], static)
+            self.assertNotIn(media, policy[directive])
+        self.assertEqual(policy["img-src"][-2:], [static, media])
+        self.assertNotIn(static, policy["connect-src"])
+
+    def test_static_and_media_in_buckets_of_their_own(self):
+        policy = self._settings(
+            AWS_STORAGE_BUCKET_NAME="private",
+            AWS_S3_ENDPOINT_URL="https://objects.example.com",
+            STORAGES={
+                "default": _s3(),
+                # An option set to None wins over the AWS_* setting, as in django-storages: AWS's endpoint, by region.
+                "staticfiles": _s3(
+                    bucket_name="public", endpoint_url=None, region_name="eu-central-1", location="static/"
+                ),
+            },
+        )["SECURE_CSP"]
+        static, media = "https://s3.eu-central-1.amazonaws.com/public/static/", "https://objects.example.com/private/"
+        self.assertEqual(policy["script-src"], [CSP_SOURCE.SELF, CSP_SOURCE.NONCE, static])
+        self.assertEqual(policy["img-src"], [CSP_SOURCE.SELF, "data:", static, media])
+
+    def test_a_custom_domain(self):
+        policy = self._settings(
+            AWS_STORAGE_BUCKET_NAME="private",
+            AWS_S3_ADDRESSING_STYLE="virtual",
+            STORAGES={"default": _s3(), "staticfiles": _s3(custom_domain="cdn.example.com", location="static")},
+        )["SECURE_CSP"]
+        self.assertEqual(policy["style-src"][-1], "https://cdn.example.com/static/")
+        self.assertEqual(policy["img-src"][-1], "https://private.s3.amazonaws.com/")
+        media_cdn = {"STORAGES": {"default": _s3(custom_domain="media.example.com")}}
+        self.assertEqual(admin_portal_settings.storage_sources(media_cdn, "default"), ["https://media.example.com/"])
+
+    def test_without_s3_only_the_site(self):
+        local = {
+            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+            "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+        }
+        # AWS_* settings without an S3 storage serve nothing.
+        for extra in ({}, {"STORAGES": local, "AWS_STORAGE_BUCKET_NAME": "assets"}):
+            with self.subTest(extra):
+                self.assertEqual(self._settings(**extra)["SECURE_CSP"], admin_portal_settings.strict_csp())
 
     def test_a_projects_policy_wins(self):
-        main_settings = self._settings(SECURE_CSP={"default-src": ["'self'"]})
+        storages = {"default": _s3(bucket_name="media"), "staticfiles": _s3(bucket_name="assets", location="static")}
+        main_settings = self._settings(SECURE_CSP={"default-src": ["'self'"]}, STORAGES=storages)
         self.assertEqual(main_settings["SECURE_CSP"], {"default-src": ["'self'"]})
         self.assertNotIn("SECURE_CSP_REPORT_ONLY", main_settings)
 

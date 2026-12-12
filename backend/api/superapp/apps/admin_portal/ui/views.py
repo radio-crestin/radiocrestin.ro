@@ -1,4 +1,4 @@
-"""The page framework (README.md "Build a page"): custom admin pages in the theme's look, with the permission
+"""The page framework: custom admin pages in the theme's look, with the permission
 declared on the page.
 
 - `UIPage`: a page of the admin (a TemplateView). Set `title`, `permission` (see `allowed`), `template_name`
@@ -78,7 +78,7 @@ class UIPageMixin:
     boost_safe: ClassVar[bool] = True
     # Load Chart.js (Unfold's charts) on this page.
     needs_charts: ClassVar[bool] = False
-    # Load Apache ECharts (report pages: ui/frontend/js/components/chart.js).
+    # Load Apache ECharts (report pages: themes/base/js/components/chart.js).
     needs_echarts: ClassVar[bool] = False
     # Seconds: the page's content (`{% partialdef ui-content %}`) refreshes itself.
     live: ClassVar[int | None] = None
@@ -192,18 +192,22 @@ def _ensure_edit(request: HttpRequest, permission: Permission | None) -> None:
         check(request, permission)
 
 
-def ui_page(view: type[UIPageMixin], path: str, name: str) -> Any:
+def ui_page(view: type[UIPageMixin], path: str, name: str, *, cacheable: bool = False) -> Any:
     """The URL pattern for extend_superapp_admin_urlpatterns: the admin's own sign-in check (a visitor who isn't
-    signed in goes to the sign-in page, and back here afterwards), then the page's permission (dispatch)."""
+    signed in goes to the sign-in page, and back here afterwards), then the page's permission (dispatch).
+
+    `cacheable=True` leaves out the admin's never_cache, for a view that sets its own caching: a fragment answering
+    with an ETag and `Cache-Control: private, max-age=...` (django.views.decorators.http.condition,
+    patch_cache_control). Only for responses that depend on nothing but the signed-in person and the URL."""
     from django.urls import path as url_path  # noqa: PLC0415
 
     from superapp.apps.admin_portal.sites import superapp_admin_site  # noqa: PLC0415
 
-    return url_path(path, superapp_admin_site.admin_view(view.as_view()), name=name)  # type: ignore[attr-defined]
+    return url_path(path, superapp_admin_site.admin_view(view.as_view(), cacheable=cacheable), name=name)  # type: ignore[attr-defined]
 
 
 class UIEditCardsMixin:
-    """Cards that edit in place on a UIPage (README.md "Edit cards"): each
+    """Cards that edit in place on a UIPage: each
     card is one Django form.
 
         edit_cards = {"window": UpdateWindowForm, "notes": NotesForm}
