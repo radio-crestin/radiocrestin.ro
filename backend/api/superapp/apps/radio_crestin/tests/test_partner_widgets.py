@@ -326,13 +326,13 @@ class RightsFieldTests(SimpleTestCase):
     def test_a_form_with_an_error_keeps_what_was_ticked_and_typed(self):
         html = str(rights_posted('credidam', 'own_content', credidam='nr. 9/2024')['rights_info'])
         self.assertIn('value="credidam" id="id_rights_info_1" checked', html)
-        self.assertIn('value="own_content" id="id_rights_info_3" checked', html)
+        self.assertIn('value="own_content" id="id_rights_info_4" checked', html)
         self.assertIn('name="rights_info-credidam" value="nr. 9/2024"', html)
         self.assertIn('x-data="rcRights"', html)
         self.assertIn('<div class="rc-rights-detail" x-show="has(\'credidam\')">', html)
         unbound = str(RightsForm(initial={'rights_info': 'CREDIDAM: nr. 1/2020'})['rights_info'])
         self.assertIn('name="rights_info-credidam" value="nr. 1/2020"', unbound)
-        self.assertIn('aria-label="CREDIDAM licence or contract number"', unbound)
+        self.assertIn('aria-label="CREDIDAM licence or contract number (optional)"', unbound)
         self.assertIn('data-alone="own_content"', unbound)
 
     def test_a_producer_has_its_own_choices(self):
