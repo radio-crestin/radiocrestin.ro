@@ -11,7 +11,6 @@ from superapp.apps.admin_portal.ui.dashboard import register_widget
 from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
 from .models.agreements import AgreementStatus
-from .models.contact_messages import ContactStatus
 from . import uptime_card
 from .services import overview, uptime
 from .services.overview_cache import AGREEMENTS, ANNOUNCEMENTS, INBOX, REVIEWS, STATIONS, versioned
@@ -44,16 +43,16 @@ EMPTY_TEXTS = {
     'stations_with_song_info': _('No songs reported in this period'),
     'reported_listeners': _('Listener counts are kept for 7 days'),
     'top_stations': _('No listener counts in this period'),
-    'new_messages': _('No new messages'),
+    'new_messages': _('No contact messages yet'),
     'agreements': _('No agreements yet'),
     'songs_played': _('No songs played in this period'),
     'top_songs': _('No songs played in this period'),
     'new_songs': _('No new songs in this period'),
-    'announcements': _('Nothing scheduled or sent'),
+    'announcements': _('No announcements yet'),
     'latest_reviews': _('No reviews yet'),
     'app_devices': _('No app opened in this period'),
     'uptime': uptime_card.EMPTY_TEXT,
-    'most_downtime': _('No station was down in this period'),
+    'most_downtime': _('No station has a stream check yet'),
 }
 
 
@@ -105,8 +104,8 @@ def _stations_live_card(counts, query):
 
 
 STATIONS_LIVE_INFO = _('Enabled stations whose stream is up and reported in the last 10 minutes.')
-UPTIME_INFO = _("Stream checks show the percentage of time all enabled stations were available, combined. The bars "
-                "show minutes of downtime per interval. Outage records start on the day we added this chart.")
+UPTIME_INFO = _("Stream checks show the percentage of time all enabled stations were available, combined, and in "
+                "each interval. Outages are recorded from the day we added this chart: the days before have no line.")
 
 
 def _register_stations():
@@ -242,11 +241,13 @@ def _agreements_chart(data, query):
 
 
 def _register_inbox():
-    _add(
-        'new_messages', _('New contact messages'), group=INBOX_GROUP, kind='list', span=2, filtered=False,
-        timeout=NOW, version=versioned(INBOX), compute=lambda q: overview.new_contact_messages(),
+    _add(  # the slug of its first version (new messages only), which people's arrangements keep
+        'new_messages', _('Open messages'), group=INBOX_GROUP, kind='list', span=2, filtered=False,
+        timeout=NOW, version=versioned(INBOX), compute=lambda q: overview.open_contact_messages(),
         template='radio_crestin/overview/contact_messages.html', permission='radio_crestin.view_contactmessage',
-        href=lambda q: _url('contactmessage_changelist', f'status={ContactStatus.NEW}'),
+        info=_('Messages still to handle, as the inbox shows them: the new ones first, then those in progress, '
+               'each the longest waiting first.'),
+        href='admin:radio_crestin_contactmessage_changelist',  # its default view: the open ones
     )
     _add(
         'agreements', _('Agreements'), group=INBOX_GROUP, kind='chart', span=3, filtered=False, timeout=PERIOD,
@@ -271,10 +272,10 @@ def _devices_chart(data, query):
 def _register_content():
     _add(
         'announcements', _('Announcements'), group=CONTENT, kind='list', span=3, filtered=False, timeout=NOW,
-        version=versioned(ANNOUNCEMENTS), compute=lambda q: overview.announcements_now(q.now),
-        template='radio_crestin/overview/announcements.html', empty=lambda data: data.empty,
-        permission='radio_crestin.view_announcement',
-        info=_('The next announcement to start and the last notification sent, with how many opened it.'),
+        version=versioned(ANNOUNCEMENTS), compute=lambda q: overview.latest_announcements(q.now),
+        template='radio_crestin/overview/announcements.html', permission='radio_crestin.view_announcement',
+        info=_('What the apps show now, what is scheduled, then the latest notifications sent (with how many opened '
+               'them) and the other announcements.'),
         href='admin:radio_crestin_announcement_changelist',
     )
     _add(

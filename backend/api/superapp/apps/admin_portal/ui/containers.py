@@ -97,14 +97,34 @@ def container_of(request: HttpRequest) -> str:
     return kind if kind in KINDS else ""
 
 
-def opens(kind: str = "drawer", size: str = "") -> dict[str, str]:
-    """A link's attributes that open its href in a container (the href stays a page for a new tab and no JS)."""
+def opens(kind: str = "drawer", size: str = "", rows: int = 0) -> dict[str, str]:
+    """A link's attributes that open its href in a container (the href stays a page for a new tab and no JS). `rows`:
+    how many fields its form has, for the skeleton shown while it loads (containers.js; form_rows)."""
     if kind not in KINDS:
         raise ValueError(f"A container is one of {KINDS}, not {kind!r}.")
     attrs = {f"data-ui-{kind}": "", "data-no-prefetch": ""}
     if size in SIZES:
         attrs["data-ui-size"] = size
+    if rows:
+        attrs["data-ui-rows"] = str(rows)
     return attrs
+
+
+def fieldset_rows(fields: Any) -> int:
+    """A fieldset's field rows (its `fields`, lines of several fields counted each)."""
+    from django.contrib.admin.utils import flatten  # noqa: PLC0415
+
+    return len(flatten(fields or ()))
+
+
+def form_rows(model_admin: Any, request: HttpRequest, obj: Any = None) -> int:
+    """How many fields the admin's whole form has (its fieldsets'), for the skeleton of the form loading in a
+    container (`opens(rows=...)`: it opens at about its final height; radiocrestin.ro, for upstream)."""
+    try:
+        fieldsets = model_admin.get_fieldsets(request, obj)
+    except Exception:  # noqa: BLE001 - a hint only: the skeleton's own number then
+        return 0
+    return sum(fieldset_rows(options.get("fields")) for _name, options in fieldsets)
 
 
 def _triggered(event: str, detail: dict[str, Any]) -> HttpResponse:

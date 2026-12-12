@@ -59,8 +59,9 @@ class AccountPage(PartnerPageMixin, UIPage):
     template_name = 'partners/admin/account.html'
 
     def get_actions(self):
+        # Its skeleton while it loads: three fields, the new password's with the rules under it (about one more).
         return [Action(_('Change password'), href=reverse('account_change_password'), icon='key',
-                       attrs={'data-ui-dialog': '', 'data-no-prefetch': ''})]
+                       attrs={'data-ui-dialog': '', 'data-ui-rows': '4', 'data-no-prefetch': ''})]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -71,6 +72,9 @@ class AccountPage(PartnerPageMixin, UIPage):
             decisions=list(terms.decisions(self.agreement)[:3]),
             review_emails=self.account.review_emails if self.is_station else None,
             dialog_media=OwnershipForm().media + ContactsForm().media,
+            # Each dialog's fields: its skeleton while it loads (admin_portal containers.js).
+            dialog_rows={'owner': len(OwnershipForm.base_fields), 'contacts': len(ContactsForm.base_fields),
+                          'emails': len(EmailPreferencesForm.base_fields)},
         )
         return context
 

@@ -219,8 +219,10 @@ def default_object_actions(model_admin: Any, request: HttpRequest, obj: Any) -> 
     actions = _unfold_actions(model_admin, request, obj)
     placed = getattr(model_admin, "ui_edit_action", True)
     if placed and model_admin.has_change_permission(request, obj) and (url := edit_url(model_admin, obj)):
+        rows = containers.form_rows(model_admin, request, obj)  # the skeleton while it loads
         actions.append(ObjectAction(capfirst(_("Edit %(name)s") % {"name": name}), url, container="drawer",
-                                    icon="edit", shortcut="E", group=record_group if placed == "menu" else None))  # fmt: skip
+                                    icon="edit", shortcut="E", group=record_group if placed == "menu" else None,
+                                    attrs={"data-ui-rows": str(rows)} if rows else {}))  # fmt: skip
     if getattr(model_admin, "ui_duplicate", False) and model_admin.has_add_permission(request):
         if url := admin_url(model_admin, "duplicate", obj.pk):
             actions.append(ObjectAction(capfirst(_("Duplicate %(name)s") % {"name": name}), url, container="post",
