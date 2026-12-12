@@ -151,7 +151,8 @@ msgstr "Conturi"
 #: superapp/apps/admin_portal/settings_groups/profile_sections.py
 #: superapp/apps/admin_portal/ui/gallery.py
 #: superapp/apps/admin_portal/ui/gallery_inputs.py
-#: superapp/apps/authentication/profile_sections.py superapp/apps/email/apps.py
+#: superapp/apps/authentication/profile_sections.py
+#: superapp/apps/email/admin/thread.py superapp/apps/email/apps.py
 #: superapp/apps/email/settings.py superapp/apps/partners/admin/terms.py
 #: superapp/apps/radio_crestin/admin/contact_messages.py
 #: superapp/apps/radio_crestin/admin/people.py
@@ -1520,7 +1521,7 @@ msgstr "Vezi"
 #: site-packages/allauth/templates/mfa/index.html
 #: superapp/apps/admin_portal/templatetags/ui.py
 #: superapp/apps/authentication/templates/mfa/index.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 msgid "Download"
 msgstr "Descarcă"
 
@@ -2888,7 +2889,6 @@ msgid "This exporter will export the following fields: "
 msgstr "Se vor exporta următoarele câmpuri: "
 
 #: site-packages/import_export/templates/admin/import_export/export.html
-#: superapp/apps/email/templates/admin/email/inbox/list.html
 msgid "Select all"
 msgstr "Selectează tot"
 
@@ -3131,7 +3131,7 @@ msgstr "Nu"
 msgid "From"
 msgstr "De la"
 
-#: site-packages/unfold/contrib/filters/forms.py superapp/apps/email/forms.py
+#: site-packages/unfold/contrib/filters/forms.py
 msgid "To"
 msgstr "Până la"
 
@@ -3495,7 +3495,6 @@ msgstr "Modifică istoricul"
 #: superapp/apps/admin_portal/themes/base/templates/ui/editor/editor.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/buttons.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/shell/shortcuts.html
-#: superapp/apps/email/templates/admin/email/inbox/compose.html
 #: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Close"
 msgstr "Închide"
@@ -4064,6 +4063,7 @@ msgstr "Selectează toate înregistrările de pe această pagină pentru o acți
 #: superapp/apps/admin_portal/components/charts/line.py
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/data.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/list/filter_field.html
+#: superapp/apps/email/admin/thread.py
 #: superapp/apps/radio_crestin/models/daily_verses.py
 msgid "Date"
 msgstr "Dată"
@@ -5746,6 +5746,7 @@ msgid "Updates about your account appear here."
 msgstr "Aici apar actualizările despre contul dumneavoastră."
 
 #: superapp/apps/admin_portal/themes/base/templates/notifications/_row.html
+#: superapp/apps/email/admin/thread.py
 msgid "Unread"
 msgstr "Necitită"
 
@@ -5998,7 +5999,6 @@ msgstr "Pasul 2 din 2 · fiecare rând a fost verificat. „Confirmă” le salv
 #: superapp/apps/admin_portal/themes/base/templates/ui/wizard/body.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/wizard/page.html
 #: superapp/apps/authentication/templates/mfa/webauthn/authenticator_list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/stationowner/update_email.html
 msgid "Back"
 msgstr "Înapoi"
@@ -6827,9 +6827,8 @@ msgid "Needs review"
 msgstr "De verificat"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/badges.html
-#: superapp/apps/email/models/email.py
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/admin/thread.py superapp/apps/email/models/email.py
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 #: superapp/apps/partners/admin/terms.py
 #: superapp/apps/radio_crestin/admin/announcements.py
 msgid "Draft"
@@ -7939,7 +7938,6 @@ msgstr "Stare:"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/wizard/summary.html
 #: superapp/apps/email/models/email.py
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
 msgid "to"
 msgstr "→"
 
@@ -11185,10 +11183,180 @@ msgstr "IMAP"
 msgid "Timestamps"
 msgstr "Date și ore"
 
+#: superapp/apps/email/admin/thread.py
+msgctxt "email action"
+msgid "Archive"
+msgstr "Arhivează"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Move to Inbox"
+msgstr "Mută în „Mesaje primite”"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Report spam"
+msgstr "Raportează ca spam"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Not spam"
+msgstr "Nu este spam"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Mark as read"
+msgstr "Marchează ca citită"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Mark as unread"
+msgstr "Marchează ca necitită"
+
+#: superapp/apps/email/admin/thread.py
+msgid "me"
+msgstr "eu"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Search mail"
+msgstr "Căutați în e-mailuri"
+
+#: superapp/apps/email/admin/thread.py
+#, python-format
+msgid "Nothing in %(folder)s."
+msgstr "Nimic în „%(folder)s”."
+
+#: superapp/apps/email/admin/thread.py
+msgid "Emails sent to the mailboxes arrive here."
+msgstr "Aici sosesc e-mailurile trimise către căsuțele de e-mail."
+
+#: superapp/apps/email/admin/thread.py
+msgid "Emails you save to finish later wait here."
+msgstr "Aici așteaptă e-mailurile salvate pentru a fi terminate mai târziu."
+
+#: superapp/apps/email/admin/thread.py
+msgid "Emails you send show here, with whether they were delivered."
+msgstr "Aici apar e-mailurile trimise de dumneavoastră și dacă au fost livrate."
+
+#: superapp/apps/email/admin/thread.py
+msgid "Archived conversations wait here; a new email brings one back to the Inbox."
+msgstr "Aici așteaptă conversațiile arhivate; un e-mail nou aduce conversația înapoi în „Mesaje primite”."
+
+#: superapp/apps/email/admin/thread.py
+msgid "Conversations reported as spam wait here."
+msgstr "Aici așteaptă conversațiile raportate ca spam."
+
+#: superapp/apps/email/admin/thread.py
+msgid "Compose"
+msgstr "Scrie e-mail"
+
+#: superapp/apps/email/admin/thread.py
+msgid "People"
+msgstr "Persoane"
+
+#: superapp/apps/email/admin/thread.py
+#, python-format
+msgid "To: %(names)s"
+msgstr "Către: %(names)s"
+
+#: superapp/apps/email/admin/thread.py superapp/apps/email/forms.py
+#: superapp/apps/radio_crestin/models/contact_messages.py
+msgid "Subject"
+msgstr "Subiect"
+
+#: superapp/apps/email/admin/thread.py
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+msgid "Has attachments"
+msgstr "Are atașamente"
+
+#: superapp/apps/email/admin/thread.py superapp/apps/email/models/thread.py
+msgid "(no subject)"
+msgstr "(fără subiect)"
+
+#: superapp/apps/email/admin/thread.py
+#, python-format
+msgid "%(count)s conversation updated."
+msgid_plural "%(count)s conversations updated."
+msgstr[0] "%(count)s conversație actualizată."
+msgstr[1] "%(count)s conversații actualizate."
+msgstr[2] "%(count)s de conversații actualizate."
+
+#: superapp/apps/email/admin/thread.py superapp/apps/email/services/folders.py
+#: superapp/apps/radio_crestin/admin/contact_messages.py
+#: superapp/apps/radio_crestin/models/contact_messages.py
+msgid "Spam"
+msgstr "Spam"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Archived"
+msgstr "Arhivată"
+
+#: superapp/apps/email/admin/thread.py
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+#: superapp/apps/email/views/inbox.py
+msgctxt "email action"
+msgid "Reply"
+msgstr "Răspunde"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Conversation"
+msgstr "Conversație"
+
+#: superapp/apps/email/admin/thread.py superapp/apps/email/models/email.py
+#: superapp/apps/partners/admin/partner_reviews.py
+#: superapp/apps/radio_crestin/admin/contact_messages.py
+msgid "Reply"
+msgstr "Răspuns"
+
+#: superapp/apps/email/admin/thread.py superapp/apps/email/models/email.py
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+#: superapp/apps/email/views/inbox.py
+msgid "Reply all"
+msgstr "Răspunde tuturor"
+
+#: superapp/apps/email/admin/thread.py superapp/apps/email/models/email.py
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+#: superapp/apps/email/views/inbox.py
+msgid "Forward"
+msgstr "Redirecționează"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Folder"
+msgstr "Dosar"
+
+#: superapp/apps/email/admin/thread.py
+#: superapp/apps/partners/templates/partners/admin/account.html
+#: superapp/apps/partners/views/account.py
+msgid "Emails"
+msgstr "E-mailuri"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Mailbox"
+msgstr "Căsuță de e-mail"
+
+#: superapp/apps/email/admin/thread.py
+#: superapp/apps/radio_crestin/admin/app_users.py
+msgid "Contact"
+msgstr "Contact"
+
+#: superapp/apps/email/admin/thread.py
+msgid "Last email"
+msgstr "Ultimul e-mail"
+
+#: superapp/apps/email/admin/thread.py
+#: superapp/apps/radio_crestin/admin/listening_sessions.py
+#: superapp/apps/radio_crestin/admin/songs.py
+#: superapp/apps/radio_crestin/admin/station_sections.py
+#: superapp/apps/radio_crestin/admin/stations_now_playing.py
+#: superapp/apps/radio_crestin/admin/stations_now_playing_history.py
+#: superapp/apps/tasks/admin.py
+msgid "Started"
+msgstr "Început"
+
 #: superapp/apps/email/forms.py
 #, python-format
 msgid "At most %(count)s addresses."
 msgstr "Numărul maxim de adrese: %(count)s."
+
+#: superapp/apps/email/forms.py
+msgctxt "email address"
+msgid "To"
+msgstr "Către"
 
 #: superapp/apps/email/forms.py
 msgid "Cc"
@@ -11197,11 +11365,6 @@ msgstr "Cc"
 #: superapp/apps/email/forms.py
 msgid "Bcc"
 msgstr "Bcc"
-
-#: superapp/apps/email/forms.py
-#: superapp/apps/radio_crestin/models/contact_messages.py
-msgid "Subject"
-msgstr "Subiect"
 
 #: superapp/apps/email/forms.py
 msgid "Attach files or images"
@@ -11325,26 +11488,6 @@ msgstr "Primit"
 msgid "New email"
 msgstr "E-mail nou"
 
-#: superapp/apps/email/models/email.py
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-#: superapp/apps/email/views/inbox.py
-#: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/radio_crestin/admin/contact_messages.py
-msgid "Reply"
-msgstr "Răspuns"
-
-#: superapp/apps/email/models/email.py
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-#: superapp/apps/email/views/inbox.py
-msgid "Reply all"
-msgstr "Răspunde tuturor"
-
-#: superapp/apps/email/models/email.py
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-#: superapp/apps/email/views/inbox.py
-msgid "Forward"
-msgstr "Redirecționează"
-
 #: superapp/apps/email/models/email.py superapp/apps/email/models/mailbox.py
 #: superapp/apps/email/models/thread.py
 msgid "mailbox"
@@ -11391,7 +11534,6 @@ msgid "from name"
 msgstr "numele expeditorului"
 
 #: superapp/apps/email/models/email.py
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
 msgid "cc"
 msgstr "cc"
 
@@ -11607,14 +11749,7 @@ msgstr "data ultimului mesaj"
 msgid "inbox"
 msgstr "mesaje primite"
 
-#: superapp/apps/email/models/thread.py
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-msgid "(no subject)"
-msgstr "(fără subiect)"
-
 #: superapp/apps/email/services/folders.py superapp/apps/email/settings.py
-#: superapp/apps/radio_crestin/sidebar.py
 msgid "Inbox"
 msgstr "Mesaje primite"
 
@@ -11624,25 +11759,15 @@ msgid "Drafts"
 msgstr "Ciorne"
 
 #: superapp/apps/email/services/folders.py
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
 msgid "Archive"
 msgstr "Arhivă"
-
-#: superapp/apps/email/services/folders.py
-#: superapp/apps/radio_crestin/admin/contact_messages.py
-#: superapp/apps/radio_crestin/models/contact_messages.py
-msgid "Spam"
-msgstr "Spam"
 
 #: superapp/apps/email/services/outbox.py
 #: superapp/apps/radio_crestin/admin/announcements.py
 msgid "Sending…"
 msgstr "Se trimite…"
 
-#: superapp/apps/email/settings.py
-#: superapp/apps/email/templates/admin/email/inbox/rail.html
-#: superapp/apps/radio_crestin/sidebar.py
+#: superapp/apps/email/settings.py superapp/apps/radio_crestin/sidebar.py
 msgid "Mailboxes"
 msgstr "Căsuțe de e-mail"
 
@@ -11674,125 +11799,68 @@ msgid "Save draft"
 msgstr "Salvează ciorna"
 
 #: superapp/apps/email/templates/admin/email/inbox/compose.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 #: superapp/apps/radio_crestin/widgets/logo.py
 msgid "Discard"
 msgstr "Renunță"
 
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-msgid "Search mail"
-msgstr "Căutați în e-mailuri"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-msgid "Conversations"
-msgstr "Conversații"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-msgid "Not spam"
-msgstr "Nu este spam"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-msgid "Move to Inbox"
-msgstr "Mută în „Mesaje primite”"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-msgid "Report spam"
-msgstr "Raportează ca spam"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-msgid "Mark as read"
-msgstr "Marchează ca citită"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-msgid "Mark as unread"
-msgstr "Marchează ca necitită"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 #, python-format
-msgid "%(first)s–%(last)s of %(total)s"
-msgstr "%(first)s–%(last)s din %(total)s"
+msgid "to %(people)s"
+msgstr "către %(people)s"
 
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/reviews/review_rail.html
-msgid "Newer"
-msgstr "Mai nouă"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/radio_crestin/templates/admin/radio_crestin/reviews/review_rail.html
-msgid "Older"
-msgstr "Mai veche"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 #, python-format
-msgid "Select “%(subject)s”"
-msgstr "Selectează „%(subject)s”"
+msgid "cc %(people)s"
+msgstr "cc %(people)s"
 
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-msgid "Has attachments"
-msgstr "Are atașamente"
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#, python-format
-msgid "No conversations match “%(search)s”."
-msgstr "Nicio conversație nu corespunde căutării „%(search)s”."
-
-#: superapp/apps/email/templates/admin/email/inbox/list.html
-#, python-format
-msgid "Nothing in %(name)s."
-msgstr "Nu există nimic în „%(name)s”."
-
-#: superapp/apps/email/templates/admin/email/inbox/rail.html
-msgid "Folders"
-msgstr "Dosare"
-
-#: superapp/apps/email/templates/admin/email/inbox/rail.html
-msgid "Compose"
-msgstr "Scrie e-mail"
-
-#: superapp/apps/email/templates/admin/email/inbox/rail.html
-msgid "All mailboxes"
-msgstr "Toate căsuțele"
-
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 msgid "Sign-in email"
 msgstr "E-mail de autentificare"
 
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
-msgid "Replies go to"
-msgstr "Răspunsurile ajung la"
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+#, python-format
+msgid "Replies go to %(people)s"
+msgstr "Răspunsurile ajung la %(people)s"
 
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 #, python-format
 msgid "answered by email from %(sender)s"
 msgstr "răspuns prin e-mail de la %(sender)s"
 
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 msgid "Sign-in email: its content is not shown or kept."
 msgstr "E-mail de autentificare: conținutul nu se afișează și nu se păstrează."
 
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 msgid "Not kept, too large:"
 msgstr "Nepăstrate, prea mari:"
 
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 msgid "Forwarded to"
 msgstr "Redirecționat către"
 
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+msgid "Delivery"
+msgstr "Livrare"
+
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 msgid "Edit draft"
 msgstr "Modifică ciorna"
 
-#: superapp/apps/email/templates/admin/email/inbox/thread.html
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
 msgid "Send again"
 msgstr "Trimite din nou"
 
-#: superapp/apps/email/views/inbox.py
-msgid "me"
-msgstr "eu"
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+#: superapp/apps/radio_crestin/models/agreements.py
+msgid "Answer"
+msgstr "Răspuns"
+
+#: superapp/apps/email/templates/admin/email/inbox/conversation.html
+#, python-format
+msgid "Reply to %(name)s…"
+msgstr "Răspunde lui %(name)s…"
 
 #: superapp/apps/email/views/inbox.py
 #, python-format
@@ -13709,11 +13777,6 @@ msgstr "Vezi termenii"
 
 #: superapp/apps/partners/templates/partners/admin/account.html
 #: superapp/apps/partners/views/account.py
-msgid "Emails"
-msgstr "E-mailuri"
-
-#: superapp/apps/partners/templates/partners/admin/account.html
-#: superapp/apps/partners/views/account.py
 msgid "An email for each new review with a message"
 msgstr "E-mail la fiecare recenzie nouă care conține un mesaj"
 
@@ -14828,10 +14891,6 @@ msgid "Push"
 msgstr "Notificări push"
 
 #: superapp/apps/radio_crestin/admin/app_users.py
-msgid "Contact"
-msgstr "Contact"
-
-#: superapp/apps/radio_crestin/admin/app_users.py
 msgid "Verification"
 msgstr "Verificare"
 
@@ -15423,15 +15482,6 @@ msgstr "Căutați după stație, ascultător sau adresă IP"
 #: superapp/apps/radio_crestin/admin/listening_sessions.py
 msgid "Duration"
 msgstr "Durată"
-
-#: superapp/apps/radio_crestin/admin/listening_sessions.py
-#: superapp/apps/radio_crestin/admin/songs.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
-#: superapp/apps/radio_crestin/admin/stations_now_playing.py
-#: superapp/apps/radio_crestin/admin/stations_now_playing_history.py
-#: superapp/apps/tasks/admin.py
-msgid "Started"
-msgstr "Început"
 
 #: superapp/apps/radio_crestin/admin/listening_sessions.py
 #: superapp/apps/radio_crestin/models/listening_sessions.py
@@ -17843,10 +17893,6 @@ msgstr "răspuns la acord"
 #: superapp/apps/radio_crestin/models/agreements.py
 msgid "agreement answers"
 msgstr "răspunsuri la acord"
-
-#: superapp/apps/radio_crestin/models/agreements.py
-msgid "Answer"
-msgstr "Răspuns"
 
 #: superapp/apps/radio_crestin/models/agreements.py
 msgid "Its own; empty: the owner's."
@@ -20654,6 +20700,11 @@ msgid "Messages"
 msgstr "Mesaje"
 
 #: superapp/apps/radio_crestin/sidebar.py
+msgctxt "sidebar"
+msgid "Email"
+msgstr "E-mail"
+
+#: superapp/apps/radio_crestin/sidebar.py
 msgid "Email contacts"
 msgstr "Contacte de e-mail"
 
@@ -20904,8 +20955,16 @@ msgid "Newer review"
 msgstr "Recenzia mai nouă"
 
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/reviews/review_rail.html
+msgid "Newer"
+msgstr "Mai nouă"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/reviews/review_rail.html
 msgid "Older review"
 msgstr "Recenzia mai veche"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/reviews/review_rail.html
+msgid "Older"
+msgstr "Mai veche"
 
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/reviews/review_rail.html
 msgid "Back to reviews"
