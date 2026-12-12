@@ -1,6 +1,6 @@
 {% load i18n %}{% comment %}The confirmations of a version, one checkbox each with its exact text.{% endcomment %}
 <fieldset class="el-stack-sm m-0 p-0 border-0">
-    <legend class="el-label">{% translate "Confirm:" %}</legend>
+    <legend class="el-label mb-2">{% translate "Confirm:" %}</legend>{# a legend stands outside the stack's gap #}
     {% for field in form %}
         <label class="flex items-start gap-3 text-text">
             {{ field }}

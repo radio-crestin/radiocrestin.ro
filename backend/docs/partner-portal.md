@@ -93,10 +93,13 @@ Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views
    password managers).
 2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
    entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
-   phone (not published) and its rights. A person's address and phone are optional (the user, 2026-12-12); the name
+   phone (not published) and its rights. Only the type, the name, the country and the rights are required: an
+   organization's CUI, address and phone are optional too (the user, 2026-12-12), and each optional label says
+   "(opțional)"; the name
    and address read as the type chosen ("Denumirea organizației" / "Numele și prenumele", `forms.OWNER_WORDING`,
    switched at once by admin.js). The rights are a box per choice (radio_crestin `widgets/rights.py`): a licence from
-   UCMR-ADA, CREDIDAM or UPFR with its number, "Difuzăm doar conținut propriu" (alone), or "Altele" with a text; kept
+   UCMR-ADA, CREDIDAM or UPFR with its number (optional), "Am obținut aprobarea compozitorilor", "Difuzăm doar
+   conținut propriu" (alone), or "Altele" with a text; kept
    as text in `rights_info`, a line per choice, which reads back into them (an older free text as "Altele").
 3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
    address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").

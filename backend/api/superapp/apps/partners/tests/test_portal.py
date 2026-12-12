@@ -83,13 +83,27 @@ class OnboardingTests(PortalTestCase):
         self.assertEqual(page.count('name="owner_type"'), 2)
         self.assertIn('A company, an association, a church or another legal entity', page)
         self.assertContains(self.name_owner(owner_type='company'), 'Choose one of the options.', status_code=422)
-        self.assertContains(self.name_owner(tax_id=''), 'Fill in this field.', status_code=422)
+        self.assertContains(self.name_owner(country=''), 'Fill in this field.', status_code=422)
+
+    def test_an_organization_gets_through_without_a_cui_address_or_phone(self):
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        for label in ('Tax identification code (CUI/CIF) (optional)', 'Registration number (optional)',
+                      'Contact phone (optional)', 'UCMR-ADA licence or contract number (optional)'):
+            self.assertIn(label, page)
+        self.redirects_to(self.name_owner(tax_id='', address='', representative_phone=''),
+                          'admin:partners_start_representative')
+        self.name_representative()
+        with patch(EMAILS):
+            self.redirects_to(self.accept_terms(), 'admin:partners_partnerstation_changelist')
+        self.account.refresh_from_db()
+        self.assertIsNotNone(self.account.onboarded_at)  # not sent back to the owner's step
+        self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)
 
     def test_the_name_and_address_read_as_the_chosen_owner_types(self):
-        organization = self.name_owner(tax_id='').content.decode()  # an error: the page comes back with the choice
+        organization = self.name_owner(country='').content.decode()  # an error: the page comes back with the choice
         self.assertIn('>Organization&#x27;s name</label>', organization)
         self.assertIn('placeholder="e.g. Elim Christian Association"', organization)
-        self.assertIn('>Registered office address</label>', organization)
+        self.assertIn('>Registered office address (optional)</label>', organization)
         person = self.name_owner(owner_type='individual', legal_name='').content.decode()
         self.assertIn('>Full name</label>', person)
         self.assertIn('placeholder="e.g. Ion Popescu"', person)
@@ -135,12 +149,7 @@ class OnboardingTests(PortalTestCase):
         self.assertEqual(confirmation_email(answer).to, ['radio@exemplu.test'])
         self.assertIn('Ana Exemplu <radio@exemplu.test>', team_email(answer).body)
 
-    def test_a_persons_address_and_phone_are_optional_an_organizations_are_not(self):
-        organization = self.name_owner(address='', representative_phone='')
-        self.assertEqual(organization.status_code, 422)
-        self.assertContains(organization, 'id="id_address_error"', status_code=422)
-        self.assertContains(organization, 'id="id_representative_phone_error"', status_code=422)
-        self.assertContains(organization, '>Contact phone</label>', status_code=422)
+    def test_a_persons_address_and_phone_are_optional(self):  # an organization's too: the test above
         person = self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='', address='',
                                  representative_phone='')
         self.redirects_to(person, 'admin:partners_start_terms')
@@ -163,6 +172,8 @@ class OnboardingTests(PortalTestCase):
         self.assertContains(both, 'value="upfr" id="id_rights_info_2" checked', status_code=422)
         self.assertContains(both, 'name="rights_info-upfr" value="nr. 12/2024"', status_code=422)
         self.assertContains(self.name_owner(rights_info=[]), 'Choose at least one option.', status_code=422)
+        self.assertContains(self.name_owner(rights_info=[]), 'We obtained the composers&#x27; approval',
+                            status_code=422)
         self.assertContains(self.name_owner(rights_info=['other']), 'Write which other rights or licences.',
                             status_code=422)
         self.name_owner(rights_info=['ucmr_ada', 'upfr', 'other'], **{'rights_info-ucmr_ada': 'nr. 1/2025',
@@ -170,6 +181,9 @@ class OnboardingTests(PortalTestCase):
         self.account.refresh_from_db()
         self.assertEqual(self.account.draft['owner']['rights_info'],
                          'UCMR-ADA: nr. 1/2025\nUPFR: nr. 12/2024\nAltele: Contract cu artiștii')
+        self.name_owner(rights_info=['composers'])
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.draft['owner']['rights_info'], 'Am obținut aprobarea compozitorilor')
 
     def test_the_rights_given_before_are_ticked_again(self):
         owner = self.agreement.owner
@@ -178,7 +192,7 @@ class OnboardingTests(PortalTestCase):
         page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
         self.assertIn('value="credidam" id="id_rights_info_1" checked', page)
         self.assertIn('name="rights_info-credidam" value="nr. 3/2021"', page)
-        self.assertIn('value="other" id="id_rights_info_4" checked', page)
+        self.assertIn('value="other" id="id_rights_info_5" checked', page)
         self.assertIn('>Licență veche, scrisă de mână</textarea>', page)
 
     def test_an_individual_has_no_representative_step(self):
