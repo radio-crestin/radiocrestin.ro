@@ -8118,7 +8118,6 @@ msgstr "Lunar"
 #: superapp/apps/admin_portal/ui/dashboard/filters.py
 #: superapp/apps/admin_portal/ui/gallery_charts.py
 #: superapp/apps/partners/dashboard_widgets.py
-#: superapp/apps/partners/views/station_stats.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 #: superapp/apps/radio_crestin/uptime_card.py
 msgid "Previous period"
@@ -12881,10 +12880,12 @@ msgid "We count each song your stations started, also those we couldn't name. "
 msgstr "Numărăm fiecare melodie pornită de stațiile dumneavoastră, inclusiv pe cele pe care nu le-am putut identifica. "
 
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/partners/views/station_stats.py
 msgid "Average listeners at each hour of the day"
 msgstr "Numărul mediu de ascultători pe ore"
 
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
 msgid "Busiest hours"
 msgstr "Ore de vârf"
 
@@ -14407,6 +14408,11 @@ msgid_plural "%(count)d unopened"
 msgstr[0] "%(count)d nedeschisă"
 msgstr[1] "%(count)d nedeschise"
 msgstr[2] "%(count)d de nedeschise"
+
+#: superapp/apps/partners/views/station_stats.py
+#, python-format
+msgid "Most listeners: %(start)s–%(end)s"
+msgstr "Cei mai mulți ascultători: %(start)s–%(end)s"
 
 #: superapp/apps/partners/views/stations.py
 msgid "Update any details that are out of date. We review changes before publishing them on the website and in the apps."

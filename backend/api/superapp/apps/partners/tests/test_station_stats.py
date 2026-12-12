@@ -8,6 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from superapp.apps.admin_portal.components.charts import BarChart
 from superapp.apps.radio_crestin.models import StationOutage
 
 from ..dashboard_widgets import EMPTY_TEXTS
@@ -66,6 +67,24 @@ class StationStatsTests(StatsTestCase):
         self.assertContains(card, 'aria-current="true"')
         self.assertNotContains(card, 'el-chart-ph')
 
+    def test_two_bar_charts_a_day_without_a_count_a_gap(self):
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=1), average=30)  # counted at 9
+        listening_day(self.main, TODAY - timedelta(days=3), reported_hours=0)  # songs, no listener count
+        card = self.stats(self.main)
+        days, hours = card.context['days_chart'], card.context['hours_chart']
+        self.assertIsInstance(days, BarChart)
+        self.assertEqual([y for _x, y in days.series[0].points], [None] * 5 + [30, None])  # not a 0 bar
+        self.assertEqual(len(days.series), 1)  # no previous period: two bars a day don't fit the column
+        self.assertEqual(hours.series[0].points[9], ('09:00', 30))
+        self.assertIsNone(hours.series[0].points[10][1])
+        self.assertEqual(card.context['busiest'], 'Most listeners: 08:00–12:00')
+        self.assertContains(card, 'Most listeners: 08:00–12:00')
+        for label in ('00', '06', '12', '18', '23'):  # every label shown, in the narrow column too
+            self.assertContains(card, f'>{label}</text>')
+        self.assertNotContains(card, 'el-chart-xmid')
+        self.assertEqual(len(self.stats(self.main, days=30).context['days_chart'].categories), 30)
+
     def test_the_period_switch(self):
         rollups_from(self.stranger)
         listening_day(self.main, TODAY - timedelta(days=20), average=40)
@@ -96,8 +115,8 @@ class StationStatsTests(StatsTestCase):
         numbers = card.context['numbers']
         self.assertEqual([numbers[1].value, numbers[2].value], ['—', '—'])
         self.assertEqual(str(numbers[1].context), "The station doesn't report its listener count")
-        self.assertIsNone(card.context['chart'])
-        self.assertContains(card, 'el-chart-ph')
+        self.assertEqual((card.context['days_chart'], card.context['hours_chart']), (None, None))
+        self.assertContains(card, "The station doesn&#x27;t report its listener count", count=4)  # 2 numbers, 2 charts
         listening_day(self.main, TODAY - timedelta(days=3), average=0)  # counted, and nobody listened: 0
         cache.clear()
         self.assertEqual(self.stats(self.main).context['numbers'][1].value, '0')

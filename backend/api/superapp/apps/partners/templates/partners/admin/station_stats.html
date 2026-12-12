@@ -1,11 +1,11 @@
 {% load i18n ui %}{% comment %}
 The numbers in a station owner's station page's right column (views/station_stats.py), Stripe's rail: "Statistics"
 with "View all" (the home, this station, these dates), the period switch, the five numbers one a row (label, value,
-the change or why there is none), each a link to where it comes from; the average listeners each day, the days
-before dashed; the most played songs. A period's link loads this card again in place and puts ?days= in the page's
-address (the lazy card reads it). .el-rail-first brings the column under the header on a phone. Context: station,
-summary, numbers (Stat), periods, chart (none while there is nothing to draw: chart_empty over the placeholder),
-home_url, songs_url, songs_empty.
+the change or why there is none), each a link to where it comes from; two compact bar charts, the average listeners
+each day and at each hour of the day (the busiest four hours in words); the most played songs. A period's link loads
+this card again in place and puts ?days= in the page's address (the lazy card reads it). .el-rail-first brings the
+column under the header on a phone. Context: station, summary, numbers (Stat), periods, days_chart and hours_chart
+(none while there is nothing to draw: chart_empty over the placeholder), busiest, home_url, songs_url, songs_empty.
 {% endcomment %}<section id="ui-station-stats" class="el-module el-rail-first" aria-labelledby="ui-station-stats-title">
     <div class="el-module-head">
         <h2 id="ui-station-stats-title">{% trans "Statistics" %}</h2>
@@ -20,7 +20,11 @@ home_url, songs_url, songs_empty.
     </li>{% endfor %}</ul>
     <figure class="m-0 mt-5 flex flex-col gap-2 min-w-0">
         <figcaption class="text-[13px] leading-5 font-medium text-text-2">{% trans "Average listeners each day" %}</figcaption>
-        {% if chart %}{{ chart }}{% else %}<div class="el-wcard-empty">{{ placeholder }}<span class="el-wcard-pill">{{ chart_empty }}</span></div>{% endif %}
+        {% if days_chart %}{{ days_chart }}{% else %}<div class="el-wcard-empty">{{ placeholder }}<span class="el-wcard-pill">{{ chart_empty }}</span></div>{% endif %}
+    </figure>
+    <figure class="m-0 mt-5 flex flex-col gap-2 min-w-0">
+        <figcaption class="flex flex-col"><span class="text-[13px] leading-5 font-medium text-text-2">{% trans "Busiest hours" %}</span>{% if hours_chart and busiest %}<span class="text-[12px] leading-4 text-text-3">{{ busiest }}</span>{% endif %}</figcaption>
+        {% if hours_chart %}{{ hours_chart }}{% else %}<div class="el-wcard-empty">{{ placeholder }}<span class="el-wcard-pill">{{ chart_empty }}</span></div>{% endif %}
     </figure>
     <div class="mt-5 flex flex-col gap-1 min-w-0">
         <div class="flex items-center justify-between gap-2"><h3 class="m-0 text-[13px] leading-5 font-medium text-text-2">{% trans "Most played songs" %}</h3>{% if summary.songs %}<a class="el-link text-[13px] leading-5" href="{{ songs_url }}">{% trans "View all" %}</a>{% endif %}</div>

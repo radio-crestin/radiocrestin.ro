@@ -61,23 +61,24 @@ _specs: dict[str, tuple] = {}
 
 @dataclass(frozen=True)
 class Counted:
-    """A listener widget's numbers (a Metric, the hours of the day) and whether its stations reported a listener
-    count on those days."""
+    """A listener widget's numbers (a Metric, the hours of the day), whether its stations reported a listener count
+    on those days, and whether the roll-ups hold one of the days."""
 
     numbers: Any
     reported: bool
     stations: int
+    filled: bool
 
 
 def _counted(query, numbers) -> Counted:
     stations = _stations(query)
-    return Counted(numbers, stats.reported(stations, query.window), len(stations))
+    return Counted(numbers, stats.reported(stations, query.window), len(stations), stats.holds_days(query.window))
 
 
 def _silent_or(not_yet):
     """The empty words of a listener widget: "not counted yet" while no day is, else "not reported"."""
     def words(data: Counted):
-        if not data.reported and _has_days(data.numbers):
+        if not data.reported and data.filled:
             return NOT_REPORTING if data.stations == 1 else NOT_REPORTING_SEVERAL
         return not_yet
     return words
