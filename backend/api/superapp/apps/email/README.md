@@ -14,9 +14,14 @@ Email for a SuperApp: mailboxes that send and receive through connectors, an inb
   address), in the sender's conversation. Only a reply
   from an address the email was forwarded to, quoting the forward's Message-ID, is sent on; only the text
   above the quote goes, with the attached files (`services/relay.py`).
-- **An inbox in the admin** (Email → Inbox): folders (Inbox, Drafts, Sent, Archive, Spam), conversations,
-  reply, reply all, forward, new emails, drafts, attachments, and each recipient's delivery status. Laid out
-  like Gmail: archive or mark read/unread from a row or for the checked rows; opening a conversation reads it.
+- **An inbox in the admin** (Email → Inbox), drawn by admin_portal's theme like the admin's other lists and
+  record pages (`admin/thread.py`): the folders (Inbox, Drafts, Sent, Archive, Spam) are the list's views, the
+  title names the current one; the theme's search, table and bulk bar (Archive or Move to Inbox, Report spam,
+  Mark as read/unread); "Compose" is the page's primary button. A conversation is a record page: its subject
+  as the title, the way back to its folder in the crumb, a card per email and a band to reply, reply all or
+  forward, its details and people in the rail, its moves in the header. Opening a conversation reads it (not
+  the browser's prefetch). Composing is a page of the theme's. Needs the `admin_portal` app (every SuperApp
+  host has it).
 - **The platform's mail.** `send_mail()` and `EmailMessage(...).send()` anywhere are stored in the sender's
   mailbox (by address, else the default one), sent by its connector, and show in Sent. The header
   `X-Email-Private: 1` marks sign-in codes and links: never shown, deleted once sent. With `DEBUG` on,
