@@ -16,7 +16,7 @@ payments". Context: module.
                 <tbody>
                     {% for row, cells in module.body %}
                         <tr{% if row.href %} class="has-link"{% endif %}>
-                            {% for cell, numeric in cells %}<td{% if numeric %} class="el-dt-num"{% endif %}>{% if forloop.first and row.href %}<a class="el-row-link" href="{{ row.href }}">{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
+                            {% for cell, numeric in cells %}<td{% if numeric %} class="el-dt-num"{% endif %}>{% if forloop.first and row.href %}<a class="el-row-link" href="{{ row.href }}"{% if row.container %} data-ui-{{ row.container }} data-no-prefetch{% endif %}>{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
                             {% if module.menus %}<td class="el-dt-menu">{% if row.obj %}{% object_actions_menu row.obj %}{% endif %}</td>{% endif %}
                         </tr>
                     {% endfor %}

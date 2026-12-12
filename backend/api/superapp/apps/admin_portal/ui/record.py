@@ -526,6 +526,7 @@ class TableRow:
     cells: list[Any]
     href: str = ""
     obj: Any = None  # its "…" menu ({% object_actions_menu %}) when its admin is on the site
+    container: str = ""  # "drawer": its link opens its edit form there (ui_related's "open": "edit")
 
 
 @dataclass
@@ -715,7 +716,8 @@ def _or_empty(shown: Any) -> Any:
 def related_modules(model_admin: Any, request: HttpRequest, obj: Any) -> list[TableModule]:
     """The admin's `ui_related` as tables: each entry a reverse relation's accessor ("payments"), or (accessor,
     {"columns": [...], "title": ..., "add": False (no "+": records that never start from here), "rows": how many
-    (TABLE_ROWS), "more": False (no "N results" link: a relation shown only here)}). The rows and their count come
+    (TABLE_ROWS), "more": False (no "N results" link: a relation shown only here), "open": "edit" (a row opens its edit
+    form in the drawer, for whoever may change it; else its page)}). The rows and their count come
     from the related admin's own queryset
     (`get_queryset(request)`: its scoping, soft deletes, per-person filters) filtered to this record, never from the
     relation's manager; a row its admin doesn't let this person view (object permissions) is left out. One with no
@@ -744,7 +746,12 @@ def related_modules(model_admin: Any, request: HttpRequest, obj: Any) -> list[Ta
                 value, is_number = _cell(related_admin, name, row)
                 cells.append(value)
                 numeric[at] = numeric[at] or is_number
-            rows.append(TableRow(cells, href=related_link(model_admin, request, row), obj=row))
+            href, container = related_link(model_admin, request, row), ""
+            # A record edited only from here (a station's stream) opens its form, not a page of its own.
+            if options.get("open") == "edit" and related_admin.has_change_permission(request, row):
+                edited = edit_url(related_admin, row)
+                href, container = (edited, "drawer") if edited else (href, "")
+            rows.append(TableRow(cells, href=href, obj=row, container=container))
         plural = model._meta.verbose_name_plural
         modules.append(
             TableModule(
