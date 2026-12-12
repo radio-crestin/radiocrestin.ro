@@ -68,14 +68,16 @@ class SongRecording(models.Model):
     # Chromaprint raw fingerprint: 32-bit little-endian items, one every `fingerprint_item_seconds`,
     # item 0 at `fingerprint_delay_seconds` into the recording.
     fingerprint = models.BinaryField(_("Audio fingerprint"), null=True, blank=True, editable=False)
-    fingerprint_item_seconds = models.FloatField(null=True, blank=True, editable=False)
-    fingerprint_delay_seconds = models.FloatField(null=True, blank=True, editable=False)
+    fingerprint_item_seconds = models.FloatField(_("Fingerprint step (seconds)"), null=True, blank=True,
+                                                 editable=False)
+    fingerprint_delay_seconds = models.FloatField(_("Fingerprint start (seconds)"), null=True, blank=True, editable=False)
     # Where the recording's sound starts (its leading silence): the song's start on a station that
     # plays it from its beginning.
-    fingerprint_sound_start_seconds = models.FloatField(null=True, blank=True, editable=False)
+    fingerprint_sound_start_seconds = models.FloatField(_("Sound starts at (seconds)"), null=True, blank=True,
+                                                        editable=False)
     # When the fingerprint went into the index that finds songs by their sound
     # (services/fingerprint_index.py); empty: not yet, or a new fingerprint since.
-    fingerprint_indexed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    fingerprint_indexed_at = models.DateTimeField(_("Fingerprint indexed at"), null=True, blank=True, editable=False)
     lrclib_published_at = models.DateTimeField(
         _("Published to LRCLIB"), null=True, blank=True,
         help_text=_("When the worker sent the lyrics it transcribed to lrclib.net."),
