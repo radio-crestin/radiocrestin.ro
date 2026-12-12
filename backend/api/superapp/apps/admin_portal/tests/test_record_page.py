@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from ..audit import record
 
+from ..package import here
 from ..ui.models import ColumnChoice
 from ..ui.pages import DetailRow
 from ..ui.notes import Note, render_note
@@ -26,7 +27,7 @@ from ..ui.record_actions import ObjectAction, header_actions, object_actions, ro
 from ..ui.timeline import timeline
 from .urls_record import USERNAME, actions_site, related_site, state_site
 
-URLS = "superapp.apps.admin_portal.tests.urls_record"
+URLS = here(".tests.urls_record")
 
 
 def _user(name, *perms, **flags):
@@ -222,7 +223,7 @@ class MetadataTests(TestCase):
 
     def test_the_locked_record_is_checked_again_before_the_save(self):
         data = {**META_FORM, "meta-0-key": "segment", "meta-0-value": "enterprise"}
-        with mock.patch("superapp.apps.admin_portal.ui.record.metadata_editable", side_effect=[True, False]):
+        with mock.patch(here(".ui.record.metadata_editable"), side_effect=[True, False]):
             response = self.client.post(self._url("record_meta_test", "metadata"), data)
         self.assertEqual(response.status_code, 403)  # it became read-only between the first read and the lock
         self.choice.refresh_from_db()
@@ -494,7 +495,7 @@ class ContainerContractTests(TestCase):
     def test_delete_says_why_it_cant_while_others_keep_the_record(self):
         protected_site_admin = state_site._registry[Group]
         request = _request(self.boss)
-        with mock.patch("superapp.apps.admin_portal.ui.containers.delete_blocked", return_value="Kept by others."):
+        with mock.patch(here(".ui.containers.delete_blocked"), return_value="Kept by others."):
             delete = next(a for a in object_actions(protected_site_admin, request, self.group) if a.danger)
             self.assertEqual(delete.disabled_reason, "Kept by others.")
             menu = row_menu(protected_site_admin, request, self.group)
@@ -615,7 +616,7 @@ class FieldDialogTests(TestCase):
         self.assertEqual(self.client.post(self._url("record_meta_test", "page"), {"page": "x"}).status_code, 403)
 
     def test_the_locked_record_is_checked_again_before_the_save(self):
-        with mock.patch("superapp.apps.admin_portal.ui.record.field_editable", side_effect=[True, False]):
+        with mock.patch(here(".ui.record.field_editable"), side_effect=[True, False]):
             response = self.client.post(self._url("record_meta_test", "page"), {"page": "shop.invoice"})
         self.assertEqual(response.status_code, 403)
         self.choice.refresh_from_db()

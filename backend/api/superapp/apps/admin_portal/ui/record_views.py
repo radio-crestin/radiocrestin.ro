@@ -34,9 +34,9 @@ from django.template.response import TemplateResponse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from superapp.apps.admin_portal.ui import containers, timeline
-from superapp.apps.admin_portal.ui.htmx import is_htmx
-from superapp.apps.admin_portal.ui.record_actions import admin_url
+from . import containers, timeline
+from .htmx import is_htmx
+from .record_actions import admin_url
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -76,7 +76,7 @@ def row_menu(model_admin: Any, request: HttpRequest, object_id: str) -> HttpResp
     permission), for whoever may see the record in the admin's queryset (else 404)."""
     from types import SimpleNamespace  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.table import row_menus  # noqa: PLC0415
+    from .table import row_menus  # noqa: PLC0415
 
     obj = record_or_404(model_admin, request, object_id)
     found = row_menus(SimpleNamespace(model_admin=model_admin, opts=model_admin.opts), request, obj)
@@ -190,7 +190,7 @@ def _activity_response(model_admin: Any, request: HttpRequest, obj: Any, **extra
 
 @post_only
 def note_add(model_admin: Any, request: HttpRequest, object_id: str) -> HttpResponse:
-    from superapp.apps.admin_portal.ui.notes import Note  # noqa: PLC0415
+    from .notes import Note  # noqa: PLC0415
 
     obj = record_or_404(model_admin, request, object_id)
     if not can_note(model_admin, request, obj):
@@ -204,7 +204,7 @@ def note_add(model_admin: Any, request: HttpRequest, object_id: str) -> HttpResp
 
 @post_only
 def note_pin(model_admin: Any, request: HttpRequest, object_id: str, note_id: int) -> HttpResponse:
-    from superapp.apps.admin_portal.ui.notes import Note  # noqa: PLC0415
+    from .notes import Note  # noqa: PLC0415
 
     obj = record_or_404(model_admin, request, object_id)
     if not can_note(model_admin, request, obj):
@@ -217,7 +217,7 @@ def note_pin(model_admin: Any, request: HttpRequest, object_id: str, note_id: in
 
 def note_delete(model_admin: Any, request: HttpRequest, object_id: str, note_id: int) -> HttpResponse:
     """"Delete this note?" in a small dialog; its POST deletes it (its author, or `admin_portal.delete_note`)."""
-    from superapp.apps.admin_portal.ui.notes import Note  # noqa: PLC0415
+    from .notes import Note  # noqa: PLC0415
 
     obj = record_or_404(model_admin, request, object_id)
     note = get_object_or_404(Note.objects.on(obj), pk=note_id)
@@ -287,7 +287,7 @@ def metadata(model_admin: Any, request: HttpRequest, object_id: str) -> HttpResp
 
     from django.db import transaction  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.record import metadata_editable, metadata_field  # noqa: PLC0415
+    from .record import metadata_editable, metadata_field  # noqa: PLC0415
 
     obj = record_or_404(model_admin, request, object_id)
     name = metadata_field(model_admin, request, obj)
@@ -336,7 +336,7 @@ def field_edit(model_admin: Any, request: HttpRequest, object_id: str, field_nam
     for that field (its widget and validation), `save_model` and `log_change`, the row locked for the save."""
     from django.db import transaction  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.record import field_editable  # noqa: PLC0415
+    from .record import field_editable  # noqa: PLC0415
 
     name = field_name
     obj = record_or_404(model_admin, request, object_id)
@@ -386,7 +386,7 @@ def related_order(model_admin: Any, request: HttpRequest, object_id: str, access
     from django.db import transaction  # noqa: PLC0415
     from django.http import HttpResponseBadRequest  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui import related_lists  # noqa: PLC0415
+    from . import related_lists  # noqa: PLC0415
 
     parent = record_or_404(model_admin, request, object_id)
     entry, related_admin = related_lists.resolve(model_admin, request, accessor)
@@ -415,8 +415,8 @@ def related_remove(model_admin: Any, request: HttpRequest, object_id: str, acces
     from django.http import HttpResponseBadRequest  # noqa: PLC0415
     from django.utils.translation import ngettext  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui import related_lists  # noqa: PLC0415
-    from superapp.apps.admin_portal.ui.record import related_row_names  # noqa: PLC0415
+    from . import related_lists  # noqa: PLC0415
+    from .record import related_row_names  # noqa: PLC0415
 
     parent = record_or_404(model_admin, request, object_id)
     entry, related_admin = related_lists.resolve(model_admin, request, accessor)

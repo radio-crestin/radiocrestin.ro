@@ -16,9 +16,8 @@ from typing import Any
 
 from django import forms
 
-from superapp.apps.admin_portal.ui.widgets import Combo as ComboSelect
-from superapp.apps.admin_portal.ui.widgets import ComboMultiple as ComboSelectMultiple
-
+from ...ui.widgets import Combo as ComboSelect
+from ...ui.widgets import ComboMultiple as ComboSelectMultiple
 from .base import ThemedWidget
 
 __all__ = ["SEARCH_FROM", "ComboSelect", "ComboSelectMultiple", "SelectInput"]

@@ -26,10 +26,12 @@ from django.db import transaction
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext as _
 
+from ..package import here
+
 if TYPE_CHECKING:
     from .models import SettingsGroup
 
-DEFAULT_HANDLER = "superapp.apps.admin_portal.settings_groups.changes.DirectChanges"
+DEFAULT_HANDLER = here(".settings_groups.changes.DirectChanges")
 AUDIT_ACTION = "settings.changed"
 
 

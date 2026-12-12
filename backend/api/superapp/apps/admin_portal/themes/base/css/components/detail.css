@@ -279,12 +279,13 @@
   /* A field that is the whole card (ui_wide: a settings section): no label column. */
   .el-erow.el-erow-wide { grid-template-columns: minmax(0, 1fr); }
   .el-erow-wide .el-erow-read, .el-erow-wide .el-erow-input { display: flex; width: 100%; }
-  /* Unfold's widgets inside a card: the theme's input look, same height as the text. */
-  .el-erow-input :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input:not([type]), select) { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 340px; max-width: 100%; }
+  /* Unfold's widgets inside a card: the theme's input look, same height as the text. Not what a widget draws inside
+     its own box (select2's search box, the file's name, the two-box selector's lists: unfold-skin.css). */
+  .el-erow-input :is(input[type="text"], input[type="email"], input[type="number"], input[type="url"], input:not([type]), select):not(:where(.select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))) { height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 340px; max-width: 100%; }
   /* Grows with its text (from one line), so opening a card moves nothing. */
   .el-erow-input textarea { field-sizing: content; min-height: 32px; max-height: 320px; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); width: 100%; }
-  .el-erow-input :is(input, select, textarea):focus { outline: none; box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
-  .el-erow-bad .el-erow-input :is(input, select, textarea) { box-shadow: 0 0 0 1px var(--danger); }
+  .el-erow-input :is(input, select, textarea):not(:where(.select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))):focus { outline: none; box-shadow: 0 0 0 1px var(--primary), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+  .el-erow-bad .el-erow-input :is(input, select, textarea):not(:where(.select2-search__field, .selector select, label > input:has(+ span > input[type="file"]))) { box-shadow: 0 0 0 1px var(--danger); }
 }
 /* Unfold's selects carry py-2 (the utilities layer wins over components):
    unlayered, so the 32px select shows its whole line. */

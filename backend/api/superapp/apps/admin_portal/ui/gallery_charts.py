@@ -11,7 +11,7 @@ from typing import Any
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from superapp.apps.admin_portal.components.charts import (
+from ..components.charts import (
     AreaChart,
     BarChart,
     ChartSkeleton,

@@ -21,12 +21,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..package import APP
+
 # Modules whose classes set templates that are no project's own.
 LIBRARIES = (
     "django.",
     "unfold.",
     "import_export.",
-    "superapp.apps.admin_portal.",
+    f"{APP}.",
 )
 
 

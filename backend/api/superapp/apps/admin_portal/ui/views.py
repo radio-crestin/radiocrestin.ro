@@ -28,8 +28,8 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.views.generic import FormView, TemplateView
 
-from superapp.apps.admin_portal.ui.pages import PageHeader
-from superapp.apps.admin_portal.ui.seen import lock_row, seen_form
+from .pages import PageHeader
+from .seen import lock_row, seen_form
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
     from django.utils.functional import Promise
 
-    from superapp.apps.admin_portal.ui.pages import Action, Crumb
+    from .pages import Action, Crumb
 
     # None: any user the admin lets in; "app.codename": a Django permission; several: all of them;
     # a callable(request) -> bool for anything else.
@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 def allowed(request: HttpRequest, permission: Permission) -> bool:
     """Whether the request's user may open a page that needs ``permission``: an active staff user the admin lets
     in (``admin_site.has_permission``), holding the permission."""
-    from superapp.apps.admin_portal.sites import superapp_admin_site  # noqa: PLC0415
+    from ..sites import superapp_admin_site  # noqa: PLC0415
 
     if not superapp_admin_site.has_permission(request):
         return False
@@ -111,7 +111,7 @@ class UIPageMixin:
         return self.title
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        from superapp.apps.admin_portal.sites import superapp_admin_site  # noqa: PLC0415
+        from ..sites import superapp_admin_site  # noqa: PLC0415
 
         context: dict[str, Any] = super().get_context_data(**kwargs)  # type: ignore[misc]
         self.request.current_app = superapp_admin_site.name
@@ -201,7 +201,7 @@ def ui_page(view: type[UIPageMixin], path: str, name: str, *, cacheable: bool = 
     patch_cache_control). Only for responses that depend on nothing but the signed-in person and the URL."""
     from django.urls import path as url_path  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.sites import superapp_admin_site  # noqa: PLC0415
+    from ..sites import superapp_admin_site  # noqa: PLC0415
 
     return url_path(path, superapp_admin_site.admin_view(view.as_view(), cacheable=cacheable), name=name)  # type: ignore[attr-defined]
 

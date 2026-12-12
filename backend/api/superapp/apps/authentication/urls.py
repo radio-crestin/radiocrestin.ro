@@ -5,12 +5,13 @@ from django.views.generic import RedirectView
 
 
 def has_profile() -> bool:
-    """admin-portal has Settings › Personal details with sections of other apps (profile_sections.py)."""
+    """admin-portal has Settings › Personal details with sections of other apps and rows added to its User section
+    (profile_sections.py: extend_profile_section, admin-portal 0.16 and later)."""
     try:
-        from superapp.apps.admin_portal.settings_groups import profile  # noqa: F401
+        from superapp.apps.admin_portal.settings_groups import profile
     except ImportError:
         return False
-    return True
+    return hasattr(profile, "extend_profile_section")
 
 
 def folded_account_pages():
@@ -25,7 +26,7 @@ def folded_account_pages():
     if "webauthn" in getattr(settings, "MFA_SUPPORTED_TYPES", ()):
         from allauth.mfa.webauthn.views import list_webauthn
 
-        found.append(path("accounts/2fa/webauthn/", folded(list_webauthn, "passkeys"), name="mfa_list_webauthn"))
+        found.append(path("accounts/2fa/webauthn/", folded(list_webauthn, "two-step"), name="mfa_list_webauthn"))
     if apps.is_installed("allauth.usersessions"):
         from allauth.usersessions.views import list_usersessions as sessions_page
     else:

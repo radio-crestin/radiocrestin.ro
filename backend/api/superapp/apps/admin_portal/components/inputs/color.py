@@ -16,8 +16,7 @@ from django import forms
 from django.core.validators import RegexValidator
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.themes.colors import HEX, PRESETS
-
+from ...themes.colors import HEX, PRESETS
 from .base import ThemedWidget
 
 

@@ -14,9 +14,10 @@ from ..audit import acting, record
 from ..audit.forwarding import forward_pending, frame
 from ..audit.models import AppendOnlyError, AuditEvent, AuditOutbox, Category, Result
 from ..audit.services import REDACTED, bound_details, client_address
+from ..package import here
 from .urls import CALLS, audit_site
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 PASSWORD = "audit-test-password-1"
 
 

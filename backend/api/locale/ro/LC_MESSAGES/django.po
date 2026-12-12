@@ -148,6 +148,7 @@ msgstr "Conturi"
 #: site-packages/allauth/account/fields.py
 #: site-packages/allauth/account/forms.py
 #: superapp/apps/admin_portal/forms/login.py
+#: superapp/apps/admin_portal/settings_groups/profile_sections.py
 #: superapp/apps/admin_portal/ui/gallery.py
 #: superapp/apps/admin_portal/ui/gallery_inputs.py
 #: superapp/apps/authentication/profile_sections.py
@@ -194,6 +195,7 @@ msgstr "Introduceți aceeași parolă de ambele ori."
 
 #: site-packages/allauth/account/forms.py
 #: superapp/apps/admin_portal/settings_groups/models/mail_settings.py
+#: superapp/apps/admin_portal/settings_groups/profile_sections.py
 #: superapp/apps/authentication/profile_sections.py
 #: superapp/apps/partners/forms/__init__.py
 #: superapp/apps/radio_crestin/models/users.py
@@ -288,12 +290,10 @@ msgid "email address"
 msgstr "adresă de e-mail"
 
 #: site-packages/allauth/account/models.py
-#: superapp/apps/authentication/templates/account/email.html
 msgid "verified"
 msgstr "verificată"
 
 #: site-packages/allauth/account/models.py
-#: superapp/apps/authentication/templates/account/email.html
 msgid "primary"
 msgstr "principală"
 
@@ -680,7 +680,7 @@ msgid "The following email addresses are associated with your account:"
 msgstr "Următoarele adrese de e-mail sunt asociate contului dumneavoastră:"
 
 #: site-packages/allauth/templates/account/email.html
-#: superapp/apps/authentication/profile_sections.py
+#: superapp/apps/authentication/templates/account/email.html
 #: superapp/apps/radio_crestin/admin/reviews.py
 #: superapp/apps/radio_crestin/models/reviews.py
 msgid "Verified"
@@ -688,11 +688,13 @@ msgstr "Verificată"
 
 #: site-packages/allauth/templates/account/email.html
 #: superapp/apps/authentication/profile_sections.py
+#: superapp/apps/authentication/templates/account/email.html
 #: superapp/apps/radio_crestin/admin/reviews.py
 msgid "Unverified"
 msgstr "Neverificată"
 
 #: site-packages/allauth/templates/account/email.html
+#: superapp/apps/authentication/templates/account/email.html
 msgid "Primary"
 msgstr "Principală"
 
@@ -1458,7 +1460,6 @@ msgid "No security keys have been added."
 msgstr "Încă nu ați adăugat nicio cheie de securitate."
 
 #: site-packages/allauth/templates/mfa/index.html
-#: superapp/apps/authentication/profile_sections.py
 #: superapp/apps/authentication/templates/mfa/index.html
 msgid "Manage"
 msgstr "Gestionează"
@@ -2197,7 +2198,6 @@ msgstr "evidențe ale sarcinilor periodice"
 #: superapp/apps/admin_portal/ui/data_exchange.py
 #: superapp/apps/admin_portal/ui/gallery.py
 #: superapp/apps/admin_portal/ui/structured_input.py
-#: superapp/apps/authentication/profile_sections.py
 #: superapp/apps/backups/models/backup.py
 #: superapp/apps/backups/models/restore.py
 #: superapp/apps/partners/templates/partners/admin/account.html
@@ -4164,9 +4164,7 @@ msgstr "Eșuat"
 
 #: superapp/apps/admin_portal/audit/models.py
 #: superapp/apps/admin_portal/settings_groups/models/mail_settings.py
-#: superapp/apps/admin_portal/settings_groups/profile_sections.py
 #: superapp/apps/authentication/admin.py
-#: superapp/apps/authentication/profile_sections.py
 #: superapp/apps/partners/templates/partners/admin/account.html
 #: superapp/apps/radio_crestin/admin/people.py
 msgid "Sign-in"
@@ -4894,11 +4892,6 @@ msgid "News and finished jobs, like an export that is ready."
 msgstr "Noutăți și sarcini încheiate, cum ar fi un export gata de descărcat."
 
 #: superapp/apps/admin_portal/settings_groups/personal.py
-#: superapp/apps/authentication/profile_sections.py
-msgid "What you sign in with."
-msgstr "Cu ce intrați în cont."
-
-#: superapp/apps/admin_portal/settings_groups/personal.py
 msgid "The browser's language"
 msgstr "Limba browserului"
 
@@ -4997,20 +4990,16 @@ msgid "Edit %(section)s"
 msgstr "Modifică %(section)s"
 
 #: superapp/apps/admin_portal/settings_groups/profile_sections.py
-msgid "How you appear to the people you work with."
-msgstr "Cum vă văd cei cu care lucrați."
-
-#: superapp/apps/admin_portal/settings_groups/profile_sections.py
-msgid "Edit name"
-msgstr "Modifică numele"
+msgid "Edit user"
+msgstr "Modifică utilizatorul"
 
 #: superapp/apps/admin_portal/settings_groups/profile_sections.py
 msgid "Profile saved"
 msgstr "Profil salvat"
 
 #: superapp/apps/admin_portal/settings_groups/profile_sections.py
-msgid "What you sign in with. It is never changed here."
-msgstr "Cu ce intrați în cont. Nu se modifică niciodată aici."
+msgid "Kept only as a one-way hash: nobody can read it, not even an administrator."
+msgstr "Se păstrează doar ca hash unidirecțional: nimeni nu o poate citi, nici măcar un administrator."
 
 #: superapp/apps/admin_portal/settings_groups/profile_sections.py
 msgid "Change in account settings"
@@ -5023,6 +5012,16 @@ msgstr "Limba administrării, în orice browser din care intrați în cont."
 #: superapp/apps/admin_portal/settings_groups/profile_sections.py
 msgid "Language saved"
 msgstr "Limbă salvată"
+
+#: superapp/apps/admin_portal/settings_groups/templates/admin_portal/settings_groups/_profile_section.html
+#: superapp/apps/admin_portal/themes/base/templates/ui/admin/results.html
+msgid "(sorted ascending)"
+msgstr "(sortare crescătoare)"
+
+#: superapp/apps/admin_portal/settings_groups/templates/admin_portal/settings_groups/_profile_section.html
+#: superapp/apps/admin_portal/themes/base/templates/ui/admin/results.html
+msgid "(sorted descending)"
+msgstr "(sortare descrescătoare)"
 
 #: superapp/apps/admin_portal/settings_groups/templates/admin_portal/settings_groups/_profile_section.html
 #: superapp/apps/admin_portal/themes/base/template_overrides/unfold/helpers/change_list_headers.html
@@ -6163,14 +6162,6 @@ msgid_plural "%(start)s – %(end)s of %(total)s results"
 msgstr[0] "%(start)s – %(end)s din %(total)s rezultat"
 msgstr[1] "%(start)s – %(end)s din %(total)s rezultate"
 msgstr[2] "%(start)s – %(end)s din %(total)s de rezultate"
-
-#: superapp/apps/admin_portal/themes/base/templates/ui/admin/results.html
-msgid "(sorted ascending)"
-msgstr "(sortare crescătoare)"
-
-#: superapp/apps/admin_portal/themes/base/templates/ui/admin/results.html
-msgid "(sorted descending)"
-msgstr "(sortare descrescătoare)"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/_diff_counts.html
 #, python-format
@@ -7313,7 +7304,6 @@ msgid "Colour"
 msgstr "Culoare"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/sections/foundations.html
-#: superapp/apps/authentication/profile_sections.py
 #: superapp/apps/radio_crestin/admin/app_users.py
 #: superapp/apps/radio_crestin/admin/station_streams.py
 #: superapp/apps/radio_crestin/admin/stations.py
@@ -10317,6 +10307,11 @@ msgstr "Doar un superutilizator poate trimite o invitație altui membru al echip
 msgid "Only a superuser can change the email address of another staff account (%(user)s)."
 msgstr "Doar un superutilizator poate schimba adresa de e-mail a altui membru al echipei (%(user)s)."
 
+#: superapp/apps/authentication/privileged.py
+#, python-format
+msgid "Only a superuser can change the connected accounts of another staff account (%(user)s)."
+msgstr "Doar un superutilizator poate schimba conturile conectate ale altui membru al echipei (%(user)s)."
+
 #: superapp/apps/authentication/profile_links.py
 #, python-format
 msgid "%(browser)s on %(system)s"
@@ -10328,8 +10323,8 @@ msgid "Unknown browser"
 msgstr "Browser necunoscut"
 
 #: superapp/apps/authentication/profile_sections.py
-msgid "Your directory's address."
-msgstr "Adresa din director."
+msgid "Changing it signs you out everywhere else."
+msgstr "Dacă o schimbați, toate celelalte sesiuni se încheie."
 
 #: superapp/apps/authentication/profile_sections.py
 msgid "Your directory's password"
@@ -10340,83 +10335,71 @@ msgid "Change it where your organisation manages its accounts."
 msgstr "Se schimbă acolo unde organizația dumneavoastră își administrează conturile."
 
 #: superapp/apps/authentication/profile_sections.py
+msgid "Your directory's address."
+msgstr "Adresa din director."
+
+#: superapp/apps/authentication/profile_sections.py
 #: superapp/apps/authentication/templates/account/superapp_invite.html
 msgid "Set password"
 msgstr "Setează parola"
+
+#: superapp/apps/authentication/profile_sections.py
+msgid "Change email"
+msgstr "Modifică adresa de e-mail"
+
+#: superapp/apps/authentication/profile_sections.py
+#, python-format
+msgid "%(provider)s account"
+msgstr "Cont %(provider)s"
+
+#: superapp/apps/authentication/profile_sections.py
+#, python-format
+msgid "Sign in to %(project)s using your %(provider)s account."
+msgstr "Intrați în %(project)s cu contul dumneavoastră %(provider)s."
+
+#: superapp/apps/authentication/profile_sections.py
+#, python-format
+msgid "Connect %(provider)s account"
+msgstr "Conectează contul %(provider)s"
+
+#: superapp/apps/authentication/profile_sections.py
+#: superapp/apps/authentication/profile_views.py
+#, python-format
+msgid "Disconnect %(provider)s account"
+msgstr "Deconectează contul %(provider)s"
 
 #: superapp/apps/authentication/profile_sections.py
 msgid "Connected accounts"
 msgstr "Conturi conectate"
 
 #: superapp/apps/authentication/profile_sections.py
-msgid "Accounts of other services you can sign in with."
-msgstr "Conturi ale altor servicii cu care puteți intra în cont."
-
-#: superapp/apps/authentication/profile_sections.py
-#: superapp/apps/authentication/profile_views.py
-msgid "Disconnect"
-msgstr "Deconectează"
-
-#: superapp/apps/authentication/profile_sections.py
-msgid "Connect"
-msgstr "Conectează"
-
-#: superapp/apps/authentication/profile_sections.py
-msgid "Not connected"
-msgstr "Neconectat"
-
-#: superapp/apps/authentication/profile_sections.py
 msgid "Passkeys"
 msgstr "Chei de acces"
 
 #: superapp/apps/authentication/profile_sections.py
-msgid "Confirm it's you with your fingerprint, face, screen lock or a security key."
-msgstr "Confirmați că sunteți dumneavoastră cu amprenta, fața, blocarea ecranului sau o cheie de securitate."
+msgid "Sign in securely with your fingerprint, face, screen lock or a security key."
+msgstr "Intrați în cont în siguranță cu amprenta, fața, blocarea ecranului sau o cheie de securitate."
 
 #: superapp/apps/authentication/profile_sections.py
 msgid "Add passkey"
 msgstr "Adaugă cheie de acces"
 
 #: superapp/apps/authentication/profile_sections.py
-msgid "Date added"
-msgstr "Data adăugării"
-
-#: superapp/apps/authentication/profile_sections.py
-msgid "Last used"
-msgstr "Ultima utilizare"
-
-#: superapp/apps/authentication/profile_sections.py
-msgid "No passkeys yet."
-msgstr "Încă nu există chei de acces."
-
-#: superapp/apps/authentication/profile_sections.py
-#: superapp/apps/radio_crestin/admin/agreements.py
-#: superapp/apps/radio_crestin/admin/forms.py
-#: superapp/apps/radio_crestin/admin/station_owners.py
-msgid "Never"
-msgstr "Niciodată"
-
-#: superapp/apps/authentication/profile_sections.py
-msgid "A passkey stays on your device or security key; this site never sees your fingerprint or face."
-msgstr "O cheie de acces rămâne pe dispozitivul sau pe cheia de securitate a dumneavoastră; acest site nu vă vede niciodată amprenta sau fața."
+msgid "Passkeys are easy to set up and can also be used for two-step authentication. A passkey stays on your device or security key; this site never sees your fingerprint or face."
+msgstr "Cheile de acces se configurează ușor și pot fi folosite și pentru autentificarea în doi pași. O cheie de acces rămâne pe dispozitivul sau pe cheia de securitate a dumneavoastră; acest site nu vă vede niciodată amprenta sau fața."
 
 #: superapp/apps/authentication/profile_sections.py
 msgid "Two-step authentication"
 msgstr "Autentificare în doi pași"
 
 #: superapp/apps/authentication/profile_sections.py
-msgid "A second step after your password: a code from an authenticator app, or a passkey."
-msgstr "Un al doilea pas după parolă: un cod dintr-o aplicație de autentificare sau o cheie de acces."
+msgid "Increase your account's security by using more than one way to confirm it's you."
+msgstr "Creșteți siguranța contului folosind mai multe moduri de a confirma că sunteți dumneavoastră."
 
 #: superapp/apps/authentication/profile_sections.py
 #: superapp/apps/authentication/profile_views.py
 msgid "Add authentication method"
 msgstr "Adaugă metodă de autentificare"
-
-#: superapp/apps/authentication/profile_sections.py
-#: superapp/apps/authentication/profile_views.py
-msgid "Authenticator app"
-msgstr "Aplicație de autentificare"
 
 #: superapp/apps/authentication/profile_sections.py
 msgid "Method"
@@ -10429,6 +10412,10 @@ msgid "Device"
 msgstr "Dispozitiv"
 
 #: superapp/apps/authentication/profile_sections.py
+msgid "Date added"
+msgstr "Data adăugării"
+
+#: superapp/apps/authentication/profile_sections.py
 msgid "No two-step methods yet."
 msgstr "Încă nu există metode pentru al doilea pas."
 
@@ -10437,8 +10424,9 @@ msgid "Make default"
 msgstr "Setează ca implicită"
 
 #: superapp/apps/authentication/profile_sections.py
-msgid "Manage passkeys"
-msgstr "Gestionează cheile de acces"
+#: superapp/apps/authentication/profile_views.py
+msgid "Authenticator app"
+msgstr "Aplicație de autentificare"
 
 #: superapp/apps/authentication/profile_sections.py
 msgid "No recovery codes yet: they sign you in when your other methods are not at hand."
@@ -10549,13 +10537,12 @@ msgstr "Amprenta, fața sau blocarea ecranului, ori o cheie de securitate."
 
 #: superapp/apps/authentication/profile_views.py
 #, python-format
-msgid "Disconnect %(provider)s"
-msgstr "Deconectează %(provider)s"
-
-#: superapp/apps/authentication/profile_views.py
-#, python-format
 msgid "You can no longer sign in with %(account)s. You can connect it again later."
 msgstr "Nu veți mai putea intra în cont cu %(account)s. Îl puteți conecta din nou mai târziu."
+
+#: superapp/apps/authentication/profile_views.py
+msgid "Disconnect"
+msgstr "Deconectează"
 
 #: superapp/apps/authentication/profile_views.py
 msgid "Every other browser and device where you're signed in is signed out. This one stays signed in."
@@ -11845,6 +11832,7 @@ msgstr "Versiunile apar aici după ce le scrieți; primele au venit odată cu po
 #: superapp/apps/radio_crestin/admin/agreements.py
 #: superapp/apps/radio_crestin/admin/station_groups.py
 #: superapp/apps/radio_crestin/admin/station_owners.py
+#: superapp/apps/radio_crestin/admin/stations.py
 #: superapp/apps/radio_crestin/models/announcements.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 #: superapp/apps/radio_crestin/sidebar.py
@@ -13602,6 +13590,12 @@ msgstr "E-mailuri trimise"
 #: superapp/apps/radio_crestin/models/agreements.py
 msgid "Last opened"
 msgstr "Ultima deschidere"
+
+#: superapp/apps/radio_crestin/admin/agreements.py
+#: superapp/apps/radio_crestin/admin/forms.py
+#: superapp/apps/radio_crestin/admin/station_owners.py
+msgid "Never"
+msgstr "Niciodată"
 
 #: superapp/apps/radio_crestin/admin/agreements.py
 #: superapp/apps/radio_crestin/admin/reviews.py
@@ -18867,10 +18861,6 @@ msgstr "Jurnal de audit"
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Messages"
 msgstr "Mesaje"
-
-#: superapp/apps/radio_crestin/sidebar.py
-msgid "Station groups"
-msgstr "Grupuri de stații"
 
 #: superapp/apps/radio_crestin/sidebar.py
 msgid "Daily verses"

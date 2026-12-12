@@ -12,6 +12,7 @@
   --border: #E1EAF3; --border-strong: #D4DEE9; --border-hover: #95A4BA;
   --divider: var(--border); --bg-inset: var(--bg-sub); /* lines and the grey body inside a raised surface (a dialog) */
   --control-edge: #818FA5; --control-edge-hover: #6E7C91; /* a checkbox or radio's edge: 3:1 on every surface */
+  --tag-bg: var(--bg-sub); --tag-hover: var(--border); /* a tag's fill (a tags input's, an autocomplete's chips), its ×'s hover */
   /* The accent: themes/colors.py's accent_tokens("#314EF4") (another colour's, when one is chosen). */
   --primary: #314EF4; --primary-hover: #273BE2; --primary-pressed: #202AD4; --primary-text: #314EF4;
   --primary-soft: #F3F7FF; --on-primary: #FFFFFF;
@@ -56,8 +57,9 @@
   --title-fs: 28px; --title-lh: 36px; --title-fw: 700; --title-ls: 0;
   /* Shape. */
   --r-control: 6px; --r-card: 8px; --r-badge: 4px;
-  /* The shell: sidebar, top bar, navigation items, the page. */
-  --side-w: 240px; --side-w-rail: 64px; --side-bg: var(--bg); --side-border: transparent; --side-px: 20px;
+  /* The shell: sidebar, top bar, navigation items, the page. The sidebar ends in a 1 px --border hairline down its
+     right edge (Stripe's); the top bar draws its own only once the page scrolls under it. */
+  --side-w: 240px; --side-w-rail: 64px; --side-bg: var(--bg); --side-border: var(--border); --side-px: 20px;
   --top-h: 60px; --top-bg: var(--bg); --top-border: transparent;
   --nav-h: 30px; --nav-fg: var(--text); --nav-icon: var(--text-2); --nav-weight: 400; --nav-hover-bg: var(--bg-sub);
   --nav-active-bg: transparent; --nav-active-fg: var(--primary-text); --nav-active-weight: 600; --nav-label-fg: var(--text-2); --nav-label-weight: 400;
@@ -79,6 +81,7 @@
   --text: #FAFAFA; --text-body: #E4E4E7; --text-2: #D4D4D8; --text-3: #A1A1AA; --placeholder: #83838C;
   --border: #27272A; --border-strong: #3F3F46; --border-hover: #52525B;
   --control-edge: #676770; --control-edge-hover: #83838C;
+  --tag-bg: #27272A; --tag-hover: #3F3F46; /* a step above --raised, so a tag shows on the field it sits in */
   --divider: var(--border); --bg-inset: var(--bg-sub);
   --primary: #314EF4; --primary-hover: #4064FB; --primary-pressed: #293FE6; --primary-text: #7FA0FB;
   --primary-soft: #182448; --on-primary: #FFFFFF;

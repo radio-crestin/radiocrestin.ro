@@ -60,11 +60,11 @@ from django.utils.translation import ngettext
 from import_export.results import RowResult
 from unfold.contrib.import_export.forms import ImportForm, SelectableFieldsExportForm
 
-from superapp.apps.admin_portal.audit import Category, Result, record
-from superapp.apps.admin_portal.ui import exchange_formats, list_export
-from superapp.apps.admin_portal.ui.exchange_access import held_to_access
-from superapp.apps.admin_portal.ui.exchange_formats import FileRefusedError, bounded, max_bytes, max_rows, megabytes
-from superapp.apps.admin_portal.ui.upload_store import DatabaseStorage
+from ..audit import Category, Result, record
+from . import exchange_formats, list_export
+from .exchange_access import held_to_access
+from .exchange_formats import FileRefusedError, bounded, max_bytes, max_rows, megabytes
+from .upload_store import DatabaseStorage
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -359,7 +359,7 @@ def _totals(result: Any) -> dict[str, int]:
 # ------------------------------------------------------------------------------------------------------------ admin
 def _in_dialog(request: HttpRequest) -> bool:
     """Asked for from a container (X-UI-Container) or from Unfold's modal (htmx targeting #modal-content)."""
-    from superapp.apps.admin_portal.ui.containers import container_of  # noqa: PLC0415
+    from .containers import container_of  # noqa: PLC0415
 
     htmx = getattr(request, "htmx", None)
     unfold_modal = bool(getattr(htmx, "request", False) and getattr(htmx, "target", None) == "modal-content")
@@ -819,9 +819,9 @@ class DataExchangeAdminMixin:
         """The theme's dialog and page: its header and words (only for the theme's own templates)."""
         from django.template.response import TemplateResponse  # noqa: PLC0415
 
-        from superapp.apps.admin_portal.ui.containers import container_of  # noqa: PLC0415
-        from superapp.apps.admin_portal.ui import crumbs  # noqa: PLC0415
-        from superapp.apps.admin_portal.ui.pages import PageHeader  # noqa: PLC0415
+        from .containers import container_of  # noqa: PLC0415
+        from . import crumbs  # noqa: PLC0415
+        from .pages import PageHeader  # noqa: PLC0415
 
         container = container_of(request)
         dialog = _in_dialog(request)

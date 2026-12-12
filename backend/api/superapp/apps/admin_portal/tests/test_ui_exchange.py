@@ -25,13 +25,14 @@ from ..admin import SuperAppModelAdmin
 from ..audit.admin import describe
 from ..audit.models import AuditEvent, Category, Result
 from ..models import ExchangeUpload
+from ..package import APP, here
 from ..ui import exchange_formats as fmt
 from ..ui.data_exchange import ImportColumn, describe_columns, template_file
 from ..ui.exchange_formats import FileRefusedError
 from ..ui.upload_store import DatabaseStorage, remove_expired
 from .urls import ExchangeGroupResource, scoped_exchange_site
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 HTMX = {"HX-Request": "true", "HX-Target": "modal-content"}
 CONTAINER = {"HX-Request": "true", "X-UI-Container": "dialog"}
 
@@ -423,7 +424,7 @@ def _own_middleware():
     return [
         name
         for name in settings.MIDDLEWARE
-        if not name.startswith("superapp.apps.") or name.startswith("superapp.apps.admin_portal.")
+        if not name.startswith("superapp.apps.") or name.startswith(f"{APP}.")
     ]
 
 

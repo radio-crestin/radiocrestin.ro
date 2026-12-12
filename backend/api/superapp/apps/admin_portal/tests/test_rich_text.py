@@ -21,10 +21,11 @@ from unfold.widgets import UnfoldAdminTextareaWidget
 
 from .. import settings as admin_portal_settings
 from ..admin import SuperAppModelAdmin, SuperAppStackedInline, SuperAppTabularInline
+from ..package import here
 from ..widgets import RichTextWidget
 from ..widgets.rich_text import plain_text, shows_rich_text
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 OUR_TRIX = "admin_portal/vendor/trix/trix.umd.min.js"
 UNFOLDS_TRIX = ("unfold/forms/js/trix/trix.js", "unfold/forms/css/trix/trix.css")
 OUR_SCRIPT = "admin_portal/js/rich_text.js"

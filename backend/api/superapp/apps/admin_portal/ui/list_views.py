@@ -105,7 +105,7 @@ def admin_views(model_admin: Any) -> list[AdminView]:
 
 def saved_views(request: HttpRequest, model_admin: Any) -> list[Any]:
     """The person's own views of this list (one query, kept on the request)."""
-    from superapp.apps.admin_portal.ui.models import SavedView  # noqa: PLC0415
+    from .models import SavedView  # noqa: PLC0415
 
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
@@ -160,7 +160,7 @@ def _back(request: HttpRequest, fallback: str) -> str:
 def _answer(request: HttpRequest, url: str) -> HttpResponse:
     """Where the list goes next: with htmx, its results fetched into the page and the address pushed; else a
     redirect (303: the browser asks with GET)."""
-    from superapp.apps.admin_portal.ui.htmx import is_htmx  # noqa: PLC0415
+    from .htmx import is_htmx  # noqa: PLC0415
 
     if is_htmx(request):
         import json  # noqa: PLC0415
@@ -177,7 +177,7 @@ def handle_post(request: HttpRequest, model_admin: Any) -> HttpResponse:
     from django.core.exceptions import PermissionDenied  # noqa: PLC0415
     from django.http import HttpResponseBadRequest  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.ui.models import SavedView  # noqa: PLC0415
+    from .models import SavedView  # noqa: PLC0415
 
     if not request.user.is_authenticated or not model_admin.has_view_permission(request):
         raise PermissionDenied

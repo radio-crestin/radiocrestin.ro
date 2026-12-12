@@ -3,8 +3,9 @@
 from django.test import SimpleTestCase, override_settings
 
 from ..checks.moved_modules import check_moved_modules
+from ..package import APP
 
-OLD = "superapp.apps.admin_portal"
+OLD = APP
 
 
 class MovedModulesTests(SimpleTestCase):

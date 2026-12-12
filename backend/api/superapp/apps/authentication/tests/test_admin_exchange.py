@@ -1,6 +1,6 @@
-"""No import or export on the accounts' admins (admin_exchange.py), no adding what sign-in writes, and no more
-privilege through the theme's paths: a staff account that isn't a superuser makes nobody a superuser, gives no role
-above its own and changes no role's group, whether through an import, the one-field dialog or the drawer's form."""
+"""No import or export on the accounts' admins (admin_exchange.py), and no more privilege through the theme's paths:
+a staff account that isn't a superuser makes nobody a superuser, gives no role above its own, changes no role's group
+and no other staff account's email address, whether through an import, the one-field dialog or the drawer's form."""
 
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -67,33 +67,27 @@ class NoImportExportTests(Signed):
         self.assertFalse(group.permissions.exists())
 
 
-class WrittenAtSignInTests(Signed):
-    def test_staff_add_no_email_address_social_account_or_token(self):
-        self.login(make_user("root@example.com", is_superuser=True))
-        for name in ("account_emailaddress", "socialaccount_socialaccount", "socialaccount_socialtoken"):
-            with self.subTest(name):
-                self.assertEqual(self.client.get(reverse(f"admin:{name}_add")).status_code, 403)
-
-
-class SuperusersChangeTests(Signed):
-    """Email addresses and social sign-ins: staff with every Django permission on them only view them."""
+class SignInRowsThroughTheThemeTests(Signed):
+    """Another staff account's email address through the theme's one-field dialog (admin.py OwnedSignInAdmin), and the
+    sign-in providers (SuperusersChange): staff with every Django permission on them only view them."""
 
     def setUp(self):
         from allauth.account.models import EmailAddress
 
-        self.member = make_user("member@example.com", is_staff=False)
-        self.address = EmailAddress.objects.create(user=self.member, email=self.member.email, verified=True)
+        self.colleague = make_user("colleague@example.com")
+        self.address = EmailAddress.objects.create(user=self.colleague, email=self.colleague.email, verified=True)
         self.staff = grant(make_user("staff@example.com"), *[
             f"{verb}_{model}" for verb in ("view", "add", "change") for model in ("emailaddress", "socialapp")
         ])
         self.login(self.staff)
 
-    def test_staff_may_view_but_not_change_an_email_address(self):
+    def test_staff_may_view_but_not_change_a_colleagues_address(self):
         url = reverse("admin:account_emailaddress_change", args=[self.address.pk])
         self.assertEqual(self.client.get(url).status_code, 200)
-        self.client.post(url, {"user": self.member.pk, "email": "taken@example.com", "verified": "on", "primary": "on"})
+        self.client.post(url, {"user": self.colleague.pk, "email": "taken@example.com", "verified": "on",
+                               "primary": "on"})  # fmt: skip
         self.address.refresh_from_db()
-        self.assertEqual(self.address.email, "member@example.com")
+        self.assertEqual(self.address.email, "colleague@example.com")
         field = reverse("admin:account_emailaddress_field", args=[self.address.pk, "email"])
         self.assertEqual(self.client.post(field, {"email": "taken@example.com"}).status_code, 403)
 

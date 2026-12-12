@@ -21,8 +21,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from superapp.apps.admin_portal.components.charts.formats import SYMBOLS
-
+from ..charts.formats import SYMBOLS
 from .affix import AffixMixin
 from .base import merge_class
 

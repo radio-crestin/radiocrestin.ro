@@ -12,7 +12,9 @@ from django.contrib.auth.models import Group, Permission
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-URLS = "superapp.apps.admin_portal.tests.urls_editor"
+from ..package import here
+
+URLS = here(".tests.urls_editor")
 EDITOR = {"X-UI-Editor": "1", "HX-Request": "true"}
 DRAWER = {"HX-Request": "true", "X-UI-Container": "drawer"}
 DIALOG = {"HX-Request": "true", "X-UI-Container": "dialog"}

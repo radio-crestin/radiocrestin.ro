@@ -72,7 +72,7 @@ class PasskeyPageTests(TestCase):
         # Staff find their passkeys on Personal details (profile_links.folded); the list is for everyone else.
         listing = self.client.get(reverse("mfa_list_webauthn"))
         self.assertRedirects(
-            listing, reverse("admin:settings_profile") + "#section-passkeys", fetch_redirect_response=False
+            listing, reverse("admin:settings_profile") + "#section-two-step", fetch_redirect_response=False
         )
         type(self.user).objects.filter(pk=self.user.pk).update(is_staff=False)
         listing = self.client.get(reverse("mfa_list_webauthn"))

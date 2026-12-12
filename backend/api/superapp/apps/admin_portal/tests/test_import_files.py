@@ -10,9 +10,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from ..package import here
 from .file_models import Expense, FileModelsTestCase, Receipt
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 SITES = ("import_files_resource_test",)
 HTMX = {"HX-Request": "true", "HX-Target": "modal-content"}
 

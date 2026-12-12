@@ -1,7 +1,7 @@
-import importlib.util
 import logging
 from typing import Any
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib import admin
 from django.http import HttpRequest
@@ -207,7 +207,9 @@ def _with_children(item: dict[str, Any], kept_open: set[str]) -> dict[str, Any]:
 
 superapp_admin_site = SuperAppAdminSite()
 
-if importlib.util.find_spec("allauth"):
+# The admin's sign-in goes through allauth's (its rate limits, second factor) when allauth's accounts are installed: the
+# app, not only the package, which a host's environment may hold for an app it leaves out (the example's test runs).
+if apps.is_installed("allauth.account"):
     from allauth.account.decorators import secure_admin_login
 
     admin.autodiscover()

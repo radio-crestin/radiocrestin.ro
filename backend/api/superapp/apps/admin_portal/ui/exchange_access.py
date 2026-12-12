@@ -56,7 +56,7 @@ def held_to_access(resource_class: Any, model_admin: Any, request: HttpRequest) 
 def seen_fields(model_admin: Any, request: HttpRequest) -> set[str]:
     """The model fields this person sees in the admin: the record page's (its fieldsets), the read-only ones and the
     list's columns, and the primary key; never an excluded field or a secret."""
-    from superapp.apps.admin_portal.ui.record import shown_fields  # noqa: PLC0415
+    from .record import shown_fields  # noqa: PLC0415
 
     seen = shown_fields(model_admin, request, None)
     seen |= set(model_admin.get_readonly_fields(request)) | set(model_admin.get_list_display(request))
@@ -111,7 +111,7 @@ def _is_secret(form_field: Any) -> bool:
     from django.contrib.auth.forms import ReadOnlyPasswordHashField, ReadOnlyPasswordHashWidget  # noqa: PLC0415
     from django.forms import PasswordInput  # noqa: PLC0415
 
-    from superapp.apps.admin_portal.widgets import PasswordToggleWidget, SecretInput, SecretTextarea  # noqa: PLC0415
+    from ..widgets import PasswordToggleWidget, SecretInput, SecretTextarea  # noqa: PLC0415
 
     if form_field is None:
         return False

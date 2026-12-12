@@ -39,7 +39,7 @@ def lifetime() -> dt.timedelta:
 
 def remove_expired() -> int:
     """Removes the uploads older than `lifetime()`; returns how many."""
-    from superapp.apps.admin_portal.models import ExchangeUpload  # noqa: PLC0415
+    from ..models import ExchangeUpload  # noqa: PLC0415
 
     removed, _by_model = ExchangeUpload.objects.filter(created_at__lt=timezone.now() - lifetime()).delete()
     return int(removed)
@@ -51,7 +51,7 @@ class DatabaseStorage(BaseStorage):  # type: ignore[misc]
     name: str | None  # set by BaseStorage.__init__ (untyped)
 
     def save(self, data: Any) -> None:
-        from superapp.apps.admin_portal.models import ExchangeUpload  # noqa: PLC0415
+        from ..models import ExchangeUpload  # noqa: PLC0415
 
         if not self.name:
             self.name = uuid4().hex
@@ -62,7 +62,7 @@ class DatabaseStorage(BaseStorage):  # type: ignore[misc]
     def read(self) -> Any:
         """The file as it was saved (text in read mode "r", bytes otherwise), or None when it is gone: expired, or
         Confirm already used it."""
-        from superapp.apps.admin_portal.models import ExchangeUpload  # noqa: PLC0415
+        from ..models import ExchangeUpload  # noqa: PLC0415
 
         found = (
             ExchangeUpload.objects.filter(name=self.name or "", created_at__gte=timezone.now() - lifetime())
@@ -77,6 +77,6 @@ class DatabaseStorage(BaseStorage):  # type: ignore[misc]
         return raw.decode(self.encoding or "utf-8")
 
     def remove(self) -> None:
-        from superapp.apps.admin_portal.models import ExchangeUpload  # noqa: PLC0415
+        from ..models import ExchangeUpload  # noqa: PLC0415
 
         ExchangeUpload.objects.filter(name=self.name or "").delete()
