@@ -560,12 +560,20 @@ struct IdleOverlay<Content: View>: View {
         ZStack {
             if isShowing {
                 content().transition(.opacity)
-                WakeCatcher(backLeaves: backLeaves)
             }
         }
         // Comes as a cut (the user: "the transition to screen saver should
         // be a cut"; it faded in over 2.4 s), goes softly on a press.
         .animation(isShowing ? nil : .easeInOut(duration: 1.0), value: isShowing)
+        .overlay {
+            // Out of that fade, gone with the rest at once: faded out with
+            // the content, the invisible catcher stayed in the focus's reach
+            // for that second, Right from play went to it, and once it was
+            // gone the focus fell to the page's first button (the user:
+            // "after i wake up and i just press the right button, it goes to
+            // the first item, that's a bug").
+            if isShowing { WakeCatcher(backLeaves: backLeaves) }
+        }
         .task(id: Wait(since: activity.lastActivity, delay: currentDelay,
                        isEnabled: isEnabled, isInFront: scenePhase == .active)) {
             await waitThenShow()
@@ -787,10 +795,14 @@ struct NightCurtain: View {
             // The night hours dim only the resting screens (`nightDimmed`).
             if isEnabled, modes.isAsleep {
                 Color.black.ignoresSafeArea()
-                WakeCatcher()
             }
         }
         .animation(.easeInOut(duration: 1.2), value: modes.isAsleep)
+        // Out of the fade, as the resting screen's (`IdleOverlay`): the
+        // focus never lands on it once a press woke the screen.
+        .overlay {
+            if isEnabled, modes.isAsleep { WakeCatcher() }
+        }
         .onChange(of: activity.lastActivity) { _, _ in
             if modes.isAsleep { modes.wake() }
         }
