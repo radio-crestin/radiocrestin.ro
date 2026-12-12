@@ -5870,6 +5870,7 @@ msgstr "Actualizat chiar acum"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/admin/delete_body.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/containers/delete.html
+#: superapp/apps/admin_portal/ui/record_actions.py
 #, python-format
 msgid "Delete %(kind)s %(name)s?"
 msgstr "Ștergeți „%(name)s” (%(kind)s)?"
@@ -6474,6 +6475,7 @@ msgstr "Arhivează %(kind)s"
 
 #: superapp/apps/admin_portal/themes/base/templates/ui/containers/delete.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/gallery/container_confirm.html
+#: superapp/apps/admin_portal/ui/record_actions.py
 msgid "This can't be undone."
 msgstr "Acțiunea nu poate fi anulată."
 
@@ -8074,11 +8076,13 @@ msgid "Archived."
 msgstr "Arhivat."
 
 #: superapp/apps/admin_portal/ui/containers.py
+#: superapp/apps/admin_portal/ui/record_actions.py
 #, python-format
 msgid "Unarchive %(kind)s %(name)s?"
 msgstr "Dezarhivați %(name)s (%(kind)s)?"
 
 #: superapp/apps/admin_portal/ui/containers.py
+#: superapp/apps/admin_portal/ui/record_actions.py
 msgid "It can be used again, as before it was archived."
 msgstr "Înregistrarea poate fi folosită din nou, ca înainte de arhivare."
 
@@ -8088,11 +8092,13 @@ msgid "Unarchive %(kind)s"
 msgstr "Dezarhivează %(kind)s"
 
 #: superapp/apps/admin_portal/ui/containers.py
+#: superapp/apps/admin_portal/ui/record_actions.py
 #, python-format
 msgid "Archive %(kind)s %(name)s?"
 msgstr "Arhivați %(name)s (%(kind)s)?"
 
 #: superapp/apps/admin_portal/ui/containers.py
+#: superapp/apps/admin_portal/ui/record_actions.py
 msgid "It stays in your records, marked as no longer in use. You can unarchive it at any time."
 msgstr "Înregistrarea rămâne păstrată, marcată ca scoasă din uz. O puteți dezarhiva oricând."
 
@@ -10666,6 +10672,13 @@ msgid_plural "%(count)d minutes"
 msgstr[0] "%(count)d minut"
 msgstr[1] "%(count)d minute"
 msgstr[2] "%(count)d de minute"
+
+#. Translators: a duration in two units, the larger first, e.g. "2 days 3 hours".
+#: superapp/apps/authentication/sessions.py
+#, python-format
+msgctxt "duration"
+msgid "%(larger)s %(smaller)s"
+msgstr "%(larger)s și %(smaller)s"
 
 #: superapp/apps/authentication/step_up.py
 msgid "Confirm it's you with your second factor to open this page."
