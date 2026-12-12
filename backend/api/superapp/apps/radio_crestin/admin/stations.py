@@ -249,7 +249,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         (sections.TECHNICAL, {
             'fields': ('slug', 'latest_station_uptime', 'latest_station_now_playing'),
             'classes': FORM_ONLY + ('collapse',),
-            'description': _("The scrapers keep the latest uptime check and now playing up to date."),
+            'description': _("Scrapers update the latest uptime check and the current song information."),
         }),
     )
 
@@ -504,7 +504,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         if obj is None or obj.pk is None:  # station 0 is a station
             return '-'
         if not obj.platforms:
-            return _("Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed).")
+            return _("The API excludes this station because it’s hidden on all platforms or its owner requested "
+                     "removal.")
         return platforms_in_words(obj.platforms)
 
     # Actions ----------------------------------------------------------------------------------------------------

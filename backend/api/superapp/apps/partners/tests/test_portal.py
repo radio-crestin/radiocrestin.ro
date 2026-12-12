@@ -512,7 +512,7 @@ class StationOwnerPortalTests(PortalTestCase):
                                                                            stream_url=self.kids.stream_url),
                                      HTTP_HX_CURRENT_URL=list_url, HTTP_HX_REQUEST='true', **DRAWER)
         self.assertEqual(json.loads(saved['HX-Trigger']), {'ui:saved': {'refresh': ['ui-results']}})
-        self.assertContains(saved, 'We check them before they show')
+        self.assertContains(saved, 'We’ll review them before publishing them')
         rows = self.client.get(reverse('admin:partners_partnerstation_changelist'), HTTP_HX_REQUEST='true',
                                HTTP_HX_TARGET='ui-results')
         self.assertContains(rows, 'Radio Exemplu Kids')

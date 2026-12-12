@@ -46,7 +46,7 @@ SHOWN_WORDS = {SHOWN: _('In the apps'), HIDDEN: _('Not shown yet'), LEAVING: _('
 class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAdmin):
     partner_kind = 'station'
     ui_boost = False  # the list loads fully: the drawer's widgets need their script in the page's head
-    ui_empty_text = _("You have no active stations in Radio Creștin. Add one with \"Add a station\".")
+    ui_empty_text = _("You have no active stations on Radio Creștin. Select “Add a station” to get started.")
     ui_row_menu = False
     fields = ('title', 'stream_url', 'website', 'facebook_page_id', 'email', 'phone', 'whatsapp', 'description')
     ui_details = ('stream_url', 'website')
@@ -105,7 +105,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     # The list ---------------------------------------------------------------------------------------------------
 
     def get_ui_summary(self, request, cl=None):
-        return _('What listeners see on the website and in the apps. We check changes before they show.')
+        return _("These details appear on the website and in the apps. We review changes before publishing them.")
 
     def get_ui_actions(self, request):
         if account_for(request) is None:
@@ -174,8 +174,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     def get_ui_next_step(self, request, obj):
         agreement = self._agreement(obj)
         if answers.pending_removal(agreement, obj):
-            return NextStep(_('Removal requested'), _('We check the request within 7 days. Saving its details again '
-                                                      'cancels it.'), tone='warn')
+            return NextStep(_('Removal requested'), _("We’ll review your request within 7 days. Saving the station "
+                                                      "details again cancels the request."), tone='warn')
         if station_reviews.is_pending(obj):
             # Until the owner saves its details or confirms them (services/station_reviews.py).
             confirm = Action(_('The details are correct'), href=reverse('admin:partners_partnerstation_confirm',
@@ -191,7 +191,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     def get_object_actions(self, request, obj):
         actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer')]
         if can_ask_to_remove(self._agreement(obj), obj):
-            actions.append(ObjectAction(_('Ask to remove'), reverse('admin:partners_partnerstation_remove',
+            actions.append(ObjectAction(_("Request removal"), reverse('admin:partners_partnerstation_remove',
                                                                     args=(obj.pk,)), kind='danger',
                                         container='dialog', size='sm', group=_('Removal')))
         return actions

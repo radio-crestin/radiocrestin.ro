@@ -60,7 +60,8 @@ class StationEditPage(StreamCheckPolicyMixin, OneStationMixin, UIFormPage):
     a page."""
 
     title = _('Change details')
-    summary = _('Change what needs changing. We check changes before they show on the website and in the apps.')
+    summary = _("Update any details that are out of date. We review changes before publishing them on the website "
+                "and in the apps.")
     template_name = 'partners/admin/station.html'
     form_class = StationForm
 
@@ -148,7 +149,7 @@ def saved_over_the_list(request) -> HttpResponse:
 class StationRemovePage(OneStationMixin, UIPage):
     """"Ask to remove": a small dialog naming what happens, then a removal request for staff's review."""
 
-    title = _('Ask to remove')
+    title = _("Request removal")
 
     def get(self, request, *args, **kwargs):
         return self.dialog(forms.Form())
@@ -156,11 +157,11 @@ class StationRemovePage(OneStationMixin, UIPage):
     def post(self, request, *args, **kwargs):
         form = forms.Form(request.POST)
         if not can_ask_to_remove(self.agreement, self.station):
-            form.add_error(None, gettext('This station is already waiting to be removed, or it is your only one.'))
+            form.add_error(None, gettext("You’ve already requested removal or this is your only station."))
         if not form.is_valid():
             return self.dialog(form)
         answers.save_station(self.agreement, self.station, {}, evidence.from_request(request), remove=True)
-        toast = gettext('We have the request to remove %(title)s. We check it within 7 days.') % {
+        toast = gettext("We’ve received your request to remove %(title)s. We’ll review it within 7 days.") % {
             'title': self.station.title}
         return record_views.saved_response(self.model_admin, request, self.station, toast=toast)
 
@@ -168,10 +169,11 @@ class StationRemovePage(OneStationMixin, UIPage):
         return record_views.dialog_response(self.request, {
             **self.get_context_data(),
             'title': gettext('Remove %(title)s?') % {'title': self.station.title},
-            'notice': gettext("We take it off the Radio Creștin website and apps once we check the request, within 7 "
-                         "days. Saving its details again before then cancels the request."),
+            'notice': gettext("We’ll review your request and remove the station from the Radio Creștin website and "
+                              "apps within 7 days. Saving the station details again before then cancels your "
+                              "request."),
             'form': form, 'url': self.request.get_full_path(), 'cancel': self.record_url(),
-            'submit': gettext('Ask to remove'), 'danger': True, 'opts': self.model_admin.opts, 'original': self.station,
+            'submit': gettext("Request removal"), 'danger': True, 'opts': self.model_admin.opts, 'original': self.station,
         })
 
 
@@ -188,7 +190,7 @@ class StationConfirmPage(OneStationMixin, UIPage):
     def post(self, request, *args, **kwargs):
         if station_reviews.is_pending(self.station):
             station_reviews.confirm(self.account, self.station, evidence.from_request(request))
-        messages.success(request, gettext('Thank you! %(title)s no longer waits for your review.') % {
+        messages.success(request, gettext("Thank you for checking the details for %(title)s.") % {
             'title': self.station.title})
         return redirect(self.record_url())
 

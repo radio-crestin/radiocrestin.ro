@@ -89,8 +89,8 @@ class PublishForm(forms.Form):
 class TermsVersionAdmin(SuperAppModelAdmin):
     form = TermsVersionForm
     ui_section = TERMS_SECTION
-    ui_summary = _("What partners accept. Publish a new version: partners who accepted an earlier one are emailed, "
-                   "and it counts as accepted 30 days later unless they delete their account.")
+    ui_summary = _("Publish a new version to notify partners who accepted an earlier one by email. After 30 days, "
+                   "partners who keep their accounts are deemed to have accepted the new terms.")
     ui_add_label = _("Add terms version")
     ui_create_description = _("New terms for stations or producers")
     ui_empty_text = _("Versions appear here once written; the first ones came with the partner portal.")
@@ -163,7 +163,7 @@ class TermsVersionAdmin(SuperAppModelAdmin):
 
     def get_ui_insights(self, request, obj):
         if not obj.is_published:
-            return [DetailRow(_('Would email'), terms.eligible(obj, at=timezone.now()).count())]
+            return [DetailRow(_("Email recipients"), terms.eligible(obj, at=timezone.now()).count())]
         decided = obj.decisions.values_list('decision', flat=True)
         return [
             DetailRow(_('Accepted'), sum(1 for d in decided if d == TermsDecisionKind.ACCEPT)),
@@ -204,7 +204,7 @@ class TermsVersionAdmin(SuperAppModelAdmin):
             try:
                 ids = terms.publish(version)
             except terms.AlreadyPublished:
-                form.add_error(None, _('Someone published it meanwhile.'))
+                form.add_error(None, _("Another user has already published this version."))
             else:
                 queue_published(version, ids)
                 return record_views.saved_response(self, request, version, toast=str(_('Terms published')))
@@ -215,9 +215,10 @@ class TermsVersionAdmin(SuperAppModelAdmin):
             'Emails %(count)d partners who accepted an earlier version: %(names)s.', len(concerned),
         ) % {'count': len(concerned), 'names': names + (gettext(' and %(more)d more') % {'more': more} if more > 0
                                                          else '')} if concerned else \
-            gettext('No partner accepted an earlier version yet: nobody is emailed.')
-        notice += ' ' + gettext('It applies in %(days)d days, with a reminder 7 days before; then it counts as '
-                                'accepted by every partner that kept its account. Its words can\'t change once published.') % {
+            gettext("No emails will be sent because no partners have accepted a previous version.")
+        notice += ' ' + gettext("The new terms take effect in %(days)d days. We’ll send a reminder 7 days before "
+                                "then. Partners who keep their accounts until that date are deemed to have accepted "
+                                "the terms. You can’t edit the text after publication.") % {
             'days': TACIT_DAYS}
         return record_views.dialog_response(request, {
             **self.admin_site.each_context(request),
@@ -233,7 +234,7 @@ class TermsDecisionAdmin(SuperAppModelAdmin):
     """Every decision on the terms, read-only: the evidence is never edited or deleted."""
 
     ui_section = TERMS_SECTION
-    ui_summary = _("Each partner's acceptance of a version, or its account deleted, with who, when and from where.")
+    ui_summary = _("See who accepted each version of the terms or deleted their account, when and from where.")
     ui_empty_text = _("Decisions appear here as partners accept the terms or delete their account.")
     ui_views = (
         (_("Accepted"), {"decision__exact": "accept"}, {"key": "accepted"}),

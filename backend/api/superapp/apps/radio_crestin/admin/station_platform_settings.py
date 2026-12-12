@@ -18,10 +18,10 @@ from ..models import Platform, StationPlatformSettings, Stations
 from ..services import station_platforms
 
 TITLE = _("Station platforms")
-SUMMARY = _("Where a station shows while its owner hasn't accepted its agreement yet.")
-EXPLANATION = _("A station whose owner hasn't accepted its agreement yet stays off the platforms ticked here and "
-                "shows on the others. Once its owner accepts, it shows on every platform its own page allows; if "
-                "its owner declines, it shows nowhere.")
+SUMMARY = _("Where stations appear while their owners are reviewing the agreement.")
+EXPLANATION = _("Until the owner accepts the agreement, the station appears only on unselected platforms. After "
+                "acceptance, it appears on all platforms enabled on its page. If the owner declines, the station "
+                "disappears from all platforms.")
 
 
 @admin.register(StationPlatformSettings, site=superapp_admin_site)

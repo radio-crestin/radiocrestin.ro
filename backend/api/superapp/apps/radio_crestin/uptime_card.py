@@ -12,7 +12,7 @@ COMPARE = 'chart-compare'
 DOWN = 'chart-4'
 CARD_CHART_HEIGHT = 160
 # Outages are recorded from the day their log was added (no history before it).
-EMPTY_TEXT = _('Uptime is recorded from the day this card was added: nothing for these dates')
+EMPTY_TEXT = _("No uptime data for these dates. Tracking began when we added this chart.")
 
 
 def uptime_card(data, query, *, title, info, href=''):

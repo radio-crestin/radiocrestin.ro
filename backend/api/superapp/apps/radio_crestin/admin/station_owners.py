@@ -71,7 +71,7 @@ _shows_views = ContextVar('station_owner_views', default=False)
 @admin.register(StationOwner, site=superapp_admin_site)
 class StationOwnerAdmin(SuperAppModelAdmin):
     ui_section = PARTNERS_SECTION
-    ui_summary = _("Who owns which stations, and where each stands with its partner login and the terms.")
+    ui_summary = _("Station owners, their partner accounts and the status of their acceptance of the terms.")
     ui_add_label = _("Add station owner")
     ui_create_description = _("A person or organisation that owns stations")
     ui_empty_text = _("Owners appear here once made: \"Create for every station\", or from a station's \"Update email\".")

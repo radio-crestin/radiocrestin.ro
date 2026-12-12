@@ -155,8 +155,8 @@ def answered_by(answer) -> str:
 class AgreementAdmin(SuperAppModelAdmin):
     form = AgreementForm
     ui_section = PARTNERS_SECTION
-    ui_summary = _("Every station owner and music producer we asked for permission, and what they answered: the "
-                   "evidence for the App Store.")
+    ui_summary = _("See which station owners and music producers we contacted for permission and how they "
+                   "responded. These records serve as evidence for the App Store.")
     ui_add_label = _("Add agreement")
     ui_create_description = _("Ask a station owner or a music producer for permission")
     ui_empty_text = _("Agreements appear here once made: \"Create for every station owner\", or one by one.")
@@ -192,9 +192,9 @@ class AgreementAdmin(SuperAppModelAdmin):
     fieldsets = [
         (None, {
             'fields': ['kind', 'owner', 'stations_display', 'title', 'artist', 'send_to', 'admin_notes'],
-            'description': _("Radio stations: pick the station owner; one link covers all its stations and the "
-                             "email goes to the owner's email. A music producer: write its name and email (and link "
-                             "the artist if its songs are already in the catalogue)."),
+            'description': _("For a radio station, select the owner. We email the owner one link for all their "
+                             "stations. For a music producer, enter their name and email address. Select the artist "
+                             "if their songs are already in the catalogue."),
         }),
         (_('Changes to review'), {'fields': ['changes_display']}),
         (_('Latest answer'), {'fields': ['latest_answer_display']}),
@@ -315,8 +315,8 @@ class AgreementAdmin(SuperAppModelAdmin):
 
     def get_ui_next_step(self, request, obj):
         if obj.to_review and self.has_change_permission(request, obj):
-            return NextStep(_('Changes to review'), _('The latest answer changes details the apps show. Apply the '
-                                                       'ones you approve.'),
+            return NextStep(_('Changes to review'), _("The latest response includes changes to public information. "
+                                                      "Apply the changes you approve."),
                             Action(_('Review changes'), reverse('admin:radio_crestin_agreement_review_changes',
                                                                 args=(obj.pk,)), variant='primary'), tone='brand')
         return None

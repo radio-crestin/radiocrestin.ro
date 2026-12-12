@@ -108,7 +108,7 @@ class OwnerPage(SectionDialogMixin, PartnerPageMixin, UIFormPage):
     into the owner at once)."""
 
     title = _('Owner')
-    summary = _('The owner who agrees, and who represents it. These details are not published.')
+    summary = _("Details of the owner and their representative. We don’t publish this information.")
     template_name = 'partners/admin/owner.html'
     form_class = OwnershipForm
     section = 'account-owner'

@@ -35,7 +35,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext_lazy, ngettext
 
 from superapp.apps.admin_portal.components.inputs.date_range_picker import day_label, parse_date, periods, range_label
 
@@ -151,7 +151,9 @@ class DateFilter(UIFieldFilter):
             return named
         if start and not end and start <= today:
             days = (today - start).days + 1
-            return _("Last %(count)d days") % {"count": days} if days > 1 else str(_("Today"))
+            if days == 1:
+                return str(_("Today"))
+            return ngettext("Last %(count)d day", "Last %(count)d days", days) % {"count": days}
         if start and end and start == end:
             return day_label(start)
         if start and not end:

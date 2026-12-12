@@ -50,7 +50,7 @@ class StationPlatformsPageTests(TestCase):
         response = self.client.get(PAGE)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'admin/radio_crestin/stationplatformsettings/page.html')
-        self.assertContains(response, 'stays off the platforms ticked here')
+        self.assertContains(response, 'appears only on unselected platforms')
         for key, label in Platform.choices:
             self.assertContains(response, f'value="{key}"')
         # Only enabled stations count; none of them has an owner who answered.
