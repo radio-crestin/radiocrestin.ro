@@ -20,6 +20,8 @@ import { initPostHog } from "@/utils/posthog";
 import { getPrepaintFavouriteStations } from "@/utils/prepaintFavourites";
 import { stationTitle } from "@/utils/seo";
 import { stationFirst } from "@/utils/announcements";
+import MaintenanceNotice from "@/components/MaintenanceNotice";
+import type { IMaintenance } from "@/services/maintenance";
 
 interface RadioAppProps {
   stations: IStation[];
@@ -28,6 +30,8 @@ interface RadioAppProps {
   initialReviews?: IReview[];
   /** Build-time announcements snapshot (every station's), rendered into the HTML. */
   announcements?: IAnnouncementsSnapshot;
+  /** Set when the API was in maintenance at build time (the page renders in maintenance mode). */
+  maintenance?: IMaintenance | null;
 }
 
 interface RadioContentProps {
@@ -65,7 +69,8 @@ function RadioContent({ showReviews, initialStationId, initialReviews }: RadioCo
       {ctx.selectedStation && <SharedSong />}
       <Stations />
       <DownloadAppBanner />
-      {showReviews && ctx.selectedStation && (
+      {/* Reviews come from the API: none while it is in maintenance */}
+      {showReviews && ctx.selectedStation && !ctx.maintenance && (
         <StationReviewsSection
           stationId={ctx.selectedStation.id}
           stationTitle={ctx.selectedStation.title}
@@ -78,7 +83,7 @@ function RadioContent({ showReviews, initialStationId, initialReviews }: RadioCo
         />
       )}
       <FooterLinks showStoreBadges={false} />
-      {ctx.selectedStation && <RadioPlayer />}
+      {ctx.selectedStation ? <RadioPlayer /> : <MaintenanceNotice floating />}
       <ToastContainer />
     </NoInternetConnection>
   );
@@ -107,11 +112,13 @@ export default function RadioApp({
   showReviews = false,
   initialReviews,
   announcements,
+  maintenance = null,
 }: RadioAppProps) {
   const initialState = {
     stations,
     selectedStation,
     favouriteStations: getPrepaintFavouriteStations(stations),
+    maintenance,
   };
 
   return (

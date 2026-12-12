@@ -8,7 +8,7 @@ import { SEO_404 } from "@/utils/seo";
 import type { IStation } from "@/models/Station";
 import { getBuildSnapshot } from "@/services/announcementsBuild";
 
-const { stations: rawStations } = await getStations();
+const { stations: rawStations, maintenance } = await getStations();
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 const stations = cleanStationsMetadata(rawStations);
 
@@ -16,6 +16,6 @@ const announcements = await getBuildSnapshot();
 ---
 
 <BaseLayout {...SEO_404}>
-  <RadioApp client:load announcements={announcements} stations={toIslandStations(stations)} />
+  <RadioApp client:load announcements={announcements} stations={toIslandStations(stations)} maintenance={maintenance} />
   <PinStations />
 </BaseLayout>

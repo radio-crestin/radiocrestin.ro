@@ -62,6 +62,7 @@ All optional. Put them in your shell or in `web/.env`:
 
 | Variable | Default | Use |
 |---|---|---|
+| `PUBLIC_API_BASE` | `https://api.radiocrestin.ro/api/v1` | Point the stations, metadata and reviews (and, unless set on their own, the announcements) at a local backend or mock: `http://localhost:8080/api/v1` |
 | `PUBLIC_ANNOUNCEMENTS_API_BASE` | production API | Point announcements at a local backend: `http://localhost:8080/api/v1` |
 | `PUBLIC_CONTACT_API_URL` | production API | Send the contact form to a local backend |
 | `PUBLIC_PARTNER_PORTAL_URL` | `https://admin.radiocrestin.ro` | Where the old update links redirect: a local backend, `http://localhost:8080` |

@@ -1,0 +1,59 @@
+@use "public/styles/globalVariables";
+
+// Same dark surface as the player card in both themes, one step quieter:
+// a thin amber accent instead of the player's heavy lift.
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  background-color: var(--radio-player-container-bg);
+  border: 1px solid var(--radio-player-border);
+  border-left: 3px solid #fdae1c;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  font-family: globalVariables.$inter;
+  // Text only: not part of the player card, so a tap never opens its menu
+  cursor: default;
+}
+
+// On a page without the player yet: in the player's place
+.floating {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 40px);
+  max-width: 560px;
+  margin-bottom: 0;
+  z-index: 10;
+
+  @media (max-width: 767px) {
+    width: calc(100% - 24px);
+    bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: rgba(253, 174, 28, 0.14);
+  color: #fdae1c;
+}
+
+.text {
+  margin: 0;
+  // Set here, not inherited: a global rule colours every <p>
+  color: #e6e6e6;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+
+  @media (max-width: 767px) {
+    font-size: 0.75rem;
+  }
+}

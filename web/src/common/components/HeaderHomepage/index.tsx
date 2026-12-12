@@ -45,6 +45,8 @@ const HeaderHomepage = () => {
   // Build data ships with listeners zeroed and song names blanked — until the
   // first client fetch arrives the rows show skeleton placeholders.
   const hasLiveData = totalListeners > 0;
+  // In maintenance no live data comes: the rows say "În direct" instead
+  const showSkeletons = !hasLiveData && !ctx.maintenance;
 
   const liveStations = FEATURED_SLUGS.map((slug) =>
     stations.find((s: IStation) => s.slug === slug),
@@ -160,7 +162,7 @@ const HeaderHomepage = () => {
                   <div className={styles.live_item_info}>
                     <p className={styles.live_item_name}>{station.title}</p>
                     <p className={styles.live_item_song}>
-                      {!hasLiveData ? (
+                      {showSkeletons ? (
                         <span className={styles.skeleton_line} />
                       ) : station.now_playing?.song?.name ? (
                         <>
@@ -173,7 +175,7 @@ const HeaderHomepage = () => {
                       )}
                     </p>
                   </div>
-                  {!hasLiveData ? (
+                  {showSkeletons ? (
                     <span className={styles.skeleton_chip} />
                   ) : (
                     (station.total_listeners || 0) > 0 && (
