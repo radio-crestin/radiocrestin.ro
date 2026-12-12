@@ -1727,6 +1727,7 @@ msgstr "Modificați cheia de securitate"
 #: superapp/apps/admin_portal/settings_groups/templates/admin_portal/settings_groups/notifications.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/components/edit_card.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/editor/line.html
+#: superapp/apps/admin_portal/themes/base/templates/ui/gallery/container_sample.html
 #: superapp/apps/admin_portal/themes/base/templates/ui/list/views.html
 #: superapp/apps/admin_portal/ui/containers.py
 #: superapp/apps/admin_portal/ui/record_views.py
@@ -2989,8 +2990,6 @@ msgstr "Șterge"
 #: site-packages/unfold/contrib/import_export/templates/admin/import_export/import_preview.html
 #: superapp/apps/admin_portal/notifications/models.py
 #: superapp/apps/admin_portal/themes/base/templates/ui/admin/import_step2.html
-#: superapp/apps/admin_portal/themes/base/templates/ui/gallery/container_sample.html
-#: superapp/apps/admin_portal/ui/record_views.py
 msgid "Update"
 msgstr "Actualizează"
 
@@ -8030,6 +8029,10 @@ msgid "Add “{typed}”"
 msgstr "Adaugă „{typed}”"
 
 #: superapp/apps/admin_portal/ui/containers.py
+msgid "Changes saved"
+msgstr "Modificări salvate"
+
+#: superapp/apps/admin_portal/ui/containers.py
 #: superapp/apps/admin_portal/ui/record_actions.py
 #, python-format
 msgid "Duplicate %(name)s"
@@ -8071,10 +8074,6 @@ msgstr "Actualizează %(name)s"
 #, python-format
 msgid "%(field)s: %(error)s"
 msgstr "%(field)s: %(error)s"
-
-#: superapp/apps/admin_portal/ui/containers.py
-msgid "Changes saved"
-msgstr "Modificări salvate"
 
 #: superapp/apps/admin_portal/ui/containers.py
 msgid "Unarchived."
@@ -8778,6 +8777,23 @@ msgstr "Până atunci, comenzile pot fi create, dar nu și plătite."
 #: superapp/apps/admin_portal/ui/gallery.py
 msgid "Open the payment settings"
 msgstr "Deschide setările de plată"
+
+#: superapp/apps/admin_portal/ui/gallery.py
+msgid "Check this store"
+msgstr "Verificați magazinul"
+
+#: superapp/apps/admin_portal/ui/gallery.py
+msgid "Check what customers see, then confirm the details or change them."
+msgstr "Verificați ce văd clienții, apoi confirmați datele sau modificați-le."
+
+#: superapp/apps/admin_portal/ui/gallery.py
+#: superapp/apps/partners/admin/partner_stations.py
+msgid "Check the details"
+msgstr "Verifică datele"
+
+#: superapp/apps/admin_portal/ui/gallery.py
+msgid "3 of 5 stores checked"
+msgstr "3 din 5 magazine verificate"
 
 #: superapp/apps/admin_portal/ui/gallery.py
 #: superapp/apps/admin_portal/ui/record_actions.py
@@ -12568,10 +12584,6 @@ msgstr "Verificăm cererea în cel mult 7 zile. Dacă salvați din nou datele st
 #: superapp/apps/partners/admin/partner_stations.py
 msgid "We are checking the changes you sent. Until then, listeners see the details below."
 msgstr "Verificăm modificările trimise. Până la finalizarea verificării, ascultătorii văd datele de mai jos."
-
-#: superapp/apps/partners/admin/partner_stations.py
-msgid "Check the details"
-msgstr "Verifică datele"
 
 #: superapp/apps/partners/admin/partner_stations.py
 #, python-format
