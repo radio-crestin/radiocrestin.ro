@@ -15,7 +15,7 @@ struct Station: Codable, Identifiable, Hashable {
     let stationStreams: [StationStream]
     var uptime: Uptime?
     var nowPlaying: NowPlaying?
-    let reviewsStats: ReviewsStats?
+    var reviewsStats: ReviewsStats?
 
     /// The platforms the station may show on ("web", "ios", "apple_tv"…),
     /// as it allowed (App Store guideline 5.2.3). Nil before the API sent
@@ -128,6 +128,30 @@ struct Station: Codable, Identifiable, Hashable {
         var copy = self
         copy.nowPlaying = nil
         return copy
+    }
+
+    /// The station as the screens show it while the API is under
+    /// maintenance (`MaintenanceNotice`): without what only the API keeps
+    /// current, its song, its uptime, its listeners and its reviews. Its
+    /// name, logo, streams and playlist, from the catalog saved last, stay.
+    var withoutLiveData: Station {
+        var copy = withoutSong
+        copy.uptime = nil
+        copy.totalListeners = nil
+        copy.reviewsStats = nil
+        return copy
+    }
+
+    /// The streams the player walks, in API order. While the origin's HLS
+    /// is skipped (`skippingHls`: the API is under maintenance, and the
+    /// HLS hosts answer every playlist with 404) the station starts on its
+    /// other streams at once; a station with HLS alone keeps it, the only
+    /// way it can play once the maintenance ends.
+    func liveStreams(skippingHls: Bool) -> [StationStream] {
+        let streams = orderedStreams
+        guard skippingHls else { return streams }
+        let others = streams.filter { !$0.isHls }
+        return others.isEmpty ? streams : others
     }
 
     /// The station without a song that started longer ago than any song

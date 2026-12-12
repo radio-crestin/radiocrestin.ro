@@ -587,6 +587,21 @@ final class HomeControlRestoreTests: XCTestCase {
         XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
     }
 
+    /// The servers went under maintenance: the song's like and dislike
+    /// are gone.
+    func test_a_like_gone_under_maintenance_leaves_the_focus_to_play() {
+        for control: HomeControl in [.like, .dislike] {
+            XCTAssertEqual(HomeControl.restored(
+                control, hasButtons: true, hasScrubber: false,
+                hasLyrics: false, hasRatings: false
+            ), .play)
+        }
+        XCTAssertEqual(HomeControl.restored(
+            .rest, hasButtons: true, hasScrubber: false,
+            hasLyrics: false, hasRatings: false
+        ), .rest)
+    }
+
     func test_nothing_held_gives_play() {
         XCTAssertEqual(restored(nil), .play)
     }

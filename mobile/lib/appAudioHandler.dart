@@ -22,6 +22,8 @@ import 'package:radio_crestin/services/android_auto_browse.dart';
 import 'package:radio_crestin/services/car_play_layout.dart';
 import 'package:radio_crestin/services/car_play_service.dart';
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
+import 'package:radio_crestin/services/hls_playlist_refused.dart';
 import 'package:radio_crestin/services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart' show CastMediaPlayerState;
 import 'package:radio_crestin/tv/tv_platform.dart';
@@ -1700,6 +1702,7 @@ class AppAudioHandler extends BaseAudioHandler {
   /// Whether a failed load got an HTTP error status (404, 503…), which is
   /// an answer from the station's server, not a network failure.
   static bool _isHttpStatusError(Object error) {
+    if (error is HlsPlaylistRefused) return true;
     if (error is! PlayerException) return false;
     final code = error.code;
     // -1100: NSURLErrorFileDoesNotExist, AVPlayer's HTTP 404.
@@ -2097,6 +2100,7 @@ class AppAudioHandler extends BaseAudioHandler {
     }
   }
   StreamSubscription<bool>? _playCountSub;
+  StreamSubscription<bool>? _maintenanceSub;
 
   AppAudioHandler({
     required this.graphqlClient,
@@ -2112,6 +2116,16 @@ class AppAudioHandler extends BaseAudioHandler {
     _initPlayer();
     _initUpdateCurrentStationMetadata();
     _initPlayCounting();
+    // The session's buttons follow the API in and out of maintenance. The
+    // streams refused during it say nothing about them once it ends: the
+    // next play starts on HLS again.
+    _maintenanceSub = ApiMaintenance.instance.active.stream
+        .distinct()
+        .skip(1)
+        .listen((inMaintenance) {
+      if (!inMaintenance) _failover.forgetFailures();
+      _broadcastState(player.playbackEvent);
+    });
     // A volume the listener turned down last time.
     if (listenerVolume.value != 1.0) unawaited(_applyOutputVolume());
   }
@@ -2612,7 +2626,7 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'likeSong':
         final likeStation = currentStation.value;
-        if (likeStation == null) return;
+        if (likeStation == null || ApiMaintenance.instance.isActive) return;
         final currentLike = _songLikeService.getLikeStatus(likeStation.songId);
         // Toggle: if already liked, reset to neutral; otherwise set to liked
         final newStatus = currentLike == 1 ? 0 : 1;
@@ -2645,7 +2659,9 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'dislikeSong':
         final dislikeStation = currentStation.value;
-        if (dislikeStation == null) return;
+        if (dislikeStation == null || ApiMaintenance.instance.isActive) {
+          return;
+        }
         final currentDislike = _songLikeService.getLikeStatus(dislikeStation.songId);
         // Toggle: if already disliked, reset to neutral; otherwise set to disliked
         final newDislikeStatus = currentDislike == -1 ? 0 : -1;
@@ -2677,7 +2693,7 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'showSongHistory':
         final station = currentStation.value;
-        if (station == null) return;
+        if (station == null || ApiMaintenance.instance.isActive) return;
         // Refresh the queue with latest song history
         await _updateSongHistoryQueue();
         // Store pending action so the app shows the modal when foregrounded
@@ -3426,10 +3442,12 @@ class AppAudioHandler extends BaseAudioHandler {
       }
       var streams = item.extras?["station_streams"] as List<dynamic>?;
       // Direct (MP3) streams first when the user asked for them, and on
-      // Windows/Linux (see PlaybackPreferences.directStreamsFirst).
+      // Windows/Linux (see PlaybackPreferences.directStreamsFirst). No HLS
+      // while the API is in maintenance: the origin is down with it.
       if (streams != null) {
         streams = orderStreams(streams,
-            directFirst: PlaybackPreferences.directStreamsFirst);
+            directFirst: PlaybackPreferences.directStreamsFirst,
+            withoutHls: ApiMaintenance.instance.isActive);
       }
       final totalStreams = streams?.length ?? 0;
       final stationSlug = item.extras?["station_slug"]?.toString() ?? '';
@@ -3514,14 +3532,21 @@ class AppAudioHandler extends BaseAudioHandler {
       try {
         if (retry > 0) {
           await player.stop();
+          _markStart('previous attempt stopped');
         }
         // New load: forget the previous stream's timeline. For HLS, fetch
         // the playlist concurrently with the player's own fetch, so the
         // anchoring snapshot shows (nearly) the window the player sees.
         final hlsGeneration = _beginHlsLoad();
+        Future<int?>? playlistStatus;
         if (isHls) {
-          unawaited(
-              _pollHlsPlaylist(url: streamUrl, generation: hlsGeneration));
+          final status = Completer<int?>();
+          playlistStatus = status.future;
+          unawaited(_pollHlsPlaylist(
+            url: streamUrl,
+            generation: hlsGeneration,
+            onStatus: status.complete,
+          ));
         }
         // Before the load, so no audio comes out at the wrong loudness.
         await _applyStreamGain(_streamGainFor(item, streamType, streamUrl));
@@ -3532,6 +3557,7 @@ class AppAudioHandler extends BaseAudioHandler {
           onlyStream: totalStreams == 1,
           canceller: canceller.future,
           opId: myOpId,
+          playlistStatus: playlistStatus,
         );
         startVariantOffset = loaded.startVariantOffset;
         _loadedStreamUrl = streamUrl;
@@ -3857,6 +3883,13 @@ class AppAudioHandler extends BaseAudioHandler {
   ///
   /// [onlyStream]: the station has no other stream, so a slow load gets
   /// longer (see [StreamFailover.onlyDirectStreamLoadTimeout]).
+  ///
+  /// [playlistStatus]: the HTTP status of the app's own GET of an HLS
+  /// stream's playlist, issued with the load. A `4xx` fails the load at
+  /// once ([HlsPlaylistRefused]), so the next stream starts: the player
+  /// would only retry the refusal (ExoPlayer three times, 0, 1 and 2 s
+  /// apart) and then load `index.m3u8` for a start variant it takes as
+  /// missing, which the same refusal fails again.
   Future<({String url, String? proxyUrl, Duration? startVariantOffset})>
       _loadStreamSource(
     String streamUrl, {
@@ -3864,6 +3897,7 @@ class AppAudioHandler extends BaseAudioHandler {
     required bool onlyStream,
     required Future<void> canceller,
     required int opId,
+    Future<int?>? playlistStatus,
   }) async {
     // Hard load timeout — a hanging playlist/stream request counts as
     // a failure and advances to the next stream (StreamFailover owns
@@ -3873,6 +3907,12 @@ class AppAudioHandler extends BaseAudioHandler {
       android: Platform.isAndroid,
       onlyStream: onlyStream,
     );
+    final refused =
+        playlistStatus == null ? null : HlsPlaylistRefused.watch(playlistStatus);
+    // Never awaited when the load ends first.
+    refused?.ignore();
+    Future<T> unlessRefused<T>(Future<T> step) =>
+        refused == null ? step : Future.any<T>([step, refused]);
     Future<void> loadPlayer(
       String uri, {
       HlsHoldProxy? via,
@@ -3889,9 +3929,18 @@ class AppAudioHandler extends BaseAudioHandler {
       _playbackStartedWithLoad = playsWhileLoading ? _playPlayer() : null;
       // Prevent unhandled error if abandoned by Future.any
       loadFuture.ignore();
-      final loading = Future.any([loadFuture, canceller]);
-      if (via == null) return loading.timeout(timeout);
-      await _awaitLoadWhileDelivering(loading, via, timeout);
+      final loading = unlessRefused(Future.any([loadFuture, canceller]));
+      try {
+        if (via == null) return await loading.timeout(timeout);
+        await _awaitLoadWhileDelivering(loading, via, timeout);
+      } on HlsPlaylistRefused {
+        // A play started with the load ends with it (a stopped player fails
+        // it): nobody waits for it any more.
+        _playbackStartedWithLoad?.ignore();
+        _playbackStartedWithLoad = null;
+        await _endAbandonedLoad(loadFuture);
+        rethrow;
+      }
     }
 
     // Listeners are counted from the tracking parameters, so the variant
@@ -3907,10 +3956,10 @@ class AppAudioHandler extends BaseAudioHandler {
           : _holdProxyFor(trackedUrl, isHls: isHls);
       final proxied = proxy == null
           ? null
-          : await Future.any([
+          : await unlessRefused(Future.any([
               _holdProxyUrl(proxy, trackedUrl, opId),
               canceller.then((_) => null),
-            ]);
+            ]));
       // A newer load took over while the proxy got ready.
       if (opId != _playOperationId) throw StateError('load superseded');
       if (proxy != null) _markStart('hold proxy ready');
@@ -3967,13 +4016,23 @@ class AppAudioHandler extends BaseAudioHandler {
         startVariantOffset: offset,
       );
     } catch (e) {
-      final missing = HlsStartVariant.mayBeMissing(
-        e,
-        httpStatus: _isHttpStatusError(e),
-        android: Platform.isAndroid,
-        offline: NetworkService.instance.isOffline.value,
-      );
+      final missing = e is! HlsPlaylistRefused &&
+          HlsStartVariant.mayBeMissing(
+            e,
+            httpStatus: _isHttpStatusError(e),
+            android: Platform.isAndroid,
+            offline: NetworkService.instance.isOffline.value,
+          );
       if (opId != _playOperationId || !missing) rethrow;
+      // The player's refusal of the variant can come before the app's own
+      // answer for `index.m3u8`: a refused one means the stream is down
+      // (the origin in maintenance), not the variant missing.
+      final status = await playlistStatus?.timeout(
+          _refusalWaitBeforeIndexFallback,
+          onTimeout: () => null);
+      if (status != null && HlsPlaylistRefused.refuses(status)) {
+        throw HlsPlaylistRefused(status);
+      }
       _log('play: start variant $variantUrl failed (${_shortErr(e)}), '
           'loading $streamUrl with the seek behind live instead');
       // A fresh native player, as for every retry in play().
@@ -3995,6 +4054,27 @@ class AppAudioHandler extends BaseAudioHandler {
         proxyUrl: loaded.proxyUrl,
         startVariantOffset: null,
       );
+    }
+  }
+
+  /// Ends [load], a load abandoned for a refused playlist, so that the
+  /// next stream's load does not wait for it: stops the player until the
+  /// load has ended, at most five times, 100 ms apart.
+  ///
+  /// just_audio sets a source up before it starts the native player, and a
+  /// stop in between does nothing: the load then starts the player after
+  /// it and plays the refusal out on its own (ExoPlayer's three retries,
+  /// 3 s), while the next load waits for the player. A stop once the
+  /// player has started ends the load at once.
+  Future<void> _endAbandonedLoad(Future<Object?> load) async {
+    final ended = load.then((_) => true, onError: (Object _) => true);
+    for (var stops = 0; stops < 5; stops++) {
+      await player.stop();
+      _log('play: stopped the refused load (stop ${stops + 1})');
+      if (await ended.timeout(const Duration(milliseconds: 100),
+          onTimeout: () => false)) {
+        return;
+      }
     }
   }
 
@@ -4322,7 +4402,8 @@ class AppAudioHandler extends BaseAudioHandler {
     final streams = item?.extras?['station_streams'] as List<dynamic>?;
     if (streams == null || streams.isEmpty) return null;
     final ordered = orderStreams(streams,
-        directFirst: PlaybackPreferences.directStreamsFirst);
+        directFirst: PlaybackPreferences.directStreamsFirst,
+        withoutHls: ApiMaintenance.instance.isActive);
     return isHlsStream(ordered.first);
   }
 
@@ -4765,6 +4846,11 @@ class AppAudioHandler extends BaseAudioHandler {
 
   static const _hlsPollTimeout = Duration(seconds: 5);
 
+  /// How long a start variant's refusal waits for the app's own answer for
+  /// `index.m3u8` before loading it instead (see [_loadStreamSource]):
+  /// both requests left together, so it is about one round trip.
+  static const _refusalWaitBeforeIndexFallback = Duration(seconds: 2);
+
   /// Anchor re-checks, from the start of a playing && ready run: a tick
   /// right after [HlsPlayheadClock.settle] (ExoPlayer reports once, ~0.1 s
   /// after ready, then nothing), snapshot retries 1, 2 and 4 s apart when
@@ -4927,16 +5013,27 @@ class AppAudioHandler extends BaseAudioHandler {
   /// Fetches the playlist once and feeds the timeline and the boundary
   /// queue. [url]/[generation] default to the loaded stream; a response
   /// that started for a previous load is discarded (station-switch race).
-  Future<void> _pollHlsPlaylist({String? url, int? generation}) async {
+  /// [onStatus] gets the playlist's HTTP status as soon as it is known
+  /// (null without an answer), for the load it races (see
+  /// [HlsPlaylistRefused]).
+  Future<void> _pollHlsPlaylist({
+    String? url,
+    int? generation,
+    void Function(int? status)? onStatus,
+  }) async {
     final u = url ?? _loadedStreamUrl;
     final gen = generation ?? _hlsLoadGeneration;
-    if (u == null) return;
+    if (u == null) {
+      onStatus?.call(null);
+      return;
+    }
     HlsPlaylistSnapshot? snapshot;
     var withoutPdt = false;
     var answered = false;
     try {
       final r = await _hlsHttp.get(Uri.parse(u)).timeout(_hlsPollTimeout);
       answered = true;
+      onStatus?.call(r.statusCode);
       if (r.statusCode == 200) {
         // HLS playlists are UTF-8 (RFC 8216), but the origin sends no
         // charset, so `r.body` would decode Latin-1 and garble diacritics
@@ -4951,6 +5048,7 @@ class AppAudioHandler extends BaseAudioHandler {
         _log('hls poll: HTTP ${r.statusCode}');
       }
     } catch (e) {
+      if (!answered) onStatus?.call(null);
       _log('hls poll: $e');
     }
     // Any answer, even an error status, proves the internet works; none
@@ -5905,12 +6003,17 @@ class AppAudioHandler extends BaseAudioHandler {
   /// like, favorite, dislike. Android Auto has its own button for the queue
   /// ("Redate recent"), so "Melodii recente", which opens the phone app,
   /// stays on the phone notification.
+  ///
+  /// Without [songActions] (the API is in maintenance, see
+  /// [ApiMaintenance]) only the favorite stays: the song's history and its
+  /// thumbs need the API.
   static ({List<MediaControl> controls, List<int> compact}) sessionControls({
     required bool onAndroidAuto,
     required bool playing,
     required bool isFav,
     required bool isLiked,
     required bool isDisliked,
+    bool songActions = true,
   }) {
     final favorite = MediaControl.custom(
       androidIcon:
@@ -5937,15 +6040,18 @@ class AppAudioHandler extends BaseAudioHandler {
       label: isDisliked ? 'Anulează „Nu-mi place”' : 'Nu-mi place',
       name: 'dislikeSong',
     );
-    final leading =
-        onAndroidAuto ? [like, favorite] : [favorite, history, like];
+    final leading = !songActions
+        ? [favorite]
+        : onAndroidAuto
+            ? [like, favorite]
+            : [favorite, history, like];
     return (
       controls: [
         ...leading,
         MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
-        dislike,
+        if (songActions) dislike,
       ],
       // From the buttons' places: an index past the last button once
       // crashed the notification (c12c673).
@@ -5986,6 +6092,7 @@ class AppAudioHandler extends BaseAudioHandler {
       isFav: isFav,
       isLiked: isLiked,
       isDisliked: isDisliked,
+      songActions: !ApiMaintenance.instance.isActive,
     );
 
     playbackState.add(playbackState.value.copyWith(
@@ -6126,6 +6233,7 @@ class AppAudioHandler extends BaseAudioHandler {
     await _castRouteSub?.cancel();
     await _castSessionSub?.cancel();
     await _playCountSub?.cancel();
+    await _maintenanceSub?.cancel();
     _playCountTracker.dispose();
     await _exitVideoMode(stopVideo: true);
     _loadedStreamUrl = null;

@@ -26,6 +26,7 @@ import '../types/Station.dart';
 import '../utils.dart';
 import '../utils/station_search.dart';
 import '../widgets/animated_play_button.dart';
+import '../widgets/maintenance_notice.dart';
 import 'desktop/desktop_browse_model.dart';
 import 'desktop/desktop_category_bar.dart';
 import 'desktop/desktop_mini_player.dart';
@@ -1364,6 +1365,17 @@ class _DesktopShellState extends State<DesktopShell> {
                   controller: _scroll,
                   slivers: [
                     const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                    if (!_searching)
+                      const SliverToBoxAdapter(
+                        child: MaintenanceNoticeSlot(
+                          margin: EdgeInsets.fromLTRB(
+                            DesktopTokens.gutter,
+                            8,
+                            DesktopTokens.gutter,
+                            8,
+                          ),
+                        ),
+                      ),
                     if (_searching)
                       ..._searchSlivers()
                     else

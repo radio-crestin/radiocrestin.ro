@@ -164,6 +164,11 @@ class _ReviewModalState extends State<ReviewModal> {
         Navigator.of(context).pop(true);
       } else if (result.field == 'email' && result.error != null) {
         _showEmailError(result.error!);
+      } else if (result.field == ReviewService.maintenanceField) {
+        // Nothing to correct: the reviews need the API. Said calmly, and
+        // the sheet closes.
+        _showToast(result.error ?? ReviewService.maintenanceError);
+        Navigator.of(context).pop(false);
       } else {
         _showToast(
           result.error ?? 'Nu am putut trimite recenzia. Încearcă din nou.',

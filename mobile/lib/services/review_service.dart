@@ -3,12 +3,23 @@ import 'dart:developer' as developer;
 
 import 'package:http/http.dart' as http;
 import 'package:radio_crestin/constants.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 
 /// A review's submission: [field] names the form field an error belongs to
-/// (only `email` for now), so the form can show it there.
+/// (only `email` for now), so the form can show it there;
+/// [ReviewService.maintenanceField] when the API is in maintenance.
 typedef ReviewResult = ({bool success, String? error, String? field});
 
 class ReviewService {
+  /// The [ReviewResult.field] of a review the API's maintenance page
+  /// refused: nothing to correct, the reviews come back after.
+  static const maintenanceField = 'maintenance';
+
+  /// What a review refused for the maintenance says.
+  static const maintenanceError =
+      '${MaintenanceCopy.title}: recenzia nu a fost trimisă. '
+      'Încearcă din nou mai târziu.';
+
   static const _genericError =
       'Nu am putut trimite recenzia. Încearcă din nou.';
 
@@ -51,6 +62,16 @@ class ReviewService {
 
       final rejection = _emailRejection(response);
       if (rejection != null) return rejection;
+
+      // The API's maintenance page refuses every POST (405): say so,
+      // rather than call it a network error.
+      if (ApiMaintenance.instance.observeResponse(response)) {
+        return (
+          success: false,
+          error: maintenanceError,
+          field: maintenanceField,
+        );
+      }
 
       if (response.statusCode != 200) {
         return (
@@ -133,6 +154,10 @@ class ReviewService {
         },
         body: jsonEncode(body),
       );
+
+      if (ApiMaintenance.instance.observeResponse(response)) {
+        return (success: false, error: maintenanceError);
+      }
 
       if (response.statusCode != 200) {
         return (
