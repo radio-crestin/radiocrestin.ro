@@ -179,6 +179,9 @@ struct PlayerScreen: View {
     @State private var playedVideo: PlayingVideo?
     /// The verse's picture with "Orice imagine" (`VerseBackground.anyPicture`).
     @State private var anyPicture: BackgroundGallery.Picture?
+    /// The last channel change while the remote rested: the video, alone
+    /// once it plays, names it then (`NowPlayingFlash`).
+    @State private var channelChangedAt: Date?
 
     @Environment(\.displayScale) private var displayScale
 
@@ -190,7 +193,8 @@ struct PlayerScreen: View {
                            gallery: gallery, versePicture: versePicture)
             credit(state)
             if state == .videoAlone {
-                NowPlayingFlash(station: appState.currentStation, player: player)
+                NowPlayingFlash(station: appState.currentStation, player: player,
+                                changedAt: channelChangedAt)
             } else {
                 content(state, station: station)
             }
@@ -209,6 +213,12 @@ struct PlayerScreen: View {
         // from buttons or pause").
         .onChange(of: appState.isPlaybackPaused) { _, paused in
             if paused, model.isResting { ActivityMonitor.shared.wake() }
+        }
+        .onChange(of: appState.currentStation?.id) { old, new in
+            if model.isResting, old != nil, new != old { channelChangedAt = Date() }
+        }
+        .onChange(of: player.playlistIndex) {
+            if model.isResting { channelChangedAt = Date() }
         }
         .onChange(of: player.isPlaying, initial: true) {
             if player.isPlaying, player.isVideoContent { playedVideo = currentVideo }
