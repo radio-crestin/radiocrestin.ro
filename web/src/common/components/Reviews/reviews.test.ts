@@ -41,7 +41,7 @@ describe("the email field", () => {
   it("says it is optional and what the address is for", () => {
     const html = render();
     expect(html).toContain(">E-mail (opțional)</label>");
-    expect(html).toContain("Vă scriem doar dacă stația vă răspunde. Nu îl publicăm.");
+    expect(html).toContain("Îți scriem doar dacă postul îți răspunde. Nu publicăm adresa ta.");
     expect(html).toMatch(/<input[^>]*type="email"[^>]*autoComplete="email"|<input[^>]*autocomplete="email"/i);
     expect(html).toContain('maxLength="254"');
     expect(html).toContain('aria-describedby="review-email-hint"');
@@ -68,7 +68,7 @@ describe("the station's reply under a review", () => {
 
   it("has the heading, the date and the text", () => {
     const html = render({ station_reply: "Mulțumim!", station_reply_at: "2026-12-10T09:00:00Z" });
-    expect(html).toContain(">Răspunsul stației</span>");
+    expect(html).toContain(">Răspunsul postului</span>");
     expect(html).toContain('<time');
     expect(html).toContain('dateTime="2026-12-10T09:00:00Z"');
     expect(html).toContain("10 decembrie 2026");
@@ -77,7 +77,7 @@ describe("the station's reply under a review", () => {
 
   it("names the station where the list has room for it", () => {
     const html = render({ station_reply: "Mulțumim!", station_reply_at: "2026-12-10T09:00:00Z" }, "Radio Gosen");
-    expect(html).toContain(">Răspunsul stației Radio Gosen</span>");
+    expect(html).toContain(">Răspunsul postului Radio Gosen</span>");
   });
 
   it("dates the reply in Romania's day, as the reviews are", () => {

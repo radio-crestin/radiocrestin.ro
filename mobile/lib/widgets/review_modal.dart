@@ -160,17 +160,20 @@ class _ReviewModalState extends State<ReviewModal> {
           songId: widget.songId,
           hasMessage: _messageController.text.trim().isNotEmpty,
         );
-        _showToast('Recenzia a fost trimisă cu succes!');
+        _showToast('Recenzie trimisă');
         Navigator.of(context).pop(true);
       } else if (result.field == 'email' && result.error != null) {
         _showEmailError(result.error!);
       } else {
-        _showToast(result.error ?? 'A apărut o eroare la trimiterea recenziei', isError: true);
+        _showToast(
+          result.error ?? 'Nu am putut trimite recenzia. Încearcă din nou.',
+          isError: true,
+        );
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      _showToast('Eroare de conexiune. Verifică internetul și încearcă din nou.', isError: true);
+      _showToast('Verifică conexiunea la internet și încearcă din nou.', isError: true);
     }
   }
 
@@ -299,7 +302,7 @@ class _ReviewModalState extends State<ReviewModal> {
                       color: theme.colorScheme.onSurface,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Spune-ne părerea ta despre această melodie...',
+                      hintText: 'Ce părere ai despre melodie?',
                       hintStyle: TextStyle(
                         fontSize: 14,
                         color: isDark ? Colors.white24 : Colors.black26,
@@ -334,7 +337,7 @@ class _ReviewModalState extends State<ReviewModal> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Recenziile vor fi vizibile tuturor utilizatorilor aplicației.',
+                        'Oricine folosește aplicația poate citi recenzia ta.',
                         style: TextStyle(
                           fontSize: 11,
                           color: isDark ? Colors.white30 : Colors.black26,
@@ -388,7 +391,7 @@ class _ReviewModalState extends State<ReviewModal> {
                             ),
                           )
                         : const Text(
-                            'Trimite mesajul',
+                            'Trimite recenzia',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,

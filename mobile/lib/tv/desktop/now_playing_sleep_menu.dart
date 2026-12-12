@@ -156,7 +156,7 @@ class _NowPlayingSleepMenuState extends State<NowPlayingSleepMenu> {
               ? 'Somn'
               : 'Se oprește la ${desktopSleepClock(armed.endsAt)}',
           subtitle: Text(
-            countdown == null ? 'Oprește radioul după' : 'Mai sunt $countdown',
+            countdown == null ? 'Oprește radioul după' : 'Timp rămas: $countdown',
           ),
         ),
         const DesktopMenuDivider(),
@@ -205,8 +205,8 @@ class _NowPlayingSleepMenuState extends State<NowPlayingSleepMenu> {
             ),
           ),
           tooltip: armed == null
-              ? 'Somn: oprește radioul după un timp'
-              : 'Somn: se oprește la ${desktopSleepClock(armed.endsAt)}',
+              ? 'Setează oprirea automată'
+              : 'Radioul se oprește la ${desktopSleepClock(armed.endsAt)}',
           labeled: widget.labeled || armed != null,
           quiet: widget.quiet && armed == null,
           accent: armed == null ? null : AppColors.sleepAccent,

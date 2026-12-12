@@ -167,7 +167,7 @@ class _Header extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Filtrează stații',
+                'Filtrează posturile',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                   fontSize: 20,
@@ -234,14 +234,14 @@ class _AllStationsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final stations = romanianCount(stationCount, one: 'stație', many: 'stații');
+    final stations = romanianCount(stationCount, one: 'post', many: 'posturi');
     final subtitle = listenerCount > 0
         ? '$stations · ${formatThousands(listenerCount)} ascultă acum'
         : stations;
     return _SelectableCard(
       selected: selected,
       onTap: onTap,
-      semanticLabel: 'Toate stațiile, $subtitle',
+      semanticLabel: 'Toate posturile, $subtitle',
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
@@ -254,7 +254,7 @@ class _AllStationsTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Toate stațiile',
+                    'Toate posturile',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -382,7 +382,7 @@ class _CategoryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final name = category.group.name;
     final count =
-        romanianCount(category.stationCount, one: 'stație', many: 'stații');
+        romanianCount(category.stationCount, one: 'post', many: 'posturi');
     return Stack(
       children: [
         Positioned.fill(
@@ -390,7 +390,7 @@ class _CategoryTile extends StatelessWidget {
             selected: selected,
             onTap: onTap,
             semanticLabel: '$name, $count',
-            tapHint: selected ? 'arată toate stațiile' : null,
+            tapHint: selected ? 'arată toate posturile' : null,
             child: Padding(
               padding: _padding,
               child: Column(

@@ -69,7 +69,7 @@ class StationAbout {
             kind: StationLinkKind.website,
             uri: website,
             label: webLabel(website),
-            tooltip: 'Deschide site-ul stației',
+            tooltip: 'Deschide site-ul postului',
           ),
         if (facebook != null)
           StationLink(
@@ -194,7 +194,7 @@ class NowPlayingAbout extends StatelessWidget {
   /// Called once a link's menu closed, for the keyboard to go back.
   final VoidCallback? onMenuClosed;
 
-  static const String title = 'Despre stație';
+  static const String title = 'Despre post';
 
   /// The items of a link's menu: open it, copy it.
   static String openLabel(StationLinkKind kind) =>
@@ -349,7 +349,7 @@ class _RatingLine extends StatelessWidget {
         const Icon(Icons.star_rounded, size: 15, color: DesktopTokens.rating),
         const SizedBox(width: 3),
         Text(
-          rating.toStringAsFixed(1),
+          rating.toStringAsFixed(1).replaceFirst('.', ','),
           style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,

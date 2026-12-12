@@ -47,7 +47,7 @@ struct RecentSongsList: View {
                             }
                             .buttonStyle(QuietRowStyle())
                             .focused($focusedEntry, equals: entry.id)
-                            .accessibilityHint("Deschide căutarea pe YouTube")
+                            .accessibilityHint("Arată codul QR pentru căutarea melodiei pe YouTube")
                         }
                         if isLoadingMore {
                             LoadingMoreRow()

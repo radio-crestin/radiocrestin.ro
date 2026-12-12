@@ -308,31 +308,31 @@ class CarPlayService {
   }
 
   // Car screens are in Romanian only, like the rest of the app.
-  static const _favoriteStationsTitle = 'Stații Favorite';
-  static const _allStationsTitle = 'Toate Stațiile';
+  static const _favoriteStationsTitle = 'Posturi favorite';
+  static const _allStationsTitle = 'Toate posturile';
   static String _favoritesTabTitle(int count) => 'Favorite ($count)';
   static String _allTabTitle(int count) => 'Toate ($count)';
-  static const _loadingTitle = 'Se încarcă...';
-  static const _loadingStations = 'Se încarcă stațiile...';
-  static const _pleaseWait = 'Vă rugăm așteptați';
+  static const _loadingTitle = 'Se încarcă…';
+  static const _loadingStations = 'Se încarcă posturile…';
+  static const _pleaseWait = 'Așteaptă puțin';
   static const _favoritesTab = CarStrings.favorites;
   static const _categoriesTitle = CarStrings.categories;
-  static const _noFavoritesTitle = 'Nu ai stații favorite';
-  static const _noFavoritesHint = 'Apasă ♡ în ecranul de redare';
+  static const _noFavoritesTitle = 'Nu ai posturi favorite';
+  static const _noFavoritesHint = 'Apasă pe inimă în timpul redării';
   static const _moreTitle = 'Mai multe';
   // What the first grid button reads where "Toate radiourile" doesn't fit.
   static const _allTitle = 'Toate';
   static const _moreCategoriesTitle = 'Mai multe categorii';
   static const _songHistoryTitle = CarStrings.songHistory;
-  static const _noSongHistoryTitle = 'Nicio melodie redată recent';
+  static const _noSongHistoryTitle = 'Nicio melodie recentă';
 
   /// "5 stații", "23 de stații" (Romanian puts "de" after 20 and up).
   static String stationCountText(int count, {required bool isRomanian}) {
     if (!isRomanian) return count == 1 ? '1 station' : '$count stations';
-    if (count == 1) return '1 stație';
+    if (count == 1) return '1 post';
     final lastTwo = count % 100;
     final withDe = count >= 20 && (lastTwo == 0 || lastTwo >= 20);
-    return withDe ? '$count de stații' : '$count stații';
+    return withDe ? '$count de posturi' : '$count posturi';
   }
 
   // ---------------------------------------------------------------------------
@@ -655,7 +655,7 @@ class CarPlayService {
     final timeStr = '${time.hour.toString().padLeft(2, '0')}:'
         '${time.minute.toString().padLeft(2, '0')}';
     return CPListItem(
-      text: song.displaySongName ?? 'Necunoscut',
+      text: song.displaySongName ?? 'Titlu necunoscut',
       detailText: song.artistName != null
           ? '$timeStr - ${song.displayArtistName}'
           : timeStr,
@@ -1118,7 +1118,7 @@ class CarPlayService {
 
   void _setLoadingTemplate() {
     final listTemplate = CPListTemplate(
-      title: "Radio Crestin",
+      title: "Radio Creștin",
       sections: [
         CPListSection(
           items: [
@@ -1357,21 +1357,22 @@ class CarPlayService {
     }
 
     final stationPart = error.stationName.isNotEmpty
-        ? '"${error.stationName}"'
-        : 'stația radio';
+        ? '„${error.stationName}”'
+        : 'postul de radio';
     final String message;
     switch (error.reason) {
       case ConnectionErrorReason.timeout:
-        message = 'Conexiunea la $stationPart a expirat.';
+        message = 'Conexiunea la $stationPart a expirat. Încearcă din nou.';
         break;
       case ConnectionErrorReason.network:
         message = 'Verifică conexiunea la internet.';
         break;
       case ConnectionErrorReason.httpError:
-        message = 'Serverul $stationPart a returnat eroarea ${error.details ?? "necunoscută"}.';
+        message = 'Eroare de server la $stationPart '
+            '(${error.details ?? "necunoscută"}). Încearcă din nou.';
         break;
       case ConnectionErrorReason.unknown:
-        message = 'Nu s-a putut conecta la $stationPart.';
+        message = 'Nu ne-am putut conecta la $stationPart. Încearcă din nou.';
         break;
     }
 
@@ -1628,7 +1629,7 @@ class CarPlayService {
 
   void _setAndroidAutoLoadingTemplate() {
     final listTemplate = AAListTemplate(
-      title: "Radio Crestin",
+      title: "Radio Creștin",
       sections: [
         AAListSection(
           title: _loadingTitle,

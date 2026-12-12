@@ -18,7 +18,7 @@ const Navigation = () => (
           src={"/images/radiocrestin_logo.png"}
           width={40}
           height={40}
-          alt={"Logo Radio Creștin"}
+          alt={"Sigla Radio Creștin"}
         />
         <span>Radio Creștin</span>
       </a>
@@ -100,11 +100,11 @@ const HeaderHomepage = () => {
             )}
           </div>
           <h1 className={styles.title}>
-            Ascultă <span className={styles.title_accent}>Radiouri Creștine</span> Online
+            Ascultă <span className={styles.title_accent}>posturi creștine</span> online
           </h1>
           <p className={styles.subtitle}>
-            Muzică creștină, predici și emisiuni pentru toată familia —{" "}
-            <strong>{roPlural(stations.length, "stație", "stații")} gratuite</strong>, într-un
+            Muzică creștină, predici și emisiuni pentru toată familia. Ascultă gratuit{" "}
+            <strong>{roPlural(stations.length, "post de radio", "posturi de radio")}</strong> într-un
             singur loc.
           </p>
           <div className={styles.cta_row}>
@@ -121,7 +121,7 @@ const HeaderHomepage = () => {
               Ascultă acum
             </a>
             <button className={styles.cta_secondary} onClick={scrollToStations}>
-              Vezi toate stațiile
+              Vezi toate posturile
             </button>
           </div>
         </div>
@@ -169,7 +169,7 @@ const HeaderHomepage = () => {
                             ` · ${station.now_playing.song.artist.name}`}
                         </>
                       ) : (
-                        "Transmisiune live"
+                        "În direct"
                       )}
                     </p>
                   </div>

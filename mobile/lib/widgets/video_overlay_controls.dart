@@ -1004,7 +1004,7 @@ class _QualitySheet extends StatelessWidget {
               child: Column(
                 children: [
                   _QualityTile(
-                    label: 'Auto',
+                    label: 'Automată',
                     selected: selectedId == 'auto',
                     onTap: () =>
                         Navigator.of(context).pop(VideoTrack.auto()),
@@ -1123,7 +1123,7 @@ class _SeekRipple extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '$seconds sec',
+                        '$seconds s',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,

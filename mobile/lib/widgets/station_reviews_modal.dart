@@ -10,16 +10,16 @@ import 'package:radio_crestin/utils/romanian_months.dart';
 /// contract's, as on radiocrestin.ro.
 abstract final class StationReviewsCopy {
   static const title = 'Recenzii';
-  static const replyHeading = 'Răspunsul stației';
-  static const empty = 'Nu există recenzii încă';
-  static const emptyHint = 'Ce scriu ascultătorii despre stație apare aici.';
+  static const replyHeading = 'Răspunsul postului';
+  static const empty = 'Încă nu sunt recenzii';
+  static const emptyHint = 'Aici vei vedea ce scriu ascultătorii despre acest post.';
   static const failed = 'Nu am putut încărca recenziile.';
-  static const failedHint = 'Verifică internetul și încearcă din nou.';
+  static const failedHint = 'Verifică conexiunea la internet și încearcă din nou.';
   static const retry = 'Încearcă din nou';
 
   /// "4.8 · 564 de recenzii".
   static String summary(double rating, int count) =>
-      '${rating.toStringAsFixed(1)} · '
+      '${rating.toStringAsFixed(1).replaceFirst('.', ',')} · '
       '${romanianCount(count, one: 'recenzie', many: 'recenzii')}';
 }
 

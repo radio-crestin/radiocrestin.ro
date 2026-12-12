@@ -10,7 +10,7 @@ import styles from "@/components/Stations/styles.module.scss";
  */
 const FavouriteStationsSection = ({ stations }: { stations: IStation[] }) => (
   <div className={styles.favourite_section} data-info={"favourite-section"}>
-    <h2>Stații favorite:</h2>
+    <h2>Posturi favorite</h2>
     <div className={styles.stations_container}>
       {stations.map((station: IStation) => (
         <FavoriteItem key={`favourite-${station.id}-${station.slug}`} {...station} />

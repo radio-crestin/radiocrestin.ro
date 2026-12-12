@@ -116,16 +116,16 @@ class CappedEmailBackend(BaseEmailBackend):
         if account:
             stopped = 'niciun e-mail: autentificare, parole, parteneri, recenzii, notificări'
         else:
-            stopped = ('notificări (parteneri, recenzii, termeni, mesaje); e-mailurile de autentificare și parole '
-                       f'merg în continuare, până la {limit()} pe zi')
+            stopped = ('notificări (parteneri, recenzii, termeni, mesaje). Trimitem în continuare e-mailuri '
+                       f'pentru autentificare și parole, în limita a {limit()} pe zi')
         body = (
-            f'Am atins limita zilnică de {number} de e-mailuri ({day}, ora României). Până la miezul nopții nu mai '
+            f'Am atins limita zilnică de e-mailuri ({number}) ({day}, ora României). Până la miezul nopții nu mai '
             f'trimitem {stopped}.\n\n'
             f'Primul e-mail oprit: „{first_dropped.subject}”.\n\n'
-            'Limitele se schimbă cu EMAIL_DAILY_LIMIT și EMAIL_DAILY_NOTIFICATION_LIMIT. Cele oprite apar în jurnalul '
+            'Puteți modifica limitele prin EMAIL_DAILY_LIMIT și EMAIL_DAILY_NOTIFICATION_LIMIT. E-mailurile oprite apar în jurnalul '
             'serverului (capped_backend).'
         )
-        message = EmailMessage(subject=f'[Radio Crestin] Limita zilnică de e-mailuri atinsă ({number})',
+        message = EmailMessage(subject=f'[Radio Creștin] Limita zilnică de e-mailuri atinsă ({number})',
                                body=body, to=team)
         try:
             self.inner.send_messages([message])

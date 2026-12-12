@@ -1186,13 +1186,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   const CastButton(height: _appBarHeight),
                                   BarIconButton(
                                     icon: Icons.search_rounded,
-                                    tooltip: 'Caută stații sau melodii',
+                                    tooltip: 'Caută posturi sau melodii',
                                     height: _appBarHeight,
                                     onPressed: _startSearch,
                                   ),
                                   BarIconButton(
                                     icon: Icons.settings_outlined,
-                                    tooltip: 'Setări aplicație',
+                                    tooltip: 'Setări',
                                     height: _appBarHeight,
                                     onPressed: () {
                                       AnalyticsService.instance.capture('button_clicked', {'button_name': 'settings'});
@@ -1695,16 +1695,16 @@ String? hiddenInCategoryText(
   required int total,
 }) {
   String stations(int count) =>
-      romanianCount(count, one: 'stație', many: 'stații');
+      romanianCount(count, one: 'post', many: 'posturi');
   if (hidden == 0) return null;
   if (hidden == total) {
     return total == 1
-        ? 'Singura stație din $category e ascunsă.'
-        : 'Toate cele ${stations(total)} din $category sunt ascunse.';
+        ? 'Singurul post din „$category” e ascuns.'
+        : 'Toate cele ${stations(total)} din „$category” sunt ascunse.';
   }
   return hidden == 1
-      ? 'O stație din $category e ascunsă.'
-      : '${stations(hidden)} din $category sunt ascunse.';
+      ? 'Un post din „$category” e ascuns.'
+      : '${stations(hidden)} din „$category” sunt ascunse.';
 }
 
 /// Clips the page under the player panel to what shows above the panel,
@@ -1761,7 +1761,7 @@ class _NoFavoritesNote extends StatelessWidget {
               size: 40, color: scheme.onSurfaceVariant),
           const SizedBox(height: 16),
           Text(
-            'Nicio stație la Favorite',
+            'Niciun post la Favorite',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 18,
@@ -1771,8 +1771,8 @@ class _NoFavoritesNote extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Caută o stație cu lupa de sus și apasă inima de lângă ea, sau '
-            'alege „Toate” la Setări → Categorii ca să vezi toate stațiile.',
+            'Caută un post cu lupa de sus și apasă inima de lângă el sau '
+            'alege „Toate” în Setări → Categorii ca să vezi toate posturile.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -1901,7 +1901,7 @@ class _HomeSearchBarState extends State<_HomeSearchBar> {
               textAlignVertical: TextAlignVertical.center,
               style: TextStyle(fontSize: 16, color: scheme.onSurface),
               decoration: InputDecoration(
-                hintText: 'Caută stații sau melodii',
+                hintText: 'Caută posturi sau melodii',
                 hintStyle: TextStyle(fontSize: 16, color: faint),
                 prefixIcon: Icon(Icons.search_rounded, size: 22, color: faint),
                 prefixIconConstraints: iconBox,
@@ -1985,7 +1985,7 @@ class _SearchResults extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           child: Text(
-            'Nicio stație găsită pentru „$query”.',
+            'Nu am găsit niciun post pentru „$query”.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, height: 1.5, color: faint),
           ),
@@ -2001,7 +2001,7 @@ class _SearchResults extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Toate stațiile',
+                'Toate posturile',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -2010,7 +2010,7 @@ class _SearchResults extends StatelessWidget {
               ),
             ),
             Text(
-              romanianCount(count, one: 'stație', many: 'stații'),
+              romanianCount(count, one: 'post', many: 'posturi'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,

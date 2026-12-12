@@ -740,7 +740,7 @@ private struct ErrorState: View {
             Button(action: onRetry) {
                 // Padded like the sheets' "Închide": the `.card` style
                 // adds none, so the bare title touched the platter's edges.
-                Text("Reîncearcă")
+                Text("Încearcă din nou")
                     .font(.system(size: 26, weight: .semibold))
                     .padding(.horizontal, Theme.Spacing.xl)
                     .padding(.vertical, Theme.Spacing.sm)
@@ -762,7 +762,7 @@ struct BrandMark: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 60, height: 60)
-            Text("Radio Crestin")
+            Text("Radio Creștin")
                 .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
         }

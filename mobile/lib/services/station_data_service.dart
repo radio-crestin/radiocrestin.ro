@@ -1484,7 +1484,7 @@ class StationDataService {
       .hiddenAmong([for (final s in catalog) s.slug as String]).toSet();
 
   /// Synchronous: the instance loaded at startup already holds the values.
-  /// Before "Stații afișate", hidden stations were kept without a mode:
+  /// Before "Posturi afișate", hidden stations were kept without a mode:
   /// such a list starts in "Ascunde unele", so they stay hidden.
   void _initStationFilter() {
     final prefs = GetIt.instance<SharedPreferences>();

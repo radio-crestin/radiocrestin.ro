@@ -34,13 +34,13 @@ class QuickActionsService {
       _quickActions.setShortcutItems([
         const ShortcutItem(
           type: 'action_feedback_delete',
-          localizedTitle: 'Înainte să pleci... 🥺',
-          localizedSubtitle: 'Ajută-ne să facem aplicația mai bună...',
+          localizedTitle: 'Înainte să pleci…',
+          localizedSubtitle: 'Spune-ne ce putem îmbunătăți.',
           icon: 'ic_quick_action_feedback',
         ),
         const ShortcutItem(
           type: 'action_report_problem',
-          localizedTitle: 'Raporteaza o problema',
+          localizedTitle: 'Raportează o problemă',
           localizedSubtitle: 'Spune-ne ce nu a mers.',
           icon: 'ic_quick_action_report',
         ),

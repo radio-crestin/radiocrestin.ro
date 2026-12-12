@@ -30,7 +30,7 @@ export default function ContactPage({ hero, children, analytics = true }: Contac
         <div className={styles.panel_decor} aria-hidden="true" />
         <nav className={styles.nav}>
           <a href="/" className={styles.logo}>
-            <img src="/images/radiocrestin_logo.png" alt="Logo Radio Creștin" width={40} height={40} />
+            <img src="/images/radiocrestin_logo.png" alt="Sigla Radio Creștin" width={40} height={40} />
             <span>Radio Creștin</span>
           </a>
           <NavMenu contactActive />

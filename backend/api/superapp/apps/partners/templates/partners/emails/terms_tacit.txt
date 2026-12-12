@@ -1,10 +1,10 @@
 {% autoescape off %}Bună ziua,
 
-De azi, {{ effective_on }}, termenii noi ({{ version.title }}) se aplică și pentru {{ name }}. Ați păstrat contul în cele 30 de zile de la publicare, așa că îi considerăm acceptați.
+Începând de azi, {{ effective_on }}, noii termeni ({{ version.title }}) se aplică și pentru {{ name }}. Au trecut 30 de zile de la publicare. Pentru că ați păstrat contul în acest interval, considerăm că ați acceptat noii termeni.
 
 Textul complet: {{ terms_url }}
 
-Puteți vedea oricând termenii acceptați și vă puteți retrage din Radio Creștin din contul dumneavoastră:
+Din contul dumneavoastră puteți oricând să consultați termenii acceptați sau să vă retrageți din Radio Creștin:
 {{ link }}
 
 Mulțumesc,

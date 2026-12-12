@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 MAX_EMAIL_LENGTH = 254
 # Romanian, as the website and the apps show it (the API contract: REVIEWS_CONTRACT in the team's notes).
-INVALID_EMAIL_MESSAGE = 'Adresa de e-mail nu pare corectă. Verificați-o sau lăsați câmpul gol.'
+INVALID_EMAIL_MESSAGE = 'Adresa de e-mail nu pare corectă. Verifică adresa sau lasă câmpul gol.'
 
 # Sent after a review gets its first message (a new review with one, or a star-only one that gets one), with
 # `review`: the partners app emails the station's owner once the transaction commits.

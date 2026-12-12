@@ -166,13 +166,12 @@ struct Station: Codable, Identifiable, Hashable {
         case .radio:
             return songTitle.isEmpty ? title : songTitle
         case .tv:
-            return "Transmisiune live"
+            return "Transmisie în direct"
         case .playlist:
-            let count = playableItems.count
-            guard count > 0 else { return "Listă de redare" }
-            return count == 1
-                ? "Listă de redare · o piesă"
-                : "Listă de redare · \(count) piese"
+            let itemCount = playableItems.count
+            guard itemCount > 0 else { return "Playlist" }
+            let count = RomanianCount.phrase(itemCount, one: "clip", many: "clipuri")
+            return "Playlist · \(count)"
         }
     }
 
