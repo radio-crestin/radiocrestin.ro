@@ -45,7 +45,7 @@ class StreamUrlInput(forms.TextInput):
 
     def __init__(self, attrs=None):
         defaults = {'inputmode': 'url', 'autocomplete': 'off', 'spellcheck': 'false', 'autocapitalize': 'off',
-                    'placeholder': 'https://stream.radio-exemplu.ro/live'}
+                    'placeholder': _('e.g. https://stream.radio-exemplu.ro/live')}
         super().__init__(with_class({**defaults, **(attrs or {})}, 'el-input'))
 
     def get_context(self, name, value, attrs):

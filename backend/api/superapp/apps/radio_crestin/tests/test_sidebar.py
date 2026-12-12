@@ -144,6 +144,20 @@ class StaffSidebarTests(TestCase):
         handled.save()
         self.assertFalse(badges(self.admin)['Messages'])
 
+    def test_the_email_inbox_counts_its_own_unread_mail(self):
+        # Messages counts the contact form's messages to handle; Email, under it, its conversations with unread mail.
+        from superapp.apps.email.services import inbound
+        from superapp.apps.email.tests.helpers import mailbox
+
+        ContactMessage.objects.create(kind='general', name='Ana', email='ana@exemplu.test', message='Bună ziua')
+        inbound.record(mailbox(), from_email='ion@exemplu.test', from_name='Ion', subject='Program', text='Bună ziua')
+        messages = next(item for group in sidebar(self.admin) for item in group['items']
+                        if str(item['title']) == 'Messages')
+        email = next(sub for sub in messages['ui_children'] if str(sub['title']) == 'Email')
+        self.assertEqual(messages['badge'], '1')
+        self.assertEqual(email['badge'], '1')
+        self.assertEqual(outline(self.admin)[0][1][2:4], ['Messages › Email', 'Messages › Email contacts'])
+
     def test_kept_counts_cost_no_query(self):
         station_agreement('radio-unu')
         badges(self.admin)

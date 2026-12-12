@@ -337,7 +337,9 @@ class HomeTests(StatsTestCase):
             self.assertContains(self.widget('stations', **week), '% up')
             one = {**week, 'station': self.main.pk}  # one station: its own uptime
             self.assertEqual(self.widget('uptime', **one).context['data'].value, 100.0)
-            self.assertContains(self.widget('outages', **one), 'No outages during this period')
+            quiet = self.widget('outages', **one)  # its stream stayed on air: good news, not an empty card
+            self.assertContains(quiet, 'data-all-clear')
+            self.assertContains(quiet, 'No outages in this period')
         self.assertEqual(self.widget('uptime', self.staff).status_code, 403)
 
     def test_a_producer_has_no_numbers(self):

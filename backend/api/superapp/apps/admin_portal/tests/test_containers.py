@@ -52,6 +52,10 @@ class ContractTests(SimpleTestCase):
         self.assertNotIn("data-ui-size", containers.opens("dialog", "huge"))
         with self.assertRaises(ValueError):
             containers.opens("popup")
+        # Its form's fields: the skeleton while it loads (containers.js), a line of several counted each.
+        self.assertEqual(containers.opens("dialog", rows=7)["data-ui-rows"], "7")
+        self.assertNotIn("data-ui-rows", containers.opens("dialog"))
+        self.assertEqual(containers.fieldset_rows((("first", "last"), "email")), 3)
 
     def test_answers(self):
         saved = containers.saved()

@@ -38,8 +38,18 @@ def start(request) -> None:
     session[ACTIVITY_SESSION_KEY] = now
 
 
+DAY = 24 * 3600
+YEAR = 365 * DAY
+
+
 def duration(seconds: int) -> str:
-    """``seconds`` in words: whole hours when they divide evenly, else minutes."""
+    """``seconds`` in words, in the largest unit that divides them evenly: years, days, hours, else minutes."""
+    if seconds % YEAR == 0:
+        years = seconds // YEAR
+        return ngettext("%(count)d year", "%(count)d years", years) % {"count": years}
+    if seconds % DAY == 0:
+        days = seconds // DAY
+        return ngettext("%(count)d day", "%(count)d days", days) % {"count": days}
     if seconds % 3600 == 0:
         hours = seconds // 3600
         return ngettext("%(count)d hour", "%(count)d hours", hours) % {"count": hours}

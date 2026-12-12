@@ -168,6 +168,11 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
             return ''
         return reverse('admin:partners_partnerstation_section', args=(obj.pk, key))
 
+    def partner_section_rows(self, request, obj, key):
+        from ..forms import StationForm
+
+        return len(STATION_SECTIONS[key]) if key in STATION_SECTIONS else len(StationForm.base_fields)
+
     def partner_reviews_url(self, request, obj):
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
 
@@ -212,7 +217,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return None
 
     def get_object_actions(self, request, obj):
-        actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer')]
+        actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer',
+                                attrs={'data-ui-rows': str(self.partner_section_rows(request, obj, ''))})]
         if can_ask_to_remove(self._agreement(obj), obj):
             actions.append(ObjectAction(_("Request removal"), reverse('admin:partners_partnerstation_remove',
                                                                     args=(obj.pk,)), kind='danger',
