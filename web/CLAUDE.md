@@ -61,6 +61,9 @@
   starts or ends picks the stream again. Any HLS answer with the maintenance body, and any failure to load the
   playlist before one was parsed, goes to the next stream type at once (only the start variant's plain 404 still
   falls back to `index.m3u8`).
+- A plain-http stream plays in its own window on the https site, which browsers open only inside a click
+  (`utils/httpStreamPopup.ts`): the play and station-pick handlers open it themselves; when it can't open (reached
+  after an HLS failure, or no click), the player shows a button that opens it.
 - A build during maintenance fails at the announcements read, which keeps the live site. When pages do render then
   (`astro dev`, or announcements read elsewhere), `getStations` hands them the maintenance and they render in it.
 - Try it against a mock: build or run with `PUBLIC_API_BASE=http://localhost:<port>/api/v1`.
