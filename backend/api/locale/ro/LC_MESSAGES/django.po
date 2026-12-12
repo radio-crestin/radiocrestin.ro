@@ -14077,6 +14077,16 @@ msgstr "Statistici"
 msgid "Average listeners each day"
 msgstr "Ascultători în medie pe zi"
 
+#: superapp/apps/partners/templates/partners/admin/station_stats.html
+#: superapp/apps/partners/templates/partners/widgets/top_songs.html
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_songs.html
+#, python-format
+msgid "%(plays)s play"
+msgid_plural "%(plays)s plays"
+msgstr[0] "%(plays)s difuzare"
+msgstr[1] "%(plays)s difuzări"
+msgstr[2] "%(plays)s de difuzări"
+
 #: superapp/apps/partners/templates/partners/admin/stations_guide.html
 msgctxt "verb, stations to review"
 msgid "Check"
@@ -14179,15 +14189,6 @@ msgstr "Nu avem date din ultima oră"
 #, python-format
 msgid "%(percent)s%% up"
 msgstr "%(percent)s%% disponibilitate"
-
-#: superapp/apps/partners/templates/partners/widgets/top_songs.html
-#: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_songs.html
-#, python-format
-msgid "%(plays)s play"
-msgid_plural "%(plays)s plays"
-msgstr[0] "%(plays)s difuzare"
-msgstr[1] "%(plays)s difuzări"
-msgstr[2] "%(plays)s de difuzări"
 
 #: superapp/apps/partners/views/access.py
 #, python-format
