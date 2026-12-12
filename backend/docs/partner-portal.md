@@ -209,6 +209,14 @@ producer's home has no numbers.
   zeros; only a period with no filled day (today alone) says so in words. In the charts a day or hour is a number
   where the station's server sent a count (0 if nobody listened) and a gap where it sent none; songs played are a
   number on every filled day. Listening now is always a number. Song days are kept 35 days, listening days for good.
+- Radio Creștin's own listeners (HLS), apart from the servers' counts: recorded each minute (`hls_listener_minutes`,
+  Celery `record_hls_listeners` every minute: one aggregate query over the live sessions, one insert; kept 7 days)
+  and rolled up into the same days (`hls_listener_seconds`, `hls_recorded_seconds`, by hour, the HLS peak, and
+  `total_peak_listeners`, both at once). Average listeners, listening hours and the busiest hours stack the two,
+  „Serverele stațiilor dumneavoastră” and „Radio Creștin (HLS)”, the card's number their total; the peak draws them
+  as two lines; each station's row says both. A day or hour before the recording began is a gap for HLS, never 0; a
+  station whose server sends no count shows its HLS listeners alone. The design: radio_crestin
+  `services/listening_days.py`'s docstring.
 - Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
   checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
   year). A station counts from when the log began (its migration; no history before it) or when it was made, until

@@ -11,9 +11,9 @@ from superapp.apps.admin_portal.ui.dashboard import register_widget
 from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
 from .models.agreements import AgreementStatus
-from . import uptime_card
+from . import listener_chart, uptime_card
 from .services import overview, uptime
-from .services.overview_cache import AGREEMENTS, ANNOUNCEMENTS, INBOX, REVIEWS, STATIONS, versioned
+from .services.overview_cache import AGREEMENTS, ANNOUNCEMENTS, INBOX, REVIEWS, STATIONS, shaped, versioned
 
 PAGE = 'home'
 STATIONS_GROUP, LISTENERS, MUSIC, INBOX_GROUP, CONTENT, APPS = (
@@ -41,8 +41,8 @@ EMPTY_TEXTS = {
     'stations_live': _('No enabled stations'),
     'stations_attention': _('No station needs attention'),
     'stations_with_song_info': _('No songs reported in this period'),
-    'reported_listeners': _('Listener counts are kept for 7 days'),
-    'top_stations': _('No listener counts in this period'),
+    'reported_listeners': _('Listeners are kept for 7 days'),
+    'top_stations': _('No listeners in this period'),
     'new_messages': _('No contact messages yet'),
     'agreements': _('No agreements yet'),
     'songs_played': _('No songs played in this period'),
@@ -60,6 +60,7 @@ _specs: dict[str, tuple] = {}
 
 
 def _add(slug, title, **options):
+    options['version'] = shaped(options.get('version'))
     _specs[slug] = (title, {'empty_text': EMPTY_TEXTS.get(slug, ''), **options})
 
 
@@ -173,6 +174,19 @@ def _listening_now_card(data, query):
                       href=_url('listeningsessions_changelist'), updated=query.updated)
 
 
+LISTENERS_INFO = _("In each interval: the listeners each station's servers reported (each station's average, added "
+                   "up) and those listening through Radio Creștin (HLS), stacked. The total shown is the average "
+                   "across intervals. Both are kept for 7 days; HLS listeners are recorded from the day we added "
+                   "them: the days before have none.")
+
+
+def _listeners_card(data, query):
+    chart = listener_chart.split_chart(data, query.window.interval, height=CARD_CHART_HEIGHT,
+                                       label=_('Average listeners in each interval, by source'))
+    return MetricCard(_('Average listeners'), data.value, NUMBER, previous=data.previous, chart=chart,
+                      info=LISTENERS_INFO, href=_url('stations_changelist'), updated=query.updated)
+
+
 def _register_listeners():
     _add(
         'listening_now', _('Listening now'), group=LISTENERS, kind='metric', span=2, filtered=False, timeout=NOW,
@@ -180,18 +194,19 @@ def _register_listeners():
         permission=('radio_crestin.view_listeningsessions', 'radio_crestin.view_stations'),
         href='admin:radio_crestin_listeningsessions_changelist',
     )
-    _period_metric(
-        'reported_listeners', _('Reported listeners'), overview.reported_listeners, group=LISTENERS,
-        info=_("For each interval, we add up the average listener counts reported by each station’s servers. The "
-               "total shown is the average across intervals. We keep song history for 7 days."),
-        permission='radio_crestin.view_stationsnowplayinghistory', href='stations_changelist',
+    # The slug of its first version (the servers' counts only), which people's arrangements keep.
+    _add(
+        'reported_listeners', _('Average listeners'), group=LISTENERS, kind='metric', span=2, timeout=PERIOD,
+        compute=lambda q: overview.listeners(q.window, q.now), render=_listeners_card, info=LISTENERS_INFO,
         empty=lambda data: data.unknown,  # a quiet period draws its zeros; only one no longer kept has words
+        permission='radio_crestin.view_stationsnowplayinghistory', href='admin:radio_crestin_stations_changelist',
     )
     _add(
         'top_stations', _('Top stations by listeners'), group=LISTENERS, kind='list', span=2, timeout=PERIOD,
         compute=lambda q: overview.top_stations(q.window), template='radio_crestin/overview/top_stations.html',
         permission=('radio_crestin.view_stationsnowplayinghistory', 'radio_crestin.view_stations'),
-        info=_("Average listeners the stations' own stream servers reported in the period."),
+        info=_("Average listeners in the period: those the stations' own servers reported and those listening "
+               "through Radio Creștin (HLS), together."),
         href='admin:radio_crestin_stations_changelist',
     )
 

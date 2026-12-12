@@ -1,7 +1,7 @@
 """One station's numbers at the top of its page in a station owner's admin (admin/partner_stations.py; the fragment:
 views/station_stats.py): listeners now, the average listeners and listening hours over the last 7 or 30 days against
 the days before, the uptime and the last outage, the rating and the reviews not opened yet, the average listeners per
-day and at each hour of the day, and the most played songs. The same numbers as the home's (services/stats.py,
+day and at each hour of the day (its server's and Radio Creștin's HLS listeners, stacked), and the most played songs. The same numbers as the home's (services/stats.py,
 radio_crestin services/uptime.py), from the daily roll-ups and the latest reports, kept as long as those keep them;
 aggregates only."""
 from __future__ import annotations
@@ -38,8 +38,9 @@ class Summary:
     now: stats.Now
     average: Metric
     hours: Metric
-    reported: bool  # its server sent a listener count on one of these days (else its listener numbers say so)
-    by_hour: list[int | None]  # listeners on average at each hour of the day, 0-23 (Bucharest); None: no count
+    reported: bool  # listeners were counted on one of these days, by its server or our HLS recording (else its
+    # listener numbers say so)
+    by_hour: stats.ByHour  # listeners on average at each hour of the day, 0-23 (Bucharest), apart and together
     uptime: uptime.Uptime
     last_outage: StationOutage | None
     rating: Rating
@@ -67,8 +68,8 @@ def summary(station, days: int, now: datetime | None = None) -> Summary:
         now=stats.total_now(stats.listening_now(shown)),
         average=stats.metric(shown, period, stats.AVERAGE),
         hours=stats.metric(shown, period, stats.HOURS),
-        reported=stats.reported(shown, period),
-        by_hour=stats.by_hour(shown, period),
+        reported=stats.counted(shown, period),
+        by_hour=stats.split_by_hour(shown, period),
         uptime=uptime.uptime([station.pk], period, now),
         last_outage=StationOutage.objects.filter(station=station).order_by('-started_at').first(),
         rating=rating(station),

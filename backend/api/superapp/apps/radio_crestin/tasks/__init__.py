@@ -21,6 +21,7 @@ from .count_song_terms import count_song_terms
 from .dedupe_songs import dedupe_songs
 from .index_song_fingerprints import index_song_fingerprints
 from .update_listening_days import update_listening_days
+from .record_hls_listeners import record_hls_listeners
 from .agreement_emails import send_agreement_answer_emails, send_agreement_request
 from .restore_station_logos import restore_station_logos
 
@@ -45,6 +46,7 @@ __all__ = [
     'dedupe_songs',
     'index_song_fingerprints',
     'update_listening_days',
+    'record_hls_listeners',
     'send_agreement_request',
     'send_agreement_answer_emails',
     'restore_station_logos',

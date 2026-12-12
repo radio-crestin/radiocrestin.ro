@@ -2011,6 +2011,7 @@ msgid "Hour"
 msgstr "Oră"
 
 #: site-packages/django_celery_beat/models.py
+#: superapp/apps/radio_crestin/models/hls_listener_minutes.py
 msgid "Minute"
 msgstr "Minut"
 
@@ -8132,6 +8133,7 @@ msgstr "Lunar"
 #: superapp/apps/admin_portal/ui/dashboard/filters.py
 #: superapp/apps/admin_portal/ui/gallery_charts.py
 #: superapp/apps/partners/dashboard_widgets.py
+#: superapp/apps/radio_crestin/listener_chart.py
 #: superapp/apps/radio_crestin/overview_widgets.py
 #: superapp/apps/radio_crestin/uptime_card.py
 msgid "Previous period"
@@ -12155,6 +12157,7 @@ msgstr "Răspunsul dumneavoastră"
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/models/announcement_events.py
 #: superapp/apps/radio_crestin/models/announcements.py
+#: superapp/apps/radio_crestin/models/hls_listener_minutes.py
 #: superapp/apps/radio_crestin/models/listening_sessions.py
 #: superapp/apps/radio_crestin/models/lyrics_reports.py
 #: superapp/apps/radio_crestin/models/posts.py
@@ -12338,6 +12341,7 @@ msgstr "Difuzări"
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/partners/templates/partners/widgets/stations.html
 #: superapp/apps/partners/views/station_stats.py
+#: superapp/apps/radio_crestin/overview_widgets.py
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_stations.html
 msgid "Average listeners"
 msgstr "Ascultători în medie"
@@ -12815,6 +12819,7 @@ msgstr "Parteneri"
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/admin/songs.py
 #: superapp/apps/radio_crestin/admin/stations_now_playing.py
+#: superapp/apps/radio_crestin/models/hls_listener_minutes.py
 #: superapp/apps/radio_crestin/models/stations_now_playing.py
 #: superapp/apps/radio_crestin/models/stations_now_playing_history.py
 #: superapp/apps/radio_crestin/overview_widgets.py
@@ -12855,12 +12860,21 @@ msgid "Your stations don't report their listener counts"
 msgstr "Stațiile dumneavoastră nu raportează numărul de ascultători"
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "The apps show the total number of listeners reported by your stations in the last hour plus those listening through Radio Creștin."
-msgstr "În aplicații apar atât ascultătorii raportați de stațiile dumneavoastră în ultima oră, cât și cei care ascultă prin Radio Creștin."
-
-#: superapp/apps/partners/dashboard_widgets.py
 msgid "Your stations' servers"
 msgstr "Serverele stațiilor dumneavoastră"
+
+#: superapp/apps/partners/dashboard_widgets.py
+msgid "The most listeners at once in each interval, by source"
+msgstr "Numărul maxim de ascultători simultan în fiecare interval, după sursă"
+
+#: superapp/apps/partners/dashboard_widgets.py
+#, python-format
+msgid "%(title)s in each interval, by source"
+msgstr "%(title)s în fiecare interval, după sursă"
+
+#: superapp/apps/partners/dashboard_widgets.py
+msgid "The apps show the total number of listeners reported by your stations in the last hour plus those listening through Radio Creștin."
+msgstr "În aplicații apar atât ascultătorii raportați de stațiile dumneavoastră în ultima oră, cât și cei care ascultă prin Radio Creștin."
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Radio Creștin's stream"
@@ -12882,8 +12896,8 @@ msgid "Today's figures will be available tomorrow."
 msgstr "Datele de astăzi vor fi disponibile mâine."
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "The average number of people listening at the same time across all your stations. Each station reports changes in audience size. We use each count until the next update, for up to 30 minutes. "
-msgstr "Câți ascultători au în medie stațiile dumneavoastră la un moment dat. Adunăm valorile pentru toate stațiile. Fiecare stație raportează numărul de ascultători ori de câte ori acesta se schimbă. Folosim fiecare valoare până la următoarea actualizare, cel mult 30 de minute. "
+msgid "The average number of people listening at the same time across all your stations: those your stations' servers report (we use each count until the next update, for up to 30 minutes) and those listening through Radio Creștin (HLS), apart and together. "
+msgstr "Câți ascultători au în medie stațiile dumneavoastră la un moment dat, adunați pentru toate stațiile: cei raportați de serverele stațiilor (folosim fiecare valoare până la următoarea actualizare, cel mult 30 de minute) și cei care ascultă prin Radio Creștin (HLS), separat și împreună. "
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/partners/views/station_stats.py
@@ -12891,8 +12905,8 @@ msgid "Listening hours"
 msgstr "Ore de ascultare"
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "We add up the time each person listens. For example, 10 people listening for one hour each count as 10 listening hours. "
-msgstr "Adunăm timpul de ascultare al fiecărei persoane. De exemplu, dacă 10 persoane ascultă câte o oră, în total sunt 10 ore de ascultare. "
+msgid "We add up the time each person listens, through your stations' servers and through Radio Creștin (HLS). For example, 10 people listening for one hour each count as 10 listening hours. "
+msgstr "Adunăm timpul de ascultare al fiecărei persoane, prin serverele stațiilor dumneavoastră și prin Radio Creștin (HLS). De exemplu, dacă 10 persoane ascultă câte o oră, în total sunt 10 ore de ascultare. "
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/models/station_listening_days.py
@@ -12900,8 +12914,8 @@ msgid "Peak listeners"
 msgstr "Număr maxim de ascultători"
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "The highest number of people listening to a single station at the same time. "
-msgstr "Cel mai mare număr de ascultători înregistrați simultan la una dintre stațiile dumneavoastră. "
+msgid "The highest number of people listening to a single station at the same time, through its servers and through Radio Creștin (HLS) together; the lines show each apart. "
+msgstr "Cel mai mare număr de ascultători înregistrați simultan la una dintre stațiile dumneavoastră, prin serverele ei și prin Radio Creștin (HLS) împreună; liniile arată fiecare sursă separat. "
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/models/station_listening_days.py
@@ -12915,8 +12929,8 @@ msgstr "Numărăm fiecare melodie pornită de stațiile dumneavoastră, inclusiv
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/partners/views/station_stats.py
-msgid "Average listeners at each hour of the day"
-msgstr "Numărul mediu de ascultători pe ore"
+msgid "Average listeners at each hour of the day, by source"
+msgstr "Numărul mediu de ascultători pe ore, după sursă"
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/partners/templates/partners/admin/station_stats.html
@@ -12924,8 +12938,8 @@ msgid "Busiest hours"
 msgstr "Ore de vârf"
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "Listeners on average at each hour of the day (Romania time) over the chosen dates. "
-msgstr "Numărul mediu de ascultători la fiecare oră din zi, în perioada aleasă (ora României). "
+msgid "Listeners on average at each hour of the day (Romania time) over the chosen dates: through your stations' servers and through Radio Creștin (HLS), stacked. "
+msgstr "Numărul mediu de ascultători la fiecare oră din zi, în perioada aleasă (ora României): prin serverele stațiilor dumneavoastră și prin Radio Creștin (HLS), suprapuși. "
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/partners/templates/partners/admin/station_stats.html
@@ -14148,7 +14162,6 @@ msgid "Statistics"
 msgstr "Statistici"
 
 #: superapp/apps/partners/templates/partners/admin/station_stats.html
-#: superapp/apps/partners/views/station_stats.py
 msgid "Average listeners each day"
 msgstr "Ascultători în medie pe zi"
 
@@ -14249,7 +14262,6 @@ msgid "Still down"
 msgstr "Încă oprită"
 
 #: superapp/apps/partners/templates/partners/widgets/stations.html
-#: superapp/apps/radio_crestin/templates/radio_crestin/overview/top_stations.html
 #, python-format
 msgid "Peak %(peak)s"
 msgstr "Vârf: %(peak)s"
@@ -14470,6 +14482,10 @@ msgid "30 days"
 msgstr "30 de zile"
 
 #: superapp/apps/partners/views/station_stats.py
+msgid "Your station's server"
+msgstr "Serverul stației dumneavoastră"
+
+#: superapp/apps/partners/views/station_stats.py
 msgid "No count from your server in the last hour"
 msgstr "Serverul stației nu a trimis un număr în ultima oră"
 
@@ -14503,6 +14519,10 @@ msgid_plural "%(count)d unopened"
 msgstr[0] "%(count)d nedeschisă"
 msgstr[1] "%(count)d nedeschise"
 msgstr[2] "%(count)d de nedeschise"
+
+#: superapp/apps/partners/views/station_stats.py
+msgid "Average listeners each day, by source"
+msgstr "Ascultători în medie pe zi, după sursă"
 
 #: superapp/apps/partners/views/station_stats.py
 #, python-format
@@ -18051,6 +18071,14 @@ msgstr "Nu apare pe"
 msgid "Ticked: the station shows there once its owner accepts. Unticked: it shows there already."
 msgstr "Bifată: stația apare acolo după ce proprietarul acceptă. Nebifată: apare acolo de pe acum."
 
+#: superapp/apps/radio_crestin/listener_chart.py
+msgid "Radio Creștin (HLS)"
+msgstr "Radio Creștin (HLS)"
+
+#: superapp/apps/radio_crestin/listener_chart.py
+msgid "Stations' servers"
+msgstr "Serverele stațiilor"
+
 #: superapp/apps/radio_crestin/models/agreements.py
 msgid "Opened"
 msgstr "Deschis"
@@ -19326,6 +19354,18 @@ msgstr "întrebare"
 msgid "questions"
 msgstr "întrebări"
 
+#: superapp/apps/radio_crestin/models/hls_listener_minutes.py
+msgid "Empty: every station's listeners together."
+msgstr "Gol: ascultătorii tuturor stațiilor împreună."
+
+#: superapp/apps/radio_crestin/models/hls_listener_minutes.py
+msgid "HLS listener minute"
+msgstr "Minut de ascultători HLS"
+
+#: superapp/apps/radio_crestin/models/hls_listener_minutes.py
+msgid "HLS listener minutes"
+msgstr "Minute de ascultători HLS"
+
 #: superapp/apps/radio_crestin/models/listening_sessions.py
 msgid "App Users"
 msgstr "Utilizatori ai aplicației"
@@ -20143,6 +20183,30 @@ msgid "Seconds with a listener count by hour"
 msgstr "Secunde cu număr de ascultători, pe ore"
 
 #: superapp/apps/radio_crestin/models/station_listening_days.py
+msgid "HLS listener seconds"
+msgstr "Secunde-ascultător HLS"
+
+#: superapp/apps/radio_crestin/models/station_listening_days.py
+msgid "Seconds with HLS listeners recorded"
+msgstr "Secunde cu ascultători HLS înregistrați"
+
+#: superapp/apps/radio_crestin/models/station_listening_days.py
+msgid "HLS peak listeners"
+msgstr "Număr maxim de ascultători HLS"
+
+#: superapp/apps/radio_crestin/models/station_listening_days.py
+msgid "Peak listeners, servers and HLS"
+msgstr "Număr maxim de ascultători, servere și HLS"
+
+#: superapp/apps/radio_crestin/models/station_listening_days.py
+msgid "HLS listener seconds by hour"
+msgstr "Secunde-ascultător HLS pe ore"
+
+#: superapp/apps/radio_crestin/models/station_listening_days.py
+msgid "Seconds with HLS listeners recorded by hour"
+msgstr "Secunde cu ascultători HLS înregistrați, pe ore"
+
+#: superapp/apps/radio_crestin/models/station_listening_days.py
 msgid "station listening day"
 msgstr "zi de ascultare a stației"
 
@@ -20788,12 +20852,12 @@ msgid "No songs reported in this period"
 msgstr "Nicio melodie raportată în această perioadă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "Listener counts are kept for 7 days"
-msgstr "Păstrăm datele despre numărul de ascultători timp de 7 zile"
+msgid "Listeners are kept for 7 days"
+msgstr "Păstrăm datele despre ascultători timp de 7 zile"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "No listener counts in this period"
-msgstr "Nu există date despre ascultători pentru această perioadă"
+msgid "No listeners in this period"
+msgstr "Nu există ascultători în această perioadă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No contact messages yet"
@@ -20880,20 +20944,20 @@ msgid "Stations' own servers"
 msgstr "Serverele stațiilor"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "Reported listeners"
-msgstr "Ascultători raportați"
+msgid "In each interval: the listeners each station's servers reported (each station's average, added up) and those listening through Radio Creștin (HLS), stacked. The total shown is the average across intervals. Both are kept for 7 days; HLS listeners are recorded from the day we added them: the days before have none."
+msgstr "În fiecare interval: ascultătorii raportați de serverele fiecărei stații (media fiecărei stații, adunate) și cei care ascultă prin Radio Creștin (HLS), suprapuși. Totalul afișat este media intervalelor. Le păstrăm pe amândouă 7 zile; ascultătorii HLS sunt înregistrați din ziua în care i-am adăugat: zilele dinainte nu au date."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "For each interval, we add up the average listener counts reported by each station’s servers. The total shown is the average across intervals. We keep song history for 7 days."
-msgstr "Pentru fiecare interval, adunăm mediile de ascultători raportate de serverele stațiilor. Valoarea afișată este media acestor sume. Păstrăm istoricul difuzărilor timp de 7 zile."
+msgid "Average listeners in each interval, by source"
+msgstr "Ascultători în medie în fiecare interval, după sursă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Top stations by listeners"
 msgstr "Stațiile cu cei mai mulți ascultători"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "Average listeners the stations' own stream servers reported in the period."
-msgstr "Numărul mediu de ascultători raportat de serverele stațiilor în perioada aleasă."
+msgid "Average listeners in the period: those the stations' own servers reported and those listening through Radio Creștin (HLS), together."
+msgstr "Numărul mediu de ascultători în perioada aleasă: cei raportați de serverele stațiilor și cei care ascultă prin Radio Creștin (HLS), împreună."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Songs the stations started, counted once per station. Song history is kept for 7 days."
@@ -21432,6 +21496,16 @@ msgstr "Numele proprietarului nou"
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/stations/same_owner.html
 msgid "Put them under this owner"
 msgstr "Mută-le la acest proprietar"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/_split.html
+#, python-format
+msgid "Servers %(count)s"
+msgstr "Servere: %(count)s"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/_split.html
+#, python-format
+msgid "HLS %(count)s"
+msgstr "HLS: %(count)s"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/agreements.html
 msgid "Answers that change a station's or owner's details"

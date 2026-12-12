@@ -32,15 +32,24 @@ NOW = timezone.now()
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
 
-def listening_day(station, day, *, average=10, reported_hours=24, peak=None, plays=100, hour=9):
-    """A filled day: `average` listeners for `reported_hours`, all counted at `hour` of the day."""
+def listening_day(station, day, *, average=10, reported_hours=24, peak=None, plays=100, hour=9, hls=None,
+                  hls_hour=None, total_peak=None):
+    """A filled day: `average` listeners for `reported_hours`, all counted at `hour` of the day; with `hls`, that
+    many HLS listeners on average over the whole day recorded (all at `hls_hour` of the day, `hour` by default)."""
     reported = reported_hours * 3600
     by_hour = [0] * HOURS
     by_hour[hour] = reported
+    recorded, hls_by_hour = [0] * HOURS, [0] * HOURS
+    if hls is not None:
+        recorded = [3600] * HOURS
+        hls_by_hour[hour if hls_hour is None else hls_hour] = hls * 24 * 3600
     return StationListeningDay.objects.create(
         station=station, day=day, listener_seconds=average * reported, reported_seconds=reported,
         peak_listeners=peak if peak is not None else (average * 2 if reported else None), plays=plays, songs=plays // 2,
         listener_seconds_by_hour=[value * average for value in by_hour], reported_seconds_by_hour=by_hour,
+        hls_listener_seconds=sum(hls_by_hour), hls_recorded_seconds=sum(recorded),
+        hls_listener_seconds_by_hour=hls_by_hour, hls_recorded_seconds_by_hour=recorded,
+        hls_peak_listeners=None if hls is None else hls * 2, total_peak_listeners=total_peak,
     )
 
 
@@ -155,6 +164,37 @@ class NumbersTests(StatsTestCase):
         points = dict(stats.metric([self.main, self.kids], hourly, stats.AVERAGE).points)
         eight = datetime.combine(TODAY - timedelta(days=1), time(8), listening_days.DAY_TIME_ZONE)
         self.assertEqual(points[timezone.localtime(eight)], 30)
+
+    def test_hls_listeners_apart_and_together_and_a_gap_before_their_recording(self):
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=3), average=30)  # before the HLS recording began
+        listening_day(self.main, TODAY - timedelta(days=2), average=30, hls=6, total_peak=70)
+        listening_day(self.kids, TODAY - timedelta(days=2), reported_hours=0, hls=2)  # no count from its server
+        average = stats.metric([self.main, self.kids], week(), stats.AVERAGE)
+        self.assertEqual([y for _x, y in average.servers][-4:], [30, 30, None, None])
+        self.assertEqual([y for _x, y in average.hls][-4:], [None, 8, None, None])  # before: a gap, never 0
+        self.assertEqual([y for _x, y in average.points][-4:], [30, 38, None, None])
+        self.assertEqual(average.value, 30 + 6 + 2)  # each station's servers' and HLS averages, added
+        hours = stats.metric([self.main, self.kids], week(), stats.HOURS)
+        self.assertEqual(hours.value, 30 * 24 * 2 + (6 + 2) * 24)
+        self.assertEqual(stats.metric([self.main], week(), stats.PEAK).value, 70)  # both at once
+        self.assertEqual(stats.metric([self.main], week(), stats.PEAK).hls[-3][1], 12)
+        kids = stats.metric([self.kids], week(), stats.AVERAGE)  # its server sends nothing: the HLS alone
+        self.assertEqual((kids.value, [y for _x, y in kids.servers][-3], [y for _x, y in kids.points][-3]), (2, None, 2))
+        self.assertTrue(stats.counted([self.kids], week()))
+        self.assertFalse(stats.reported([self.kids], week()))
+
+    def test_hls_listeners_by_hour_and_by_station(self):
+        listening_day(self.main, TODAY - timedelta(days=1), average=30, hour=8, hls=4, hls_hour=20)
+        listening_day(self.kids, TODAY - timedelta(days=1), average=5, hour=20)
+        hours = stats.split_by_hour([self.main, self.kids], week())
+        self.assertEqual((hours.servers[8], hours.servers[20], hours.servers[3]), (30, 5, None))
+        self.assertEqual((hours.hls[8], hours.hls[20], hours.hls[3]), (0, 96, 0))  # recorded every hour
+        self.assertEqual((hours.total[8], hours.total[20], hours.total[3]), (30, 101, 0))
+        rows = {row.title: row for row in stats.per_station([self.main, self.kids], week())}
+        main, kids = rows['Radio Unu'], rows['Radio Unu Copii']
+        self.assertEqual((main.average, main.servers, main.hls), (34, 30, 4))
+        self.assertEqual((kids.average, kids.servers, kids.hls), (5, 5, None))  # no HLS recorded for it: unknown
 
     def test_listeners_now_add_the_stations_fresh_count_and_ours(self):
         now_playing = StationsNowPlaying.objects.create(station=self.main, timestamp=timezone.now(), listeners=12,

@@ -9,6 +9,10 @@ class StationListeningDay(models.Model):
     A listener count stands from its report until the next one, at most LONGEST_REPORT (a longer silence is a gap,
     not an audience): `listener_seconds` adds listeners × seconds, `reported_seconds` the seconds a count stood, so
     the day's average is their ratio. Hours are the hours of the day in Bucharest (0-23).
+
+    The `hls_` fields are Radio Creștin's own listeners (HLS), apart from the counts the station's servers report:
+    `hls_recorded_seconds` the seconds of the day we recorded them (the same for every station; 0: not recorded, a
+    gap), `hls_listener_seconds` listeners × seconds; `total_peak_listeners` the most at once of both together.
     """
 
     # No index of its own: the unique constraint below starts with it.
@@ -22,6 +26,12 @@ class StationListeningDay(models.Model):
     songs = models.PositiveIntegerField(_("Different songs"), default=0)
     listener_seconds_by_hour = models.JSONField(_("Listener seconds by hour"), default=list)
     reported_seconds_by_hour = models.JSONField(_("Seconds with a listener count by hour"), default=list)
+    hls_listener_seconds = models.BigIntegerField(_("HLS listener seconds"), default=0)
+    hls_recorded_seconds = models.PositiveIntegerField(_("Seconds with HLS listeners recorded"), default=0)
+    hls_peak_listeners = models.PositiveIntegerField(_("HLS peak listeners"), null=True, blank=True)
+    total_peak_listeners = models.PositiveIntegerField(_("Peak listeners, servers and HLS"), null=True, blank=True)
+    hls_listener_seconds_by_hour = models.JSONField(_("HLS listener seconds by hour"), default=list)
+    hls_recorded_seconds_by_hour = models.JSONField(_("Seconds with HLS listeners recorded by hour"), default=list)
 
     class Meta:
         managed = True

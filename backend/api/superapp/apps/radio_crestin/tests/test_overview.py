@@ -19,7 +19,8 @@ from superapp.apps.admin_portal.ui.dashboard.periods import window_between
 from superapp.apps.admin_portal.ui.dashboard.registry import registered
 
 from ..models import (
-    Agreement, Announcement, AnnouncementStatus, AppUsers, Artists, ContactMessage, ListeningSessions, PushSchedule,
+    Agreement, Announcement, AnnouncementStatus, AppUsers, Artists, ContactMessage, HlsListenerMinute,
+    ListeningSessions, PushSchedule,
     Reviews, Songs, StationKind, Stations, StationsNowPlaying, StationsNowPlayingHistory, StationsUptime,
 )
 from ..models.agreements import AgreementStatus
@@ -61,6 +62,14 @@ def with_now_playing(station, *, song_started=NOW, listeners=None, updated=NOW):
     StationsNowPlaying.objects.filter(pk=now_playing.pk).update(updated_at=updated)
     Stations.objects.filter(pk=station.pk).update(latest_station_now_playing=now_playing)
     return now_playing
+
+
+def streamed(minute, **by_slug):
+    """A recorded minute of our HLS listeners (services/hls_listeners.py), by station slug; none: nobody."""
+    stations = {station.slug: station for station in Stations.objects.filter(slug__in=by_slug)}
+    rows = [HlsListenerMinute(minute=minute, station=stations[slug], listeners=n) for slug, n in by_slug.items() if n]
+    rows.append(HlsListenerMinute(minute=minute, listeners=sum(by_slug.values())))
+    HlsListenerMinute.objects.bulk_create(rows)
 
 
 def played(station, song, at, *, listeners=None, started=None):
@@ -141,30 +150,49 @@ class ListenerTests(TestCase):
         StationsNowPlaying.objects.update(listeners=None)
         self.assertEqual(overview.listening_now(NOW).total, 2)
 
-    def test_reported_listeners_average_each_station_then_add_them_up(self):
+    def test_listeners_add_the_servers_and_hls_apart_and_together(self):
         nine = NOW.replace(hour=9)
         played(self.one, None, nine, listeners=10)
         played(self.one, None, nine + timedelta(minutes=20), listeners=30)  # one's 9:00 average: 20
         played(self.two, None, nine + timedelta(minutes=5), listeners=5)
         played(self.two, None, nine.replace(hour=10), listeners=8)
-        metric = overview.reported_listeners(window(), NOW)
-        points = dict(metric.points)
-        self.assertEqual((points[nine], points[nine.replace(hour=10)], points[nine.replace(hour=11)]), (25, 8, 0))
-        self.assertEqual(metric.value, round((25 + 8) / 2))  # the average of the hours with listeners
+        streamed(nine, one=4)
+        streamed(nine + timedelta(minutes=1), one=4, two=2)  # 9:00 on average: 5
+        streamed(nine.replace(hour=11))  # recorded, nobody listening
+        metric = overview.listeners(window(), NOW)
+        at = [nine.replace(hour=hour) for hour in (8, 9, 10, 11)]
+        self.assertEqual([dict(metric.servers)[moment] for moment in at], [0, 25, 8, 0])
+        self.assertEqual([dict(metric.hls)[moment] for moment in at], [None, 5, None, 0])  # 8, 10: not recorded
+        self.assertEqual([dict(metric.points)[moment] for moment in at], [0, 30, 8, 0])
+        self.assertEqual(metric.value, round((30 + 8) / 2))  # the average of the hours with listeners
         self.assertIsNone(metric.previous)
 
-    def test_quiet_reported_listeners_are_zeros_and_an_unkept_period_is_unknown(self):
-        quiet = overview.reported_listeners(window(), NOW)
+    def test_listeners_in_one_query(self):
+        streamed(NOW.replace(hour=9), one=4)
+        with CaptureQueriesContext(connection) as queries:
+            overview.listeners(window(compare='previous_period'), NOW)
+        self.assertEqual(len(queries), 1)
+
+    def test_quiet_listeners_are_zeros_and_an_unkept_period_is_unknown(self):
+        quiet = overview.listeners(window(), NOW)
         self.assertEqual((quiet.value, {y for _x, y in quiet.points}, quiet.unknown), (0, {0}, False))
-        gone = overview.reported_listeners(window(TODAY - timedelta(days=40), TODAY - timedelta(days=30), 'day'), NOW)
+        self.assertEqual({y for _x, y in quiet.hls}, {None})  # nothing recorded: gaps, not zeros
+        gone = overview.listeners(window(TODAY - timedelta(days=40), TODAY - timedelta(days=30), 'day'), NOW)
         self.assertEqual((gone.value, gone.unknown), (None, True))
 
-    def test_top_stations_by_average_listeners(self):
+    def test_top_stations_by_both_sources_together(self):
+        three = make_station('three')
         played(self.one, None, NOW - timedelta(hours=2), listeners=10)
         played(self.one, None, NOW - timedelta(hours=1), listeners=30)
         played(self.two, None, NOW - timedelta(hours=1), listeners=40)
-        tops = overview.top_stations(window())
-        self.assertEqual([(top.title, top.average, top.peak) for top in tops], [('two', 40, 40), ('one', 20, 30)])
+        for minute in range(3):
+            streamed(NOW - timedelta(hours=1, minutes=minute), **{'one': 30, 'three': 6 if minute else 0})
+        with CaptureQueriesContext(connection) as queries:
+            tops = overview.top_stations(window())
+        self.assertEqual(len(queries), 1)
+        self.assertEqual([(top.title, top.average, top.servers, top.hls) for top in tops],
+                         [('one', 50, 20, 30), ('two', 40, 40, 0), ('three', 4, None, 4)])
+        self.assertEqual(three.pk, tops[2].pk)
 
 
 @override_settings(CACHES=LOCMEM_CACHE)
@@ -444,3 +472,31 @@ class OverviewPageTests(TestCase):
                                    HTTP_HX_REQUEST='true')
         self.assertContains(response, 'created_at__gte=2026-12-01&amp;created_at__lt=2026-12-04')
 
+
+
+class KeptNumbersShapeTests(TestCase):
+    """A release whose numbers change shape (DATA_SHAPE) never draws what an older one kept in the cache."""
+
+    def test_every_dashboard_widget_keys_its_kept_numbers_by_the_data_shape(self):
+        from superapp.apps.partners.dashboard_widgets import PAGE as PARTNER_PAGE
+
+        from ..services import overview_cache
+
+        for page in (PAGE, PARTNER_PAGE):
+            widgets = registered(page)
+            self.assertTrue(widgets)
+            for widget in widgets:
+                with self.subTest(page=page, widget=widget.slug):
+                    self.assertIsNotNone(widget.version)
+                    with patch.object(overview_cache, 'DATA_SHAPE', 'next'):
+                        moved = widget.version()
+                    self.assertNotEqual(moved, widget.version())
+
+    def test_kept_partner_numbers_are_left_behind_when_the_shape_moves(self):
+        from ..services import overview_cache
+
+        cache.clear()
+        self.assertEqual(overview_cache.kept('shape-test', 60, lambda: 'old'), 'old')
+        self.assertEqual(overview_cache.kept('shape-test', 60, lambda: 'new'), 'old')
+        with patch.object(overview_cache, 'DATA_SHAPE', 'next'):
+            self.assertEqual(overview_cache.kept('shape-test', 60, lambda: 'new'), 'new')
