@@ -17,7 +17,7 @@ from django.utils.translation import ngettext
 
 from .formats import Format
 from .labels import XFormat, x_label
-from .scale import Scale, label_indexes, nice_ticks, pct, percent
+from .scale import VIEW_W, Scale, label_indexes, nice_ticks, pct, percent
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -69,17 +69,24 @@ def y_axis(
     return scale, labelled, width
 
 
-def x_axis(names: Sequence[str], positions: Sequence[float], *, ends: bool) -> list[dict[str, Any]]:
-    """The x labels: the ends and a few between (the middle ones hide when the chart is narrow). `ends`: the first
-    and last label align with the plot's edges (a line's first and last point sit there)."""
-    indexes = label_indexes(len(names))
+def x_axis(
+    names: Sequence[str], positions: Sequence[float], *, ends: bool, chosen: Sequence[int] = ()
+) -> list[dict[str, Any]]:
+    """The x labels: the ends and a few between (the middle ones hide when the chart is narrow), or the `chosen`
+    points' (all shown: the chart chose ones that fit; the first and last point's start and end at the plot's edges,
+    inside it). `ends`: the first and last label align with the plot's edges (a line's first and last point sit
+    there)."""
+    indexes = [index for index in chosen if 0 <= index < len(names)] or label_indexes(len(names))
+    last = len(names) - 1
     labels = []
     for index in indexes:
-        anchor = "middle"
-        if ends and len(names) > 1:
-            anchor = "start" if index == 0 else "end" if index == len(names) - 1 else "middle"
-        middle = index not in (indexes[0], indexes[-1])
-        labels.append({"pct": pct(positions[index]), "text": names[index], "anchor": anchor, "middle": middle})
+        anchor, x = "middle", positions[index]
+        if (ends or chosen) and last > 0 and index in (0, last):
+            anchor = "start" if index == 0 else "end"
+            if chosen:
+                x = 0.0 if index == 0 else VIEW_W
+        middle = not chosen and index not in (indexes[0], indexes[-1])
+        labels.append({"pct": pct(x), "text": names[index], "anchor": anchor, "middle": middle})
     return labels
 
 

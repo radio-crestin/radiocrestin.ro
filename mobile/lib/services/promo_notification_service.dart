@@ -29,8 +29,8 @@ class PromoNotificationService {
       id: carCardId,
       title: 'Ascultă Radio Creștin în mașină',
       message:
-          'Conectează telefonul prin Apple CarPlay sau Android Auto și '
-          'bucură-te de toate stațiile tale preferate pe drum.',
+          'Conectează telefonul la mașină prin CarPlay sau Android Auto '
+          'și ascultă pe drum posturile preferate.',
       minActions: 25,
     ),
   ];

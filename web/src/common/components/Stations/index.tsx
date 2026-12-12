@@ -21,9 +21,9 @@ type SortOption = "recommended" | "most_played" | "listeners" | "rating" | "alph
 
 const SORT_LABELS: Record<SortOption, string> = {
   recommended: "Pentru tine",
-  most_played: "Cele mai ascultate de mine",
+  most_played: "Ce ascult cel mai des",
   listeners: "Cei mai mulți ascultători",
-  rating: "Cel mai mare rating",
+  rating: "Cele mai mari note",
   alphabetical: "Alfabetic",
 };
 
@@ -413,7 +413,7 @@ const Stations = () => {
           <button
             className={`${styles.sort_button} ${showSortDropdown ? styles.sort_button_open : ""}`}
             onClick={() => setShowSortDropdown(!showSortDropdown)}
-            aria-label="Sort stations"
+            aria-label="Sortează posturile"
           >
             {SortIcons[sortBy]({ size: 15 })}
             <span>{SORT_LABELS[sortBy]}</span>
@@ -456,16 +456,16 @@ const Stations = () => {
                   <span className={styles.info_badge_gold}>
                     <SparklesStar width={12} height={12} />
                   </span>
-                  <strong>Stația zilei</strong> — în fiecare zi, o stație nouă apare pe primul loc pentru a fi descoperită.
+                  <strong>Postul zilei</strong> apare primul. În fiecare zi îți recomandăm un alt post.
                 </li>
                 <li>
                   <span className={styles.info_badge_blue}>
                     <SparklesStar width={12} height={12} />
                   </span>
-                  <strong>Preferatele tale</strong> — următoarele 3 locuri sunt ocupate de stațiile pe care le asculți cel mai des.
+                  <strong>Posturile pe care le asculți cel mai des</strong> ocupă următoarele trei locuri.
                 </li>
                 <li>
-                  <strong>Celelalte stații</strong> — sunt ordonate după un scor bazat pe:
+                  <strong>Celelalte posturi</strong> sunt ordonate după un scor. La calculul lui contează în egală măsură
                   <ul>
                     <li>recenziile ascultătorilor (50%)</li>
                     <li>numărul de ascultători activi (50%)</li>
@@ -480,11 +480,11 @@ const Stations = () => {
             id="station-search"
             name="station-search"
             type="text"
-            placeholder="Caută un radio..."
+            placeholder="Caută un post sau o melodie…"
             value={searchedValue}
             onChange={(e) => setSearchedValue(e.target.value)}
             onKeyDown={handleKeyPress}
-            aria-label="Search a station"
+            aria-label="Caută un post sau o melodie"
           />
           {searchedValue ? (
             <CloseIcon
@@ -501,8 +501,8 @@ const Stations = () => {
       <div className={styles.stations_container}>
         {filteredStations.length === 0 ? (
           <div className={styles.no_results}>
-            Nu am găsit niciun rezultat cu denumirea:{" "}
-            <strong>{searchedValue}</strong>.
+            Nu am găsit rezultate pentru{" "}
+            <strong>„{searchedValue}”</strong>. Încearcă alt nume sau titlu.
           </div>
         ) : (
           filteredStations.map((station: IStation) => {

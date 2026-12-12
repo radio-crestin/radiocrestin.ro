@@ -94,7 +94,9 @@ struct NowPlayingView: View {
                 // leaves only clips lists them, not an empty playlist.
                 unavailableLayout(
                     icon: "play.rectangle.on.rectangle",
-                    message: "Clipurile YouTube nu pot fi redate aici. Alege unul ca să-l deschizi în aplicația YouTube, sau scanează codul cu telefonul.",
+                    message: youTubeItems.isEmpty
+                        ? "Acest playlist nu poate fi redat aici. Alege alt post."
+                        : "Aceste clipuri se deschid în YouTube. Alege un clip sau scanează codul QR cu telefonul.",
                     phoneURL: shareURL,
                     youTubeItems: youTubeItems
                 )
@@ -648,7 +650,7 @@ struct NowPlayingView: View {
                     .tracking(2)
                     .foregroundStyle(Theme.textSecondary)
                 if player.playlistCount > 0 {
-                    Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+                    Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -893,7 +895,7 @@ struct NowPlayingView: View {
                     icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
                     tint: liked ? Theme.primary : Theme.textPrimary,
                     isSelected: liked,
-                    label: "Apreciază",
+                    label: "Îmi place",
                     size: Self.smallSide,
                     onFocusChange: controlFocusChanged
                 ) {
@@ -908,7 +910,7 @@ struct NowPlayingView: View {
                         : "hand.thumbsdown",
                     tint: disliked ? Theme.primary : Theme.textPrimary,
                     isSelected: disliked,
-                    label: "Nu îmi place",
+                    label: "Nu-mi place",
                     size: Self.smallSide,
                     onFocusChange: controlFocusChanged
                 ) {
@@ -1035,7 +1037,7 @@ enum YouTubeOpenStatus {
     var message: String {
         switch self {
         case .opening: "Se deschide în YouTube…"
-        case .failed: "Nu am putut deschide YouTube. Instalează aplicația YouTube din App Store sau scanează codul."
+        case .failed: "Nu am putut deschide YouTube. Instalează aplicația din App Store sau scanează codul QR."
         }
     }
 }
@@ -1087,7 +1089,7 @@ private extension AudioPlayer {
     /// failed, the engine waits before the next round (`isRetrying`):
     /// saying so explains why the spinner lasts longer than a connection.
     var connectingMessage: String {
-        isRetrying ? "Se reîncearcă…" : "Se conectează…"
+        isRetrying ? "Încercăm din nou…" : "Se conectează…"
     }
 }
 
@@ -1602,7 +1604,7 @@ private struct VideoNowPlaying: View {
     private var livePill: some View {
         HStack(spacing: 6) {
             Image(systemName: "dot.radiowaves.left.and.right")
-            Text("LIVE")
+            Text("În direct")
         }
         .font(.system(size: 18, weight: .heavy))
         .foregroundStyle(.white)
@@ -1612,7 +1614,7 @@ private struct VideoNowPlaying: View {
     }
 
     private var countPill: some View {
-        Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+        Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 14)

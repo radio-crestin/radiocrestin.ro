@@ -65,7 +65,7 @@ const radioStationSchema = JSON.stringify({
   url: seo.fullURL,
   image: seo.imageUrl,
   genre: "Christian",
-  description: selectedStation.description || `Ascultă ${selectedStation.title} live online pe Radio Creștin`,
+  description: selectedStation.description || `Ascultă ${selectedStation.title} în direct pe Radio Creștin.`,
   ...(sameAsLinks.length > 0 && { sameAs: sameAsLinks }),
   ...(selectedStation.phone && { telephone: selectedStation.phone }),
   potentialAction: {

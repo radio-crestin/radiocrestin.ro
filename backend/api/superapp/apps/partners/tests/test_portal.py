@@ -86,6 +86,20 @@ class OnboardingTests(PortalTestCase):
         self.assertContains(self.name_owner(owner_type='company'), 'Choose one of the options.', status_code=422)
         self.assertContains(self.name_owner(tax_id=''), 'Fill in this field.', status_code=422)
 
+    def test_the_name_and_address_read_as_the_chosen_owner_types(self):
+        organization = self.name_owner(tax_id='').content.decode()  # an error: the page comes back with the choice
+        self.assertIn('>Organization&#x27;s name</label>', organization)
+        self.assertIn('placeholder="e.g. Elim Christian Association"', organization)
+        self.assertIn('>Registered office address</label>', organization)
+        person = self.name_owner(owner_type='individual', legal_name='').content.decode()
+        self.assertIn('>Full name</label>', person)
+        self.assertIn('placeholder="e.g. Ion Popescu"', person)
+        self.assertIn('>Home address (optional)</label>', person)
+        self.assertNotIn('Organization&#x27;s name</label>', person)
+        # The page switches them as the radio changes (admin.js): every type's words, from the page itself.
+        self.assertIn('data-owner-wording="{&quot;legal_name&quot;: {&quot;id&quot;: &quot;id_legal_name&quot;', person)
+        self.assertIn('&quot;organization&quot;: [&quot;Organization&#x27;s name&quot;', person)
+
     def test_an_organization_names_its_representative_without_an_email(self):
         self.name_owner()
         page = self.client.get(reverse('admin:partners_start_representative')).content.decode()
@@ -121,6 +135,52 @@ class OnboardingTests(PortalTestCase):
         answer = AgreementAnswer.objects.get()
         self.assertEqual(confirmation_email(answer).to, ['radio@exemplu.test'])
         self.assertIn('Ana Exemplu <radio@exemplu.test>', team_email(answer).body)
+
+    def test_a_persons_address_and_phone_are_optional_an_organizations_are_not(self):
+        organization = self.name_owner(address='', representative_phone='')
+        self.assertEqual(organization.status_code, 422)
+        self.assertContains(organization, 'id="id_address_error"', status_code=422)
+        self.assertContains(organization, 'id="id_representative_phone_error"', status_code=422)
+        self.assertContains(organization, '>Contact phone</label>', status_code=422)
+        person = self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='', address='',
+                                 representative_phone='')
+        self.redirects_to(person, 'admin:partners_start_terms')
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertIn('>Home address (optional)</label>', page)
+        self.assertIn('>Contact phone (optional)</label>', page)
+        with patch(EMAILS):
+            self.accept_terms()
+        from superapp.apps.radio_crestin.models import Agreement
+
+        from ..services import answers
+
+        agreement = Agreement.objects.get(pk=self.agreement.pk)  # its latest answer read again
+        self.assertTrue(answers.ownership_complete(agreement))
+        self.assertEqual((agreement.owner.address, agreement.owner.representative_phone), ('', ''))
+
+    def test_rights_are_a_list_of_choices_kept_as_text(self):
+        both = self.name_owner(rights_info=['own_content', 'upfr'])
+        self.assertContains(both, 'leaves the other options out', status_code=422)
+        self.assertContains(both, 'value="upfr" id="id_rights_info_2" checked', status_code=422)
+        self.assertContains(both, 'name="rights_info-upfr" value="nr. 12/2024"', status_code=422)
+        self.assertContains(self.name_owner(rights_info=[]), 'Choose at least one option.', status_code=422)
+        self.assertContains(self.name_owner(rights_info=['other']), 'Write which other rights or licences.',
+                            status_code=422)
+        self.name_owner(rights_info=['ucmr_ada', 'upfr', 'other'], **{'rights_info-ucmr_ada': 'nr. 1/2025',
+                                                                       'rights_info-other': 'Contract cu artiștii'})
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.draft['owner']['rights_info'],
+                         'UCMR-ADA: nr. 1/2025\nUPFR: nr. 12/2024\nAltele: Contract cu artiștii')
+
+    def test_the_rights_given_before_are_ticked_again(self):
+        owner = self.agreement.owner
+        owner.rights_info = 'CREDIDAM: nr. 3/2021\nLicență veche, scrisă de mână'
+        owner.save(update_fields=['rights_info'])
+        page = self.client.get(reverse('admin:partners_start_owner')).content.decode()
+        self.assertIn('value="credidam" id="id_rights_info_1" checked', page)
+        self.assertIn('name="rights_info-credidam" value="nr. 3/2021"', page)
+        self.assertIn('value="other" id="id_rights_info_4" checked', page)
+        self.assertIn('>Licență veche, scrisă de mână</textarea>', page)
 
     def test_an_individual_has_no_representative_step(self):
         self.redirects_to(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ion Exemplu', tax_id='',
@@ -623,6 +683,12 @@ class ProducerOnboardingTests(PortalTestCase):
         self.sign_in(self.agreement)
         steps = self.client.get(reverse('admin:partners_start_owner')).content.decode()
         self.assertNotIn('Stations', steps.split('aria-label="Steps"', 1)[1].split('</ol>', 1)[0])
+        # A producer's rights: its own choices, not a radio's licences.
+        self.assertIn('I hold the rights to the songs I send', steps)
+        self.assertNotIn('UCMR-ADA', steps)
+        self.assertContains(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ana Cântăreața', tax_id='',
+                                            rights_info=['label']),
+                            'Write the record label&#x27;s or distributor&#x27;s name.', status_code=422)
         self.assertRedirects(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ana Cântăreața', tax_id=''),
                              reverse('admin:partners_start_terms'), fetch_redirect_response=False)
         with patch(EMAILS):
@@ -630,6 +696,7 @@ class ProducerOnboardingTests(PortalTestCase):
         answer = self.agreement.answers.latest('created_at')
         self.assertEqual((answer.legal_name, answer.representative_name, answer.representative_email),
                          ('Ana Cântăreața', 'Ana Cântăreața', ''))
+        self.assertEqual(answer.rights_info, 'Dețin drepturile asupra melodiilor trimise')
 
 
 class NoRepresentativeEmailTests(PortalTestCase):
@@ -671,6 +738,15 @@ class ProducerPortalTests(PortalTestCase):
         for name in ('admin:partners_contacts', 'admin:partners_new_station'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 404, name)
         self.assertEqual(self.client.get(reverse('admin:partners_partnerstation_changelist')).status_code, 403)
+
+    def test_a_producer_changes_its_rights_in_my_account(self):
+        page = self.client.get(reverse('admin:partners_account_owner')).content.decode()
+        self.assertIn('value="own_rights" id="id_rights_info_0" checked', page)
+        with patch(EMAILS):
+            self.client.post(reverse('admin:partners_account_owner'), {
+                **ORGANIZATION, 'rights_info': ['label'], 'rights_info-label': 'Casa Exemplu'})
+        self.agreement.refresh_from_db()
+        self.assertEqual(self.agreement.latest_answer.rights_info, 'Prin casa de discuri sau distribuitor: Casa Exemplu')
 
     def test_no_review_emails_switch_for_a_producer(self):
         self.assertNotContains(self.client.get(reverse('admin:partners_account')), 'name="review_emails"')

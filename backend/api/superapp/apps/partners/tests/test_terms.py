@@ -277,3 +277,14 @@ class ProducerDeletingTheAccountTests(PortalTestCase):
         self.assertFalse(PartnerAccount.objects.exists())
         self.assertContains(self.client.get(reverse('admin:partners_account_deleted')),
                             'We no longer include your songs in Radio Creștin.')
+
+
+class FirstTermsPagesTests(PortalTestCase):
+    """The first terms (2026-12-09) keep their own dated pages: the undated pages carry the next wording."""
+
+    def test_the_first_versions_link_to_their_dated_pages(self):
+        urls = dict(TermsVersion.objects.filter(version='2026-12-09').values_list('kind', 'url'))
+        self.assertEqual(urls, {
+            'station': 'https://www.radiocrestin.ro/termeni-statii/2026-12-09/',
+            'producer': 'https://www.radiocrestin.ro/termeni-producatori/2026-12-09/',
+        })

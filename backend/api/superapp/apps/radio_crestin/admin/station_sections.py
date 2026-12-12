@@ -36,7 +36,7 @@ from django.utils.text import Truncator, capfirst
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from superapp.apps.admin_portal.templatetags.ui import icon, pill, when
-from superapp.apps.admin_portal.ui import record
+from superapp.apps.admin_portal.ui import containers, record
 from superapp.apps.admin_portal.ui.pages import DetailRow
 from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import edit_url
@@ -82,6 +82,7 @@ class Section:
     rows: list[Row] = field(default_factory=list)
     edit: str = ''  # the pencil: this section's fields, in a dialog (edit_container)
     edit_container: str = 'dialog'  # 'drawer': the pencil opens the whole form there
+    edit_rows: str = ''  # the pencil's form's skeleton while it loads (admin_portal ui/containers.py skeleton)
     links: list[Link] = field(default_factory=list)
     empty: Any = ''  # said when there are no rows
     description: Any = ''  # a long text after the rows, folded after four lines
@@ -207,6 +208,20 @@ def key_facts(model_admin, request, station):
 
 
 # The sections --------------------------------------------------------------------------------------------------------
+
+def with_rows(sections, adminform):
+    """Each pencil's form's skeleton while it loads, from the page's own form (`adminform`): its fieldset's in the
+    dialog, the whole form's in the drawer. The container opens at about its final height."""
+    by_title = {str(fieldset.name): fieldset for fieldset in adminform}
+    for section in sections:
+        if not section.edit or section.edit_rows:
+            continue
+        if section.edit_container != 'dialog':
+            section.edit_rows = containers.adminform_rows(adminform)
+        elif str(section.title) in by_title:
+            section.edit_rows = containers.adminform_rows(adminform, by_title[str(section.title)])
+    return sections
+
 
 def pencil(model_admin, request, station, fieldset):
     if not model_admin.has_change_permission(request, station):
@@ -511,6 +526,10 @@ class PartnerStationPage:
         """One section's fields ('public', 'listening') as a dialog's form; '' while the admin has none."""
         return ''
 
+    def partner_section_rows(self, request, obj, key):
+        """That dialog's form's skeleton while it loads ('' key: the whole form's; admin_portal containers.skeleton)."""
+        return ''
+
     def partner_reviews_url(self, request, obj):
         return ''
 
@@ -531,6 +550,7 @@ class PartnerStationPage:
         for section in (public, listening):
             own = self.partner_section_url(request, obj, section.key)
             section.edit, section.edit_container = (own, 'dialog') if own else (whole, 'drawer')
+            section.edit_rows = self.partner_section_rows(request, obj, section.key if own else '')
         found.update(title=tab_title(self), ui_station_sections=[
             public, listening,
             partner_reviews(obj, self.partner_reviews_url(request, obj)),

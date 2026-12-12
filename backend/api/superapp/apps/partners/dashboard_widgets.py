@@ -7,6 +7,9 @@ station. Their numbers: services/stats.py and radio_crestin services/uptime.py.
 Only station owners see them (403 for anyone else, staff included). The numbers are of all the owner's stations, or
 of the one the page's URL names (`?station=<id>`, a parameter of the page's own: the toolbar keeps it, every fragment
 gets it and its cache key counts it; another's station is a 404). Registered from apps.py's ready()."""
+from dataclasses import dataclass
+from typing import Any
+
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -47,9 +50,45 @@ EMPTY_TEXTS = {
     'top_songs': _("No song data yet for this period"),
     'stations': _('No enabled stations'),
     'uptime': uptime_card.EMPTY_TEXT,
-    'outages': _("No outages during this period"),
+    'outages': _("No stream checks for these stations yet"),
 }
+# A listener card of stations whose servers send no listener count says so, instead of 0 (t3: a 0 reads as "nobody
+# listens"); a day with counts and nobody listening stays 0.
+NOT_REPORTING = _("The station doesn't report its listener count")
+NOT_REPORTING_SEVERAL = _("Your stations don't report their listener counts")
 _specs: dict[str, tuple] = {}
+
+
+@dataclass(frozen=True)
+class Counted:
+    """A listener widget's numbers (a Metric, the hours of the day), whether its stations reported a listener count
+    on those days, and whether the roll-ups hold one of the days."""
+
+    numbers: Any
+    reported: bool
+    stations: int
+    filled: bool
+
+
+def _counted(query, numbers) -> Counted:
+    stations = _stations(query)
+    return Counted(numbers, stats.reported(stations, query.window), len(stations), stats.holds_days(query.window))
+
+
+def _silent_or(not_yet):
+    """The empty words of a listener widget: "not counted yet" while no day is, else "not reported"."""
+    def words(data: Counted):
+        if not data.reported and data.filled:
+            return NOT_REPORTING if data.stations == 1 else NOT_REPORTING_SEVERAL
+        return not_yet
+    return words
+
+
+def _has_days(numbers) -> bool:
+    """A Metric with a value, or hours of the day with numbers: some day of the window is counted."""
+    if isinstance(numbers, list):
+        return any(hour is not None for hour in numbers)
+    return numbers.value is not None
 
 
 def _add(slug, title, **options):
@@ -94,11 +133,19 @@ def _metric_card(metric, query, *, title, info, href=''):
 
 
 def _register_metric(slug, title, kind, *, info, href=''):
+    def card(metric, q):
+        return _metric_card(metric, q, title=title, info=info, href=reverse(href) if href else '')
+
+    if kind == stats.PLAYS:
+        _add(slug, title, group=MUSIC, kind='metric', span=2, compute=lambda q: stats.metric(_stations(q), q.window,
+             kind), render=card, empty=lambda data: data.value is None, info=info, href=href)
+        return
     _add(
-        slug, title, group=LISTENERS if kind != stats.PLAYS else MUSIC, kind='metric', span=2,
-        compute=lambda q: stats.metric(_stations(q), q.window, kind),
-        render=lambda data, q: _metric_card(data, q, title=title, info=info, href=reverse(href) if href else ''),
-        empty=lambda data: data.value is None, info=info, href=href,
+        slug, title, group=LISTENERS, kind='metric', span=2,
+        compute=lambda q: _counted(q, stats.metric(_stations(q), q.window, kind)),
+        render=lambda data, q: card(data.numbers, q),
+        empty=lambda data: not (data.reported and _has_days(data.numbers)),
+        empty_text=_silent_or(EMPTY_TEXTS[slug]), info=info, href=href,
     )
 
 
@@ -148,7 +195,7 @@ def _register_period():
     )
     _register_metric(
         'songs_played', _('Songs played'), stats.PLAYS, href=SONGS,
-        info=_("We count each play of a song we can identify on your stations. ") + DAYS_NOTE,
+        info=_("We count each song your stations started, also those we couldn't name. ") + DAYS_NOTE,
     )
 
 
@@ -162,8 +209,10 @@ def _hours_chart(hours, query):
 def _register_hours():
     _add(
         'busiest_hours', _('Busiest hours'), group=LISTENERS, kind='chart', span=3, placeholder='bar',
-        compute=lambda q: stats.by_hour(_stations(q), q.window), render=_hours_chart,
-        empty=lambda hours: all(hour is None for hour in hours),
+        compute=lambda q: _counted(q, stats.by_hour(_stations(q), q.window)),
+        render=lambda data, q: _hours_chart(data.numbers, q),
+        empty=lambda data: not (data.reported and _has_days(data.numbers)),
+        empty_text=_silent_or(EMPTY_TEXTS['busiest_hours']),
         info=_('Listeners on average at each hour of the day (Romania time) over the chosen dates. ') + DAYS_NOTE,
     )
 
@@ -193,8 +242,8 @@ def _register_lists():
 # The stream
 
 
-UPTIME_INFO = _("Our checks show what percentage of the time your stations were on air. Each bar shows the minutes "
-                "off air in that interval. Outage records start on the day we added this chart.")
+UPTIME_INFO = _("Our checks show what percentage of the time your stations were on air, in all and in each "
+                "interval. Outages are recorded from the day we added this chart: the days before have no line.")
 
 
 def _register_stream():

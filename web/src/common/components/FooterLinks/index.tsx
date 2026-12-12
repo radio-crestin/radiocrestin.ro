@@ -26,8 +26,8 @@ export default function FooterLinks({ showStoreBadges = true }: FooterLinksProps
               <span>Radio Creștin</span>
             </a>
             <p className={styles.tagline}>
-              Radiouri creștine din România și diaspora — muzică, predici și
-              emisiuni, gratuit și non-stop.
+              Ascultă gratuit, la orice oră, muzică, predici și emisiuni
+              de la posturi creștine din România și din diaspora.
             </p>
             {showStoreBadges && (
               <div className={styles.store_badges}>
@@ -64,10 +64,10 @@ export default function FooterLinks({ showStoreBadges = true }: FooterLinksProps
           <nav className={styles.columns} aria-label="Linkuri din subsol">
             <div className={styles.col}>
               <p className={styles.col_title}>Ascultă</p>
-              <a href="/">Toate stațiile</a>
-              <a href="/muzica-crestina/">Muzică Creștină</a>
+              <a href="/">Toate posturile</a>
+              <a href="/muzica-crestina/">Muzică creștină</a>
               <a href="/predici/">Predici</a>
-              <a href="/radio-crestin-pentru-copii/">Radio pentru Copii</a>
+              <a href="/radio-crestin-pentru-copii/">Radio pentru copii</a>
             </div>
             <div className={styles.col}>
               <p className={styles.col_title}>Resurse</p>
@@ -103,8 +103,8 @@ export default function FooterLinks({ showStoreBadges = true }: FooterLinksProps
             </div>
             <div className={styles.col}>
               <p className={styles.col_title}>Legal</p>
-              <a href="/privacy-policy/">Politica de Confidențialitate</a>
-              <a href="/terms-of-service/">Termeni și Condiții</a>
+              <a href="/privacy-policy/">Politica de confidențialitate</a>
+              <a href="/terms-of-service/">Termeni și condiții</a>
               <a href="/termeni-statii/">Termeni pentru stații</a>
               <a href="/termeni-producatori/">Termeni pentru producători</a>
             </div>

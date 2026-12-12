@@ -6,8 +6,11 @@ table the station needs a review"); its columns, tabs and filters are PartnerSta
 details" opens the edit form in the right drawer (`<change url>?_edit=1`, data-ui-drawer); saving closes it. The
 form's widgets (logo, stream check, WhatsApp) need their script on the page before Alpine starts and the stream
 check's wider policy, so the list and the record page carry both. The old `<id>/details/` address opens the list
-with the drawer open."""
+with the drawer open. The page's right column holds the station's numbers (`<id>/stats/`, views/station_stats.py,
+loaded after the page; on a phone they come under the header); they hold its listeners now, so the strip under the
+header keeps the song playing."""
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 from django.template.loader import render_to_string
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect
@@ -20,7 +23,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.containers import DRAWER_VAR, EDIT_VAR
-from superapp.apps.admin_portal.ui.pages import Action, DetailRow, NextStep
+from superapp.apps.admin_portal.ui.pages import Action, DetailCard, DetailRow, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
 from superapp.apps.radio_crestin.services import agreement_artwork
@@ -28,11 +31,12 @@ from superapp.apps.radio_crestin.widgets import allow_stream_checks
 from superapp.apps.radio_crestin.widgets.media import WIDGET_MEDIA
 
 from ..access import account_for, owner_for
-from ..forms import STATION_SECTIONS
+from ..forms import STATION_SECTIONS, StationForm, only_fields, station_skeleton
 from ..models import PartnerStation
 from ..partner_admin import PartnerModelAdmin
-from ..services import answers, station_reviews
+from ..services import answers, station_reviews, station_summary
 from ..views.pages import terms_banner
+from ..views.station_stats import station_stats, stats_url
 from ..views.stations import (
     StationConfirmPage, StationEditPage, StationLogoPage, StationRemovePage, StationSectionPage, can_ask_to_remove,
 )
@@ -50,6 +54,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     ui_row_menu = False
     fields = ('title', 'stream_url', 'website', 'facebook_page_id', 'email', 'phone', 'whatsapp', 'description')
     ui_details = ('stream_url', 'website')
+    PERIOD = 'days'  # the station page's ?days=: the numbers' period (views/station_stats.py)
 
     def partner_queryset(self, request, queryset):
         owner = owner_for(request)
@@ -72,6 +77,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
             page(StationLogoPage, '<path:object_id>/new-logo/', 'logo'),
             path('<path:object_id>/section/<str:section>/', self.admin_site.admin_view(self.section_view),
                  name='partners_partnerstation_section'),
+            path('<path:object_id>/stats/', self.admin_site.admin_view(self.stats_view),
+                 name='partners_partnerstation_stats'),
         ] + super().get_urls()
 
     @property
@@ -92,6 +99,13 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     def section_view(self, request, object_id, section):
         return allow_stream_checks(StationSectionPage.as_view(model_admin=self)(request, object_id=object_id,
                                                                                  section=section))
+
+    def stats_view(self, request, object_id):
+        """The numbers at the top of the station's page; another partner's station is a 404."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        station = get_object_or_404(self.get_queryset(request), pk=object_id)
+        return station_stats(request, station, station_summary.period_days(request.GET.get(self.PERIOD)))
 
     def old_details_link(self, request, object_id):
         """Before 2026-12-11 the form was a page of its own: its address opens the list with the drawer open (a form
@@ -154,11 +168,29 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
             return ''
         return reverse('admin:partners_partnerstation_section', args=(obj.pk, key))
 
+    def partner_section_rows(self, request, obj, key):
+        form = StationForm()
+        return station_skeleton(only_fields(form, STATION_SECTIONS[key]) if key in STATION_SECTIONS else form)
+
     def partner_reviews_url(self, request, obj):
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
 
-    def partner_stats_url(self, request, obj):
-        return f"{reverse('admin:index')}?station={obj.pk}"
+    def ui_record_context(self, request, obj, context):
+        """The sections without "Statistics": the numbers are in the right column."""
+        found = super().ui_record_context(request, obj, context)
+        found['ui_station_sections'] = [section for section in found['ui_station_sections']
+                                        if section.key != 'statistics']
+        return found
+
+    def get_ui_cards(self, request, obj):
+        """The station's numbers in the right column, loaded after the page (the period its ?days= names)."""
+        url = stats_url(obj.pk, station_summary.period_days(request.GET.get(self.PERIOD)))
+        card = render_to_string('partners/admin/station_stats_lazy.html', {'url': url}, request=request)
+        return [*super().get_ui_cards(request, obj), DetailCard(card, aside=True)]
+
+    def get_ui_key_facts(self, request, obj):
+        """The song playing and since when: the listeners now open the numbers below."""
+        return [fact for fact in super().get_ui_key_facts(request, obj) if str(fact.label) != str(_('Listeners now'))]
 
     def get_ui_detail_badges(self, request, obj):
         state = self._state(obj)
@@ -189,7 +221,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return None
 
     def get_object_actions(self, request, obj):
-        actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer')]
+        actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer',
+                                attrs={'data-ui-rows': self.partner_section_rows(request, obj, '')})]
         if can_ask_to_remove(self._agreement(obj), obj):
             actions.append(ObjectAction(_("Request removal"), reverse('admin:partners_partnerstation_remove',
                                                                     args=(obj.pk,)), kind='danger',

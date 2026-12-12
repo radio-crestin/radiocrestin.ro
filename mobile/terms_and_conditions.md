@@ -1,37 +1,97 @@
-**Terms & Conditions**
+# Terms and conditions
 
-By downloading or using the app, these terms will automatically apply to you – you should make sure therefore that you read them carefully before using the app. You’re not allowed to copy or modify the app, any part of the app, or our trademarks in any way. You’re not allowed to attempt to extract the source code of the app, and you also shouldn’t try to translate the app into other languages or make derivative versions. The app itself, and all the trademarks, copyright, database rights, and other intellectual property rights related to it, still belong to Nicolae Iosif.
+These terms apply automatically when you download or use the Radio Crestin app. Please read them
+carefully before you use it.
 
-Nicolae Iosif is committed to ensuring that the app is as useful and efficient as possible. For that reason, we reserve the right to make changes to the app or to charge for its services, at any time and for any reason. We will never charge you for the app or its services without making it very clear to you exactly what you’re paying for.
+## Ownership and restrictions
 
-The Radio Crestin app stores and processes personal data that you have provided to us, to provide my Service. It’s your responsibility to keep your phone and access to the app secure. We therefore recommend that you do not jailbreak or root your phone, which is the process of removing software restrictions and limitations imposed by the official operating system of your device. It could make your phone vulnerable to malware/viruses/malicious programs, compromise your phone’s security features and it could mean that the Radio Crestin app won’t work properly or at all.
+Nicolae Iosif owns the app and all related trademarks, copyrights, database rights, and other
+intellectual property rights.
 
-The app does use third-party services that declare their Terms and Conditions.
+You may not copy or modify the app, any part of it, or our trademarks in any way. You may not try
+to extract the app's source code. You also shouldn't try to translate the app into other
+languages or create derivative versions.
 
-Link to Terms and Conditions of third-party service providers used by the app
+## Changes to the app and fees
 
-*   [Google Play Services](https://policies.google.com/terms)
-*   [Google Analytics for Firebase](https://firebase.google.com/terms/analytics)
-*   [Firebase Crashlytics](https://firebase.google.com/terms/crashlytics)
+Nicolae Iosif is committed to making the app as useful and efficient as possible. We may change the
+app or charge for its services at any time and for any reason. Before we charge you for the app or
+its services, we'll always explain exactly what you're paying for.
 
-You should be aware that there are certain things that Nicolae Iosif will not take responsibility for. Certain functions of the app will require the app to have an active internet connection. The connection can be Wi-Fi or provided by your mobile network provider, but Nicolae Iosif cannot take responsibility for the app not working at full functionality if you don’t have access to Wi-Fi, and you don’t have any of your data allowance left.
+## Your data and device security
 
-If you’re using the app outside of an area with Wi-Fi, you should remember that the terms of the agreement with your mobile network provider will still apply. As a result, you may be charged by your mobile provider for the cost of data for the duration of the connection while accessing the app, or other third-party charges. In using the app, you’re accepting responsibility for any such charges, including roaming data charges if you use the app outside of your home territory (i.e. region or country) without turning off data roaming. If you are not the bill payer for the device on which you’re using the app, please be aware that we assume that you have received permission from the bill payer for using the app.
+The app stores and processes the personal data you provide so we can offer the service.
+You're responsible for keeping your phone and access to the app secure.
 
-Along the same lines, Nicolae Iosif cannot always take responsibility for the way you use the app i.e. You need to make sure that your device stays charged – if it runs out of battery and you can’t turn it on to avail the Service, Nicolae Iosif cannot accept responsibility.
+We recommend that you avoid jailbreaking or rooting your phone. This removes restrictions built into
+your phone's operating system. It can weaken security features, expose your phone to viruses and
+other malware, and cause the app to malfunction or stop working entirely.
 
-With respect to Nicolae Iosif’s responsibility for your use of the app, when you’re using the app, it’s important to bear in mind that although we endeavor to ensure that it is updated and correct at all times, we do rely on third parties to provide information to us so that we can make it available to you. Nicolae Iosif accepts no liability for any loss, direct or indirect, you experience as a result of relying wholly on this functionality of the app.
+## Third-party services
 
-At some point, we may wish to update the app. The app is currently available on Android & iOS – the requirements for the both systems(and for any additional systems we decide to extend the availability of the app to) may change, and you’ll need to download the updates if you want to keep using the app. Nicolae Iosif does not promise that it will always update the app so that it is relevant to you and/or works with the Android & iOS version that you have installed on your device. However, you promise to always accept updates to the application when offered to you, We may also wish to stop providing the app, and may terminate use of it at any time without giving notice of termination to you. Unless we tell you otherwise, upon any termination, (a) the rights and licenses granted to you in these terms will end; (b) you must stop using the app, and (if needed) delete it from your device.
+The app uses third-party services that have their own terms. As described in our privacy policy,
+PostHog handles analytics and crash reports, and Google Firebase Cloud Messaging delivers push
+notifications.
 
-**Changes to This Terms and Conditions**
+The original terms for this app included these links to Google's service terms.
 
-I may update our Terms and Conditions from time to time. Thus, you are advised to review this page periodically for any changes. I will notify you of any changes by posting the new Terms and Conditions on this page.
+- [Google Play Services](https://policies.google.com/terms)
+- [Google Analytics for Firebase](https://firebase.google.com/terms/analytics)
+- [Firebase Crashlytics](https://firebase.google.com/terms/crashlytics)
 
-These terms and conditions are effective as of 2023-07-03
+## Internet access and data charges
 
-**Contact Us**
+Some features need an active internet connection over Wi-Fi or a mobile network. If you have no
+Wi-Fi access and have used up your data allowance, Nicolae Iosif isn't responsible if some features
+don't work.
 
-If you have any questions or suggestions about my Terms and Conditions, do not hesitate to contact me at hello@radio-crestin.com.
+When you use the app outside Wi-Fi coverage, your agreement with your mobile carrier still applies.
+Your carrier may charge you for data for the entire time you're connected while using the app.
+Other third-party charges may also apply.
 
-This Terms and Conditions page was generated by [App Privacy Policy Generator](https://app-privacy-policy-generator.nisrulz.com/)
+By using the app, you accept responsibility for all these charges. This includes data roaming charges
+if you use the app outside your home region or country with data roaming turned on.
+
+If someone else pays the bill for your device, we assume you have their permission to use the app.
+
+## Keeping your device charged
+
+Nicolae Iosif can't always take responsibility for how you use the app. You need to keep your device
+charged. If the battery runs out and you can't turn on your device to use the service, Nicolae Iosif
+isn't responsible.
+
+## Information from third parties
+
+We work to keep the app accurate and up to date at all times. We rely on third parties for information
+we make available to you. Nicolae Iosif accepts no liability for any direct or indirect loss you suffer
+from relying entirely on this feature of the app.
+
+## Updates and compatibility
+
+We may update the app. It's currently available on Android and iOS. System requirements may change
+for either platform and for any other platforms we support in the future. You'll need to download
+updates to keep using the app.
+
+Nicolae Iosif doesn't guarantee that updates will always keep the app relevant to you or compatible
+with the version of Android or iOS on your device. You agree to accept updates whenever we offer them.
+
+## When use of the app ends
+
+We may stop providing the app and may end your use of it at any time without notice.
+Unless we tell you otherwise, the following applies whenever your use of the app is terminated.
+
+- The rights and licenses these terms grant you end.
+- You must stop using the app and, if necessary, delete it from your device.
+
+## Changes to these terms
+
+We may update these terms from time to time. We'll notify you of any changes by posting the new
+terms on this page. Please check this page periodically for changes.
+
+These terms took effect on July 3, 2023.
+
+## Contact
+
+If you have questions or suggestions about these terms, email Nicolae Iosif at hello@radio-crestin.com.
+
+The original terms were generated with [App Privacy Policy Generator](https://app-privacy-policy-generator.nisrulz.com/).

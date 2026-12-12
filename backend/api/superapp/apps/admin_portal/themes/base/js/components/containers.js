@@ -48,6 +48,21 @@
  * fades and scales .95 → 1 in 120 ms, out in 200 ms; nothing moves with reduced motion. On a phone the drawer is a
  * full-screen sheet and the dialog a sheet from the bottom.
  *
+ * Loading at its final size: while the fragment loads, the container shows a skeleton of the form, drawn from a list
+ * of its parts from the top (ui/containers.py skeleton): "l<n>" the locked strip of n values, "s" a section after
+ * another, "h" a section's heading, "d" a closed section, and each row of fields as its height in rows of a plain
+ * field ("1": a 20 px label line over a 32 px box, 16 px to the next; "<wide>/<phone>" when a phone draws it taller).
+ * The list is the one the same form had last time, else the opener's (data-ui-rows: ui/containers.py opens() and
+ * form_rows(), the record page's pencils and Edit, a related list's add), else 4 plain rows (none for a small dialog:
+ * a confirmation's lines). A dialog opens at the height the same form last took; a drawer is full height anyway. The
+ * form replaces the skeleton in place, and a dialog's change of height (a first open, a form back with its errors)
+ * is a 180 ms transition a frame after the swap, once the widgets' scripts set them up; none with reduced motion. A
+ * form's shape is remembered when it loads and when it closes untouched, in sessionStorage ("ui-container-shapes", at
+ * most SHAPES_KEPT, the oldest go first): its height, parts, width and body only, under the container, the screen's
+ * kind (a phone's sheet is another shape) and its address with ids as "*" and only the names of its query
+ * (`_fieldset`'s value kept), so every record's "Edit billing information" shares one and nothing typed (a picker's
+ * `_quick=`, a list's search) is ever kept.
+ *
  * openContainer(kind, url, options) opens one from a script (combo.js's "+ Add …"). */
 import { focusables, lockScroll, tabRing, unlockScroll } from "./drawer.js";
 import { confirmLeave, isDirty } from "./dirty_form.js";
@@ -62,6 +77,19 @@ const MEDIA = "template[data-ui-media]";
 const SELF_REFRESH = '[hx-trigger*="ui:saved"]'; // a region that loads itself again on ui:saved
 const BEHIND = "#page, #ui-editor"; // the page under the containers (admin/base.html, ui/editor/editor.html)
 const FIELDS = "input:not([type=hidden]):not([disabled]):not(.el-combo-src):not(.el-sr), textarea:not([disabled]), select:not([disabled]):not(.el-combo-src):not(.select2-hidden-accessible), button.el-cb";
+
+const SHAPES = "ui-container-shapes"; // sessionStorage: shape key -> {h, plan, size, body} (shapeKey)
+const SHAPES_KEPT = 60;
+const SIZES = ["sm", "md", "lg"];
+const PLAIN = ["1", "1", "1", "1"]; // the skeleton when neither an earlier load nor the opener says
+const MOST_PARTS = 24; // more never show: the body scrolls
+const ROW_PX = 72; // a row of plain fields: a 20 px label line, 4 px, a 32 px box, 16 px to the next (forms.css)
+const PART = /^(s|h|d|l\d{1,2}|\d{1,2}(\.\d{1,2})?(\/\d{1,2}(\.\d{1,2})?)?)$/;
+const FIT_MS = 180;
+const PHONE = "(max-width: 639.98px)"; // containers.css: the sheets
+const ID = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const SHAPING = ["_fieldset"]; // query values that name the form (a section's slug); the rest keep their names only
+const UNSHAPING = ["_changelist_filters"]; // query names that never change the form (a list's filters)
 
 const containers = {};
 let pendingFocus = null; // what opened a container that closed while the page refreshes: focused once it settles
@@ -129,6 +157,84 @@ function sameSitePath(raw) {
   } catch (error) {
     return "";
   }
+}
+
+/* --- A form's shape (loading at its final size) ------------------------------------------------------------------ */
+
+/* Where a form's shape is kept: the container, the screen's kind and the address with its ids as "*" and its query's
+ * names only (`_fieldset=<slug>` whole): the same form of every record alike, and nothing a person typed. */
+function shapeKey(kind, url) {
+  const at = new URL(url, window.location.href);
+  const screen = window.matchMedia(PHONE).matches ? "phone" : "wide";
+  const path = at.pathname.split("/").map((part) => (ID.test(part) ? "*" : part)).join("/");
+  const names = [...new Set(at.searchParams.keys())].filter((name) => !UNSHAPING.includes(name)).sort();
+  const query = names.map((name) => (SHAPING.includes(name) ? `${name}=${at.searchParams.get(name)}` : name)).join("&");
+  return `${kind} ${screen} ${path}${query ? `?${query}` : ""}`;
+}
+
+function shapes() {
+  try {
+    const all = JSON.parse(window.sessionStorage.getItem(SHAPES) || "{}");
+    return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+/* The shape the same form last took, its parts checked (the storage is the page's to change). */
+function shapeOf(kind, url) {
+  const shape = shapes()[shapeKey(kind, url)];
+  if (!shape || typeof shape !== "object") return null;
+  return {
+    h: Number.isFinite(shape.h) && shape.h > 0 ? shape.h : 0,
+    plan: planOf(shape.plan),
+    size: SIZES.includes(shape.size) ? shape.size : "",
+    body: shape.body === "plain" ? "plain" : "sub",
+  };
+}
+
+function remember(kind, url, shape) {
+  try {
+    const all = shapes();
+    const key = shapeKey(kind, url);
+    delete all[key]; // the newest last: the oldest go first
+    all[key] = shape;
+    const keys = Object.keys(all);
+    keys.slice(0, Math.max(0, keys.length - SHAPES_KEPT)).forEach((old) => delete all[old]);
+    window.sessionStorage.setItem(SHAPES, JSON.stringify(all));
+  } catch (error) {
+    // storage full or off: nothing is remembered, the skeleton's own height is used
+  }
+}
+
+/* A skeleton's list of parts (words, or a list of them: what is kept), its unknown words left out; null for none. */
+function planOf(words) {
+  const parts = typeof words === "string" ? words.trim().split(/\s+/).filter(Boolean) : words;
+  if (!Array.isArray(parts)) return null;
+  return parts.filter((part) => typeof part === "string" && PART.test(part)).slice(0, MOST_PARTS);
+}
+
+const RECURSE = ".el-c-body, .el-c-fields, .el-c-view, .el-fsec, .el-fsec-fields, details";
+
+/* A form's parts as they show (planOf's words): what the next skeleton of it draws. */
+function measuredPlan(frame) {
+  const plan = [];
+  const rows = (node) => String(Math.round(((node.getBoundingClientRect().height + 16) / ROW_PX) * 100) / 100);
+  const walk = (node) => {
+    for (const child of node.children) {
+      if (plan.length >= MOST_PARTS) return;
+      if (!child.checkVisibility() || child.getBoundingClientRect().height < 1) continue;
+      if (child.matches(".el-fsec + .el-fsec")) plan.push("s");
+      if (child.matches(".el-flocked")) plan.push(`l${Math.min(child.querySelectorAll(".el-flocked-item").length, 99)}`);
+      else if (child.matches(".el-fsec-title")) plan.push("h");
+      else if (child.matches(".el-fdisc")) plan.push("d");
+      else if (child.matches(RECURSE)) walk(child);
+      else plan.push(rows(child));
+    }
+  };
+  const body = frame.querySelector(".el-c-body");
+  if (body) walk(body);
+  return planOf(plan);
 }
 
 function el(tag, css, text) {
@@ -266,6 +372,68 @@ function setUpWidgets(frame) {
   fields.dispatchEvent(new CustomEvent("formset:added", { bubbles: true, detail: { formsetName: "" } }));
 }
 
+/* The skeleton's parts (planOf): a field's label line over its box, as tall as its rows; a section's heading, a
+ * closed section's line, the locked strip (its own classes: forms.css), a section after another under its divider;
+ * with none, a confirmation's two lines of text. */
+function skeletonOf(plan) {
+  if (!plan.length) {
+    const lines = el("div", "el-c-skel-text");
+    lines.setAttribute("aria-hidden", "true");
+    lines.append(el("span", "el-skel el-skel-line"), el("span", "el-skel el-skel-line"));
+    return [lines];
+  }
+  const phone = window.matchMedia(PHONE).matches;
+  const parts = [];
+  let after = false; // the next part starts a section after another
+  for (const word of plan) {
+    if (word === "s") {
+      after = true;
+      continue;
+    }
+    let part;
+    if (word === "h") part = bar("el-c-skel-head");
+    else if (word === "d") part = bar("el-c-skel-disc");
+    else if (word[0] === "l") part = lockedStrip(Number(word.slice(1)));
+    else {
+      const [wide, onPhone] = word.split("/");
+      part = skeletonField(Number(phone && onPhone ? onPhone : wide));
+    }
+    part.classList.toggle("el-c-skel-after", after);
+    part.setAttribute("aria-hidden", "true");
+    after = false;
+    parts.push(part);
+  }
+  return parts;
+}
+
+function bar(css) {
+  const part = el("div", css);
+  part.append(el("span", "el-skel el-skel-line"));
+  return part;
+}
+
+function lockedStrip(count) {
+  const strip = el("div", "el-flocked el-c-skel-locked");
+  const list = el("div", "el-flocked-list");
+  for (let i = 0; i < Math.max(count, 1); i += 1) {
+    const item = el("div", "el-flocked-item");
+    item.append(el("span", "el-skel el-c-skel-dt"), el("span", "el-skel el-c-skel-dd"));
+    list.append(item);
+  }
+  strip.append(list);
+  return strip;
+}
+
+/* A row of fields `rows` rows tall: its label line over its box; under a plain field's height (a checkbox) one line. */
+function skeletonField(rows) {
+  const height = Math.max(20, Math.round((rows || 1) * ROW_PX - 16));
+  const field = el("div", "el-c-skel-field");
+  field.style.height = `${height}px`;
+  if (height < 56) field.append(el("span", "el-skel el-skel-line el-c-skel-label"));
+  else field.append(el("span", "el-skel el-skel-line el-c-skel-label"), el("span", "el-skel el-c-skel-input"));
+  return field;
+}
+
 class Container {
   constructor(kind, host) {
     this.kind = kind;
@@ -279,6 +447,9 @@ class Container {
     this.expectPop = false;
     this.timer = 0;
     this.loads = 0; // counts the fragments asked for: an answer that waited for its media is swapped only if current
+    this.before = 0; // a dialog's height when a fragment came in: fit() moves from it to the fragment's own
+    this.fresh = false; // the form as it loaded (a GET), untouched by a post: its shape is worth remembering
+    this.fitting = null; // ends the running fit (its timer and listener)
     host.querySelector("[data-ui-scrim]")?.addEventListener("click", () => this.dismiss());
   }
 
@@ -294,25 +465,31 @@ class Container {
     return this.slot.querySelector("form");
   }
 
-  /* The loading shell: the title, a spinner, Cancel; the fragment replaces it. */
-  shell(title) {
+  /* The loading shell: the title, a skeleton of the form (its `plan`, or a confirmation's lines), Cancel and the
+   * primary's place; the fragment replaces it. */
+  shell(title, { plan = PLAIN, body: tone = "sub" } = {}) {
     const text = words(this.host);
     const frame = el("div", "el-c el-c-loading");
     frame.dataset.uiFrame = "";
+    frame.dataset.body = tone;
     const head = el("header", "el-c-head");
     const heading = el("h2", "el-c-title", title || text.loading);
     heading.id = `ui-${this.kind}-title`;
-    head.append(heading, closeButton(text.close));
-    const body = el("div", "el-c-body el-c-wait");
-    const spin = el("span", "el-spinner el-c-spin");
-    spin.setAttribute("role", "status");
-    spin.setAttribute("aria-label", text.loading);
-    body.append(spin);
+    const titles = el("div", "el-c-heading"); // as the form's header: × at the right, where it will be
+    titles.append(heading);
+    head.append(titles, closeButton(text.close));
+    const body = el("div", "el-c-body el-c-skeleton");
+    body.setAttribute("aria-busy", "true");
+    const status = el("span", "el-sr", text.loading);
+    status.setAttribute("role", "status");
+    body.append(status, ...skeletonOf(plan));
     const foot = el("footer", "el-c-foot");
     const cancel = el("button", "el-btn el-btn-sm", text.cancel);
     cancel.type = "button";
     cancel.dataset.uiCancel = "";
-    foot.append(cancel);
+    const primary = el("span", "el-skel el-c-skel-submit");
+    primary.setAttribute("aria-hidden", "true");
+    foot.append(cancel, primary);
     frame.append(head, body, foot);
     return frame;
   }
@@ -321,6 +498,9 @@ class Container {
     const text = words(this.host);
     const frame = this.shell(this.frame()?.querySelector(".el-c-title")?.textContent || "");
     const body = frame.querySelector(".el-c-body");
+    body.className = "el-c-body el-c-wait";
+    body.removeAttribute("aria-busy");
+    frame.querySelector(".el-c-skel-submit")?.remove();
     body.replaceChildren(el("p", "el-c-failed", text.failed));
     const again = el("button", "el-btn el-btn-sm", text.retry);
     again.type = "button";
@@ -331,17 +511,27 @@ class Container {
   }
 
   size(value) {
-    const wanted = ["sm", "md", "lg"].includes(value) ? value : "";
+    const wanted = SIZES.includes(value) ? value : "";
     if (wanted) this.panel.dataset.size = wanted;
     else delete this.panel.dataset.size;
   }
 
   async load(url, options = {}) {
-    if (this.open && isDirty(this.slot) && !(await confirmLeave(this.slot, GUARD))) return;
+    const changed = this.open && isDirty(this.slot);
+    if (changed && !(await confirmLeave(this.slot, GUARD))) return;
+    if (this.open && !changed) this.measure(); // the form it leaves, as it loaded
     this.url = url;
     this.loads += 1;
-    this.size(options.size);
-    this.slot.replaceChildren(this.shell(options.title));
+    this.fresh = false;
+    const known = shapeOf(this.kind, url);
+    const size = options.size || known?.size;
+    const small = size === "sm" && this.kind === "dialog"; // a confirmation, by default (frame.html)
+    const hinted = planOf(options.rows || "");
+    const plan = known?.plan || (hinted?.length ? hinted : (small ? [] : PLAIN));
+    const skeleton = { plan, body: known?.body || (small ? "plain" : "sub") };
+    this.size(size);
+    this.slot.replaceChildren(this.shell(options.title, skeleton));
+    this.hold(known?.h);
     this.labelled();
     if (!this.open) this.show(options.opener);
     this.panel.focus({ preventScroll: true });
@@ -349,10 +539,94 @@ class Container {
       source: this.slot, target: this.slot, swap: "innerHTML", headers: { "X-UI-Container": this.kind },
     });
     this.retry = () => {
-      this.slot.replaceChildren(this.shell(options.title));
+      this.slot.replaceChildren(this.shell(options.title, skeleton));
       request();
     };
     request();
+  }
+
+  /* Whether its height follows its content: a dialog's does; a drawer is full height. */
+  get fits() {
+    return this.kind === "dialog";
+  }
+
+  /* A height of its own (px), or none: its content's. Its body fills it meanwhile (containers.css). */
+  pin(height) {
+    this.panel.style.height = height ? `${height}px` : "";
+    this.panel.classList.toggle("el-c-pinned", Boolean(height));
+  }
+
+  /* While it loads: the height the same form last took (never more than the panel may be). */
+  hold(height) {
+    this.stopFit();
+    if (!this.fits || !height) {
+      this.pin(0);
+      return;
+    }
+    const most = Number.parseFloat(window.getComputedStyle(this.panel).maxHeight);
+    this.pin(Math.min(height, Number.isFinite(most) ? most : Infinity, window.innerHeight));
+  }
+
+  /* A fragment comes in (htmx:beforeSwap): a dialog keeps its height through the swap, for fit() to move from. */
+  arriving(fresh) {
+    this.fresh = fresh;
+    this.stopFit();
+    this.before = this.fits && this.open ? this.panel.offsetHeight : 0;
+    if (this.before) this.pin(this.before);
+  }
+
+  /* The fragment is in: a frame later (its widgets set up by then), a dialog moves from the height it had to the
+   * fragment's own in a short transition (none with reduced motion), and the form's shape is remembered. */
+  fit() {
+    const before = this.before;
+    const frame = this.frame();
+    this.before = 0;
+    requestAnimationFrame(() => {
+      if (this.frame() !== frame) return; // another fragment, or closed
+      this.pin(0);
+      const after = this.panel.offsetHeight;
+      this.measure();
+      if (!before || Math.abs(after - before) < 4 || reducedMotion() || !this.open) {
+        this.overflow();
+        return;
+      }
+      this.pin(before);
+      void this.panel.offsetHeight; // the start, laid out
+      this.panel.classList.add("el-c-fitting");
+      this.pin(after);
+      const end = (event) => {
+        if (event && (event.target !== this.panel || event.propertyName !== "height")) return;
+        this.stopFit();
+        this.pin(0);
+        this.overflow();
+      };
+      const timer = setTimeout(end, FIT_MS + 80);
+      this.panel.addEventListener("transitionend", end);
+      this.fitting = () => {
+        clearTimeout(timer);
+        this.panel.removeEventListener("transitionend", end);
+        this.panel.classList.remove("el-c-fitting");
+      };
+    });
+  }
+
+  stopFit() {
+    this.fitting?.();
+    this.fitting = null;
+  }
+
+  /* The form's shape, for the next time the same form opens: as it loaded and settled, never once a post changed it,
+   * while it has changes or errors, or mid-transition. */
+  measure() {
+    const frame = this.frame();
+    if (!frame || !this.fresh || !this.url || frame.classList.contains("el-c-loading") || this.fitting) return;
+    if (this.panel.style.height || isDirty(this.slot) || frame.querySelector(".el-field-bad, .el-c-errors")) return;
+    remember(this.kind, this.url, {
+      h: this.fits ? this.panel.offsetHeight : 0,
+      plan: measuredPlan(frame),
+      size: this.panel.dataset.size || "",
+      body: frame.dataset.body === "plain" ? "plain" : "sub",
+    });
   }
 
   show(opener) {
@@ -382,6 +656,7 @@ class Container {
     const frame = this.frame();
     if (!frame) return;
     if (frame.dataset.uiSize !== undefined) this.size(frame.dataset.uiSize);
+    this.fit();
     this.labelled();
     if (!isMac()) frame.querySelectorAll("[data-ui-mod-enter]").forEach((kbd) => { kbd.textContent = "Ctrl ↵"; });
     setUpWidgets(frame);
@@ -423,6 +698,7 @@ class Container {
 
   close({ refocus = true, history = true } = {}) {
     if (!this.open) return;
+    this.measure(); // its widgets and images settled by now: the next one opens at it
     this.state = "closing";
     this.host.dataset.state = "closing";
     if (this.kind === "dialog" && containers.drawer) containers.drawer.panel.inert = false;
@@ -434,6 +710,8 @@ class Container {
       delete this.host.dataset.state;
       this.slot.replaceChildren();
       this.url = "";
+      this.stopFit();
+      this.pin(0);
       if (!Object.values(containers).some((c) => c.open)) unlockScroll();
     };
     if (reducedMotion()) done();
@@ -484,6 +762,7 @@ class Container {
   }
 
   saved(detail) {
+    this.fresh = false; // what was saved isn't the form's shape as it opens
     const form = this.form();
     if (form) window.dispatchEvent(new CustomEvent(RELEASE, { detail: form }));
     const regions = savedRegions(detail?.refresh);
@@ -497,6 +776,7 @@ class Container {
   }
 
   created(detail) {
+    this.fresh = false;
     const back = this.close();
     find(back)?.dispatchEvent(new CustomEvent("ui-created", { bubbles: true, detail }));
   }
@@ -563,7 +843,7 @@ function onClick(event) {
   // Before htmx's boost and the leave guard see it: opening a container leaves nothing.
   event.stopImmediatePropagation();
   window.dispatchEvent(new CustomEvent("ui-container-open")); // a menu it was in closes (menu.js)
-  openContainer(kind, url, { opener: link, size: link.dataset.uiSize, title: titleOf(link) });
+  openContainer(kind, url, { opener: link, size: link.dataset.uiSize, rows: link.dataset.uiRows, title: titleOf(link) });
 }
 
 function onKey(event) {
@@ -648,6 +928,7 @@ function onBeforeSwap(event) {
   if (xhr.status === 422 || xhr.status === 400) {
     event.detail.shouldSwap = true;
     event.detail.isError = false;
+    owner.arriving(false); // the form with its errors: not its shape
     return;
   }
   const loading = (requestConfig?.verb || "get").toLowerCase() === "get";
@@ -657,7 +938,11 @@ function onBeforeSwap(event) {
     window.location.assign(requestConfig.path);
     return;
   }
-  if (event.detail.shouldSwap) afterMedia(event, owner);
+  if (!event.detail.shouldSwap) return;
+  // Only the container's own address, as it loads, is its shape: not a post's answer (a wizard's next step), nor what
+  // a link inside it loads there.
+  owner.arriving(loading && requestConfig?.path === owner.url);
+  afterMedia(event, owner);
 }
 
 /* A frame whose widgets need files the page hasn't loaded yet: swapped in once they are (the loading shell stays

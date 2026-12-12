@@ -11,8 +11,8 @@
 #      English) join them: their empty and fuzzy entries, and the texts of the package's English catalogue that the
 #      Romanian one doesn't have yet. Every other text of theirs keeps their translation.
 #   3. Merged into the .po: a changed text keeps its old translation, marked fuzzy for review; obsolete entries go,
-#      but not our overrides of Django's admin translations (an entry of ours whose text Django's admin still has,
-#      such as its change messages, "{fields} schimbat pentru …"). djangojs.po gets the same for the admin's
+#      but not our overrides of the GAPS packages' translations (an entry of ours whose text one of them still has,
+#      such as Django's change messages, "{fields} schimbat pentru …", or its password validators' hints). djangojs.po gets the same for the admin's
 #      JavaScript (the date shortcuts, the permission picker): the gaps of Django's own, and our overrides of its
 #      translations (its "%s disponibil" for "Available %s"); our JavaScript reads its words from the page.
 #   4. Prints the counts, then the untranslated and fuzzy entries: translate them, drop the fuzzy flags, then run
@@ -79,10 +79,16 @@ overrides() {  # $1: our old .po, $2: Django's English catalogue, $3: the templa
     msgcomm --more-than=1 --no-location --no-wrap --force-po "$work/either.po" "$work/common.po" -o "$4"
 }
 
+english() {  # $1: the domain, $2: the folders. Their English catalogues in one: the texts they still have.
+    for folder in $2; do
+        find "$site/$folder" -path "*/locale/en/LC_MESSAGES/$1.po"
+    done | xargs msgcat --use-first --no-wrap --force-po -o "$work/english-$1.po"
+}
+
 gaps django "$GAPS"
+english django "$GAPS"
 msgcat --use-first --no-wrap "$pot" "$work/gaps-django.po" -o "$work/ours.pot"
-overrides "$work/previous.po" "$site/django/contrib/admin/locale/en/LC_MESSAGES/django.po" "$work/ours.pot" \
-    "$work/overrides-django.po"
+overrides "$work/previous.po" "$work/english-django.po" "$work/ours.pot" "$work/overrides-django.po"
 msgcat --use-first --no-wrap "$work/ours.pot" "$work/overrides-django.po" -o "$work/all.pot"
 update "$po" "$work/previous.po" "$work/all.pot"
 

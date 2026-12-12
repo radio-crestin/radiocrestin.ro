@@ -477,6 +477,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             sections.reviews(self, request, obj),
             sections.technical(self, request, obj),
         ]
+        sections.with_rows(station_sections, context['adminform'])
         for section in station_sections:
             section.tables = [by_relation[name] for name in self.SECTION_TABLES.get(section.key, ()) if name in by_relation]
         # The header shows the pinned note: no yellow card in the rail to say it again.

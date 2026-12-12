@@ -2,6 +2,7 @@
 its actions (the default list, permissions, the header's split, the row menu), and the page that renders them."""
 
 import datetime as dt
+import re
 import json
 from unittest import mock
 
@@ -295,6 +296,9 @@ class ReadOnlyPageTests(TestCase):
         body = response.content.decode().split('id="ui-detail"')[1]
         self.assertNotIn('name="name"', body)  # no field to type in
         self.assertIn(f'href="{self.url}?_edit=1" data-ui-drawer', body)  # an unnamed fieldset: the whole form
+        # The pencil and Edit give the form's skeleton (ui/containers.py skeleton): it opens over one shaped like it.
+        rows = re.search(rf'href="{re.escape(self.url)}\?_edit=1" data-ui-drawer data-ui-rows="([^"]+)"', body).group(1)
+        self.assertGreaterEqual(response.content.decode().count(f'data-ui-rows="{rows}"'), 2)  # the header's Edit too
         self.assertNotIn("auth.Permission.None", body)  # a many-to-many value in words
         self.assertIn('hx-trigger="ui:saved from:body"', response.content.decode())
 

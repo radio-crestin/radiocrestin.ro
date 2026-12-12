@@ -1,5 +1,6 @@
 """A partner's station page (station_sections.PartnerStationPage on partners' "My stations"): the header strip, then
-Public details, Listening, Reviews and Statistics, their own only; nothing of staff's (owner, agreement, metadata,
+Public details, Listening and Reviews, their own only, and its numbers in the right column (partners'
+views/station_stats.py, loaded after the page); nothing of staff's (owner, agreement, metadata,
 platforms, technical details, the uptime check's page). Synthetic partners only (partners' test helpers)."""
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -38,9 +39,11 @@ class PartnerStationPageTests(PortalTestCase):
 
     def test_its_sections_in_order(self):
         html = self.html()
-        places = [html.index(f'>{title}</h2>') for title in ('Public details', 'Listening', 'Reviews', 'Statistics')]
+        places = [html.index(f'>{title}</h2>') for title in ('Public details', 'Listening', 'Reviews')]
         self.assertEqual(places, sorted(places))
-        self.assertIn('Listeners now', html)
+        rail = html[html.index('class="el-record-rail"'):]
+        self.assertIn('id="ui-station-stats"', rail)  # the numbers are in the right column, not a section of their own
+        self.assertEqual(html.count('>Statistics</h2>'), 1)
         self.assertIn('Works', html)  # its stream check
         self.assertIn('Ne place mult', html)
 
@@ -55,7 +58,10 @@ class PartnerStationPageTests(PortalTestCase):
     def test_its_links_go_to_its_reviews_its_numbers_and_its_drawer(self):
         html = self.html()
         self.assertIn(f"{reverse('admin:partners_partnerreview_changelist')}?station={self.station.pk}", html)
-        self.assertIn(f"{reverse('admin:index')}?station={self.station.pk}", html)
+        numbers = self.client.get(reverse('admin:partners_partnerstation_stats', args=(self.station.pk,)),
+                                  HTTP_HX_REQUEST='true').content.decode()
+        self.assertIn(f'station={self.station.pk}', numbers)  # "View all": the home, this station
+        self.assertIn(reverse('admin:index') + '?start=', numbers)
         edit = f'{reverse("admin:partners_partnerstation_change", args=(self.station.pk,))}?_edit=1'
         link = html[html.index(f'href="{edit}"'):][:200]  # "Change details": the whole form, in the drawer
         self.assertIn('data-ui-drawer', link)

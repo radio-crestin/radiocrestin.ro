@@ -1,36 +1,37 @@
-"""The inbox in the admin: folders, a conversation, the composer and attachments.
+"""The inbox's pages besides the theme's list and record page (admin/thread.py): a conversation's cards, the
+composer, an email's own actions (send again, discard a draft), its delivery status and attachments.
 
 Received content reaches the page only through safe_html (no scripts, styles or images) and files only
 through `attachment`, which serves sniffed PNG/JPEG/GIF/WebP inline and everything else as a download.
 """
 import uuid
-from collections import defaultdict
+from urllib.parse import parse_qs, urlsplit
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.defaultfilters import linebreaksbr, urlize
 from django.template.response import TemplateResponse
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
+from django.utils import formats, timezone
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
+
+from superapp.apps.admin_portal.ui.list_views import VIEW_VAR
+from superapp.apps.admin_portal.ui.pages import Crumb, PageHeader
 
 from ..forms import ComposeForm
 from ..models import Attachment, Direction, Email, Kind, Mailbox, Sending, Status, Thread
-from ..services import compose, folders, outbox, safe_html, threads
+from ..services import compose, folders, outbox, safe_html
 
-PAGE_SIZE = 50
-THREAD_ACTIONS = {
-    'archive': {'is_archived': True},
-    'unarchive': {'is_archived': False, 'is_spam': False},
-    'spam': {'is_spam': True},
-    'not_spam': {'is_spam': False, 'is_archived': False},
-    'read': {},
-    'unread': {},
-}
-FOLDER_ICONS = {'inbox': 'inbox', 'drafts': 'draft', 'sent': 'send', 'archive': 'archive', 'spam': 'report'}
+EMAIL_ACTIONS = {'retry', 'discard'}
+# The old inbox's POSTs to a conversation's page ("action=archive"): the moves they are now (admin/thread.py MOVES).
+OLD_MOVES = {'archive': 'archive', 'unarchive': 'move_to_inbox', 'spam': 'spam', 'not_spam': 'not_spam',
+             'read': 'read', 'unread': 'unread'}
+LIST_FILTERS = '_changelist_filters'
 
 
 def _require(request, permission: str):
@@ -45,64 +46,48 @@ def _uuid(value):
         return None
 
 
-def _context(request, model_admin, **extra) -> dict:
-    return {**model_admin.admin_site.each_context(request), 'opts': Thread._meta, **extra}
+def thread_or_404(request, pk, permission: str = 'view_thread') -> Thread:
+    _require(request, permission)
+    return get_object_or_404(Thread.objects.select_related('mailbox'), pk=_uuid(pk))
 
 
-def _list_url(folder: str = 'inbox') -> str:
-    return f"{reverse('admin:email_thread_changelist')}?folder={folder}"
+def when(value) -> str:
+    return formats.date_format(timezone.localtime(value), 'DATETIME_FORMAT') if value else ''
 
 
-def _folder(request, default: str = 'inbox') -> str:
-    return request.GET.get('folder') if request.GET.get('folder') in folders.FOLDERS else default
+def admin_link(name: str, pk, request, permission: str) -> str:
+    if not request.user.has_perm(permission):
+        return ''
+    try:
+        return reverse(f'admin:{name}', args=(pk,))
+    except NoReverseMatch:
+        return ''
 
 
-def _rail(request, folder: str, mailbox=None) -> dict:
-    """The left column of every inbox page: Compose, the folders with their counts, the mailboxes."""
-    counts = folders.counts(mailbox)
-    return {
-        'folder': folder, 'mailbox': mailbox, 'mailboxes': list(Mailbox.objects.filter(is_active=True)),
-        'folders': [(key, label, counts.get(key), FOLDER_ICONS[key]) for key, label in folders.FOLDERS.items()],
-        'can_compose': request.user.has_perm('email.add_email'),
-        'can_change': request.user.has_perm('email.change_thread'),
-    }
+# ------------------------------------------------------------------------------------- where a move returns to
+
+def safe_referer(request) -> str:
+    """The page the request came from, when it is one of ours (path and query only)."""
+    referer = request.META.get('HTTP_REFERER', '')
+    if not referer or not url_has_allowed_host_and_scheme(referer, {request.get_host()}, require_https=request.is_secure()):
+        return ''
+    parts = urlsplit(referer)
+    return f'{parts.path}?{parts.query}' if parts.query else parts.path
 
 
-def _apply(thread: Thread, action: str) -> None:
-    if action == 'read':
-        threads.mark_read(thread)
-        return
-    if action == 'unread':
-        threads.mark_unread(thread)
-        return
-    for field, value in THREAD_ACTIONS[action].items():
-        setattr(thread, field, value)
-    thread.save(update_fields=['is_archived', 'is_spam', 'updated_at'])
+def list_filters_of(url: str) -> str:
+    """The list's query a page was opened from: a conversation's `_changelist_filters`, else ""."""
+    values = parse_qs(urlsplit(url or '').query).get(LIST_FILTERS)
+    return values[0] if values else ''
 
 
-def _summaries(page) -> None:
-    """What a row shows: who wrote (names, "me" for us), how many emails, a draft, files."""
-    ids = [thread.pk for thread in page]
-    rows = (Email.objects.filter(thread_id__in=ids).exclude(metadata__has_key='answers_forward_of')
-            .order_by('created_at').values('thread_id', 'direction', 'status', 'from_name', 'from_email'))
-    with_files = set(Attachment.objects.filter(email__thread_id__in=ids, is_inline=False)
-                     .values_list('email__thread_id', flat=True))
-    by_thread = defaultdict(list)
-    for row in rows:
-        by_thread[row['thread_id']].append(row)
-    for thread in page:
-        emails = by_thread[thread.pk]
-        sent = [row for row in emails if row['status'] != Status.DRAFT]
-        names = []
-        for row in sent:
-            name = _('me') if row['direction'] == Direction.OUTGOING else (row['from_name'] or row['from_email'])
-            if name not in names:
-                names.append(name)
-        thread.senders = ', '.join(names[-3:]) or thread.mailbox.email
-        thread.count = len(sent)
-        thread.has_draft = len(sent) < len(emails)
-        thread.has_files = thread.pk in with_files
+def view_of(filters: str) -> str:
+    """The folder a list query shows ("" when it names none)."""
+    asked = (parse_qs(filters or '').get(VIEW_VAR) or [''])[0]
+    return asked if asked in folders.FOLDERS else ''
 
+
+# ------------------------------------------------------------------------------------------ a conversation's cards
 
 def body_html(email_obj: Email) -> str:
     """The message as safe HTML: its text (links made clickable), else its cleaned HTML."""
@@ -115,42 +100,66 @@ def body_html(email_obj: Email) -> str:
     return mark_safe(safe_html.incoming(email_obj.body_html))
 
 
-def _list_action(request):
-    """The toolbar on the checked rows, or a row's own quick button ("archive:<id>"); back to the same page."""
-    _require(request, 'change_thread')
-    action, _sep, one = request.POST.get('quick', '').partition(':')
-    if not action:
-        action = request.POST.get('action', '')
-    ids = [one] if one else request.POST.getlist('thread')
-    if action in THREAD_ACTIONS:
-        for thread in Thread.objects.filter(pk__in=[pk for pk in map(_uuid, ids) if pk]):
-            _apply(thread, action)
-    return redirect(request.get_full_path())
+def _emails(thread: Thread):
+    return (thread.emails.exclude(metadata__has_key='answers_forward_of').order_by('created_at')
+            .select_related('mailbox').prefetch_related('attachments'))
 
 
-def thread_list(request, model_admin):
-    _require(request, 'view_thread')
-    if request.method == 'POST':
-        return _list_action(request)
-    folder = _folder(request)
-    mailbox = Mailbox.objects.filter(is_active=True, pk=_uuid(request.GET.get('mailbox'))).first()
-    search = request.GET.get('q', '').strip()[:200]
-    page = Paginator(folders.threads(folder, mailbox, search), PAGE_SIZE).get_page(request.GET.get('page'))
-    _summaries(page)
-    return TemplateResponse(request, 'admin/email/inbox/list.html', _context(
-        request, model_admin, title=folders.FOLDERS[folder], page=page, search=search, **_rail(request, folder, mailbox),
-    ))
+def last_sent(thread: Thread) -> Email | None:
+    """The newest email of the conversation that isn't a draft: the one Reply answers."""
+    return _emails(thread).exclude(status=Status.DRAFT).order_by('-created_at').first()
 
 
-def _thread_action(request, thread: Thread, action: str):
-    _require(request, 'change_thread')
-    _apply(thread, action)
-    return redirect(_list_url(_folder(request)))
+def names_of(thread: Thread) -> dict[str, str]:
+    """The people of a conversation by address, with the names their emails gave."""
+    found = {}
+    for address, name in thread.emails.exclude(from_name='').values_list('from_email', 'from_name'):
+        found.setdefault(address.lower(), name)
+    return found
 
 
-def _email_action(request, thread: Thread, action: str):
+def conversation_context(request, thread: Thread, unread=()) -> dict:
+    """A card per email, the folded ones on one line (Gmail opens the newest, the unread ones, drafts and failed
+    sends), and the reply band under the last one."""
+    from ..services import threads  # noqa: PLC0415
+
+    emails = list(_emails(thread))
+    sent = [item for item in emails if item.status != Status.DRAFT]
+    last = sent[-1] if sent else None
+    can_reply = request.user.has_perm('email.add_email')
+    names = {item.from_email.lower(): item.from_name for item in emails if item.from_name}
+    states = dict(Status.choices)
+    # Whom Reply answers: the sender of the last email, or, when we wrote it, the first person we wrote to.
+    answered = (last.from_email if last.is_incoming else (last.to_emails or [''])[0]) if last else ''
+    return {
+        'thread': thread,
+        'status_url': reverse('admin:email_thread_status', args=(thread.pk,)),
+        'email_url': reverse('admin:email_thread_email', args=(thread.pk,)),
+        'can_reply': can_reply,
+        'reply_to_email': last if can_reply else None,
+        'reply_all': bool(last and (last.cc_emails or len(last.to_emails) > 1)),
+        'reply_name': names.get(answered.lower()) or answered,
+        'items': [{
+            'email': item, 'body': body_html(item), 'snippet': threads.snippet(item),
+            'delivery': [(address, state, states.get(state.get('status'), state.get('status')))
+                         for address, state in sorted(item.delivery.items())],
+            'name': item.from_name or item.from_email,
+            'when': item.received_at or item.sent_at or item.created_at,
+            'status_label': outbox.status_label(item), 'waiting': not item.is_incoming and outbox.on_its_way(item),
+            'open': item is last or item.pk in unread or item.status in (Status.DRAFT, Status.FAILED),
+            'files': list(item.attachments.all()),
+        } for item in emails],
+    }
+
+
+def email_action(request, model_admin, pk):
+    """An email's own buttons on its card: Send again (a failed one) and Discard (a draft)."""
+    thread = thread_or_404(request, pk)
     _require(request, 'add_email')
+    if request.method != 'POST':
+        return redirect(reverse('admin:email_thread_change', args=(thread.pk,)))
     email_obj = get_object_or_404(Email, pk=_uuid(request.POST.get('email')), thread=thread)
+    action = request.POST.get('action')
     if action == 'retry' and email_obj.status == Status.FAILED:
         try:
             outbox.send_later(email_obj)
@@ -180,34 +189,10 @@ def thread_status(request, model_admin, pk):
     return response
 
 
-def thread_detail(request, model_admin, object_id):
-    _require(request, 'view_thread')
-    thread = get_object_or_404(Thread.objects.select_related('mailbox'), pk=_uuid(object_id))
-    if request.method == 'POST':
-        action = request.POST.get('action', '')
-        if action in THREAD_ACTIONS:
-            return _thread_action(request, thread, action)
-        return _email_action(request, thread, action)
-    unread = set(thread.emails.filter(direction=Direction.INCOMING, read_at=None).values_list('pk', flat=True))
-    threads.mark_read(thread)  # opening a conversation reads it
-    emails = list(thread.emails.exclude(metadata__has_key='answers_forward_of')
-                  .order_by('created_at').select_related('mailbox').prefetch_related('attachments'))
-    sent = [item for item in emails if item.status != Status.DRAFT]
-    last = sent[-1] if sent else None
-    home = 'spam' if thread.is_spam else 'archive' if thread.is_archived else 'inbox'
-    folder = _folder(request, home)
-    return TemplateResponse(request, 'admin/email/inbox/thread.html', _context(
-        request, model_admin, title=str(thread), thread=thread, list_url=_list_url(folder),
-        thread_folder=folders.FOLDERS[home], reply_to_email=last, **_rail(request, folder),
-        items=[{
-            'email': item, 'body': body_html(item), 'delivery': sorted(item.delivery.items()),
-            'snippet': threads.snippet(item), 'name': item.from_name or item.from_email,
-            'status_label': outbox.status_label(item), 'waiting': not item.is_incoming and outbox.on_its_way(item),
-            # Gmail opens the newest email, the unread ones, drafts and failed sends; the rest fold to one line.
-            'open': item is last or item.pk in unread or item.status in (Status.DRAFT, Status.FAILED),
-        } for item in emails],
-        can_reply=request.user.has_perm('email.add_email'),
-    ))
+# ---------------------------------------------------------------------------------------------------- the composer
+
+def _list_url(folder: str = folders.DEFAULT) -> str:
+    return f"{reverse('admin:email_thread_changelist')}?{urlencode({VIEW_VAR: folder})}"
 
 
 def _initial(request) -> compose.Values:
@@ -218,6 +203,17 @@ def _initial(request) -> compose.Values:
         return compose.reply(parent, reply_all=request.GET.get('all') == '1')
     mailboxes = Mailbox.objects.filter(is_active=True)
     return compose.Values(mailbox=mailboxes.filter(is_default=True).first() or mailboxes.first())
+
+
+def _crumbs(values, draft) -> list[Crumb]:
+    """The composer's way back: a reply's or a forward's conversation, a draft's folder, else the Inbox."""
+    thread = values.parent.thread if values.parent is not None and values.parent.thread_id else None
+    if thread is not None:
+        home = folders.home(thread)
+        return [Crumb(folders.FOLDERS[home], _list_url(home)),
+                Crumb(str(thread), reverse('admin:email_thread_change', args=(thread.pk,)))]
+    folder = 'drafts' if draft is not None else folders.DEFAULT
+    return [Crumb(folders.FOLDERS[folder], _list_url(folder))]
 
 
 def compose_view(request, model_admin, draft_id=None):
@@ -260,13 +256,18 @@ def compose_view(request, model_admin, draft_id=None):
                 return redirect(_at_email(draft))  # the conversation, where it shows "Sending…" until delivered
             messages.success(request, _('Draft saved.'))
             return redirect(reverse('admin:email_thread_compose_draft', args=(draft.pk,)))
-    title = {Kind.REPLY: _('Reply'), Kind.REPLY_ALL: _('Reply all'), Kind.FORWARD: _('Forward')}.get(values.kind, _('New email'))
-    return TemplateResponse(request, 'admin/email/inbox/compose.html', _context(
-        request, model_admin, title=title, form=form, draft=draft, parent=values.parent,
-        editor_html=mark_safe(safe_html.composed(form['body'].value() or '')),
-        attachments=list(draft.attachments.all()) if draft else [], list_url=_list_url(),
-        many_mailboxes=form.fields['mailbox'].queryset.count() > 1, **_rail(request, 'drafts' if draft else ''),
-    ))
+    title = {
+        Kind.REPLY: pgettext('email action', 'Reply'), Kind.REPLY_ALL: _('Reply all'), Kind.FORWARD: _('Forward'),
+    }.get(values.kind, _('New email'))
+    crumbs = _crumbs(values, draft)
+    return TemplateResponse(request, 'admin/email/inbox/compose.html', {
+        **model_admin.admin_site.each_context(request), 'opts': Thread._meta, 'title': title,
+        'ui_page': PageHeader(title=title, crumbs=crumbs),
+        'form': form, 'draft': draft, 'parent': values.parent, 'close_url': crumbs[-1].href,
+        'editor_html': mark_safe(safe_html.composed(form['body'].value() or '')),
+        'attachments': list(draft.attachments.all()) if draft else [],
+        'many_mailboxes': form.fields['mailbox'].queryset.count() > 1,
+    })
 
 
 def attachment(request, model_admin, pk):

@@ -108,7 +108,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
       document.execCommand("copy");
       document.body.removeChild(textArea);
     }
-    toast.success("Link copiat!");
+    toast.success("Link copiat");
   };
 
   // No client-side Review JSON-LD: the station page server-renders the
@@ -117,7 +117,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
 
   const header = (
     <div className={styles.section_header}>
-      <h2 className={styles.section_title}>Recenzii {stationTitle}</h2>
+      <h2 className={styles.section_title}>Recenzii pentru {stationTitle}</h2>
       <div className={styles.section_actions}>
         <button
           type="button"
@@ -155,7 +155,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
     <section id="reviews" className={styles.reviews_section}>
       {header}
       {isLoading ? (
-        <p className={styles.loading}>Se incarca recenziile...</p>
+        <p className={styles.loading}>Se încarcă recenziile…</p>
       ) : (
         reviews.length > 0 && <ReviewsList reviews={reviews} stationTitle={stationTitle} />
       )}

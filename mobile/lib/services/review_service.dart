@@ -10,7 +10,7 @@ typedef ReviewResult = ({bool success, String? error, String? field});
 
 class ReviewService {
   static const _genericError =
-      'A apărut o eroare la trimiterea recenziei. Vă rugăm încercați din nou.';
+      'Nu am putut trimite recenzia. Încearcă din nou.';
 
   static final Uri _reviewsUrl = Uri.parse(CONSTANTS.REVIEWS_URL);
   static final Uri _deleteReviewUrl = Uri.parse('${CONSTANTS.REVIEWS_URL}delete/');
@@ -55,7 +55,7 @@ class ReviewService {
       if (response.statusCode != 200) {
         return (
           success: false,
-          error: 'Eroare de rețea (${response.statusCode})',
+          error: 'Eroare de rețea (${response.statusCode}). Încearcă din nou.',
           field: null,
         );
       }
@@ -66,7 +66,7 @@ class ReviewService {
       if (submitData == null) {
         return (
           success: false,
-          error: 'A apărut o eroare la trimiterea recenziei',
+          error: _genericError,
           field: null,
         );
       }
@@ -77,7 +77,7 @@ class ReviewService {
           success: false,
           error: messages?.isNotEmpty == true
               ? messages![0]['message'] as String?
-              : 'A apărut o eroare la trimiterea recenziei',
+              : _genericError,
           field: null,
         );
       }
@@ -93,7 +93,7 @@ class ReviewService {
       developer.log("ReviewService: submitReview error: $e");
       return (
         success: false,
-        error: 'A apărut o eroare. Vă rugăm încercați din nou.',
+        error: _genericError,
         field: null,
       );
     }
@@ -135,13 +135,19 @@ class ReviewService {
       );
 
       if (response.statusCode != 200) {
-        return (success: false, error: 'Eroare de rețea (${response.statusCode})');
+        return (
+          success: false,
+          error: 'Eroare de rețea (${response.statusCode}). Încearcă din nou.',
+        );
       }
 
       final result = jsonDecode(response.body) as Map<String, dynamic>;
       final deleteData = result['data']?['delete_review'] as Map<String, dynamic>?;
       if (deleteData == null) {
-        return (success: false, error: 'A apărut o eroare la ștergerea recenziei');
+        return (
+          success: false,
+          error: 'Nu am putut șterge recenzia. Încearcă din nou.',
+        );
       }
 
       if (deleteData['__typename'] == 'OperationInfo') {
@@ -150,14 +156,17 @@ class ReviewService {
           success: false,
           error: messages?.isNotEmpty == true
               ? messages![0]['message'] as String?
-              : 'A apărut o eroare la ștergerea recenziei',
+              : 'Nu am putut șterge recenzia. Încearcă din nou.',
         );
       }
 
       return (success: true, error: null);
     } catch (e) {
       developer.log("ReviewService: deleteReview error: $e");
-      return (success: false, error: 'A apărut o eroare. Vă rugăm încercați din nou.');
+      return (
+        success: false,
+        error: 'Nu am putut șterge recenzia. Încearcă din nou.',
+      );
     }
   }
 }

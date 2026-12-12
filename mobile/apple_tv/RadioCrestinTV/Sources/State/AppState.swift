@@ -607,11 +607,11 @@ final class AppState: ObservableObject {
     static func loadErrorMessage(for error: Error) -> String {
         if let urlError = error as? URLError,
            offlineErrorCodes.contains(urlError.code) {
-            return "Nu ai conexiune la internet. "
+            return "Apple TV nu se poate conecta la internet. "
                 + "Verifică rețeaua și încearcă din nou."
         }
-        return "Serverul nu răspunde acum. "
-            + "Încearcă din nou în câteva momente."
+        return "Serverul nu răspunde. "
+            + "Încearcă din nou peste puțin timp."
     }
 
     /// Failures that mean the device cannot reach the internet, as

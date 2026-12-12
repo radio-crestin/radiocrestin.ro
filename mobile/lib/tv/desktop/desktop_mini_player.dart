@@ -95,7 +95,7 @@ class DesktopMiniPlayer extends StatelessWidget {
       padding: margin,
       child: Semantics(
         container: true,
-        label: 'Player',
+        label: 'Comenzi de redare',
         child: DesktopContextClick(
           onContextClick: onMenu,
           child: Container(
@@ -253,7 +253,7 @@ class _MiniSubtitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (station.isDown) return _text('Stație posibil indisponibilă');
+    if (station.isDown) return _text('Postul pare indisponibil');
     if (station.isPlaylist) {
       final label = computeStationSubtitle(
             type: StationMediaType.playlist,
@@ -280,7 +280,7 @@ class _MiniSubtitle extends StatelessWidget {
       isRomanian: true,
       tvLiveFallback: true,
     );
-    return _text(subtitle == null || subtitle.isEmpty ? 'Live' : subtitle);
+    return _text(subtitle == null || subtitle.isEmpty ? 'În direct' : subtitle);
   }
 }
 
@@ -311,7 +311,7 @@ class _Transport extends StatelessWidget {
       children: [
         _BarButton(
           icon: Icons.skip_previous_rounded,
-          tooltip: 'Stația anterioară (${DesktopShortcuts.previousHint})',
+          tooltip: 'Postul anterior (${DesktopShortcuts.previousHint})',
           onPressed: onPrevious,
           iconSize: 26,
         ),
@@ -333,7 +333,7 @@ class _Transport extends StatelessWidget {
         const SizedBox(width: 6),
         _BarButton(
           icon: Icons.skip_next_rounded,
-          tooltip: 'Stația următoare (${DesktopShortcuts.nextHint})',
+          tooltip: 'Postul următor (${DesktopShortcuts.nextHint})',
           onPressed: onNext,
           iconSize: 26,
         ),

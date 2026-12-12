@@ -956,7 +956,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       children: <Widget>[
         SongSearchTipTapRegion(
           child: IconButton(
-            tooltip: _isPlaylist ? 'Elementul anterior' : 'Stația anterioară',
+            tooltip: _isPlaylist ? 'Elementul anterior' : 'Postul anterior',
             iconSize: skipIconSize,
             color: glyphColor,
             onPressed: () {
@@ -978,7 +978,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         SizedBox(width: skipSpacing),
         SongSearchTipTapRegion(
           child: IconButton(
-            tooltip: _isPlaylist ? 'Elementul următor' : 'Stația următoare',
+            tooltip: _isPlaylist ? 'Elementul următor' : 'Postul următor',
             iconSize: skipIconSize,
             color: glyphColor,
             onPressed: () {
@@ -1016,7 +1016,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       _buildActionButton(
         context,
         icon: _shareIcon(context),
-        label: 'trimite',
+        label: 'Trimite',
         onTap: () {
           AnalyticsService.instance.capture('button_clicked', {'button_name': 'share', 'station_id': currentStation?.id, 'station_slug': currentStation?.slug, 'song_id': currentStation?.songId});
           _showShareSheet(context);
@@ -1027,13 +1027,13 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           ? _buildActionButton(
               context,
               icon: Icons.queue_music_rounded,
-              label: 'listă',
+              label: 'Listă',
               onTap: () => _showPlaylistItems(context),
             )
           : _buildActionButton(
               context,
               icon: Icons.history,
-              label: 'istoric',
+              label: 'Istoric',
               onTap: () => _showSongHistory(context),
             ),
       _buildActionButton(
@@ -1042,7 +1042,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         iconColor: (currentStation?.averageRating ?? 0) > 0
             ? AppColors.rating
             : null,
-        label: 'recenzii',
+        label: 'Recenzii',
         onTap: () => _showReviews(context),
       ),
     ];
@@ -1118,7 +1118,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
                 ),
               ),
             ),
-            const _ActionLabel('favorit'),
+            const _ActionLabel('Favorit'),
           ],
         ),
       ),
@@ -1482,7 +1482,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     if (await _systemConfirmsCopies() || !mounted) return;
     CopiedToast.show(
       context,
-      message: 'Melodie copiată',
+      message: 'Detalii copiate',
       bottom: _aboveActionRow(),
     );
   }

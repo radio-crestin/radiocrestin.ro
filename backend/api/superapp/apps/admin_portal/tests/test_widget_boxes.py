@@ -96,6 +96,12 @@ class WidgetBoxTests(SimpleTestCase):
         self.assertIn("var(--primary-soft) linear-gradient(var(--primary-soft), var(--primary-soft))", picked)
         self.assertIn("-webkit-text-fill-color:var(--primary-text)", picked)  # a focused list's own colours otherwise
 
+    def test_the_two_box_selector_fits_a_dialog(self):
+        # Unfold keeps each panel 240 px wide side by side, more than a 496 px dialog holds: here they share the width.
+        panels = bodies(self.css, f"{FORMS} .selector :is(.selector-available,.selector-chosen){{")
+        self.assertIn("min-width:0", panels)
+        self.assertIn("min-width:0", "".join(bodies(self.css, f"{FORMS} .selector .selector-filter input{{")))
+
     def test_select2s_dropdown_is_on_the_themes_tokens(self):
         # Attached to <body>: under the theme's root, not a form. Not Unfold's base-900 and navy lines in dark.
         dropdown = "[data-theme] .select2-container.select2-container--open"

@@ -1,6 +1,6 @@
 import type { IStation } from "@/models/Station";
 import { SITE_URL } from "@/constants/constants";
-import { getValidImageUrl, stationThumb2x } from "@/utils";
+import { getValidImageUrl, roPlural, stationThumb2x } from "@/utils";
 import { CONTACT_COPY, CONTACT_PATHS } from "@/components/Contact/copy";
 import { STATION_TITLE_SUFFIX } from "@/utils/songShare";
 
@@ -52,7 +52,7 @@ export const seoStation = (station: IStation) => {
     title: stationTitle(station?.title),
     description: station?.description
       ? metaDescription(
-          `Ascultă ${station.title} live online, gratuit. ${station.description}`,
+          `Ascultă gratuit ${station.title} în direct. ${station.description}`,
         )
       : SEO_DEFAULT.description,
     // Share scrapers want ≥400px — use the 512px thumbnail companion.
@@ -70,7 +70,7 @@ export const seoStation = (station: IStation) => {
 };
 
 export const stationReviewsTitle = (title?: string | null) =>
-  `Recenzii ${title || "Radio Creștin"} – Părerile Ascultătorilor | Radio Creștin`;
+  `Recenzii pentru ${title || "Radio Creștin"} – Părerile ascultătorilor | Radio Creștin`;
 
 // /{slug}/reviews/ is a modal deep-link over the station page. It is noindexed
 // (not just canonicalized) so it never competes with the station root in
@@ -86,8 +86,8 @@ export const seoStationReviews = (station: IStation) => {
     title: stationReviewsTitle(station?.title),
     description: metaDescription(
       count > 0
-        ? `Citește ce spun ascultătorii despre ${station.title}: notă medie ${average}/5 (${count === 1 ? "o recenzie" : `${count} recenzii`}). Lasă și tu o recenzie!`
-        : `Citește recenziile ascultătorilor pentru ${station?.title} și lasă și tu o recenzie. Ascultă ${station?.title} live online, gratuit.`,
+        ? `Vezi ce spun ascultătorii despre ${station.title}. Nota medie este ${average}/5 (${roPlural(count, "recenzie", "recenzii")}). Scrie și tu o recenzie.`
+        : `Ascultă gratuit ${station?.title} în direct. Scrie prima recenzie pentru ${station?.title}.`,
     ),
     fullURL: `${SITE_URL}/${station?.slug}/reviews/`,
     noindex: true,
@@ -95,17 +95,17 @@ export const seoStationReviews = (station: IStation) => {
 };
 
 export const SEO_DEFAULT = {
-  title: "Radio Creștin | Ascultă Radiouri Creștine Online Gratuit",
+  title: "Radio Creștin | Ascultă gratuit posturi de radio creștine",
   description:
-    "Ascultă peste 60 de radiouri creștine online gratuit pe RadioCrestin.ro. Muzică creștină, predici, emisiuni live - toate la un click distanță!",
+    "Ascultă gratuit peste 60 de posturi de radio creștine pe RadioCrestin.ro. Alege un post și ascultă muzică, predici și emisiuni în direct.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/`,
 };
 
 export const SEO_404 = {
-  title: "Stația nu a fost găsită | Radio Creștin",
+  title: "Nu am găsit postul de radio | Radio Creștin",
   description:
-    "Stația radio căutată nu a fost găsită. Descoperă peste 60 de radiouri creștine online gratuit pe RadioCrestin.ro.",
+    "Nu am găsit postul pe care îl cauți. Încearcă alt nume sau alege din lista de peste 60 de posturi creștine gratuite de pe RadioCrestin.ro.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/`,
   noindex: true,
@@ -116,49 +116,49 @@ export const seoInternalErrorPage = {
 };
 
 export const SEO_STATISTICI = {
-  title: "Statistici Ascultători Radiouri Creștine | Radio Creștin",
+  title: "Statistici de audiență | Radio Creștin",
   description:
-    "Vezi câți ascultători au radiourile creștine în timp real. Statistici live pentru toate stațiile radio creștine de pe RadioCrestin.ro.",
+    "Vezi în timp real câți oameni ascultă fiecare post de radio creștin de pe RadioCrestin.ro și câți ascultă în total.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/statistici/`,
 };
 
 export const SEO_FAQ = {
-  title: "Întrebări Frecvente (FAQ) | Radio Creștin",
+  title: "Întrebări frecvente | Radio Creștin",
   description:
-    "Răspunsuri la cele mai frecvente întrebări despre Radio Creștin. Află cum să asculți radiouri creștine online, cum să adaugi o stație și multe altele.",
+    "Află cum asculți Radio Creștin pe telefon sau în mașină, cum recomanzi un post de radio și ce poți face dacă un post nu pornește.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/intrebari-frecvente/`,
 };
 
 export const SEO_MUZICA_CRESTINA = {
-  title: "Muzică Creștină Online – Ascultă Gratuit | Radio Creștin",
+  title: "Muzică creștină online – Ascultă gratuit | Radio Creștin",
   description:
-    "Ascultă muzică creștină online gratuit: worship, cântări vechi, gospel și muzică nouă, non-stop, pe zeci de radiouri creștine. Fără cont, fără reclame.",
+    "Ascultă gratuit muzică de închinare, gospel și cântări vechi și noi. Zeci de posturi difuzează muzică creștină non-stop. Fără cont și fără reclame.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/muzica-crestina/`,
 };
 
 export const SEO_PREDICI = {
-  title: "Predici Creștine Audio – Ascultă Online | Radio Creștin",
+  title: "Predici creștine – Ascultă online | Radio Creștin",
   description:
-    "Ascultă predici creștine audio online: mesaje biblice, învățătură și emisiuni de zidire sufletească, non-stop, gratuit, pe radiourile creștine cu predici.",
+    "Ascultă online predici creștine, mesaje biblice și emisiuni de învățătură și zidire sufletească, gratuit, la orice oră.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/predici/`,
 };
 
 export const SEO_RADIO_COPII = {
-  title: "Radio Creștin pentru Copii – Ascultă Online Gratuit",
+  title: "Radio creștin pentru copii – Ascultă gratuit online",
   description:
-    "Radio creștin pentru copii: cântecele creștine, povestiri biblice și emisiuni pentru cei mici. Ascultă online gratuit stațiile creștine pentru copii.",
+    "Alege un post de radio creștin pentru copii. Ascultă gratuit cântece, povestiri din Biblie și emisiuni pe înțelesul celor mici.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/radio-crestin-pentru-copii/`,
 };
 
 export const SEO_CHURCH_HUB = {
-  title: "Church Hub: Program Gratuit de Proiecție Versuri la Biserică",
+  title: "Church Hub | Proiectează gratuit versuri și versete la biserică",
   description:
-    "Church Hub: program gratuit de proiecție versuri și versete pentru biserică — alternativă open-source la EasyWorship. 40.000+ cântări. Windows/macOS.",
+    "Church Hub este o alternativă gratuită cu sursă deschisă la EasyWorship. Proiectează versete și peste 40.000 de cântări la biserică, pe Windows și macOS.",
   imageUrl: `${SITE_URL}/images/church-hub/control-room.png`,
   fullURL: `${SITE_URL}/church-hub/`,
 };

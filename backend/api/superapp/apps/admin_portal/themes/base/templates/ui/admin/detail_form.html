@@ -59,7 +59,7 @@ what it did to screen readers ("Order saved").
                             {% if ui_details_rows %}<section class="el-module el-rail-details" aria-labelledby="ui-rail-details">
                                 <div class="el-module-head">
                                     <h2 id="ui-rail-details">{% trans "Details" %}</h2>
-                                    {% if ui_details_edit %}{% blocktrans asvar edit_all with name=opts.verbose_name %}Edit {{ name }}{% endblocktrans %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ ui_details_edit }}" data-ui-drawer data-no-prefetch aria-label="{{ edit_all }}" data-tip="{{ edit_all }}">{% icon "edit" size=14 %}</a>{% endif %}
+                                    {% if ui_details_edit %}{% blocktrans asvar edit_all with name=opts.verbose_name %}Edit {{ name }}{% endblocktrans %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ ui_details_edit }}" data-ui-drawer{% if ui_details_edit_rows %} data-ui-rows="{{ ui_details_edit_rows }}"{% endif %} data-no-prefetch aria-label="{{ edit_all }}" data-tip="{{ edit_all }}">{% icon "edit" size=14 %}</a>{% endif %}
                                 </div>
                                 {% include "ui/components/property_list.html" with rows=ui_details_rows shown=ui_details_shown %}
                             </section>{% endif %}

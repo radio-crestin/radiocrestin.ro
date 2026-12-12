@@ -51,7 +51,7 @@ def summary(message: ContactMessage) -> str:
 
 
 def build_email(message: ContactMessage) -> EmailMessage:
-    subject = _one_line(f'[Radio Crestin] {message.get_kind_display()}: {message.subject or message.email}')[:180]
+    subject = _one_line(f'[Radio Creștin] {message.get_kind_display()}: {message.subject or message.email}')[:180]
     return EmailMessage(subject=subject, body=summary(message), to=recipients(), reply_to=[message.email])
 
 

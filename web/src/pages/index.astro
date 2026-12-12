@@ -20,7 +20,7 @@ const stations = cleanStationsMetadata(sortStationsByRecommendedScore(rawStation
 const stationListSchema = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "ItemList",
-  name: "Radiouri Creștine Online",
+  name: "Posturi de radio creștine online",
   numberOfItems: stations.length,
   itemListElement: stations.map((station: IStation, index: number) => ({
     "@type": "ListItem",
