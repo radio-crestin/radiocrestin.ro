@@ -10632,6 +10632,23 @@ msgstr "Astfel, înregistrarea ar ajunge într-un domeniu care nu este al dumnea
 
 #: superapp/apps/authentication/sessions.py
 #, python-format
+msgid "%(count)d year"
+msgid_plural "%(count)d years"
+msgstr[0] "%(count)d an"
+msgstr[1] "%(count)d ani"
+msgstr[2] "%(count)d de ani"
+
+#: superapp/apps/authentication/sessions.py
+#: superapp/apps/radio_crestin/services/station_health.py
+#, python-format
+msgid "%(count)d day"
+msgid_plural "%(count)d days"
+msgstr[0] "%(count)d zi"
+msgstr[1] "%(count)d zile"
+msgstr[2] "%(count)d de zile"
+
+#: superapp/apps/authentication/sessions.py
+#, python-format
 msgid "%(count)d hour"
 msgid_plural "%(count)d hours"
 msgstr[0] "%(count)d oră"
@@ -20823,14 +20840,6 @@ msgid_plural "%(count)d h"
 msgstr[0] "%(count)d h"
 msgstr[1] "%(count)d h"
 msgstr[2] "%(count)d h"
-
-#: superapp/apps/radio_crestin/services/station_health.py
-#, python-format
-msgid "%(count)d day"
-msgid_plural "%(count)d days"
-msgstr[0] "%(count)d zi"
-msgstr[1] "%(count)d zile"
-msgstr[2] "%(count)d de zile"
 
 #: superapp/apps/radio_crestin/settings.py
 msgid "Social applications"
