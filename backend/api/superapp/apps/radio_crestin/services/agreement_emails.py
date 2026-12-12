@@ -199,9 +199,10 @@ def signer_address(answer: AgreementAnswer) -> str:
     """Where the signer's copy goes: the partner's login (the partner pages ask no representative's email), else the
     email the old update page asked for."""
     try:
-        login = answer.agreement.partner_account.user.email
+        user = answer.agreement.partner_account.user
     except ObjectDoesNotExist:
-        login = ''
+        user = None
+    login = user.email if user is not None and user.has_usable_password() else ''  # an invited login: not yet
     return login or answer.representative_email
 
 
