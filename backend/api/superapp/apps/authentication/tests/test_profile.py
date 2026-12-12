@@ -378,6 +378,7 @@ class UntrackedSessionsTests(ProfileTestCase):
         page = self.page()
         self.assertContains(page, "1 year")
         self.assertContains(page, "2 days")
+        self.assertNotContains(page, "8760 hours")
 
 
 class FoldedPagesTests(ProfileTestCase):
