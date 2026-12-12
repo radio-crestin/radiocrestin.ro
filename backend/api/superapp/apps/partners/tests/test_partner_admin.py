@@ -1,5 +1,7 @@
 """Partners in the admin: who is one, their own rows only, the guard that keeps them on their pages, and the sidebar
 that shows each side its own pages."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
@@ -85,6 +87,16 @@ class RoleTests(PartnerAdminTestCase):
         for user, partner in ((self.partner, True), (self.staff, False)):
             request.user = user
             self.assertEqual((add_user_tags(request)['is_staff'], add_user_tags(request)['is_partner']), (True, partner))
+
+    def test_a_partners_lists_sit_in_its_pages_centred_box_staffs_fill_the_window(self):
+        html_class = re.compile(r'<html[^>]*class="[^"]*\bel-lists-centred\b')
+        for user, url, centred in ((self.partner, 'admin:partners_partnerstation_changelist', True),
+                                   (self.partner, 'admin:partners_partnersong_changelist', True),
+                                   (self.staff, 'admin:radio_crestin_stations_changelist', False)):
+            with self.subTest(url=url):
+                self.client.force_login(user)
+                page = self.client.get(reverse(url)).content.decode()
+                self.assertEqual(bool(html_class.search(page)), centred)
 
     def test_the_account_menu_names_a_partners_role_not_staff(self):
         from superapp.apps.admin_portal.ui.shell import role_label

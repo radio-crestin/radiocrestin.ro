@@ -6,6 +6,7 @@ lets only staff in) and in the "Parteneri" group, whose permissions are only tho
 (`PartnerModelAdmin.partner_permissions`). The guard (middleware.PartnerGuardMiddleware) keeps them on their pages.
 
     is_partner(user)                  the account is a partner's
+    lists_centred(request)            <html>'s class putting a partner's lists in its pages' centred box
     account_for(request)              its PartnerAccount, with the agreement and the owner (one query a request)
     owner_for(request)                the StationOwner of a station partner, else None
     producer_for(request)             the Agreement of a music producer, else None
@@ -53,6 +54,12 @@ def is_partner(user) -> bool:
 def is_partner_request(request) -> bool:
     """`is_partner` for the request's user: a page's or a sidebar item's permission."""
     return is_partner(getattr(request, 'user', None))
+
+
+def lists_centred(request) -> str:
+    """A partner's lists, a few short rows, sit in the same centred box as its home and its other pages rather than
+    the whole window (<html class>, admin_portal's layers.register_html_class)."""
+    return 'el-lists-centred' if is_partner_request(request) else ''
 
 
 def role_label(request):

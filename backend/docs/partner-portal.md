@@ -152,7 +152,9 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   at full width; no previous period, two bars a day don't fit), then the most played songs, and last "All
   statistics" (a full-width button): the home for this station and these dates, in the same tab (asked 2026-12-12)
   (`?start=&end=&station=`). So the strip under the header keeps only the song playing. Record pages are a step wider than the overview (a 1440 px
-  content box, the theme's `--record-max`; Full width in Appearance still wins). The main column shows what listeners see,
+  content box, the theme's `--record-max`; Full width in Appearance still wins). A partner's lists (My stations, Songs, Reviews) sit
+  in the same centred box as its home, not the whole window as staff's do (asked 2026-12-12; `access.lists_centred`
+  puts `el-lists-centred` on <html>). The main column shows what listeners see,
   every field the partner changes in its section ("—" for none; the site there, not under the name), and "Ask to
   remove" in the header's menu (a dialog; never the only station). No "Change details" and no whole form (the user,
   2026-12-12): the pencils of "Public details" and "Listening" open only that section's fields in a dialog

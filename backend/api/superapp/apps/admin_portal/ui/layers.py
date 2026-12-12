@@ -34,6 +34,8 @@ class Layer:
 
 
 _LAYERS: dict[str, Layer] = {}
+# radiocrestin.ro, for upstream: classes an app puts on <html> without drawing a layer (e.g. "el-lists-centred").
+_HTML_CLASSES: list[Callable[[HttpRequest], str]] = []
 
 
 def register(
@@ -43,6 +45,12 @@ def register(
 ) -> None:  # fmt: skip
     """A layer on every page, for signed-in people (an app's `ready`)."""
     _LAYERS[id] = Layer(id, render, close, html_class)
+
+
+def register_html_class(html_class: Callable[[HttpRequest], str]) -> None:
+    """Classes on <html> from the first paint, chosen per request ("" for none), from an app that draws no layer
+    (an app's `ready`). radiocrestin.ro, for upstream."""
+    _HTML_CLASSES.append(html_class)
 
 
 def registered() -> list[Layer]:
@@ -76,5 +84,6 @@ def html_classes(request: HttpRequest) -> str:
 
     if shell.held(request):
         return ""
-    found = (layer.html_class(request) for layer in _LAYERS.values() if layer.html_class)
+    sources = [layer.html_class for layer in _LAYERS.values() if layer.html_class] + _HTML_CLASSES
+    found = (source(request) for source in sources)
     return " ".join(cls for cls in found if cls)
