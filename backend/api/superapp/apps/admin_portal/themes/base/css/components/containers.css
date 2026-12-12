@@ -103,6 +103,19 @@
     font: 500 11px/16px var(--font); opacity: 0.8;
   }
   .el-c-wait { display: grid; place-items: center; min-height: 160px; }
+  /* Loading: a skeleton of the form, field rows as the form's (a 20 px label line, a 32 px input, 24 px apart), and
+   * the primary button's place in the footer (containers.js shell). radiocrestin.ro, for upstream. */
+  .el-c-skeleton { display: flex; flex-direction: column; gap: 24px; overflow: hidden; }
+  .el-c-skel-field { display: flex; flex-direction: column; gap: 8px; }
+  .el-c-skel-label { width: 34%; height: 12px; margin-top: 4px; }
+  .el-c-skel-field:nth-of-type(3n + 2) .el-c-skel-label { width: 46%; }
+  .el-c-skel-field:nth-of-type(3n) .el-c-skel-label { width: 24%; }
+  .el-c-skel-input { height: 32px; border-radius: 6px; }
+  .el-c-skel-submit { width: 112px; height: 32px; border-radius: 6px; }
+  /* The form replacing it: the panel's height moves to the form's (containers.js fit). */
+  .el-cpanel.el-c-fitting {
+    transition: height 180ms var(--ease-out), opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
   .el-c-spin { width: 20px; height: 20px; opacity: 0; animation: spin 0.7s linear infinite, fade var(--dur-4) var(--ease-out) 200ms forwards; }
   .el-c-failed { margin-bottom: 12px; text-align: center; }
   .el-c-wait:has(.el-c-failed) { place-items: center; align-content: center; gap: 4px; }
@@ -126,7 +139,7 @@
       border-radius: 16px 16px 0 0; transform: translateY(24px);
     }
     .el-c-foot, .el-cdialog .el-c-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: 0; }
-    .el-c-foot .el-btn { flex: 1 1 0; height: 48px; font-size: 16px; }
+    .el-c-foot :is(.el-btn, .el-c-skel-submit) { flex: 1 1 0; height: 48px; font-size: 16px; }
     .el-c-foot .el-c-foot-start { flex-basis: 100%; }
     /* The drawer as a sheet (Stripe's app): the title centred, × at the right, no dividers, and the primary alone
      * at the bottom (× closes; Back stays for a row's form). */

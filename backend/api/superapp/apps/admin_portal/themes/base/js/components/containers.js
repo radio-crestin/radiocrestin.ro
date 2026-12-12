@@ -48,6 +48,14 @@
  * fades and scales .95 → 1 in 120 ms, out in 200 ms; nothing moves with reduced motion. On a phone the drawer is a
  * full-screen sheet and the dialog a sheet from the bottom.
  *
+ * Loading at its final size (radiocrestin.ro, for upstream; the user: "the edit form loads a bit bigger with a
+ * skeleton, i don't like when it's expanding wrongly"): while the fragment loads, the container shows a skeleton of
+ * the form, as many field rows as the opener says (data-ui-rows="<n>": ui/containers.py opens(), the record page's
+ * pencils and Edit) or as the same kind of form had (else 4), at the height and width that form last took
+ * (sessionStorage, per address with its ids as "*": every station's "Public details" alike). The form then replaces
+ * the skeleton in place, and any change of height (the first time, or a form with its errors) is a 180 ms
+ * transition, none with reduced motion.
+ *
  * openContainer(kind, url, options) opens one from a script (combo.js's "+ Add …"). */
 import { focusables, lockScroll, tabRing, unlockScroll } from "./drawer.js";
 import { confirmLeave, isDirty } from "./dirty_form.js";
@@ -62,6 +70,12 @@ const MEDIA = "template[data-ui-media]";
 const SELF_REFRESH = '[hx-trigger*="ui:saved"]'; // a region that loads itself again on ui:saved
 const BEHIND = "#page, #ui-editor"; // the page under the containers (admin/base.html, ui/editor/editor.html)
 const FIELDS = "input:not([type=hidden]):not([disabled]):not(.el-combo-src):not(.el-sr), textarea:not([disabled]), select:not([disabled]):not(.el-combo-src):not(.select2-hidden-accessible), button.el-cb";
+
+const SHAPES = "ui-container-shapes"; // sessionStorage: "<kind> <address pattern>" -> {h, rows, size}
+const SHAPES_KEPT = 80;
+const SKELETON_ROWS = 4; // the skeleton's fields when neither the opener nor an earlier load says
+const MOST_ROWS = 12; // more never fit: the body scrolls
+const FIT_MS = 180;
 
 const containers = {};
 let pendingFocus = null; // what opened a container that closed while the page refreshes: focused once it settles
@@ -129,6 +143,47 @@ function sameSitePath(raw) {
   } catch (error) {
     return "";
   }
+}
+
+/* The address with its ids as "*" (the same form of another record has the same shape), and the screen's kind: a
+ * phone's sheet is another shape. */
+function pattern(url) {
+  const at = new URL(url, window.location.href);
+  const screen = window.matchMedia("(max-width: 639.98px)").matches ? "phone" : "wide";
+  return `${screen} ${at.pathname.replace(/\/\d+(?=\/)/g, "/*")}${at.search}`;
+}
+
+function shapes() {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(SHAPES) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function shapeOf(kind, url) {
+  return shapes()[`${kind} ${pattern(url)}`] || null;
+}
+
+function remember(kind, url, shape) {
+  try {
+    const all = shapes();
+    const key = `${kind} ${pattern(url)}`;
+    delete all[key]; // the newest last: the oldest go first
+    all[key] = shape;
+    const keys = Object.keys(all);
+    keys.slice(0, Math.max(0, keys.length - SHAPES_KEPT)).forEach((old) => delete all[old]);
+    window.sessionStorage.setItem(SHAPES, JSON.stringify(all));
+  } catch {
+    // storage full or off: nothing is remembered, the skeleton's own height is used
+  }
+}
+
+/* A form's rows of fields as they show (fields side by side make one; a field inside another counts once). */
+function fieldRows(frame) {
+  const fields = [...frame.querySelectorAll(".el-c-body :is(.el-ff, .el-field)")]
+    .filter((node) => !node.parentElement.closest(".el-ff, .el-field") && node.checkVisibility());
+  return new Set(fields.map((node) => Math.round(node.getBoundingClientRect().top))).size;
 }
 
 function el(tag, css, text) {
@@ -279,6 +334,8 @@ class Container {
     this.expectPop = false;
     this.timer = 0;
     this.loads = 0; // counts the fragments asked for: an answer that waited for its media is swapped only if current
+    this.before = 0; // the panel's height before a fragment came in (fit)
+    this.fitTimer = 0;
     host.querySelector("[data-ui-scrim]")?.addEventListener("click", () => this.dismiss());
   }
 
@@ -294,25 +351,36 @@ class Container {
     return this.slot.querySelector("form");
   }
 
-  /* The loading shell: the title, a spinner, Cancel; the fragment replaces it. */
-  shell(title) {
+  /* The loading shell: the title, a skeleton of the form (`rows` fields), Cancel; the fragment replaces it. */
+  shell(title, rows = SKELETON_ROWS) {
     const text = words(this.host);
     const frame = el("div", "el-c el-c-loading");
     frame.dataset.uiFrame = "";
+    frame.dataset.body = "sub";
     const head = el("header", "el-c-head");
     const heading = el("h2", "el-c-title", title || text.loading);
     heading.id = `ui-${this.kind}-title`;
-    head.append(heading, closeButton(text.close));
-    const body = el("div", "el-c-body el-c-wait");
-    const spin = el("span", "el-spinner el-c-spin");
-    spin.setAttribute("role", "status");
-    spin.setAttribute("aria-label", text.loading);
-    body.append(spin);
+    const titles = el("div", "el-c-heading"); // as the form's header: the × at the right, where it will be
+    titles.append(heading);
+    head.append(titles, closeButton(text.close));
+    const body = el("div", "el-c-body el-c-skeleton");
+    body.setAttribute("aria-busy", "true");
+    const status = el("span", "el-sr", text.loading);
+    status.setAttribute("role", "status");
+    body.append(status);
+    for (let i = 0; i < Math.min(Math.max(rows, 1), MOST_ROWS); i += 1) {
+      const field = el("div", "el-c-skel-field");
+      field.setAttribute("aria-hidden", "true");
+      field.append(el("span", "el-skel el-skel-line el-c-skel-label"), el("span", "el-skel el-c-skel-input"));
+      body.append(field);
+    }
     const foot = el("footer", "el-c-foot");
     const cancel = el("button", "el-btn el-btn-sm", text.cancel);
     cancel.type = "button";
     cancel.dataset.uiCancel = "";
-    foot.append(cancel);
+    const primary = el("span", "el-skel el-c-skel-submit");
+    primary.setAttribute("aria-hidden", "true");
+    foot.append(cancel, primary);
     frame.append(head, body, foot);
     return frame;
   }
@@ -321,6 +389,9 @@ class Container {
     const text = words(this.host);
     const frame = this.shell(this.frame()?.querySelector(".el-c-title")?.textContent || "");
     const body = frame.querySelector(".el-c-body");
+    body.className = "el-c-body el-c-wait";
+    body.removeAttribute("aria-busy");
+    frame.querySelector(".el-c-skel-submit")?.remove();
     body.replaceChildren(el("p", "el-c-failed", text.failed));
     const again = el("button", "el-btn el-btn-sm", text.retry);
     again.type = "button";
@@ -340,8 +411,11 @@ class Container {
     if (this.open && isDirty(this.slot) && !(await confirmLeave(this.slot, GUARD))) return;
     this.url = url;
     this.loads += 1;
-    this.size(options.size);
-    this.slot.replaceChildren(this.shell(options.title));
+    const known = shapeOf(this.kind, url);
+    const rows = Number(options.rows) || known?.rows || SKELETON_ROWS;
+    this.size(options.size || known?.size);
+    this.slot.replaceChildren(this.shell(options.title, rows));
+    this.hold(known?.h);
     this.labelled();
     if (!this.open) this.show(options.opener);
     this.panel.focus({ preventScroll: true });
@@ -349,10 +423,58 @@ class Container {
       source: this.slot, target: this.slot, swap: "innerHTML", headers: { "X-UI-Container": this.kind },
     });
     this.retry = () => {
-      this.slot.replaceChildren(this.shell(options.title));
+      this.slot.replaceChildren(this.shell(options.title, rows));
       request();
     };
     request();
+  }
+
+  /* Its form's height, rows and size, remembered for the next time the same kind of form opens. */
+  measure() {
+    const frame = this.frame();
+    if (!frame || frame.classList.contains("el-c-loading") || !this.url || this.panel.style.height) return;
+    remember(this.kind, this.url, { h: this.panel.offsetHeight, rows: fieldRows(frame), size: this.panel.dataset.size || "" });
+  }
+
+  /* While it loads: the height the same form last took (never more than the panel may be); the skeleton fits in. */
+  hold(height) {
+    this.panel.style.height = "";
+    if (!height) return;
+    const most = parseFloat(window.getComputedStyle(this.panel).maxHeight);
+    const cap = Math.min(Number.isFinite(most) ? most : Infinity, window.innerHeight);
+    this.panel.style.height = `${Math.min(height, cap)}px`;
+  }
+
+  /* The fragment is in: from the height it had (`before`, kept while its scripts set its widgets up, a frame) to its
+   * own, in a short transition; remembered for the next time the same kind of form opens. */
+  fit(before) {
+    const panel = this.panel;
+    panel.classList.remove("el-c-fitting");
+    clearTimeout(this.fitTimer);
+    if (before) panel.style.height = `${before}px`;
+    requestAnimationFrame(() => {
+      panel.style.height = "";
+      const after = panel.offsetHeight;
+      this.measure();
+      if (!before || Math.abs(after - before) < 4 || reducedMotion() || !this.open) {
+        this.overflow();
+        return;
+      }
+      panel.style.height = `${before}px`;
+      void panel.offsetHeight; // the start, laid out
+      panel.classList.add("el-c-fitting");
+      panel.style.height = `${after}px`;
+      const end = (event) => {
+        if (event && (event.target !== panel || event.propertyName !== "height")) return;
+        panel.removeEventListener("transitionend", end);
+        clearTimeout(this.fitTimer);
+        panel.classList.remove("el-c-fitting");
+        panel.style.height = "";
+        this.overflow();
+      };
+      panel.addEventListener("transitionend", end);
+      this.fitTimer = setTimeout(end, FIT_MS + 80);
+    });
   }
 
   show(opener) {
@@ -382,6 +504,8 @@ class Container {
     const frame = this.frame();
     if (!frame) return;
     if (frame.dataset.uiSize !== undefined) this.size(frame.dataset.uiSize);
+    this.fit(this.before);
+    this.before = 0;
     this.labelled();
     if (!isMac()) frame.querySelectorAll("[data-ui-mod-enter]").forEach((kbd) => { kbd.textContent = "Ctrl ↵"; });
     setUpWidgets(frame);
@@ -423,6 +547,7 @@ class Container {
 
   close({ refocus = true, history = true } = {}) {
     if (!this.open) return;
+    this.measure(); // its height once its widgets and scripts settled: the next one opens at it
     this.state = "closing";
     this.host.dataset.state = "closing";
     if (this.kind === "dialog" && containers.drawer) containers.drawer.panel.inert = false;
@@ -434,6 +559,7 @@ class Container {
       delete this.host.dataset.state;
       this.slot.replaceChildren();
       this.url = "";
+      this.panel.style.height = "";
       if (!Object.values(containers).some((c) => c.open)) unlockScroll();
     };
     if (reducedMotion()) done();
@@ -563,7 +689,7 @@ function onClick(event) {
   // Before htmx's boost and the leave guard see it: opening a container leaves nothing.
   event.stopImmediatePropagation();
   window.dispatchEvent(new CustomEvent("ui-container-open")); // a menu it was in closes (menu.js)
-  openContainer(kind, url, { opener: link, size: link.dataset.uiSize, title: titleOf(link) });
+  openContainer(kind, url, { opener: link, size: link.dataset.uiSize, rows: link.dataset.uiRows, title: titleOf(link) });
 }
 
 function onKey(event) {
@@ -645,6 +771,7 @@ function onBeforeSwap(event) {
   }
   const owner = Object.values(containers).find((c) => c.slot === target);
   if (!owner) return;
+  owner.before = owner.panel.offsetHeight; // Container.fit: the height the fragment takes over from
   if (xhr.status === 422 || xhr.status === 400) {
     event.detail.shouldSwap = true;
     event.detail.isError = false;

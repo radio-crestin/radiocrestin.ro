@@ -315,6 +315,7 @@ class Module:
     edit: str = ""  # the pencil: this fieldset's form in a dialog (the whole form in the drawer when it has no name)
     edit_label: str = ""
     edit_container: str = "dialog"
+    edit_rows: int = 0  # its form's fields: the skeleton while it loads (containers.js)
     aside: bool = False
     template: str = ""  # the admin's own template for its rows (ui_card_templates)
     after: str = ""  # more under its rows (ui_card_after)
@@ -497,6 +498,8 @@ def fieldset_modules(  # noqa: PLR0913 - what the modules leave out
     with the class "ui-form-only" (in the edit form only: the page shows those values its own way). Fields the page
     shows elsewhere (`elsewhere`: the header's status badge) aren't rows either, unless they are all a fieldset has
     (its pencil edits them)."""
+    from .containers import fieldset_rows, form_rows  # noqa: PLC0415
+
     can_change = model_admin.has_change_permission(request, obj)
     own_templates = {str(k): v for k, v in getattr(model_admin, "ui_card_templates", {}).items()}
     after = {str(k): v for k, v in getattr(model_admin, "ui_card_after", {}).items()}
@@ -513,6 +516,10 @@ def fieldset_modules(  # noqa: PLR0913 - what the modules leave out
         if not rows and not template:
             continue
         pencil = edit_url(model_admin, obj, fieldset_slug(name) or None) if editable and can_change else ""
+        edit_rows = 0  # its form's fields: the skeleton while it loads (containers.js)
+        if pencil:
+            whole = not fieldset_slug(name)
+            edit_rows = form_rows(model_admin, request, obj) if whole else fieldset_rows(fieldset.fields)
         modules.append(
             Module(
                 key=f"fieldset-{index}",
@@ -522,6 +529,7 @@ def fieldset_modules(  # noqa: PLR0913 - what the modules leave out
                 edit=pencil,
                 edit_label=_("Edit %(name)s") % {"name": str(title).lower()} if pencil else "",
                 edit_container="dialog" if fieldset_slug(name) else "drawer",
+                edit_rows=edit_rows,
                 aside="ui-aside" in (fieldset.classes or ""),
                 template=template,
                 after=after.get(str(name), ""),
