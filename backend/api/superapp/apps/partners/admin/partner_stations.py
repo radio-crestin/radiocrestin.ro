@@ -6,8 +6,9 @@ table the station needs a review"); its columns, tabs and filters are PartnerSta
 details" opens the edit form in the right drawer (`<change url>?_edit=1`, data-ui-drawer); saving closes it. The
 form's widgets (logo, stream check, WhatsApp) need their script on the page before Alpine starts and the stream
 check's wider policy, so the list and the record page carry both. The old `<id>/details/` address opens the list
-with the drawer open. The page opens with the station's numbers (`<id>/stats/`, views/station_stats.py), loaded after
-it; they hold its listeners now, so the strip under the header keeps the song playing."""
+with the drawer open. The page's right column holds the station's numbers (`<id>/stats/`, views/station_stats.py,
+loaded after the page; on a phone they come under the header); they hold its listeners now, so the strip under the
+header keeps the song playing."""
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.template.loader import render_to_string
@@ -22,7 +23,7 @@ from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.containers import DRAWER_VAR, EDIT_VAR
-from superapp.apps.admin_portal.ui.pages import Action, DetailRow, NextStep
+from superapp.apps.admin_portal.ui.pages import Action, DetailCard, DetailRow, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
 from superapp.apps.radio_crestin.services import agreement_artwork
@@ -53,7 +54,6 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     ui_row_menu = False
     fields = ('title', 'stream_url', 'website', 'facebook_page_id', 'email', 'phone', 'whatsapp', 'description')
     ui_details = ('stream_url', 'website')
-    change_form_outer_before_template = 'partners/admin/station_stats_lazy.html'
     PERIOD = 'days'  # the station page's ?days=: the numbers' period (views/station_stats.py)
 
     def partner_queryset(self, request, queryset):
@@ -177,12 +177,17 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
 
     def ui_record_context(self, request, obj, context):
-        """The sections without "Statistics": the numbers open the page."""
+        """The sections without "Statistics": the numbers are in the right column."""
         found = super().ui_record_context(request, obj, context)
         found['ui_station_sections'] = [section for section in found['ui_station_sections']
                                         if section.key != 'statistics']
-        found['ui_station_stats_url'] = stats_url(obj.pk, station_summary.period_days(request.GET.get(self.PERIOD)))
         return found
+
+    def get_ui_cards(self, request, obj):
+        """The station's numbers in the right column, loaded after the page (the period its ?days= names)."""
+        url = stats_url(obj.pk, station_summary.period_days(request.GET.get(self.PERIOD)))
+        card = render_to_string('partners/admin/station_stats_lazy.html', {'url': url}, request=request)
+        return [*super().get_ui_cards(request, obj), DetailCard(card, aside=True)]
 
     def get_ui_key_facts(self, request, obj):
         """The song playing and since when: the listeners now open the numbers below."""

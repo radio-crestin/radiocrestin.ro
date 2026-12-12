@@ -279,8 +279,8 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   tooltip "Collapse" / "Expand" to its right; `aria-expanded` is the full sidebar. Phones keep the sheet.
 - **Page width** (Stripe's, measured at 1920 px): 40 px gutters (16 on a phone). A **list** (a change list, a
   history) fills the window, no cap (`--list-max: none`): 1,585 px of content beside the 240 px sidebar. **Every
-  other page** (a record, the overview, settings) is a 1280 px content box (`--page-max: 1360px` counts the
-  gutters), **centred** in the space beside the sidebar (x 433–1713 at 1920, as Stripe's), so a record reads in the
+  other page** (the overview, settings) is a 1280 px content box (`--page-max: 1360px` counts the
+  gutters; a **record** a step wider, 1440 px, `--record-max: 1520px`, for its main column and its rail), **centred** in the space beside the sidebar (x 433–1713 at 1920, as Stripe's), so a record reads in the
   middle of the screen instead of leaving a wide empty strip on the right; below 1600 px wide the box fills the
   space and every page starts at the same edge. A person who prefers it picks Full width in Settings > Appearance
   (§15): every page then as wide as a list. The settings index's cards stop at 1200. The scrollbar's gutter is

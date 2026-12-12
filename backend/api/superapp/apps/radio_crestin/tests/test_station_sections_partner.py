@@ -1,6 +1,6 @@
-"""A partner's station page (station_sections.PartnerStationPage on partners' "My stations"): the header strip, its
-numbers (partners' views/station_stats.py, loaded after the page), then Public details, Listening and Reviews, their
-own only; nothing of staff's (owner, agreement, metadata,
+"""A partner's station page (station_sections.PartnerStationPage on partners' "My stations"): the header strip, then
+Public details, Listening and Reviews, their own only, and its numbers in the right column (partners'
+views/station_stats.py, loaded after the page); nothing of staff's (owner, agreement, metadata,
 platforms, technical details, the uptime check's page). Synthetic partners only (partners' test helpers)."""
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -39,9 +39,11 @@ class PartnerStationPageTests(PortalTestCase):
 
     def test_its_sections_in_order(self):
         html = self.html()
-        places = [html.index(f'>{title}</h2>') for title in ('Statistics', 'Public details', 'Listening', 'Reviews')]
+        places = [html.index(f'>{title}</h2>') for title in ('Public details', 'Listening', 'Reviews')]
         self.assertEqual(places, sorted(places))
-        self.assertEqual(html.count('>Statistics</h2>'), 1)  # the numbers open the page: no section of them below
+        rail = html[html.index('class="el-record-rail"'):]
+        self.assertIn('id="ui-station-stats"', rail)  # the numbers are in the right column, not a section of their own
+        self.assertEqual(html.count('>Statistics</h2>'), 1)
         self.assertIn('Works', html)  # its stream check
         self.assertIn('Ne place mult', html)
 

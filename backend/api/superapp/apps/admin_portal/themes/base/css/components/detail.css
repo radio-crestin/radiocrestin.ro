@@ -61,6 +61,11 @@
   @media (min-width: 640px) and (max-width: 1199.98px) {
     .el-record-rail { order: -1; }
   }
+  /* radiocrestin.ro, for upstream: a rail that holds a .el-rail-first module (a record's own numbers) comes first on a
+     phone too, under the header. */
+  @media (max-width: 639.98px) {
+    .el-record-cols:has(.el-rail-first) .el-record-rail { order: -1; }
+  }
 
   /* A module: its title 20/28 700 with a 28 px icon button (pencil, +) or a small button on the right; no frame,
      no divider. In the rail the title is 16/24. */

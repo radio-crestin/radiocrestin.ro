@@ -19,6 +19,9 @@
   .el-main-col:has(> .el-main > .el-page > :is(.el-dt-page, .el-skel-toolbar)) { --page-cap: var(--list-max); --page-top: var(--list-pt); }
   /* A person who chose Full width (Settings > Appearance, ui/preferences.py) gets every page as wide as a list. */
   html[data-page-width="full"] .el-main-col { --page-cap: var(--list-max); }
+  /* radiocrestin.ro, for upstream: a record page is a step wider than the overview and settings (--record-max), its
+     main column and its rail both needing the room; Full width still wins. */
+  html:not([data-page-width="full"]) .el-main-col:has(.el-record) { --page-cap: var(--record-max, var(--page-max)); }
   .el-main { min-width: 0; outline: none; }
   .el-main:focus, .el-main:focus-visible { box-shadow: none; outline: none; }
   .el-page { max-width: var(--page-cap); margin: 0 auto; padding: var(--page-top) max(var(--page-px), env(safe-area-inset-right, 0px)) 64px var(--page-px); display: flex; flex-direction: column; gap: 24px; }

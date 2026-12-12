@@ -1,9 +1,9 @@
-"""The numbers at the top of a station owner's station page (admin/partner_stations.py): a card that loads after the
-page (`station_stats_lazy.html`, a skeleton of its size meanwhile) from `<id>/stats/?days=7|30`. Its head has the
-period switch and "View all" (the home, this station, these dates); then a strip of five numbers, the most important
-first (listeners now; average listeners and listening hours against the days before; uptime and the last outage; the
-rating and the reviews not opened yet), each a link to where it comes from; then the average listeners per day, the
-one chart, and the most played songs. Numbers: services/station_summary.py."""
+"""The numbers in the right column of a station owner's station page (admin/partner_stations.py): a card that loads
+after the page (`station_stats_lazy.html`, a skeleton of its size meanwhile) from `<id>/stats/?days=7|30`. Its head
+has "View all" (the home, this station, these dates), then the period switch and five numbers, one a row, the most
+important first (listeners now; average listeners and listening hours against the days before; uptime and the last
+outage; the rating and the reviews not opened yet), each a link to where it comes from; then the average listeners
+per day, the one chart, and the most played songs. Numbers: services/station_summary.py."""
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.html import format_html
@@ -25,7 +25,7 @@ NUMBER = Format.number()
 PERCENT = Format.percent(decimals=2)
 RATING = Format.number(decimals=1)
 COMPARE = 'chart-compare'
-CHART_HEIGHT = 200
+CHART_HEIGHT = 140  # the right column's
 PERIOD_LABELS = {7: _('7 days'), 30: _('30 days')}
 
 
@@ -142,4 +142,4 @@ def listeners_chart(found) -> LineChart:
     if found.average.compare_points:
         series.append(Series(str(_('Previous period')), found.average.compare_points, color=COMPARE, dashed=True))
     return LineChart(series=series, height=CHART_HEIGHT, x_format='date', y_format=NUMBER, legend=False,
-                     label=_('Average listeners each day'))
+                     y_axis='ends', label=_('Average listeners each day'))

@@ -1,4 +1,4 @@
-"""The numbers at the top of a station owner's station page (views/station_stats.py, services/station_summary.py):
+"""The numbers in the right column of a station owner's station page (views/station_stats.py, services/station_summary.py):
 loaded after the page, its own station's only, the period switch, the five numbers and where each leads."""
 from datetime import timedelta
 
@@ -29,8 +29,10 @@ class StationStatsTests(StatsTestCase):
     def test_the_page_opens_with_its_numbers_loading_and_no_statistics_section(self):
         page = self.page(self.main)
         url = reverse('admin:partners_partnerstation_stats', args=(self.main.pk,))
-        self.assertContains(page, f'hx-get="{url}?days=7"')  # the card loads after the page, a skeleton meanwhile
-        self.assertContains(page, 'aria-busy="true"')
+        rail = page.content.decode()[page.content.decode().index('class="el-record-rail"'):]
+        self.assertIn(f'hx-get="{url}?days=7"', rail)  # in the right column, loaded after the page, a skeleton meanwhile
+        self.assertIn('aria-busy="true"', rail)
+        self.assertIn('el-rail-first', rail)  # on a phone, under the header
         self.assertNotIn('statistics', [section.key for section in page.context['ui_station_sections']])
         self.assertNotIn('Listeners now', [str(fact.label) for fact in page.context['ui_key_facts']])
         self.assertContains(self.page(self.main, days=30), f'hx-get="{url}?days=30"')
