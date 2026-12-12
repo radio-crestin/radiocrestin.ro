@@ -1,13 +1,17 @@
-"""Configuration in the admin: "Station platforms" is one settings page (not a list of one row), and metadata scraper
-categories are code only (no admin pages; the scrapers' select and filter keep them)."""
+"""Configuration in the admin: "Station platforms" is one settings page (not a list of one row), metadata scraper
+categories are code only (no admin pages; the scrapers' select and filter keep them), and the API reference is public at
+/api/v1/docs/ (Scalar from our own static files, reading the public /api/v1/schema/), as the admin's is."""
 import re
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.cache import cache
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
+
+from superapp.apps.api_docs.documents import all_documents
 
 from ..models import Platform, StationMetadataFetchCategories, StationPlatformSettings, Stations, StationsMetadataFetch
 from ..sidebar import STAFF
@@ -132,3 +136,28 @@ class MetadataCategoriesTests(TestCase):
         self.scraper.refresh_from_db()
         self.assertEqual(self.scraper.station_metadata_fetch_category, other)
 
+
+@override_settings(CACHES=LOCMEM)
+class PublicApiDocsTests(TestCase):
+    """https://api.radiocrestin.ro/api/v1/docs/#description/introduction: the ingress sends /api to the backend; no
+    sign-in, the same document as the admin's API documentation."""
+
+    def test_the_reference_is_public_and_draws_our_schema_with_our_scalar(self):
+        response = self.client.get('/api/v1/docs/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Language'], 'en')
+        html = response.content.decode()
+        self.assertIn(f'data-url="{reverse("api_schema")}"', html)
+        nonce = re.search(r"'nonce-([^']+)'", response['Content-Security-Policy']).group(1)
+        self.assertIn(f'<script src="{static("api_docs/vendor/scalar/standalone.js")}" defer nonce="{nonce}">', html)
+        self.assertNotRegex(html, r'jsdelivr|unpkg|cdn\.')
+
+    def test_the_schema_is_public(self):
+        response = self.client.get(reverse('api_schema'))
+        self.assertEqual(response.status_code, 200)
+        info = response.json()['info']
+        self.assertEqual(info['title'], 'Radio Crestin API')
+        self.assertTrue(info['description'])  # Scalar's #description/introduction
+
+    def test_the_admins_api_documentation_reads_the_same_schema(self):
+        self.assertEqual([document.url() for document in all_documents()], [reverse('api_schema')])
