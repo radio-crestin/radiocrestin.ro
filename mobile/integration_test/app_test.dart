@@ -873,6 +873,15 @@ void main() {
           since: switchedAt);
     }, timeout: const Timeout(Duration(minutes: 4)));
 
+    test('a station playing HLS when the maintenance starts keeps playing',
+        (app) async {
+      await app.expectPlayingFrom(Stations.alpha, Origin.hls,
+          since: await app.tapStation(Stations.alpha));
+      await enterMaintenance(app);
+      // Its forward buffer, then its MP3 stream once the playlist fails.
+      await app.expectAudioAdvances(const Duration(seconds: 40));
+    });
+
     test('an API that fails with a bare 503 is an outage, not maintenance',
         (app) async {
       server.conditions.set(
