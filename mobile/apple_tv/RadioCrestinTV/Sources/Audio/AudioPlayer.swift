@@ -434,7 +434,7 @@ final class AudioPlayer: ObservableObject {
                 // No usable stream URL: retrying cannot fix that, so it is
                 // the one terminal failure for a live station. Worded as
                 // on the phone's CarPlay screen.
-                state = .failed("Nu s-a putut conecta la post")
+                state = .failed("Postul nu este disponibil. Alege alt post.")
                 return
             }
             state = .connecting(station.title)
@@ -1426,7 +1426,7 @@ final class AudioPlayer: ObservableObject {
         if dueToError {
             consecutivePlaylistErrors += 1
             if consecutivePlaylistErrors >= playlistItems.count {
-                state = .failed("Nu am putut reda playlistul")
+                state = .failed("Nu am putut reda playlistul. Încearcă din nou mai târziu.")
                 itemObserver?.cancel()
                 itemObserver = nil
                 removeTimeObserver()

@@ -191,11 +191,11 @@ struct HomeChrome: View {
                 .focused($focused, equals: .favorite)
             }
             .padding(.leading, Theme.Spacing.lg)
-            named("Deschide playerul") {
+            named("Deschide ecranul de redare") {
                 control(
                     .player,
                     "arrow.up.left.and.arrow.down.right",
-                    "Deschide playerul"
+                    "Deschide ecranul de redare"
                 ) {
                     onCommand(.openPlayer(station))
                 }

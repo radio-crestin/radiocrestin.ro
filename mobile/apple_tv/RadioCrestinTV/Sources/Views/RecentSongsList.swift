@@ -35,7 +35,7 @@ struct RecentSongsList: View {
                             }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.roundedRectangle(radius: 14))
-                            .accessibilityHint("Deschide căutarea pe YouTube")
+                            .accessibilityHint("Arată codul QR pentru căutarea melodiei pe YouTube")
                         }
                     }
                     .padding(Self.focusRoom)

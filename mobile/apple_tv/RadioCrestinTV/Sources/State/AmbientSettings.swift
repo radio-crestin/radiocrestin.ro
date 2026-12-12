@@ -76,16 +76,16 @@ enum VerseBackground: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .dayAndNight: "Zi și noapte"
-        case .anyPicture: "Aleatorie"
+        case .anyPicture: "Imagine aleatorie"
         case .versePicture: "Imaginea versetului"
         }
     }
 
     var explanation: String {
         switch self {
-        case .dayAndNight: "Imaginile Radio Creștin pentru ora din zi; după apus, cele de noapte."
-        case .anyPicture: "Oricare dintre imaginile Radio Creștin, indiferent de oră."
-        case .versePicture: "Imaginea aleasă pentru versetul zilei, când are una."
+        case .dayAndNight: "După apus, Radio Creștin îți arată imagini de noapte."
+        case .anyPicture: "Poate apărea orice imagine Radio Creștin, indiferent de oră."
+        case .versePicture: "Vezi imaginea aleasă pentru versetul zilei, dacă există."
         }
     }
 }
@@ -93,7 +93,7 @@ enum VerseBackground: String, CaseIterable, Identifiable {
 /// How a delay reads in Settings: "Oprit", "30 s", "1 min", "2 min".
 enum DelayLabel {
     static func text(_ seconds: TimeInterval) -> String {
-        if seconds <= 0 { return "Oprit" }
+        if seconds <= 0 { return "Niciodată" }
         if seconds < 60 { return "\(Int(seconds)) s" }
         return "\(Int(seconds / 60)) min"
     }

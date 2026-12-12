@@ -195,18 +195,20 @@ enum HomeHeroText {
     ) -> String {
         let state: String
         switch (playback, kind) {
-        case (.playing, _) where isConnecting: state = "SE CONECTEAZĂ"
-        case (.playing, _): state = "SE AUDE ACUM"
-        case (.paused, _): state = "ÎN PAUZĂ"
+        case (.playing, _) where isConnecting: state = "Se conectează…"
+        case (.playing, _): state = "Se redă acum"
+        case (.paused, _): state = "În pauză"
         case (.notCurrent, .tv) where wasHeardLast:
-            state = "VĂZUT ULTIMA DATĂ"
-        case (.notCurrent, _) where wasHeardLast:
-            state = "ASCULTAT ULTIMA DATĂ"
-        case (.notCurrent, .radio): state = "ÎN DIRECT"
-        case (.notCurrent, .tv): state = "TV ÎN DIRECT"
-        case (.notCurrent, .playlist): state = "LISTĂ DE REDARE"
+            state = "Ultimul post urmărit"
+        case (.notCurrent, .playlist) where wasHeardLast:
+            state = "Ultimul playlist redat"
+        case (.notCurrent, .radio) where wasHeardLast:
+            state = "Ultimul post ascultat"
+        case (.notCurrent, .radio): state = "În direct"
+        case (.notCurrent, .tv): state = "TV în direct"
+        case (.notCurrent, .playlist): state = "Playlist"
         }
-        return isFavorite ? "\(state) · POST FAVORIT" : state
+        return isFavorite ? "\(state) · La favorite" : state
     }
 
     /// The name of the hero's play button: what it does to the station
@@ -243,10 +245,9 @@ enum HomeHeroText {
         playback: StationCard.Playback
     ) -> String {
         switch (kind, playback) {
-        case (.radio, .notCurrent): "Apasă pentru a asculta"
-        case (.radio, .paused): "Apasă pentru a relua"
-        case (.radio, .playing): "Apasă pentru a deschide playerul"
-        case (.tv, _), (.playlist, _): "Apasă pentru a deschide"
+        case (.radio, .notCurrent): "Pornește redarea postului"
+        case (.radio, .paused): "Reia redarea"
+        case (.radio, .playing), (.tv, _), (.playlist, _): "Deschide ecranul de redare"
         }
     }
 

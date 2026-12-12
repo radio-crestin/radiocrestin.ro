@@ -72,7 +72,7 @@ struct NowPlayingView: View {
                 // A live sync removed every playable item mid-session.
                 unavailableLayout(
                     icon: "rectangle.on.rectangle.slash",
-                    message: "Playlistul nu mai conține nimic de redat. Conținutul a fost actualizat între timp — încearcă din nou mai târziu.",
+                    message: "Playlistul s-a schimbat. Nu mai poți reda niciun clip aici. Încearcă din nou mai târziu.",
                     phoneURL: nil
                 )
             } else if station.hasOnlyUnplayableItems
@@ -84,7 +84,9 @@ struct NowPlayingView: View {
                 // and playback starts.)
                 unavailableLayout(
                     icon: "play.rectangle.on.rectangle",
-                    message: "Clipurile YouTube nu pot fi redate aici. Alege unul ca să-l deschizi în aplicația YouTube, sau scanează codul cu telefonul.",
+                    message: youTubeItems.isEmpty
+                        ? "Acest playlist nu poate fi redat aici. Alege alt post."
+                        : "Aceste clipuri se deschid în YouTube. Alege un clip sau scanează codul QR cu telefonul.",
                     phoneURL: shareURL,
                     youTubeItems: youTubeItems
                 )
@@ -583,7 +585,7 @@ struct NowPlayingView: View {
                     .tracking(2)
                     .foregroundStyle(Theme.textSecondary)
                 if player.playlistCount > 0 {
-                    Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+                    Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -632,10 +634,10 @@ struct NowPlayingView: View {
 
     private var playlistControls: some View {
         HStack(alignment: .top, spacing: CircleControl.gap) {
-            labeled("Înapoi 10s") {
+            labeled("10 secunde înapoi") {
                 CircleControl(
                     icon: "gobackward.10",
-                    label: "Înapoi 10s",
+                    label: "10 secunde înapoi",
                     onFocusChange: controlFocusChanged
                 ) { player.seek(by: -10) }
                 .onMoveCommand(perform: goBackButton)
@@ -660,10 +662,10 @@ struct NowPlayingView: View {
                 .prefersDefaultFocus(true, in: focusScope)
                 .focused($controlFocus, equals: .play)
             }
-            labeled("Înainte 10s") {
+            labeled("10 secunde înainte") {
                 CircleControl(
                     icon: "goforward.10",
-                    label: "Înainte 10s",
+                    label: "10 secunde înainte",
                     onFocusChange: controlFocusChanged
                 ) { player.seek(by: 10) }
             }
@@ -867,26 +869,26 @@ struct NowPlayingView: View {
                 }
             }
             HStack(alignment: .center, spacing: CircleControl.gap) {
-                labeled("Apreciază", width: Self.smallSide) {
+                labeled("Îmi place", width: Self.smallSide) {
                     CircleControl(
                         icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
                         tint: liked ? Theme.primary : Theme.textPrimary,
                         isSelected: liked,
-                        label: "Apreciază",
+                        label: "Îmi place",
                         size: Self.smallSide,
                         onFocusChange: controlFocusChanged
                     ) {
                         songRatings.press(.liked, for: station)
                     }
                 }
-                labeled("Nu îmi place", width: Self.smallSide) {
+                labeled("Nu-mi place", width: Self.smallSide) {
                     CircleControl(
                         icon: disliked
                             ? "hand.thumbsdown.fill"
                             : "hand.thumbsdown",
                         tint: disliked ? Theme.primary : Theme.textPrimary,
                         isSelected: disliked,
-                        label: "Nu îmi place",
+                        label: "Nu-mi place",
                         size: Self.smallSide,
                         onFocusChange: controlFocusChanged
                     ) {
@@ -1036,7 +1038,7 @@ private enum YouTubeOpenStatus {
     var message: String {
         switch self {
         case .opening: "Se deschide în YouTube…"
-        case .failed: "Nu am putut deschide YouTube. Instalează aplicația YouTube din App Store sau scanează codul."
+        case .failed: "Nu am putut deschide YouTube. Instalează aplicația din App Store sau scanează codul QR."
         }
     }
 }
@@ -1088,7 +1090,7 @@ private extension AudioPlayer {
     /// failed, the engine waits before the next round (`isRetrying`):
     /// saying so explains why the spinner lasts longer than a connection.
     var connectingMessage: String {
-        isRetrying ? "Se reîncearcă…" : "Se conectează…"
+        isRetrying ? "Încercăm din nou…" : "Se conectează…"
     }
 }
 
@@ -1498,7 +1500,7 @@ private struct VideoNowPlaying: View {
     private var controls: some View {
         HStack(spacing: CircleControl.gap) {
             if isPlaylist {
-                iconControl("gobackward.10", label: "Înapoi 10s") {
+                iconControl("gobackward.10", label: "10 secunde înapoi") {
                     player.seek(by: -10)
                 }
                 .onMoveCommand(perform: goBackButton)
@@ -1512,7 +1514,7 @@ private struct VideoNowPlaying: View {
             playControl
 
             if isPlaylist {
-                iconControl("goforward.10", label: "Înainte 10s") {
+                iconControl("goforward.10", label: "10 secunde înainte") {
                     player.seek(by: 10)
                 }
             } else {
@@ -1595,7 +1597,7 @@ private struct VideoNowPlaying: View {
     private var livePill: some View {
         HStack(spacing: 6) {
             Image(systemName: "dot.radiowaves.left.and.right")
-            Text("LIVE")
+            Text("În direct")
         }
         .font(.system(size: 18, weight: .heavy))
         .foregroundStyle(.white)
@@ -1605,7 +1607,7 @@ private struct VideoNowPlaying: View {
     }
 
     private var countPill: some View {
-        Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+        Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
@@ -1781,7 +1783,7 @@ private struct SubtitlesButton: View {
             .sheet(isPresented: $isChoosing) {
                 ChoiceSheet(
                     title: "Subtitrări",
-                    explanation: "Subtitrările acestui clip. Alegerea rămâne pentru următoarele.",
+                    explanation: "Alege limba sau dezactivează subtitrările. Opțiunea se păstrează și pentru următoarele clipuri.",
                     choices: [.init(value: SubtitleSelection.offID, label: "Dezactivate")]
                         + subtitles.options.map { .init(value: $0.id, label: $0.name) },
                     selection: Binding(

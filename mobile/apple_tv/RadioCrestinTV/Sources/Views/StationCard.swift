@@ -111,7 +111,7 @@ struct StationCard: View {
         .accessibilityHint(
             moveSides == nil
                 ? HomeHeroText.press(kind: station.kind, playback: playback)
-                : "Apasă pentru a lăsa postul aici"
+                : "Mută postul aici"
         )
     }
 
@@ -248,7 +248,7 @@ struct StationCard: View {
                     // As wide as the waveform, so pausing keeps the
                     // capsule's size.
                     .frame(width: 18)
-                Text("LIVE")
+                Text("În direct")
                     .font(.system(size: 14, weight: .heavy))
             }
             .foregroundStyle(.white)

@@ -7,7 +7,7 @@ import SwiftUI
 /// The YouTube-only playlist lists its clips the same way; there a press
 /// opens one in the YouTube app.
 struct PlaylistItemsList: View {
-    var heading = "Listă de redare"
+    var heading = "Playlist"
     let stationId: Int
     let items: [PlaylistItem]
     /// The item that plays; -1 for none.
@@ -121,7 +121,9 @@ struct PlaylistItemsList: View {
         .onMoveCommand(perform: switchStation)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.title)
-        .accessibilityValue(isCurrent ? "Se redă acum" : item.kindAndLength)
+        .accessibilityValue(
+            isCurrent ? (isPlaying ? "Se redă acum" : "În pauză") : item.kindAndLength
+        )
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default) { onPlay(index) }
         .id(item.id)

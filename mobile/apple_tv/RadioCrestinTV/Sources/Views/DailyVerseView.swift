@@ -24,7 +24,7 @@ struct DailyVerseView: View {
                 center: .center, startRadius: 0, endRadius: 1100
             )
             VStack(spacing: Theme.Spacing.xl) {
-                Text("VERSETUL ZILEI")
+                Text("Versetul zilei")
                     .font(.system(size: 22, weight: .bold))
                     .tracking(4)
                     .foregroundStyle(.white.opacity(0.75))
@@ -64,7 +64,7 @@ struct DailyVerseView: View {
             anyPicture = gallery.anyPicture(other: anyPicture)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Versetul zilei: \(verse.text), \(verse.reference)")
+        .accessibilityLabel("Versetul zilei, \(verse.reference). \(verse.text)")
     }
 
     /// Smaller for a long verse, so it fits in a few lines.

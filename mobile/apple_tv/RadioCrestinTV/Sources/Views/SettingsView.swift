@@ -52,7 +52,7 @@ struct SettingsView: View {
                              value: seekMode.label) { openChoice = .seekMode }
                 }
                 Section("Ecran de repaus") {
-                    valueRow("În player", icon: "play.rectangle",
+                    valueRow("Pe ecranul de redare", icon: "play.rectangle",
                              value: DelayLabel.text(ambient.playerIdleDelay)) {
                         openChoice = .playerIdle
                     }
@@ -79,7 +79,7 @@ struct SettingsView: View {
                     valueRow("Scrie-ne pe WhatsApp", icon: "message.fill",
                              value: "Cod QR", action: openContact)
                 }
-                Section("Legal") {
+                Section("Informații legale") {
                     valueRow("Termeni și condiții", icon: "doc.text",
                              value: "Cod QR", action: openTerms)
                     valueRow("Politica de confidențialitate", icon: "lock.shield",
@@ -153,7 +153,7 @@ struct SettingsView: View {
         case .seekMode:
             ChoiceSheet(
                 title: "Încărcare în avans",
-                explanation: "Cât de departe în urma transmisiunii live se ascultă radioul.",
+                explanation: "Alege cu cât întârzie redarea față de transmisia radio în direct.",
                 choices: SeekMode.allCases.map {
                     .init(value: $0, label: $0.label, detail: $0.explanation)
                 },
@@ -162,29 +162,29 @@ struct SettingsView: View {
             )
         case .playerIdle:
             delaySheet(
-                "În player",
-                explanation: "După cât timp fără să apeși vreun buton playerul își ascunde butoanele și arată imaginea, melodia și ora.",
+                "Pe ecranul de redare",
+                explanation: "Când nu folosești telecomanda, butoanele dispar. Rămân imaginea, titlul melodiei și ora.",
                 choices: AmbientSettings.playerIdleChoices,
                 value: $ambient.playerIdleDelay
             )
         case .screensaver:
             delaySheet(
                 "Pe ecranul principal",
-                explanation: "După cât timp fără să apeși vreun buton, cât se ascultă ceva, ecranul principal trece în ecranul de repaus.",
+                explanation: "În timpul redării, ecranul de repaus apare dacă nu folosești telecomanda.",
                 choices: AmbientSettings.screensaverChoices,
                 value: $ambient.screensaverDelay
             )
         case .verseDelay:
             delaySheet(
                 "Arată versetul",
-                explanation: "Cât nu se ascultă nimic, după cât timp fără să apeși vreun buton ecranul de repaus arată versetul zilei.",
+                explanation: "Când nu asculți nimic, versetul zilei apare dacă nu folosești telecomanda.",
                 choices: AmbientSettings.verseChoices,
                 value: $ambient.verseDelay
             )
         case .verseBackground:
             ChoiceSheet(
                 title: "Fundalul versetului",
-                explanation: "Imaginea din spatele versetului zilei.",
+                explanation: "Alege fundalul pentru versetul zilei.",
                 choices: VerseBackground.allCases.map {
                     .init(value: $0, label: $0.label, detail: $0.explanation)
                 },
@@ -194,7 +194,7 @@ struct SettingsView: View {
         case .pictures:
             delaySheet(
                 "Schimbă imaginea de fundal",
-                explanation: "La ce interval apare treptat o altă imagine.",
+                explanation: "Alege cât de des se schimbă imaginea de fundal.",
                 choices: AmbientSettings.pictureChoices,
                 value: $ambient.pictureInterval
             )

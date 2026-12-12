@@ -16,7 +16,7 @@ struct ContactSheet: View {
         ZStack {
             Color.black.opacity(0.85).ignoresSafeArea()
             VStack(spacing: Theme.Spacing.lg) {
-                Text("Contactează-ne")
+                Text("Contact")
                     .font(.system(size: 40, weight: .heavy))
                     .foregroundStyle(Theme.textPrimary)
 
@@ -33,14 +33,13 @@ struct ContactSheet: View {
                             Image(systemName: "message.fill")
                                 .font(.system(size: 30))
                                 .foregroundStyle(Self.whatsappGreen)
-                            Text("Contactează-ne pe WhatsApp")
+                            Text("Scrie-ne pe WhatsApp")
                                 .font(.system(size: 30, weight: .bold))
                                 .foregroundStyle(Theme.textPrimary)
                         }
 
-                        Text("Scanează codul QR cu telefonul pentru a ne scrie "
-                            + "direct pe WhatsApp. Mesajul include automat "
-                            + "versiunea aplicației.")
+                        Text("Scanează codul QR cu telefonul. Mesajul include automat "
+                            + "versiunea aplicației și identificatorul dispozitivului.")
                             .font(.system(size: 24))
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -54,7 +53,7 @@ struct ContactSheet: View {
                 }
 
                 Button(action: onDismiss) {
-                    Text("Închide")
+                    Text("Gata")
                         .font(.system(size: 26, weight: .semibold))
                         .padding(.horizontal, Theme.Spacing.xl)
                         .padding(.vertical, Theme.Spacing.sm)
@@ -92,7 +91,7 @@ struct ContactSheet: View {
         let version =
             Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let info = "[RadioCrestin/Apple TV/v\(version)/\(Analytics.distinctId)]"
-        let message = "\(info)\n\nBuna ziua,\n"
+        let message = "\(info)\n\nBună ziua,\n"
         // Mirror Dart's `Uri.encodeComponent` / JS `encodeURIComponent`:
         // encode everything except the RFC 3986 unreserved + sub-delims set
         // it leaves alone, so spaces become %20 and newlines %0A.

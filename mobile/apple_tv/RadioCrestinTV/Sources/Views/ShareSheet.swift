@@ -42,7 +42,7 @@ struct ShareSheet: View {
                     .accessibilityLabel("Adresa paginii")
                     .accessibilityValue(Self.spokenAddress(of: url))
 
-                Text("Scanează codul cu telefonul pentru a deschide linkul")
+                Text("Scanează codul QR ca să deschizi linkul pe telefon")
                     .font(.system(size: 22))
                     .foregroundStyle(Theme.textSecondary)
 
@@ -51,7 +51,7 @@ struct ShareSheet: View {
                     // internal padding around a short string, so the
                     // focused capsule looked cramped. A larger label
                     // also reads better at 10ft viewing distance.
-                    Text("Închide")
+                    Text("Gata")
                         .font(.system(size: 26, weight: .semibold))
                         .padding(.horizontal, Theme.Spacing.xl)
                         .padding(.vertical, Theme.Spacing.sm)
