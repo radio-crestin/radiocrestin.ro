@@ -1,3 +1,5 @@
+import { API_BASE } from "@/services/http";
+
 export const SITE_URL = "https://www.radiocrestin.ro";
 export const SHARE_URL = "https://share.radiocrestin.ro";
 
@@ -23,8 +25,8 @@ export const getAndroidStoreLink = (source?: string) => {
 
 export const CONSTANTS = {
   DEFAULT_COVER: "",
-  API_ENDPOINT: "https://api.radiocrestin.ro/api/v1/stations",
-  REVIEWS_API_URL: "https://api.radiocrestin.ro/api/v1/reviews/",
+  API_ENDPOINT: `${API_BASE}/stations`,
+  REVIEWS_API_URL: `${API_BASE}/reviews/`,
 };
 
 // PUBLIC_CONTACT_API_URL points the contact forms at a local backend while testing.
