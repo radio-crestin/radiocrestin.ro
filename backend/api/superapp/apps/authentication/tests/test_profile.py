@@ -7,6 +7,7 @@ import unittest
 
 from allauth.mfa.models import Authenticator
 from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -23,6 +24,7 @@ from .helpers import (
     directory_sign_in_on,
     make_user,
     save_session,
+    second_factor_required,
 )
 
 PROFILE = "admin:settings_profile"
@@ -53,6 +55,8 @@ class SectionsTests(ProfileTestCase):
     def test_the_accounts_sections_in_stripes_order(self):
         found = sections_of(self.page())
         expected = ["user", "sign-in", "passkeys", "two-step", "language", "sessions"]
+        if len(settings.LANGUAGES) < 2:  # radiocrestin.ro, for upstream: no Language section with one language
+            expected.remove("language")
         self.assertEqual(found, expected)  # no connected accounts: no provider, no account
 
     def test_sign_in_replaces_the_portals_read_only_rows(self):
@@ -70,7 +74,9 @@ class SectionsTests(ProfileTestCase):
         save_session(self.client, session)
         page = self.page()
         self.assertContains(page, "Your directory&#x27;s password")
-        self.assertNotContains(page, f'href="{reverse("account_change_password")}"')
+        # The section's own rows (radiocrestin.ro, for upstream: the project's account menu may link the page too).
+        sign_in = re.search(r'data-profile-section="sign-in".*?</(?:section|form)>', page.content.decode(), re.S)
+        self.assertNotIn(f'href="{reverse("account_change_password")}"', sign_in.group(0))
 
     def test_an_account_without_a_password_sets_one(self):
         self.user.set_unusable_password()
@@ -152,6 +158,7 @@ class PasskeyTests(ProfileTestCase):
         self.assertRedirects(confirmed, section("passkeys"), fetch_redirect_response=False)
         self.assertFalse(Authenticator.objects.filter(pk=key.pk).exists())  # the held POST was finished
 
+    @second_factor_required
     def test_the_last_second_factor_of_staff_stays(self):
         Authenticator.objects.filter(user=self.user).delete()
         key = add_passkey_row(self.user, "Only key")
@@ -205,6 +212,7 @@ class TwoStepTests(ProfileTestCase):
         with self.settings(MFA_SUPPORTED_TYPES=["totp", "recovery_codes"]):
             self.assertEqual(self.client.get(reverse("admin:authentication_profile_add_method")).status_code, 404)
 
+    @second_factor_required
     def test_removing_the_app_needs_another_method(self):
         remove = reverse("admin:authentication_profile_remove_app")
         self.assertEqual(self.client.get(remove, **DIALOG).status_code, 404)  # the only factor of a staff account

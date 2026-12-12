@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.authentication.settings import DIRECTORY_SIGN_IN
 from superapp.apps.partners.tests.helpers import PortalTestCase, producer_agreement, station_agreement
 from superapp.apps.radio_crestin import sidebar as sidebar_module
 from superapp.test_runner import romanian_catalogue, site_language
@@ -77,7 +78,7 @@ class StaffSidebarTests(TestCase):
         # sign in is set up under System.
         self.assertEqual([title for title in administration if title.startswith('Users ›')],
                          ['Users › Users', 'Users › Groups'])
-        self.assertIn('System › Directory sign-in', administration)
+        self.assertNotIn('System › Directory sign-in', administration)  # off: SUPERAPP_DIRECTORY_SIGN_IN
         self.assertIn('System › External sign-in', administration)
         # Settings is the top bar's gear; no partner page.
         flat = [title for _group, items in groups for title in items]
@@ -168,8 +169,15 @@ class RomanianSidebarTests(TestCase):
         self.assertIn('Mesaje', titles)
         self.assertIn('Sistem', titles)  # not the theme's "System" ("Ca sistemul")
         self.assertIn('Configurare › Înregistrare sesiuni', titles)
-        self.assertIn('Sistem › Conexiune la director', titles)
         self.assertIn('Sistem › Autentificare externă', titles)
+
+    @override_settings(**{DIRECTORY_SIGN_IN: True})
+    def test_directory_sign_in_s_own_words_in_romanian(self):
+        # Only where the project turns directory sign-in on (authentication 0.9).
+        admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
+        with translation.override('ro'):
+            titles = [title for _group, items in outline(admin) for title in items]
+        self.assertIn('Sistem › Conexiune la director', titles)
 
 
 @override_settings(CACHES=LOCMEM)

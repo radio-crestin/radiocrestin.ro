@@ -6,6 +6,7 @@ directory account at its next request and refuses its API tokens, audited like a
 import json
 import os
 import time
+import unittest
 from unittest import mock
 
 from allauth.account.internal.flows.login import perform_login
@@ -257,6 +258,8 @@ class NoWayInWhileOffTests(TestCase):
                 self.assertNotIn(SESSION_KEY, self.client.session)
         self.assertEqual(self.directory.calls, asked)  # no directory asked
 
+    # radiocrestin.ro, for upstream: allauth adds the code's pages only where the project turns sign-in by code on.
+    @unittest.skipUnless(settings.ACCOUNT_LOGIN_BY_CODE_ENABLED, "sign-in by code is off in this project")
     @override_settings(ACCOUNT_FORMS={})  # allauth's forms: no captcha to answer
     @mock.patch("allauth.account.adapter.DefaultAccountAdapter.generate_login_code", return_value="JANE42")
     def test_not_with_a_code_by_email(self, _code):

@@ -9,11 +9,12 @@ from django.urls import reverse
 
 from .. import roles
 from ..models import RoleGroup
-from .helpers import confirm_second_factor, make_user
+from .helpers import confirm_second_factor, directory_sign_in_on, make_user
 from .test_roles import ROLES
 
+# The directory connection's list answers 404 while directory sign-in is off (SUPERAPP_DIRECTORY_SIGN_IN).
 ACCOUNT_LISTS = ["authentication_user", "auth_group", "authentication_invite", "account_emailaddress",
-                 "mfa_authenticator", "authentication_directoryconnection", "socialaccount_socialaccount"]
+                 "mfa_authenticator", "socialaccount_socialaccount"]
 
 
 def grant(user, *codenames):
@@ -33,7 +34,14 @@ class NoImportExportTests(Signed):
         self.login(self.root)
 
     def test_account_lists_offer_neither_and_their_urls_answer_403(self):
-        for name in ACCOUNT_LISTS:
+        self.assert_neither(ACCOUNT_LISTS)
+
+    @override_settings(**directory_sign_in_on())
+    def test_the_directory_connections_list_offers_neither(self):
+        self.assert_neither(["authentication_directoryconnection"])
+
+    def assert_neither(self, lists):
+        for name in lists:
             with self.subTest(name):
                 page = self.client.get(reverse(f"admin:{name}_changelist"))
                 self.assertEqual(page.status_code, 200)
