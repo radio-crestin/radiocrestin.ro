@@ -1,7 +1,8 @@
-"""Builders for the portal's tests: synthetic owners, stations, agreements and accounts (never real people)."""
+"""Builders for the partners' tests: synthetic owners, stations, agreements and accounts (never real people)."""
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Stations
 from superapp.apps.radio_crestin.services import agreements
@@ -11,12 +12,13 @@ from ..services import accounts
 
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 PASSWORD = 'Ceva-lung-si-greu-42'  # a test value only  gitleaks:allow
-ORGANIZATION = {
+OWNER = {
     'owner_type': 'organization', 'legal_name': 'Asociația Exemplu', 'tax_id': 'RO123456',
     'registration_number': '', 'address': 'Str. Exemplu 1, Cluj-Napoca', 'country': 'România', 'rights_info': '',
-    'representative_name': 'Ana Exemplu', 'representative_role': 'Președinte',
-    'representative_email': 'ana@exemplu.test', 'representative_phone': '0712 345 678',
+    'representative_phone': '0712 345 678',
 }
+REPRESENTATIVE = {'representative_name': 'Ana Exemplu', 'representative_role': 'Președinte'}
+ORGANIZATION = {**OWNER, **REPRESENTATIVE}  # "My account › Owner": both on one page
 
 
 def make_station(slug: str, title: str = '', **extra) -> Stations:
@@ -45,26 +47,38 @@ class PortalTestCase(TestCase):
         cache.clear()
 
     def account(self, agreement: Agreement):
-        return accounts.create(agreement, PASSWORD)
+        return accounts.activate(agreement, PASSWORD)
+
+    def ready_account(self, agreement: Agreement):
+        """A partner's account past the first steps (marked done; the steps themselves are tested apart)."""
+        account = self.account(agreement)
+        account.onboarded_at = timezone.now()
+        account.save(update_fields=['onboarded_at'])
+        return account
 
     def sign_in(self, agreement: Agreement):
         account = self.account(agreement)
         self.client.force_login(account.user)
         return account
 
+    def name_owner(self, **overrides):
+        return self.client.post(reverse('admin:partners_start_owner'), {**OWNER, **overrides})
+
+    def name_representative(self, **overrides):
+        return self.client.post(reverse('admin:partners_start_representative'), {**REPRESENTATIVE, **overrides})
+
     def accept_terms(self):
         version = first_version(self.agreement.kind)
         form = {f'consent_{item["key"]}': 'on' for item in version.consents}
-        return self.client.post(reverse('partners:onboarding_terms'), form)
-
-    def identify(self, **overrides):
-        return self.client.post(reverse('partners:onboarding_ownership'), {**ORGANIZATION, **overrides})
+        return self.client.post(reverse('admin:partners_start_terms'), form)
 
     def onboard(self, agreement: Agreement):
-        """A signed-in partner past the first steps."""
+        """A signed-in partner past the first steps: an organization, its representative, the terms."""
         self.agreement = agreement
         account = self.sign_in(agreement)
+        self.name_owner()
+        self.name_representative()
         self.accept_terms()
-        self.identify()
         agreement.refresh_from_db()
+        account.refresh_from_db()
         return account

@@ -1,7 +1,7 @@
-"""What every station plays now (one row per station, kept by its scraper or its streaming pod): the "Live"
-section's first list. The song with its cover first, the station, when the song started and when the station last
-reported, its listeners and a badge: Playing, Stale (no new song for STALE_AFTER), No song, Error, Station disabled.
-The rows refresh themselves; "Stale" lists the enabled radios to look at."""
+"""What a station plays now (one row per station, kept by its scraper or its streaming pod), shown on its station's
+page (the header strip and Metadata); the list redirects to Stations (ListOnStationPage). The admin keeps the record
+page and its columns: the song with its cover, the station, when the song started and when the station last
+reported, its listeners and a badge: Playing, Stale (no new song for STALE_AFTER), No song, Error, Station disabled."""
 import json
 
 from django.contrib import admin
@@ -19,12 +19,12 @@ from . import station_display as show
 
 
 @admin.register(StationsNowPlaying, site=superapp_admin_site)
-class StationsNowPlayingAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
-    ui_section = show.LIVE_SECTION
+class StationsNowPlayingAdmin(show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
     ui_live = 30
     list_display = ['song_cell', 'station_cell', 'status_badge', 'started_cell', 'reported_cell', 'listeners']
     ui_status_column = 'status_badge'
-    list_filter = ['station', 'timestamp', 'updated_at']
+    list_filter = ['station', show.titled(StationsNowPlaying, 'timestamp', _("Started")),
+                   show.titled(StationsNowPlaying, 'updated_at', _("Last report"))]
     search_fields = ['station__title', 'song__name', 'song__artist__name']
     autocomplete_fields = ['song']
     readonly_fields = ['created_at', 'updated_at', 'raw_data', 'error_preview']
@@ -50,8 +50,7 @@ class StationsNowPlayingAdmin(show.SectionTabsMixin, SuperAppModelAdmin):
     def has_add_permission(self, request):
         return False  # every station has its row, made and kept by its scraper or its streaming pod
 
-    def get_ui_search_placeholder(self, request):
-        return _("Search by station, song or artist")
+    ui_search_words = _("station, song or artist")  # the search box and "No results"
 
     @display(description=_("Song"), ordering='song__name')
     def song_cell(self, obj):

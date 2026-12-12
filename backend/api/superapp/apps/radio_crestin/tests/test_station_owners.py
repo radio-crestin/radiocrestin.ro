@@ -106,8 +106,31 @@ class PageTests(OwnerTestCase):
         self.assertEqual(draft.owner, self.owner)  # its next update email lists it too
 
         self.owner.refresh_from_db()
-        self.assertEqual((self.owner.legal_name, self.owner.representative_email), ('Asociația Elim', 'ana@radioelim.ro'))
+        self.assertEqual((self.owner.legal_name, self.owner.representative_name), ('Asociația Elim', 'Ana Pop'))
+        # The old page's representative email stays in its answer (evidence); the owner keeps none.
+        self.assertEqual(AgreementAnswer.objects.latest('created_at').representative_email, 'ana@radioelim.ro')
         self.assertEqual(self.owner.phone, '')  # public contacts wait for the review
+
+    def test_a_company_signed_on_an_old_page_stays_in_its_answer_and_makes_an_organization(self):
+        self.assertEqual(self.post(self.owner_page(owner_type='company')).status_code, 200)
+        answer = AgreementAnswer.objects.get()
+        self.assertEqual((answer.owner_type, answer.get_owner_type_display()), ('company', 'Organization (company)'))
+        self.owner.refresh_from_db()
+        self.assertEqual(self.owner.owner_type, 'organization')
+
+    def test_the_owners_that_were_companies_become_organizations(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module('superapp.apps.radio_crestin.migrations.0094_owner_organization_or_individual')
+        kinds = {'company': 'organization', 'organization': 'organization', 'individual': 'individual', '': ''}
+        owners = {StationOwner.objects.create(name=f'Titular {kind or "nou"}', owner_type=kind): want
+                  for kind, want in kinds.items()}
+        migration.owners_become_organizations(apps, None)
+        for owner, want in owners.items():
+            owner.refresh_from_db()
+            self.assertEqual(owner.owner_type, want, owner.name)
 
     def test_an_owner_of_several_stations_confirms_for_all_of_them(self):
         from ..services import agreement_terms as terms

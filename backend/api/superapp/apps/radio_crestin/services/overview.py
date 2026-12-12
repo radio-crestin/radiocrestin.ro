@@ -64,6 +64,11 @@ class Metric:
     def empty(self) -> bool:
         return not any(y for _x, y in self.points) and not any(y for _x, y in self.compare_points)
 
+    @property
+    def unknown(self) -> bool:
+        """No bucket has a number, not even 0: the period is no longer kept."""
+        return all(y is None for _x, y in self.points) and all(y is None for _x, y in self.compare_points)
+
 
 def _series(totals: dict[datetime, float], window: Window, kept_since: datetime | None) -> tuple[Points, Points]:
     """The window's buckets and the compared period's at the same positions. A bucket that ended before `kept_since`
@@ -90,12 +95,15 @@ def _summed(totals: dict[datetime, float], window: Window, kept_since: datetime 
 
 
 def _averaged(totals: dict[datetime, float], window: Window, kept_since: datetime | None = None) -> Metric:
-    """The mean of the buckets that have data (a quiet bucket is not a zero audience)."""
+    """The mean of the buckets that have data (a quiet bucket is not a zero audience); 0 when every kept bucket is
+    quiet, None when none is kept."""
     current, compared = _series(totals, window, kept_since)
 
     def mean(points: Points) -> float | None:
         values = [y for _x, y in points if y]
-        return round(sum(values) / len(values)) if values else None
+        if values:
+            return round(sum(values) / len(values))
+        return 0 if any(y is not None for _x, y in points) else None
 
     return Metric(mean(current), mean(compared) if compared else None, current, compared)
 
@@ -199,6 +207,11 @@ class StationIssue:
     @property
     def tone(self) -> str:
         return station_health.TONES[self.issue]
+
+    @property
+    def lasted(self) -> str:
+        """How long the issue has lasted ("2 h"), at the time it is drawn."""
+        return station_health.lasted(self.since)
 
 
 def stations_needing_attention(now: datetime | None = None, shown: int = LISTED) -> Rows:

@@ -1,8 +1,9 @@
-"""The portal's forms. Each field follows the rules of the website's update pages (radio_crestin
-services/agreements.py: lengths, emails, web addresses, phones, a Facebook page), so a value the portal saves is one
-the page would have saved; the errors are the page's Romanian sentences (forms/copy.py)."""
+"""The partners' forms. Each field follows the rules of the website's update pages (radio_crestin
+services/agreements.py: lengths, emails, web addresses, phones, a Facebook page), so a value a partner saves is one
+the page would have saved; the errors are the page's sentences (forms/copy.py; Romanian in the admin's catalogue)."""
 from django import forms
 from django.contrib.auth.forms import SetPasswordForm
+from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.radio_crestin.models import OwnerType
 from superapp.apps.radio_crestin.services import agreements as rc, contact_form
@@ -10,7 +11,8 @@ from superapp.apps.radio_crestin.widgets import LogoField, LogoInput, StreamUrlF
 
 from . import copy
 
-INPUT = 'el-input el-input-lg'
+# Inside the admin, the admin's own size; the first steps, in the sign-in card, enlarge them (large_inputs).
+INPUT = 'el-input'
 TEXTAREA = 'el-textarea'
 
 
@@ -39,6 +41,9 @@ class RulesForm(forms.Form):
     specs: dict = {}
     required: tuple = ()
 
+    class Media:  # the partner pages' script (owner form, file inputs)
+        js = ['partners/admin.js']
+
     def required_names(self, values: dict) -> tuple:
         return self.required
 
@@ -56,6 +61,16 @@ class RulesForm(forms.Form):
         return cleaned
 
 
+def large_inputs(form):
+    """The sign-in card's size for a form's text inputs (their widgets' `el-input`, the stream and WhatsApp fields'
+    too): 40 px, 16 px, as the card's own fields."""
+    for field in form.fields.values():
+        classes = field.widget.attrs.get('class', '').split()
+        if 'el-input' in classes and 'el-input-lg' not in classes:
+            field.widget.attrs['class'] = ' '.join([*classes, 'el-input-lg'])
+    return form
+
+
 def show_logo(form, name, *, subject, current_url='', pending_url=''):
     """What the logo's row draws (radio_crestin/widgets LogoField): the picture shown now and one waiting for review."""
     form.fields[name].widget.show(subject=subject, current_url=current_url or '', pending_url=pending_url or '')
@@ -64,16 +79,26 @@ def show_logo(form, name, *, subject, current_url='', pending_url=''):
 # Signing up and onboarding ---------------------------------------------------------------------------------
 
 class PartnerPasswordForm(SetPasswordForm):
-    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS)."""
+    """The new account's password, twice, checked by Django's password validators (AUTH_PASSWORD_VALIDATORS), under
+    the address the account is made with (shown, never sent: the agreement decides it)."""
+
+    email = forms.EmailField(
+        label=_('Email address'), disabled=True, required=False,
+        help_text=_('The address we sent the link to. For another, write to us at contact@radiocrestin.ro.'),
+        widget=forms.EmailInput(attrs={'class': INPUT, 'autocomplete': 'username'}))
+
+    field_order = ('email', 'new_password1', 'new_password2')
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
+        self.order_fields(self.field_order)
         for name in ('new_password1', 'new_password2'):
             self.fields[name].widget.attrs.update({'class': INPUT, 'autocomplete': 'new-password'})
-        self.fields['new_password1'].label = 'Parola'
-        self.fields['new_password2'].label = 'Parola din nou'
+        large_inputs(self)
+        self.fields['new_password1'].label = _('Password')
+        self.fields['new_password2'].label = _('Password again')
 
-    def save(self, commit=True):  # the account is made by services/accounts.create
+    def save(self, commit=True):  # the password is set by services/accounts.activate
         raise NotImplementedError
 
 
@@ -86,62 +111,90 @@ class TermsForm(forms.Form):
         for consent in consents:
             self.fields[f'consent_{consent["key"]}'] = forms.BooleanField(
                 label=consent['text'], required=True, widget=forms.CheckboxInput(attrs={'class': 'el-check'}),
-                error_messages={'required': 'Bifați această căsuță.'})
+                error_messages={'required': _('Tick this box.')})
 
     def ticked(self) -> list[dict]:
         return [consent for consent in self.consents if self.cleaned_data.get(f'consent_{consent["key"]}')]
 
 
-OWNER_SPECS = {name: rc.OWNER_FIELDS[name] for name in (
-    'owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country', 'rights_info',
-    'representative_name', 'representative_role', 'representative_email', 'representative_phone')}
-REPRESENTATIVE = ('representative_name', 'representative_role', 'representative_email', 'representative_phone')
+# Who owns it: the owner's step, then its representative's (an organization's only).
+OWNER_PART = ('owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country',
+              'representative_phone', 'rights_info')
+REPRESENTATIVE_PART = ('representative_name', 'representative_role')
+INDIVIDUAL_REQUIRED = ('owner_type', 'legal_name', 'address', 'country')
+ORGANIZATION_REQUIRED = (*INDIVIDUAL_REQUIRED, 'tax_id')
 
 
-class OwnershipForm(RulesForm):
-    """Who owns it (a person, a company or an organization) and, for the last two, who represents it. A person is
-    its own representative: its name, the account's address and its phone."""
+def own_representative(values: dict) -> dict:
+    """An individual represents itself: its name, as "Titular"."""
+    return {'representative_name': values.get('legal_name', ''), 'representative_role': 'Titular'}
 
-    specs = OWNER_SPECS
+
+class OwnerForm(RulesForm):
+    """Who owns it: an organization (a company, an association, a church: with its codes, and a representative named
+    next) or a person (its own representative)."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in OWNER_PART}
     owner_type = forms.ChoiceField(
-        label='Titularul este', choices=[(key, label) for key, label, _hint in copy.OWNER_TYPES],
+        label=_('The owner is'), choices=[(key, label) for key, label, _hint in copy.OWNER_TYPES],
         widget=forms.RadioSelect(attrs={'class': 'el-radio'}),
         error_messages={'required': copy.error('required'), 'invalid_choice': copy.error('invalid_choice')})
-    legal_name = text('Numele titularului', hint='Numele organizației, al firmei sau numele și prenumele '
-                      'persoanei, ca în acte.')
-    tax_id = text('Codul de identificare fiscală (CUI/CIF)', placeholder='RO12345678')
-    registration_number = text('Numărul de înregistrare (opțional)',
-                               hint='Din Registrul Comerțului sau din registrul asociațiilor.')
-    address = text('Adresa', hint='Sediul, sau domiciliul unei persoane.', autocomplete='street-address')
-    country = text('Țara', placeholder='România', autocomplete='country-name')
-    rights_info = text('Drepturi și licențe (opțional)', textarea=True,
-                       hint='De exemplu: UCMR-ADA nr. …, CREDIDAM nr. …, UPFR nr. … sau „difuzăm doar conținut '
-                            'propriu”. Ne ajută să dovedim că titularul are drepturile necesare.')
-    representative_name = text('Numele și prenumele reprezentantului', autocomplete='name')
-    representative_role = text('Funcția', placeholder='Director, președinte sau administrator')
-    representative_email = text('E-mailul reprezentantului', kind='email', placeholder='nume@exemplu.ro',
-                                autocomplete='email')
-    representative_phone = text('Telefon de contact', kind='phone', placeholder='0712 345 678', autocomplete='tel',
-                                hint='Al reprezentantului, sau al titularului dacă este o persoană fizică. Nu se '
-                                     'publică.')
+    legal_name = text(_("Owner's name"), hint=_("The organization's name, or the person's full name, as in the "
+                                                "documents."))
+    tax_id = text(_('Tax identification code (CUI/CIF)'), placeholder='RO12345678')
+    registration_number = text(_('Registration number (optional)'),
+                               hint=_('From the Trade Register or the register of associations.'))
+    address = text(_('Address'), hint=_("The registered office, or a person's home."), autocomplete='street-address')
+    country = text(_('Country'), placeholder='România', autocomplete='country-name')
+    representative_phone = text(_('Contact phone'), kind='phone', placeholder='0712 345 678', autocomplete='tel',
+                                hint=_('For us only: not published.'))
+    rights_info = text(_('Rights and licences (optional)'), textarea=True,
+                       hint=_('For example: UCMR-ADA no. …, CREDIDAM no. …, UPFR no. … or "we broadcast only our '
+                              'own content". It helps us show that the owner holds the rights needed.'))
 
-    def __init__(self, *args, account_email: str = '', **kwargs):
-        super().__init__(*args, **kwargs)
-        self.account_email = account_email
+    def owner_type_cards(self):
+        """Each owner type's radio with its hint, for the cards (owner_fields.html)."""
+        hints = {value: hint for value, _label, hint in copy.OWNER_TYPES}
+        return [(choice, hints.get(choice.data['value'], '')) for choice in self['owner_type']]
+
+    def is_individual(self, values) -> bool:
+        return values.get('owner_type') == OwnerType.INDIVIDUAL
 
     def required_names(self, values):
-        if values.get('owner_type') == OwnerType.INDIVIDUAL:
-            return ('owner_type', 'legal_name', 'address', 'country')
-        return (*rc.OWNER_ACCEPT_REQUIRED, *rc.ENTITY_REQUIRED)
+        return INDIVIDUAL_REQUIRED if self.is_individual(values) else ORGANIZATION_REQUIRED
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get('owner_type') == OwnerType.INDIVIDUAL:
-            # Their own representative: not asked again.
-            for name in ('representative_name', 'representative_role', 'representative_email'):
+        if self.is_individual(cleaned):  # a person has no codes
+            cleaned.update(tax_id='', registration_number='')
+        return cleaned
+
+
+class RepresentativeForm(RulesForm):
+    """Who agrees on the organization's behalf: name and position. No email: the account's address is the one."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in REPRESENTATIVE_PART}
+    required = REPRESENTATIVE_PART
+    representative_name = text(_("Representative's full name"), autocomplete='name')
+    representative_role = text(_('Position'), placeholder=_('Director, president or administrator'))
+
+
+class OwnershipForm(OwnerForm):
+    """The owner and, for an organization, its representative, on one page ("My account › Owner")."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in (*OWNER_PART, *REPRESENTATIVE_PART)}
+    representative_name = RepresentativeForm.base_fields['representative_name']
+    representative_role = RepresentativeForm.base_fields['representative_role']
+
+    def required_names(self, values):
+        return INDIVIDUAL_REQUIRED if self.is_individual(values) else (*ORGANIZATION_REQUIRED, *REPRESENTATIVE_PART)
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.is_individual(cleaned):
+            for name in REPRESENTATIVE_PART:
                 self.errors.pop(name, None)
-            cleaned.update(representative_name=cleaned.get('legal_name', ''), representative_role='Titular',
-                           representative_email=self.account_email, tax_id=cleaned.get('tax_id', ''))
+            cleaned.update(own_representative(cleaned))
         return cleaned
 
 
@@ -150,73 +203,93 @@ class OwnershipForm(RulesForm):
 class StationForm(RulesForm):
     specs = rc.STATION_FIELDS
     required = rc.STATION_REQUIRED
-    name = text('Numele stației')
+    name = text(_("Station's name"))
     # The logo editor; cleans to a square PNG, None (unchanged) or False (the logo waiting for review dropped).
-    logo = LogoField(label='Sigla stației', required=False)
+    logo = LogoField(label=_("Station's logo"), required=False)
     # Played and checked in the browser (its page answers with StreamCheckPolicyMixin's policy).
-    stream_url = StreamUrlField(label='Adresa fluxului live', required=False, widget=StreamUrlInput(),
-                                help_text='Adresa de la care se ascultă stația. Dacă o schimbați, o verificăm și o '
-                                          'schimbăm noi.')
-    website = text('Site web', kind='url', placeholder='radio-exemplu.ro')
+    stream_url = StreamUrlField(label=_('Live stream address'), required=False, widget=StreamUrlInput(),
+                                help_text=_('The address the station is listened from. If you change it, we check '
+                                            'it and change it ourselves.'))
+    website = text(_('Website'), kind='url', placeholder='radio-exemplu.ro')
     facebook = text('Facebook', kind='url', placeholder='facebook.com/radio-exemplu')
-    public_email = text('Adresa de e-mail publică a stației', kind='email', placeholder='contact@radio-exemplu.ro')
-    phone = text('Telefon', kind='phone', placeholder='0264 123 456')
-    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
+    public_email = text(_("Station's public email address"), kind='email', placeholder='contact@radio-exemplu.ro')
+    phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
+    whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
+
+
+# The station page's sections a partner changes on their own (views/stations.py StationSectionPage): the fields of
+# each, as its rows show them (radio_crestin/admin/station_sections.py: "Public details", "Listening").
+STATION_SECTIONS = {
+    'public': ('logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp'),
+    'listening': ('stream_url',),
+}
+
+
+def only_fields(form: RulesForm, names) -> RulesForm:
+    """The form with only these fields, its rules too (the others aren't asked, so they aren't required)."""
+    for name in [name for name in form.fields if name not in names]:
+        del form.fields[name]
+    form.specs = {name: spec for name, spec in form.specs.items() if name in names}
+    form.required = tuple(name for name in form.required if name in names)
+    return form
 
 
 class ContactsForm(RulesForm):
     specs = rc.OWNER_CONTACT_FIELDS
-    public_email = text('Adresa de e-mail publică', kind='email', placeholder='contact@radio-exemplu.ro')
-    phone = text('Telefon', kind='phone', placeholder='0264 123 456')
-    whatsapp = WhatsAppField(label='WhatsApp', phone_field='phone')
+    public_email = text(_('Public email address'), kind='email', placeholder='contact@radio-exemplu.ro')
+    phone = text(_('Phone'), kind='phone', placeholder='0264 123 456')
+    whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 
 
 class ProducerForm(RulesForm):
     specs = {'name': rc.PUBLIC_DETAILS['name'], 'website': rc.PUBLIC_DETAILS['website'],
              'public_email': rc.PUBLIC_DETAILS['public_email'], 'catalogue': rc.OWN_FIELDS['producer'][0]['catalogue']}
     required = ('name', 'catalogue')
-    name = text('Numele artistului, al formației sau al producătorului')
-    picture = LogoField(label='Imaginea artistului', required=False, kind='producer')
-    website = text('Site web', kind='url', placeholder='artist-exemplu.ro')
-    public_email = text('Adresa de e-mail publică', kind='email', placeholder='contact@artist-exemplu.ro')
-    catalogue = text('Unde găsim melodiile', textarea=True,
-                     hint='Adresele albumelor, ale unui canal YouTube sau ale unui dosar cu fișiere; ori lista '
-                          'melodiilor, câte una pe rând.')
+    name = text(_("The artist's, the band's or the producer's name"))
+    picture = LogoField(label=_("Artist's picture"), required=False, kind='producer')
+    website = text(_('Website'), kind='url', placeholder='artist-exemplu.ro')
+    public_email = text(_('Public email address'), kind='email', placeholder='contact@artist-exemplu.ro')
+    catalogue = text(_('Where we find the songs'), textarea=True,
+                     hint=_("The albums' addresses, a YouTube channel's or a folder of files'; or the list of the "
+                            "songs, one per line."))
 
 
 class NewStationForm(forms.Form):
     """A station to add, with the contact page's new-station questions; checked by its rules
     (contact_form.validate_new_station), its logo included."""
 
-    station_name = forms.CharField(label='Numele stației', required=False,
+    class Media:
+        js = ['partners/admin.js']
+
+    station_name = forms.CharField(label=_("Station's name"), required=False,
                                    widget=forms.TextInput(attrs={'class': INPUT}))
-    website = forms.CharField(label='Site web', required=False,
+    website = forms.CharField(label=_('Website'), required=False,
                               widget=forms.TextInput(attrs={'class': INPUT, 'inputmode': 'url',
                                                             'placeholder': 'radio-exemplu.ro'}))
     listen_url = forms.CharField(
-        label='Adresa fluxului live', required=False,
-        help_text='Sau pagina de pe care se ascultă. Completați cel puțin site-ul web sau adresa fluxului live.',
+        label=_('Live stream address'), required=False,
+        help_text=_('Or the page it is listened on. Fill in at least the website or the live stream address.'),
         widget=forms.TextInput(attrs={'class': INPUT, 'inputmode': 'url',
                                       'placeholder': 'https://stream.radio-exemplu.ro/live'}))
-    denomination = forms.ChoiceField(label='Cărei biserici sau confesiuni aparține stația?', required=False,
-                                     choices=[('', 'Alegeți…'), *copy.DENOMINATIONS],
+    denomination = forms.ChoiceField(label=_('Which church or denomination does the station belong to?'),
+                                     required=False, choices=[('', _('Choose…')), *copy.DENOMINATIONS],
                                      widget=forms.Select(attrs={'class': 'el-select'}))
-    denomination_other = forms.CharField(label='Care biserică sau confesiune? (doar pentru „Altă confesiune”)',
+    denomination_other = forms.CharField(label=_('Which church or denomination? (only for "Another denomination")'),
                                          required=False, widget=forms.TextInput(attrs={'class': INPUT}))
-    description = forms.CharField(label='Descriere scurtă (opțional)', required=False,
-                                  help_text='Ce difuzează stația (muzică, predici, emisiuni) și de unde.',
+    description = forms.CharField(label=_('Short description (optional)'), required=False,
+                                  help_text=_('What the station broadcasts (music, sermons, shows) and from where.'),
                                   widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 3}))
-    mission = forms.CharField(label='Misiunea stației (opțional)', required=False,
+    mission = forms.CharField(label=_("Station's mission (optional)"), required=False,
                               widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 3}))
-    station_email = forms.CharField(label='Adresa de e-mail a stației (opțional)', required=False,
+    station_email = forms.CharField(label=_("Station's email address (optional)"), required=False,
                                     widget=forms.EmailInput(attrs={'class': INPUT}))
-    facebook_url = forms.CharField(label='Facebook (opțional)', required=False,
+    facebook_url = forms.CharField(label=_('Facebook (optional)'), required=False,
                                    widget=forms.TextInput(attrs={'class': INPUT, 'inputmode': 'url',
                                                                  'placeholder': 'facebook.com/radio-exemplu'}))
-    note = forms.CharField(label='Alte informații utile (opțional)', required=False,
+    note = forms.CharField(label=_('Other useful information (optional)'), required=False,
                            widget=forms.Textarea(attrs={'class': TEXTAREA, 'rows': 3}))
     # The logo editor's input; the file itself is checked with the rest (contact_form.validate_new_station).
-    logo = forms.FileField(label='Sigla (opțional)', required=False, widget=LogoInput(kind='station'))
+    logo = forms.FileField(label=_('Logo (optional)'), required=False, widget=LogoInput(kind='station'))
 
     def clean(self):
         cleaned = super().clean()

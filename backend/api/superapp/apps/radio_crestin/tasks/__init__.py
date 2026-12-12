@@ -4,6 +4,7 @@ Radio Crestin Celery tasks.
 
 # Import focused cleanup tasks
 from .delete_stale_listening_sessions import delete_stale_listening_sessions
+from .forget_old_outages import forget_old_outages
 from .delete_old_anonymous_users import delete_old_anonymous_users
 from .delete_old_now_playing_history import delete_old_now_playing_history
 from .check_song_thumbnail import check_song_thumbnail
@@ -12,10 +13,12 @@ from .delete_old_announcement_events import delete_old_announcement_events
 from .trigger_web_deploy import trigger_web_deploy
 from .notify_contact_message import notify_contact_message
 from .update_announcement_stat_buckets import update_announcement_stat_buckets
+from .update_listening_days import update_listening_days
 from .agreement_emails import send_agreement_answer_emails, send_agreement_request
 
 __all__ = [
     'delete_stale_listening_sessions',
+    'forget_old_outages',
     'delete_old_anonymous_users',
     'delete_old_now_playing_history',
     'check_song_thumbnail',
@@ -25,6 +28,7 @@ __all__ = [
     'trigger_web_deploy',
     'notify_contact_message',
     'update_announcement_stat_buckets',
+    'update_listening_days',
     'send_agreement_request',
     'send_agreement_answer_emails',
 ]

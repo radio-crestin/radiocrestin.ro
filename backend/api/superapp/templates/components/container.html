@@ -7,8 +7,10 @@ the soft page. Overrides the authentication app's component of the same name (pr
 <div class="el-auth-wrap bg-bg-sub" id="page">
     <main class="el-auth-col">
         {% project_name as project_fallback %}
+        {% unfold_site_context as unfold %}
         <a class="el-auth-brand" href="{% url 'admin:index' %}">
-            <span class="el-auth-mark" aria-hidden="true">{% icon "wave" size=16 %}</span>
+            {# radiocrestin.ro's own mark (UNFOLD["SITE_ICON"]), as the admin's sidebar and auth.html show it #}
+            {% if unfold.site_icon %}<span class="el-auth-mark el-auth-logo"><img src="{{ unfold.site_icon.light|default:unfold.site_icon }}" alt="" width="32" height="32"></span>{% else %}<span class="el-auth-mark" aria-hidden="true">{% icon "wave" size=16 %}</span>{% endif %}
             <span class="el-auth-name">{{ project_fallback }}</span>
         </a>
         <div class="el-auth-card">
@@ -23,5 +25,10 @@ the soft page. Overrides the authentication app's component of the same name (pr
             {% endfor %}
             {{ children }}
         </div>
+        {# The way back to the sign-in (signed out, on any other account page) and whom to write to. #}
+        <p class="el-auth-links">
+            {% if not request.user.is_authenticated and request.resolver_match.url_name != "account_login" %}<a class="el-link" href="{% url 'account_login' %}">{% translate "Back to sign in" %}</a>{% endif %}
+            <span>{% translate "Need help?" %} <a class="el-link" href="mailto:contact@radiocrestin.ro">contact@radiocrestin.ro</a></span>
+        </p>
     </main>
 </div>

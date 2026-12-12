@@ -1,4 +1,0 @@
-{% comment %}
-The modules a station's page shows after its tables (StationsAdmin.change_form_after_template, ui_after_modules:
-the description and posts), drawn as every other module. Nothing on the add and edit forms.
-{% endcomment %}{% if ui_record %}{% for module in ui_after_modules %}{% include "ui/record/module.html" %}{% endfor %}{% endif %}

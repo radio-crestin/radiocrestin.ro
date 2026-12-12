@@ -18,7 +18,7 @@ from django.utils.html import format_html
 from superapp.urls import urlpatterns as project_urlpatterns
 
 from ..models import DashboardLayout
-from ..ui.dashboard import DashboardPage, register_widget, unregister_widget
+from ..ui.dashboard import DashboardPage, register_dashboard_params, register_widget, unregister_widget
 from ..ui.dashboard import layouts, periods
 from ..ui.dashboard.filters import DashboardFilters, allowed_intervals
 from ..ui.dashboard.registry import defaults, permitted, registered
@@ -182,6 +182,17 @@ class FilterTests(TestCase):
         self.assertEqual((picker.start_name, picker.end_name, picker.submit), ("start", "end", True))
         self.assertEqual(picker.start, dt.date(2026, 12, 1))
 
+    def test_a_pages_own_parameters_are_kept(self):
+        register_dashboard_params(PAGE, "station")
+        self.addCleanup(register_dashboard_params, PAGE)
+        form = DashboardFilters({"start": "2026-12-01", "end": "2026-12-07", "station": "12", "other": "x"}, page=PAGE)
+        self.assertEqual(form.extra, {"station": "12"})
+        self.assertIn("station=12", form.query(interval="week"))
+        self.assertNotIn("station", form.query(station=""))
+        self.assertTrue(all("station=12" in option["query"] for chip in form.chips() for option in chip["options"]))
+        self.assertNotEqual(form.key(), DashboardFilters({"start": "2026-12-01", "end": "2026-12-07"}, page=PAGE).key())
+        self.assertEqual(DashboardFilters({"station": "12"}).extra, {})  # another page's
+
 
 @override_settings(ROOT_URLCONF="superapp.apps.admin_portal.tests.test_dashboard")
 class WidgetViewTests(_Dashboard):
@@ -326,7 +337,8 @@ class PageTests(_Dashboard):
         self.client.force_login(user)
         response = self.client.get("/test-dashboard/")
         self.assertContains(response, "No charts on your overview.")
-        self.assertContains(response, "data-ui-dialog", count=2)  # "+ Add" and "Add charts" open the catalogue
+        main = response.content.decode().split('id="main-content"', 1)[1]  # the page, not the account menu's links
+        self.assertEqual(main.count("data-ui-dialog"), 2)  # "+ Add" and "Add charts" open the catalogue
 
     def test_the_grid_alone_for_the_catalogues_apply(self):
         self.client.force_login(_user("boss", is_superuser=True))

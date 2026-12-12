@@ -6,6 +6,7 @@ from .views import (
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
     DailyVerseView, AgreementView, AgreementArtworkView,
 )
+from .views.review_email_stop import ReviewEmailStopView
 
 # App-specific URL patterns
 app_name = 'radio_crestin'
@@ -51,6 +52,8 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/agreements/<str:code>/', AgreementView.as_view(), name='api_v1_agreement'),
         path('api/v1/agreements/<str:code>/artwork/', AgreementArtworkView.as_view(),
              name='api_v1_agreement_artwork'),
+        # The reply email's "not me / stop" link: takes the reviewer's address off the review
+        path('api/v1/reviews/email/<str:token>/', ReviewEmailStopView.as_view(), name='api_v1_review_email_stop'),
     ])
 
 

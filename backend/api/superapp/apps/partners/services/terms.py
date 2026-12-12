@@ -3,7 +3,8 @@ tacit acceptance.
 
 A partner has accepted when its latest decision accepts. A newer published version is pending for it until it
 decides; 30 days after publishing (`effective_at`) the daily task accepts it tacitly for every partner that hasn't
-rejected it. Every decision is a `TermsDecision` row, never changed or deleted.
+deleted its account (or, until 2026-12-11, rejected it). Every decision is a `TermsDecision` row, never changed or
+deleted.
 """
 from datetime import timedelta
 
@@ -14,7 +15,7 @@ from django.utils import timezone
 from superapp.apps.radio_crestin.models import Agreement, AgreementStatus
 
 from ..models import (
-    TACIT_DAYS, PartnerAccount, TermsDecision, TermsDecisionKind, TermsDecisionMethod, TermsVersion,
+    LEAVING, TACIT_DAYS, PartnerAccount, TermsDecision, TermsDecisionKind, TermsDecisionMethod, TermsVersion,
 )
 from .evidence import Evidence
 
@@ -42,18 +43,22 @@ def has_accepted(agreement: Agreement) -> bool:
     return latest is not None and latest.decision == TermsDecisionKind.ACCEPT
 
 
-def has_rejected(agreement: Agreement) -> bool:
+def has_left(agreement: Agreement) -> bool:
+    """Its latest decision deleted its account (or, before 2026-12-11, rejected the terms)."""
     latest = latest_decision(agreement)
-    return latest is not None and latest.decision == TermsDecisionKind.REJECT
+    return latest is not None and latest.decision in LEAVING
 
 
-def rejected_since_invited(agreement: Agreement) -> bool:
-    """It rejected the terms and nobody of the team invited it again since: a request email (or one counted as
-    sent) after the rejection lets its new link make a login again."""
+def left_since_invited(agreement: Agreement) -> str:
+    """How it left (TermsDecisionKind.ACCOUNT_DELETED, or REJECT before 2026-12-11) when nobody of the team invited
+    it again since: a request email (or one counted as sent) after it lets its new link make a login again. '' when
+    it didn't leave, or was invited since."""
     latest = latest_decision(agreement)
-    if latest is None or latest.decision != TermsDecisionKind.REJECT:
-        return False
-    return agreement.last_sent_at is None or agreement.last_sent_at <= latest.created_at
+    if latest is None or latest.decision not in LEAVING:
+        return ''
+    if agreement.last_sent_at is not None and agreement.last_sent_at > latest.created_at:
+        return ''
+    return latest.decision
 
 
 def accepted_decision(agreement: Agreement, explicit: bool = False) -> TermsDecision | None:
@@ -105,8 +110,8 @@ def accept(agreement: Agreement, version: TermsVersion, evidence: Evidence, cons
     return _decide(agreement, version, TermsDecisionKind.ACCEPT, TermsDecisionMethod.EXPLICIT, evidence, consents)
 
 
-def record_rejection(agreement: Agreement, version: TermsVersion, evidence: Evidence) -> TermsDecision:
-    return _decide(agreement, version, TermsDecisionKind.REJECT, TermsDecisionMethod.EXPLICIT, evidence)
+def record_account_deletion(agreement: Agreement, version: TermsVersion, evidence: Evidence) -> TermsDecision:
+    return _decide(agreement, version, TermsDecisionKind.ACCOUNT_DELETED, TermsDecisionMethod.EXPLICIT, evidence)
 
 
 def _address(agreement: Agreement) -> str:

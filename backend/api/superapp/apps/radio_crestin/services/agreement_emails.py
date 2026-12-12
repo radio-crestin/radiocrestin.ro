@@ -8,11 +8,12 @@ import os
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from ..models import Agreement, AgreementAnswer, AgreementKind, Decision, OwnerType
+from ..models import LEGACY_COMPANY, Agreement, AgreementAnswer, AgreementKind, Decision, OwnerType
 from . import agreement_terms as terms, agreements, contact_notify
 
 logger = logging.getLogger(__name__)
@@ -73,8 +74,8 @@ NEW_STATION_LABELS = (
 )
 NEW_LOGO = 'trimisă; o verificăm înainte s-o afișăm în aplicații'
 OWNER_LABELS = {
-    OwnerType.COMPANY: 'Firmă',
-    OwnerType.ORGANIZATION: 'Asociație, fundație sau biserică',
+    OwnerType.ORGANIZATION: 'Organizație',
+    LEGACY_COMPANY: 'Organizație',  # an answer signed before owners were organizations or individuals
     OwnerType.INDIVIDUAL: 'Persoană fizică',
 }
 
@@ -194,16 +195,28 @@ def _answer_context(answer: AgreementAnswer) -> dict:
     }
 
 
+def signer_address(answer: AgreementAnswer) -> str:
+    """Where the signer's copy goes: the partner's login (the partner pages ask no representative's email), else the
+    email the old update page asked for."""
+    try:
+        user = answer.agreement.partner_account.user
+    except ObjectDoesNotExist:
+        user = None
+    login = user.email if user is not None and user.has_usable_password() else ''  # an invited login: not yet
+    return login or answer.representative_email
+
+
 def confirmation_email(answer: AgreementAnswer) -> EmailMessage:
     """The signer's copy of what they sent, with the link to change it."""
     context = _answer_context(answer)
     what = 'datele' if context['accepted'] else 'cererea'
+    signer = signer_address(answer)
     # The party's own address sees every answer given in its name, whoever filled in the form.
     known_address = agreements.recipient(answer.agreement)
-    cc = [known_address] if known_address and known_address != answer.representative_email else []
+    cc = [known_address] if known_address and known_address != signer else []
     return EmailMessage(
         subject=_one_line(f"Am primit {what} pentru {context['title']}")[:180],
-        body=_text('confirmation_email', context), to=[answer.representative_email], cc=cc,
+        body=_text('confirmation_email', context), to=[signer], cc=cc,
         reply_to=[terms.CONTACT_EMAIL],
     )
 
@@ -212,8 +225,9 @@ def team_email(answer: AgreementAnswer) -> EmailMessage:
     context = _answer_context(answer)
     decision = 'ACCEPTAT' if context['accepted'] else 'REFUZAT'
     kind = answer.agreement.get_kind_display()
-    lines = [f'{kind} {context["title"]}: {decision} de {answer.representative_name} '
-             f'<{answer.representative_email}>', '']
+    signer = signer_address(answer)
+    lines = [f'{kind} {context["title"]}: {decision} de {answer.representative_name}'
+             + (f' <{signer}>' if signer else ''), '']
     lines += [f'{label}: {value}' for label, value in context['rows']]
     for heading, rows in context['sections']:
         lines += ['', heading] + [f'{label}: {value}' for label, value in rows]
@@ -224,7 +238,7 @@ def team_email(answer: AgreementAnswer) -> EmailMessage:
     lines += ['', f'Deschide în admin: {admin_url(answer.agreement)}']
     return EmailMessage(
         subject=_one_line(f'[Radio Crestin] Acord {context["title"]}: {decision}')[:180],
-        body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[answer.representative_email],
+        body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[signer] if signer else None,
     )
 
 
@@ -243,7 +257,7 @@ def send_answer_emails(answer: AgreementAnswer, signer: bool = True) -> dict:
     """The signer's copy (unless `signer` is False: the partner portal's small edits) and the team's notice:
     {who: sent?}; one failing doesn't stop the other."""
     emails = {}
-    if signer and answer.representative_email and _signer_copies_left(answer):
+    if signer and signer_address(answer) and _signer_copies_left(answer):
         emails['signer'] = confirmation_email
     if contact_notify.recipients():
         emails['team'] = team_email

@@ -228,8 +228,9 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   (Back and Forward: where it was left), fading in over 120 ms (`cubic-bezier(0, 0, .4, 1)`; none with reduced
   motion). When the page's box changes (a list's full width, a record's centred box), the top bar's row fades in
   with it, so the search never slides or jumps in sight. No scroll anyone sees; nothing waits for the fade. Only an
-  answer slower than 300 ms shows the page's skeleton first. Popovers are placed (x-anchor) only once they open, so a page of closed menus costs nothing
-  to show (`themes/base/js/components/anchor.js`).
+  answer slower than 300 ms shows the page's skeleton first. A pager's "‹ ›" (§10 "Pagination") changes the page
+  the same way. Popovers are placed (x-anchor) only once they open, so a page of closed menus costs nothing to show
+  (`themes/base/js/components/anchor.js`).
 - **Don't** animate layout on page load, loop anything but a spinner or shimmer, or delay a click's result.
 
 ## 7. Shell
@@ -482,7 +483,7 @@ Our templates are in `themes/base/templates/ui/components/` and `themes/base/tem
 | **Spinner** [Spinner] | small 12 (cells, buttons), medium 20 (a section), large 32 (a page); appears only after 200-300 ms. |
 | **Avatar** | initials on `--brand-bg`, 24 / 32 px, radius full (people) or 6 (accounts). |
 | **Kbd** | 18 px chip, `--bg-sub`, 11/16 500 mono-ish, radius 4. A chord: its keys side by side ("c" "i"), or "g then h" in a list. |
-| **Widget card** | a dashboard's card (`.el-wcard` on `.el-mcard`: white, radius 8, padding 16): title 16/24 600 with an (i) tooltip, the body (a metric card, a chart, or rows: `.el-wlist`, 56 px rows: the amount or name 600, "6 Dec, 00:41 · email" 13/18 `--text-3` under it, a badge or an amount 600 on the right, a divider under each), foot "View more" left (a list of `Rows`: "5 of 10 results", the count a link) and "Updated 11:05" right. Loading: the skeleton of its kind (metric, chart, list) at its final size; no data: a dashed "No data" pill centred in the body. |
+| **Widget card** | a dashboard's card (`.el-wcard` on `.el-mcard`: white, radius 8, padding 16): title 16/24 600 with an (i) tooltip, the body (a metric card, a chart, or rows: `.el-wlist`, 56 px rows: the amount or name 600, "6 Dec, 00:41 · email" 13/18 `--text-3` under it, a badge or an amount 600 on the right, a divider under each), foot "View more" left (a list of `Rows`: "5 of 10 results", the count a link) and "Updated 11:05" right. Loading: the skeleton of its kind (metric, chart, list) at its final size; no data: a shaded chart of its kind (`ChartPlaceholder`: a line, bars, a meter, a number, three rows; border greys at low opacity, aria-hidden) under its empty sentence ("No data") in a pill. |
 | **Toast** (§13) | dark, bottom centre. |
 | **Dialog / drawer** [FocusView] | `--raised`, `--modal`, radius 12 (dialog) / 0 on its edge (drawer), over a light scrim; header with a divider (20/28 700 in the drawer, 16/24 600 in a dialog), body scrolls (on `--bg-sub` in a dialog with fields), sticky footer: actions right, Cancel left of the primary, `⌘↵` presses the primary. Focus moves in (the first error, else the first field), stays in (Tab goes round) and returns to the trigger. Sizes, behaviour and when to use which: §8 Form. The delete confirmation: "Delete customer Jane Diaz?", what goes with it ("This also deletes 3 invoices."), "This can't be undone.", Cancel focused, red "Delete customer"; a record in use of an archivable admin says "Products that are in use can only be archived." and offers Archive. |
 | **Wizard** (status change) | A change with consequences, step by step in the right drawer: 385 px, 730 px on the last step with the summary column (345 px on `--bg-sub`, full height: the record, what it adds "✓ €1,200.00 payment applied", "Status: [Open] to [Paid]", rows "Unpaid balance €0.00"). Header: the eyebrow 12/16 `--text-3` "Change invoice status · Step 2 of 3", the step's title 20/28 700, ×. Choices as radio cards with a line each; a caution (warn banner) above the footer where it can't be undone ("Voiding is permanent."). Footer right: Cancel on the first step, then Back; Next, and Confirm on the last (⌘↵). After Confirm the drawer closes and the record page shows the change and its timeline event; no toast. On a phone the whole screen, the summary under the fields. |
@@ -532,9 +533,13 @@ Where each one is (the gallery shows them with their arguments):
   record** (a real link on the first cell, so it can be opened in a new tab). Selected: `--primary-soft`.
 - **Width** (Stripe's Transactions): columns keep their natural width and nothing wraps; long text stops at 300 px,
   an email at 250, with "…" and the whole value as the title (`.el-dt-clip`, the key column too unless it is a
-  number). Narrower than the frame, the last column (the row's "…") takes what is left, so the columns don't
-  stretch; wider, the table scrolls sideways inside its frame (the scrollbar under the rows) with the tick boxes and
-  the key column staying put.
+  number). Narrower than the frame, the **primary column** (the record's name, a post's title: the key column when
+  its value is text, else the first text column; `ui_primary_column` names another, False none) takes what is left,
+  from 10rem (less than its one line of 300 px: it makes no table scroll), its text wrapping to 2 lines
+  (`ui_primary_lines`, 1-4) before "…", so the table fills the page with no empty band at its right; without one,
+  the last column (the row's "…") takes it. Wider (too many columns: hide some by default,
+  `default_hidden_columns`), the table scrolls sideways inside its frame (the scrollbar under the rows) with the
+  tick boxes and the key column staying put.
 - **Columns** (each type as Stripe's Payments, Invoices and Subscriptions tables, 14/20 in `--text`, 16 px either
   side): the key column first (the record's link, 600; an amount there is 600 with its currency code after it in
   `--text-2` at 400, "€24.00 EUR"); other amounts and counts right-aligned at 400, header too (`is-num`;
@@ -553,7 +558,8 @@ Where each one is (the gallery shows them with their arguments):
 - **Empty cells** show "—" in the text's colour (`get_empty_value_display`, unless the admin or its site chose another).
 - **Pagination** (Stripe's): under the table on the left, "‹ ›" (ghost 28 px buttons, disabled where there is no
   previous or next page), then "1 – 20 of 844 results" in `--text-2`. Cursor-like: no page numbers. Rows per page in
-  Table settings.
+  Table settings. "‹ ›" turn the page as a page change does (§6 "Page change"): the next rows show at the page's
+  top, fading in (their skeleton rows too, after 150 ms); Back returns to where the person was.
 - **Export** (a dialog, md; Stripe's 07): a white header with a divider (the title, what it covers as the summary:
   the view's rows, with its search and filters), the fields on `--bg-sub`, a white footer with a divider (Cancel,
   Export ⌘↵). The fields: "Time zone" (the project's, "Europe/Berlin (UTC+01:00)", the default, or UTC; absent on a
@@ -710,7 +716,7 @@ row each with an example: [components/README.md](../../components/README.md)). S
   what to try, and one way back ("Clear all"); never an empty-state illustration or a create action.
 - **Dashboard widgets** load one by one as fragments: each shows the skeleton of its kind at its final size until its
   numbers arrive (the first six with the page, the rest as they scroll into view); one with nothing to show keeps its
-  card and title with a dashed "No data" in the body; one the person may not see is never drawn.
+  card and title with its empty sentence over a shaded chart of its kind; one the person may not see is never drawn.
 
 ## 14. Notifications
 

@@ -8,6 +8,8 @@ from django.conf import settings
 from django.core.cache import caches
 
 STATIONS, INBOX, AGREEMENTS, ANNOUNCEMENTS, REVIEWS = 'stations', 'inbox', 'agreements', 'announcements', 'reviews'
+LISTENING = 'listening'  # the stations' listening days (services/listening_days.py), for the partner portal
+UPTIME = 'uptime'  # the outage log (services/uptime.py): moved when a station goes down or comes up
 
 
 def _cache():
@@ -34,3 +36,13 @@ def bump(topic: str) -> None:
 def versioned(topic: str):
     """A widget's `version` callable for the topic."""
     return lambda: version(topic)
+
+
+def kept(key: str, timeout: int, compute, *topics: str):
+    """`compute()`'s result, kept `timeout` seconds under `key` and left behind when a topic's version moves."""
+    versioned_key = ':'.join([key, *(str(version(topic)) for topic in topics)])
+    found = _cache().get(versioned_key)
+    if found is None:
+        found = compute()
+        _cache().set(versioned_key, found, timeout)
+    return found

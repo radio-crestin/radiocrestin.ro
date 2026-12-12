@@ -1,0 +1,12 @@
+{% load i18n ui %}{% comment %}
+The first steps and the stations guide, in order (views/onboarding.py stepper): done ones ticked (a link when it can
+be changed), the current one marked. Wraps on a phone.
+{% endcomment %}
+<ol class="flex flex-wrap items-center gap-x-3 gap-y-2 m-0 p-0 list-none text-[13px] leading-5" aria-label="{% translate 'Steps' %}">
+    {% for step in steps %}
+        <li class="flex items-center gap-1.5{% if step.current %} font-semibold text-text{% else %} text-text-3{% endif %}"{% if step.current %} aria-current="step"{% endif %}>
+            {% if step.done %}<span class="el-pill el-p-ok" aria-hidden="true">{% icon "check" size=12 %}</span>{% else %}<span class="el-pill{% if step.current %} el-p-brand{% else %} el-p-neutral{% endif %}">{{ step.number }}</span>{% endif %}
+            {% if step.url %}<a class="el-link" href="{{ step.url }}">{{ step.label }}</a>{% else %}<span>{{ step.label }}</span>{% endif %}
+        </li>
+    {% endfor %}
+</ol>

@@ -11,7 +11,9 @@ back; and an account that came in with a one-time code can't sign in again
 with it: that page says so before it signs out). No theme and no language:
 both are saved as the person's preferences, on a page that is not open to it
 yet.
-{% endcomment %}{% ui_held as held %}{% url_or_empty "account_logout" as own_sign_out %}{% url_or_empty "admin:ui_preferences" as prefs_url %}{% url_or_empty "set_language" as set_language_url %}{% url_or_empty "admin:settings_profile" as personal_url %}{% get_current_language as LANGUAGE_CODE %}{% get_available_languages as LANGUAGES %}{% get_language_info_list for LANGUAGES as languages %}
+The second line under the name is the email, or the account's role: the project's word for it (SUPERAPP_ROLE_LABEL,
+e.g. "Partner" for an outside user who is staff too), else "Administrator" or "Staff".
+{% endcomment %}{% ui_held as held %}{% ui_role_label as role_label %}{% url_or_empty "account_logout" as own_sign_out %}{% url_or_empty "admin:ui_preferences" as prefs_url %}{% url_or_empty "set_language" as set_language_url %}{% url_or_empty "admin:settings_profile" as personal_url %}{% get_current_language as LANGUAGE_CODE %}{% get_available_languages as LANGUAGES %}{% get_language_info_list for LANGUAGES as languages %}
 <div class="el-acct" x-data="elMenu">
     <button type="button" class="el-acct-btn" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-up.prevent="openAndFocus()" data-tip="{{ request.user.get_full_name|default:request.user.get_username }}" data-tip-rail>
         {% with full_name=request.user.get_full_name username=request.user.get_username %}
@@ -20,7 +22,7 @@ yet.
         account's role when the first line already is the email.{% endcomment %}
         <span class="el-acct-txt" title="{{ full_name|default:username }}{% if request.user.email and request.user.email != username %} · {{ request.user.email }}{% endif %}">
             <b>{{ full_name|default:username }}</b>
-            {% if full_name and request.user.email %}<span>{{ request.user.email }}</span>{% elif request.user.is_superuser %}<span>{% trans "Administrator" %}</span>{% elif request.user.is_staff %}<span>{% trans "Staff" %}</span>{% endif %}
+            {% if full_name and request.user.email %}<span>{{ request.user.email }}</span>{% elif role_label %}<span>{{ role_label }}</span>{% elif request.user.is_superuser %}<span>{% trans "Administrator" %}</span>{% elif request.user.is_staff %}<span>{% trans "Staff" %}</span>{% endif %}
         </span>
         {% endwith %}
         {% icon "updown" size=14 %}
@@ -51,7 +53,7 @@ yet.
                 <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ personal_url }}">{% icon "gear" size=15 css="el-opt-ic" %}<span class="el-opt-main">{% trans "Your settings" %}</span></a>
             {% endif %}
             {% for link in account_links %}
-                <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ link.link }}">{% icon "shield" size=15 css="el-opt-ic" %}<span class="el-opt-main">{{ link.title }}</span></a>
+                <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ link.link }}"{% if link.dialog %} data-ui-dialog{% endif %}>{% icon link.icon|default:"shield" size=15 css="el-opt-ic" %}<span class="el-opt-main">{{ link.title }}</span></a>
             {% endfor %}
             {% if held and own_sign_out %}
                 <a role="menuitem" tabindex="-1" class="el-pop-opt" href="{{ own_sign_out }}">{% icon "out" size=15 css="el-opt-ic" %}<span class="el-opt-main">{% trans "Sign out" %}</span></a>

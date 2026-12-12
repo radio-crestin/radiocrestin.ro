@@ -57,4 +57,4 @@ class StationsMetadataFetch(models.Model):
         ordering = ('station', '-priority')
 
     def __str__(self):
-        return f"{self.station}-{self.url}"
+        return f"{self.station} · {self.url}"

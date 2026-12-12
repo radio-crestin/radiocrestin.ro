@@ -6,7 +6,7 @@ partial of that name, else the page with hx-select) or once edit mode removed th
 No widgets: an empty well with "Add charts". Argument: dashboard (Board).
 {% endcomment %}<div id="dashboard-grid" class="el-dash-well" hx-get="{{ dashboard.here }}" hx-trigger="ui-dashboard-changed from:body" hx-select="#dashboard-grid" hx-target="this" hx-swap="outerHTML" hx-push-url="false">
     {% if dashboard.cells %}
-        <ul class="el-dash-grid" x-ref="grid" aria-label="{{ dashboard.title }}">
+        <ul class="el-dash-grid" x-ref="grid" aria-label="{{ dashboard.title|striptags }}">
             {% for cell in dashboard.cells %}
                 <li class="el-dash-cell el-span-{{ cell.widget.span }}" data-widget="{{ cell.widget.slug }}" data-title="{{ cell.widget.title }}">
                     <div class="el-dash-body" x-bind:inert="editing">

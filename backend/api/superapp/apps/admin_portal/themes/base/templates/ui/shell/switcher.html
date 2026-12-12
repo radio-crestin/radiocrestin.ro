@@ -1,15 +1,16 @@
 {% load i18n ui %}{% comment %}
 The account switcher at the top of the sidebar (themes/dashboard/DESIGN_SYSTEM.md §7): the site's mark (Unfold's
 SITE_ICON, else its SITE_SYMBOL on the accent), its name (SITE_HEADER: SUPERAPP_SITE_NAME) and below it the
-environment (Unfold's ENVIRONMENT), its SITE_SUBHEADER or "Admin". It opens a small menu: the start page, Unfold's
+environment (Unfold's ENVIRONMENT), its SITE_SUBHEADER, the account's role in the project's words
+(SUPERAPP_ROLE_LABEL: "Partner") or "Admin". It opens a small menu: the start page, Unfold's
 SITE_DROPDOWN links and "View site" (SITE_URL). In the rail only the mark shows.
-{% endcomment %}{% url 'admin:index' as index_url %}
+{% endcomment %}{% url 'admin:index' as index_url %}{% ui_role_label as role_label %}
 <div class="el-switch" x-data="elMenu">
     <button type="button" class="el-switch-btn" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()" data-tip="{{ site_header|default:project_name }}" data-tip-rail>
         {% if site_icon %}<span class="el-switch-mark el-switch-logo">{% if site_icon.light and site_icon.dark %}<img src="{{ site_icon.light }}" alt="" class="dark:hidden"><img src="{{ site_icon.dark }}" alt="" class="hidden dark:block">{% else %}<img src="{{ site_icon }}" alt="">{% endif %}</span>{% else %}<span class="el-switch-mark" aria-hidden="true">{% icon site_symbol|default:"settings" size=14 %}</span>{% endif %}
         <span class="el-switch-txt">
             <b>{{ site_header|default:project_name }}</b>
-            <span>{% if environment %}{{ environment.0 }}{% elif site_subheader %}{{ site_subheader }}{% else %}{% trans "Admin" %}{% endif %}</span>
+            <span>{% if environment %}{{ environment.0 }}{% elif site_subheader %}{{ site_subheader }}{% elif role_label %}{{ role_label }}{% else %}{% trans "Admin" %}{% endif %}</span>
         </span>
         {% icon "updown" size=14 css="el-switch-chev" %}
     </button>

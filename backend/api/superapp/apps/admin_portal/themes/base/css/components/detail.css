@@ -31,7 +31,8 @@
   .el-record-head.is-menu-only .el-ph-actions { justify-content: flex-end; margin-top: 0; }
   .el-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0; color: var(--text-2); font-size: 14px; line-height: 20px; }
   .el-fact { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-  .el-fact + .el-fact::before { content: "·"; margin: 0 8px; color: var(--text-3); }
+  /* The dot ends a fact, so a wrapped line never starts with one (4 px + the fact's 4 px gap: 8 px each side). */
+  .el-fact:not(:last-child)::after { content: "·"; margin: 0 8px 0 4px; color: var(--text-3); }
   .el-fact .el-mono { font-size: 13px; }
 
   /* The key facts strip: cells split by hairlines, label 12/16 above value 14/20. */
@@ -41,7 +42,7 @@
   .el-keyfact dt { color: var(--text-3); font-size: 12px; line-height: 16px; }
   .el-keyfact dd { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 500; }
 
-  /* Two columns from 1200 px on a 12-column grid; the rail first below it; nothing sticks. */
+  /* Two columns from 1200 px on a 12-column grid; the rail first below it (not on a phone); nothing sticks. */
   .el-record-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
   .el-record-main, .el-record-rail { display: flex; flex-direction: column; gap: 48px; min-width: 0; }
   .el-record-rail { gap: 40px; }
@@ -50,9 +51,17 @@
     .el-record-cols { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 48px; }
     .el-record-main { grid-column: span 9; }
     .el-record-rail { grid-column: span 3; }
+    /* "Recent activity" and "Events" under the rail, beside the main column (radiocrestin.ro, for upstream). */
+    .el-record-cols:has(> .el-record-history) { grid-template-rows: auto 1fr; }
+    .el-record-cols:has(> .el-record-history) > .el-record-main { grid-column: 1 / span 9; grid-row: 1 / span 2; }
+    .el-record-cols > .el-record-rail { grid-column: 10 / span 3; grid-row: 1; }
+    .el-record-cols > .el-record-history { grid-row: 2; }
+    .el-record-rail:empty + .el-record-history { grid-row: 1 / span 2; }
   }
-  @media (max-width: 1199.98px) {
+  /* A tablet puts the rail first; a phone reads the record first, its summary after; the history always last. */
+  @media (min-width: 640px) and (max-width: 1199.98px) {
     .el-record-rail { order: -1; }
+    .el-record-rail.el-record-history { order: 1; }
   }
 
   /* A module: its title 20/28 700 with a 28 px icon button (pencil, +) or a small button on the right; no frame,

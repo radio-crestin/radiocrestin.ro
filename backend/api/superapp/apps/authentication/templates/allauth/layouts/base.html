@@ -2,17 +2,16 @@
 {% load i18n %}
 {% load static %}
 {% load allauth_ui ui %}
-{% unfold_site_context as unfold %}
+{% unfold_site_context as unfold %}{% get_current_language as LANGUAGE_CODE %}
 <!DOCTYPE html>
-<html {% if unfold.theme %}class="{{ unfold.theme }}"{% endif %} data-theme="{{ ui_theme.tokens }}"{% if ui_accent_css %} data-accent{% endif %} x-data="theme({% if unfold.theme %}'{{ unfold.theme }}'{% endif %})" x-bind="themeBindings">
+{# lang: the page's language, for screen readers and the relative times (when.js), as the admin's pages have. #}
+<html lang="{{ LANGUAGE_CODE }}" {% if unfold.theme %}class="{{ unfold.theme }}"{% endif %} data-theme="{{ ui_theme.tokens }}"{% if ui_accent_css %} data-accent{% endif %} x-data="theme({% if unfold.theme %}'{{ unfold.theme }}'{% endif %})" x-bind="themeBindings">
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>
-            {% block head_title %}
-            {% endblock head_title %}
-        </title>
+        {# "<page> | <site>", as the admin's own pages: an account page's tab says whose it is. #}
+        <title>{% block head_title %}{% endblock head_title %}{% if unfold.site_title %} | {{ unfold.site_title }}{% endif %}</title>
         {% block extra_head %}
             {# The admin theme's assets, as on every admin page (admin_portal's unfold/layouts/skeleton.html): its #}
             {# stylesheet (unfold's Tailwind source plus the theme), the theme set before the first paint, and Alpine's CSP #}

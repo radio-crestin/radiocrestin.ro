@@ -45,19 +45,29 @@ def extend_superapp_settings(main_settings):
             },
             'delete-old-anonymous-users': {
                 'task': 'superapp.apps.radio_crestin.tasks.delete_old_anonymous_users.delete_old_anonymous_users',
-                'schedule': crontab(hour=2, minute=0),  # Daily at 2 AM
+                'schedule': crontab(hour=2, minute=0),  # Daily at 02:00 UTC (04:00 or 05:00 in Romania)
             },
             'delete-old-now-playing-history': {
                 'task': 'superapp.apps.radio_crestin.tasks.delete_old_now_playing_history.delete_old_now_playing_history',
-                'schedule': crontab(hour=2, minute=15),  # Daily at 2:15 AM
+                'schedule': crontab(hour=2, minute=15),  # Daily at 02:15 UTC
             },
             'delete-old-announcement-events': {
                 'task': 'superapp.apps.radio_crestin.tasks.delete_old_announcement_events.delete_old_announcement_events',
-                'schedule': crontab(hour=2, minute=30),  # Daily at 2:30 AM
+                'schedule': crontab(hour=2, minute=30),  # Daily at 02:30 UTC
             },
             'update-announcement-stat-buckets': {
                 'task': 'superapp.apps.radio_crestin.tasks.update_announcement_stat_buckets.update_announcement_stat_buckets',
                 'schedule': crontab(minute='*/5'),  # Every 5 minutes
+            },
+            # The stations' listening days for the partner portal's statistics (services/listening_days.py).
+            'update-listening-days': {
+                'task': 'superapp.apps.radio_crestin.tasks.update_listening_days.update_listening_days',
+                'schedule': crontab(minute=40),  # Hourly: a day is filled once it is over (after 00:30 in Bucharest)
+            },
+            # The outage log keeps a year (services/uptime.py).
+            'forget-old-outages': {
+                'task': 'superapp.apps.radio_crestin.tasks.forget_old_outages.forget_old_outages',
+                'schedule': crontab(minute=50, hour=3),
             },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
@@ -68,13 +78,10 @@ def extend_superapp_settings(main_settings):
 
 # The pages of the shared apps that they don't put in the sidebar themselves (show_all_applications is off):
 # (title, icon, model, the permission that shows it).
+# A person's sign-in records (invitations, email addresses, second factors, external accounts) open from their page in
+# Users instead (admin/people.py); the sign-in providers go to System (sidebar.py's SYSTEM).
 ACCOUNT_PAGES = [
-    (_("Invitations"), "key", "authentication.invite", "authentication.view_invite"),
-    (_("Email addresses"), "mail", "account.emailaddress", "account.view_emailaddress"),
-    (_("Second factors"), "phonelink_lock", "mfa.authenticator", "mfa.view_authenticator"),
-    (_("Social accounts"), "usercircle", "socialaccount.socialaccount", "socialaccount.view_socialaccount"),
     (_("Social applications"), "apps", "socialaccount.socialapp", "socialaccount.view_socialapp"),
-    (_("Social tokens"), "key", "socialaccount.socialtoken", "socialaccount.view_socialtoken"),
 ]
 
 

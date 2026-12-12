@@ -14,6 +14,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from django.template.loader import render_to_string
 
@@ -242,7 +243,7 @@ class AgreementAdmin(SuperAppModelAdmin):
             (reverse('admin:radio_crestin_stations_change', args=(station.pk,)), station.title) for station in stations
         )) or '-'
 
-    @unfold.decorators.display(description=_('Review'), ordering='to_review', label=REVIEW_LABELS)
+    @unfold.decorators.display(description=pgettext_lazy('changes to check', 'Review'), ordering='to_review', label=REVIEW_LABELS)
     def review_display(self, obj):
         return ('review', _('Changes to review')) if obj.to_review else None
 
@@ -331,11 +332,11 @@ class AgreementAdmin(SuperAppModelAdmin):
             send = reverse('admin:radio_crestin_agreement_send_request_one', args=(obj.pk,))
             label = _('Send a reminder') if obj.sent_count else _('Send the request email')
             description = ''
-            if partner_terms.has_rejected(obj):
-                # Its links died with the rejection; this email carries the new one, which may make a login again.
+            if partner_terms.has_left(obj):
+                # Its links died when it left; this email carries the new one, which may make a login again.
                 label = _('Invite again')
-                description = _('It rejected the terms. The email carries a new link that makes its login again; '
-                                'its stations stay disabled until you enable them.')
+                description = _('It deleted its account (or rejected the terms). The email carries a new link that '
+                                'makes its login again; its stations stay disabled until you enable them.')
             if agreements.recipient(obj):
                 found.append(ObjectAction(label, send, icon='send', description=description))
             else:

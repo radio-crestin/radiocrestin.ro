@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from ..models import (
     Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, ContactKind, ContactMessage,
-    Decision, OwnerType, StationOwner, Stations,
+    LEGACY_COMPANY, Decision, OwnerType, StationOwner, Stations,
 )
 from . import (
     agreement_artwork, agreement_changes, agreement_terms as terms, contact_form, station_owners, station_platforms,
@@ -76,12 +76,12 @@ STATION_FIELDS = {
 STATION_REQUIRED = ('name', 'stream_url')
 # The owner's public contacts, for the listeners of all its stations (`owner-<name>`).
 OWNER_CONTACT_FIELDS = {'public_email': (254, 'email'), 'phone': (40, 'phone'), 'whatsapp': (40, 'phone')}
-OWNER_ACCEPT_REQUIRED = ('owner_type', 'legal_name', 'address', 'country', 'representative_name',
-                         'representative_email')
+# No representative's email any more (the user, 2026-12-11); the old page may still send one: kept in the answer.
+OWNER_ACCEPT_REQUIRED = ('owner_type', 'legal_name', 'address', 'country', 'representative_name')
 ACCEPT_REQUIRED = ('name', *OWNER_ACCEPT_REQUIRED)
 # Required unless the owner is an individual.
 ENTITY_REQUIRED = ('tax_id', 'representative_role')
-DECLINE_REQUIRED = ('representative_name', 'representative_email')
+DECLINE_REQUIRED = ('representative_name',)
 # What the apps show of a station or producer: the only answers the page gets back (see prefill).
 PUBLIC_FIELDS = ('name', 'website', 'public_email', 'phone', 'whatsapp', 'facebook', 'stream_url', 'catalogue')
 DECLINE_FIELDS = ('name', 'representative_name', 'representative_role', 'representative_email',
@@ -455,7 +455,7 @@ def _check(kind: str, value: str):
         return 'invalid_phone'
     if kind == 'facebook' and not _is_facebook_page(value):
         return 'invalid_facebook'
-    if kind == 'owner_type' and value not in OwnerType.values:
+    if kind == 'owner_type' and value not in (*OwnerType.values, LEGACY_COMPANY):  # a page opened before 2026-12-11
         return 'invalid_choice'
     return None
 
@@ -573,7 +573,9 @@ def _ask_to_add(agreement: Agreement, stored: AgreementAnswer, results, ip, coun
     added = []
     for result in results:
         details = {name: value for name, value in result.data.items() if value}
-        result.data.update(email=stored.representative_email, name=stored.representative_name,
+        from .agreement_emails import signer_address  # the partner's login, else the old page's address
+
+        result.data.update(email=signer_address(stored), name=stored.representative_name,
                            phone=stored.representative_phone, source=NEW_STATION_SOURCE)
         message = contact_form.create(ContactKind.STATION, result, ip=ip, country=country_code or '',
                                       user_agent=user_agent)

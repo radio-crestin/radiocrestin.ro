@@ -44,7 +44,7 @@ class PostsAdmin(SuperAppModelAdmin):
 
     @display(description=_('Title'), ordering='title')
     def title_short(self, obj):
-        return obj.title[:80] + '…' if len(obj.title) > 80 else obj.title
+        return obj.title  # whole: the table's primary column wraps it to 2 lines, the rest in the cell's title
 
     @display(description=_('Station'), ordering='station__title')
     def station_link(self, obj):

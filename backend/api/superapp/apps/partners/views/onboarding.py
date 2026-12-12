@@ -1,78 +1,174 @@
-"""The first steps after the password: (b) the terms, (c) who owns it and who represents it (services/onboarding.py
-decides which one a partner is on)."""
+"""The first steps after the password: pages in the sign-in card (the admin's account pages: no sidebar, no top bar;
+templates/partners/onboarding/), one section each, under a stepper.
+
+The order is services/onboarding.py's; the guard sends a partner on its first steps to the step it is on. A step
+done before the terms can be opened again (the stepper links it) and changed. After the terms a station owner goes
+to My stations, where each station waits for its review (services/station_reviews.py); a producer goes Home."""
+from django.contrib import messages
 from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
+from django.views.generic import FormView
 
-from ..forms import OwnershipForm, TermsForm
-from ..services import answers, evidence, onboarding, terms
-from .base import PartnerView
+from superapp.apps.radio_crestin.models import AgreementKind
+from superapp.apps.radio_crestin.services import agreements as rc
 
-STEPS = (('password', 'Parola'), (onboarding.TERMS, 'Termenii'), (onboarding.OWNERSHIP, 'Titularul'))
+from .. import access
+from ..forms import OwnerForm, RepresentativeForm, TermsForm, large_inputs
+from ..services import evidence, onboarding, terms
+from .pages import STEP_PAGES, current_step, step_url
+
+# The steps' names in the stepper (their own context: "Owner" here is the partner's word, "Titular").
+LABELS = {
+    onboarding.PASSWORD: pgettext_lazy('partner first steps', 'Password'),
+    onboarding.OWNER: pgettext_lazy('partner first steps', 'Owner'),
+    onboarding.REPRESENTATIVE: pgettext_lazy('partner first steps', 'Representative'),
+    onboarding.TERMS: pgettext_lazy('partner first steps', 'Terms'),
+}
+FIRST_STEPS = (onboarding.OWNER, onboarding.REPRESENTATIVE, onboarding.TERMS)
 
 
-def steps_context(current: str) -> list[dict]:
-    names = [name for name, _label in STEPS]
-    return [{'label': label, 'done': names.index(name) < names.index(current), 'current': name == current,
-             'number': index + 1} for index, (name, label) in enumerate(STEPS)]
+def stepper(kind: str, current: str, given: dict | None = None, *, open_steps=()) -> list[dict]:
+    """The steps a partner of this kind goes through (the representative unless the owner is a person), each done,
+    current or to come; `open_steps` are links (done steps that can be changed)."""
+    names = [onboarding.PASSWORD, onboarding.OWNER]
+    if onboarding.needs_representative(given):
+        names.append(onboarding.REPRESENTATIVE)
+    names.append(onboarding.TERMS)
+    position = names.index(current) if current in names else len(names)
+    return [{'label': LABELS[name], 'number': index + 1, 'done': index < position, 'current': name == current,
+             'url': reverse(STEP_PAGES[name]) if name in open_steps and name != current else ''}
+            for index, name in enumerate(names)]
 
 
-class TermsStepView(PartnerView):
+class CardPage:
+    """A page in the sign-in card for the signed-in partner (`account`, `agreement`); its form at the card's size,
+    answering 422 when it has problems."""
+
+    template_name = 'partners/onboarding/step.html'
+    title = ''
+    summary = ''
+
+    def setup(self, request, *args, **kwargs):
+        super().setup(request, *args, **kwargs)
+        self.account = access.account_for(request)
+        self.agreement = self.account.agreement
+
+    def get_form(self, form_class=None):
+        return large_inputs(super().get_form(form_class))
+
+    def form_invalid(self, form):
+        response = super().form_invalid(form)
+        response.status_code = 422
+        return response
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'title': self.title, 'summary': self.summary,
+                'agreement': self.agreement, 'is_station': self.agreement.kind == AgreementKind.STATION}
+
+
+class StepPage(CardPage, FormView):
+    """One of the first steps: opened while it is the step to do, or a step before it (to change it)."""
+
+    step = ''
+
+    def dispatch(self, request, *args, **kwargs):
+        now = current_step(self.account)
+        if now is None or FIRST_STEPS.index(self.step) > FIRST_STEPS.index(now) or not self.applies():
+            return redirect(step_url(self.account))
+        return super().dispatch(request, *args, **kwargs)
+
+    def applies(self) -> bool:
+        return True
+
+    def given(self) -> dict:
+        return onboarding.values(self.account)
+
+    def get_context_data(self, **kwargs):
+        now = current_step(self.account)
+        open_steps = FIRST_STEPS[:FIRST_STEPS.index(now) + 1]
+        return {**super().get_context_data(**kwargs),
+                'steps': stepper(self.agreement.kind, self.step, self.given(), open_steps=open_steps)}
+
+    def get_success_url(self):
+        return step_url(self.account)
+
+
+class OwnerStep(StepPage):
+    step = onboarding.OWNER
+    title = _('Who owns it')
+    summary = _('The owner who agrees with Radio Creștin. These details are not published.')
+    template_name = 'partners/onboarding/owner.html'
+    form_class = OwnerForm
+
+    def get_initial(self):
+        given = self.given()
+        given['country'] = given.get('country') or 'România'
+        return given
+
+    def form_valid(self, form):
+        onboarding.save(self.account, onboarding.OWNER, {name: form.cleaned_data.get(name, '')
+                                                         for name in form.specs})
+        return super().form_valid(form)
+
+
+class RepresentativeStep(StepPage):
+    step = onboarding.REPRESENTATIVE
+    title = _('Who represents it')
+    summary = _('The person who agrees with the terms on behalf of the organization.')
+    form_class = RepresentativeForm
+
+    def applies(self):
+        return onboarding.needs_representative(self.given())
+
+    def get_initial(self):
+        return self.given()
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'submit': _('Continue')}
+
+    def form_valid(self, form):
+        onboarding.save(self.account, onboarding.REPRESENTATIVE, {name: form.cleaned_data.get(name, '')
+                                                                  for name in form.specs})
+        return super().form_valid(form)
+
+
+class TermsStep(StepPage):
     step = onboarding.TERMS
+    title = _('Accept the terms')
+    summary = _("So that Radio Creștin keeps playing your content on the website and in the apps, we need the "
+                "owner's agreement.")
+    template_name = 'partners/onboarding/terms.html'
+    form_class = TermsForm
 
-    def get(self, request):
-        return self.page(self.form())
+    def version(self):
+        return terms.current(self.agreement.kind)
 
-    def post(self, request):
-        form = self.form(request.POST)
-        version = terms.current(self.agreement.kind)
-        if version is None or not form.is_valid():
-            return self.page(form)
-        terms.accept(self.agreement, version, evidence.from_request(request), form.ticked())
-        return redirect('partners:onboarding_ownership')
+    def get_form_kwargs(self):
+        version = self.version()
+        return {**super().get_form_kwargs(),
+                'consents': terms.consents_for(self.agreement, version) if version else []}
 
-    def form(self, data=None):
-        version = terms.current(self.agreement.kind)
-        return TermsForm(terms.consents_for(self.agreement, version) if version else [], data)
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'version': self.version(),
+                'signer': onboarding.signer(self.account)}
 
-    def page(self, form):
-        return self.render('partners/onboarding_terms.html', {
-            'form': form, 'version': terms.current(self.agreement.kind), 'steps': steps_context(onboarding.TERMS),
-        })
-
-
-class OwnershipStepView(PartnerView):
-    """Step (c) during onboarding; afterwards the same form is "Titularul" in the account (OwnershipView)."""
-
-    step = onboarding.OWNERSHIP
-    template = 'partners/onboarding_ownership.html'
-
-    def get(self, request):
-        return self.page(OwnershipForm(initial=self.initial(), account_email=request.user.email))
-
-    def post(self, request):
-        form = OwnershipForm(request.POST, account_email=request.user.email)
-        if not form.is_valid():
-            return self.page(form)
-        answers.save_ownership(self.agreement, form.cleaned_data, evidence.from_request(request))
-        return self.done()
-
-    def done(self):
-        return redirect('partners:home')
-
-    def initial(self) -> dict:
-        values = answers.legal_values(self.agreement)
-        values['country'] = values.get('country') or 'România'
-        return values
-
-    def page(self, form):
-        return self.render(self.template, {'form': form, 'steps': steps_context(onboarding.OWNERSHIP)})
+    def form_valid(self, form):
+        version = self.version()
+        if version is None:
+            return self.form_invalid(form)
+        onboarding.finish(self.account, version, evidence.from_request(self.request), form.ticked())
+        messages.success(self.request, gettext('Thank you! Your account is ready.'))
+        if self.agreement.kind == AgreementKind.STATION and rc.stations_of(self.agreement):
+            return redirect('admin:partners_partnerstation_changelist')  # each station waits for its review there
+        return redirect('admin:index')
 
 
-class OwnershipView(OwnershipStepView):
-    step = None
-    template = 'partners/ownership.html'
-
-    def done(self):
-        from django.contrib import messages
-
-        messages.success(self.request, 'Am salvat datele titularului.')
-        return redirect('partners:account')
+def old_guide(request, station_id=None):
+    """The stations guide's addresses (2026-12-11, gone: the user reviews each station from its page): the station's
+    page, or My stations."""
+    if station_id is None:
+        return redirect('admin:partners_partnerstation_changelist')
+    return redirect('admin:partners_partnerstation_change', station_id)

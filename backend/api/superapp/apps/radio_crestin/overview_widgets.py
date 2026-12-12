@@ -12,7 +12,8 @@ from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
 from .models.agreements import AgreementStatus
 from .models.contact_messages import ContactStatus
-from .services import overview
+from . import uptime_card
+from .services import overview, uptime
 from .services.overview_cache import AGREEMENTS, ANNOUNCEMENTS, INBOX, REVIEWS, STATIONS, versioned
 
 PAGE = 'home'
@@ -22,7 +23,7 @@ STATIONS_GROUP, LISTENERS, MUSIC, INBOX_GROUP, CONTENT, APPS = (
 # A new person's overview, in this order: thirds, halves, thirds, halves.
 DEFAULTS = (
     'stations_live', 'listening_now', 'new_messages',
-    'stations_attention', 'agreements',
+    'stations_attention', 'uptime', 'most_downtime', 'agreements',
     'reported_listeners', 'songs_played', 'top_songs',
     'announcements', 'latest_reviews',
 )
@@ -36,13 +37,31 @@ AGREEMENT_COLORS = {
     AgreementStatus.NOT_SENT: COMPARE, AgreementStatus.DECLINED: 'chart-4',
 }
 PLATFORM_NAMES = {'android': _('Android'), 'ios': _('iOS'), 'web': _('Website'), '': _('Other')}
+# What each widget says when it has nothing to show, instead of "No data".
+EMPTY_TEXTS = {
+    'stations_live': _('No enabled stations'),
+    'stations_attention': _('No station needs attention'),
+    'stations_with_song_info': _('No songs reported in this period'),
+    'reported_listeners': _('Listener counts are kept for 7 days'),
+    'top_stations': _('No listener counts in this period'),
+    'new_messages': _('No new messages'),
+    'agreements': _('No agreements yet'),
+    'songs_played': _('No songs played in this period'),
+    'top_songs': _('No songs played in this period'),
+    'new_songs': _('No new songs in this period'),
+    'announcements': _('Nothing scheduled or sent'),
+    'latest_reviews': _('No reviews yet'),
+    'app_devices': _('No app opened in this period'),
+    'uptime': uptime_card.EMPTY_TEXT,
+    'most_downtime': _('No station was down in this period'),
+}
 
 
 _specs: dict[str, tuple] = {}
 
 
 def _add(slug, title, **options):
-    _specs[slug] = (title, options)
+    _specs[slug] = (title, {'empty_text': EMPTY_TEXTS.get(slug, ''), **options})
 
 
 def _x_format(interval):
@@ -64,11 +83,11 @@ def _metric_card(metric, query, *, title, info, href):
                       updated=query.updated)
 
 
-def _period_metric(slug, title, compute, *, group, info, permission, href):
+def _period_metric(slug, title, compute, *, group, info, permission, href, empty=lambda data: data.empty):
     _add(
         slug, title, group=group, kind='metric', span=2, timeout=PERIOD, compute=lambda q: compute(q.window, q.now),
         render=lambda data, q: _metric_card(data, q, title=title, info=info, href=_url(href)),
-        empty=lambda data: data.empty, info=info, permission=permission, href=f'admin:radio_crestin_{href}',
+        empty=empty, info=info, permission=permission, href=f'admin:radio_crestin_{href}',
     )
 
 
@@ -86,6 +105,9 @@ def _stations_live_card(counts, query):
 
 
 STATIONS_LIVE_INFO = _('Enabled stations whose stream is up and reported in the last 10 minutes.')
+UPTIME_INFO = _("The share of time the enabled stations' streams were up, all together, from their stream checks; "
+                "the bars are the minutes down in each interval. Outages are recorded from the day this card was "
+                "added.")
 
 
 def _register_stations():
@@ -102,6 +124,20 @@ def _register_stations():
         template='radio_crestin/overview/station_issues.html', permission='radio_crestin.view_stations',
         info=_('Enabled stations that are down, sent no report for 10 minutes, or kept one song for 2 hours.'),
         href=lambda q: _url('stations_changelist', 'view=attention'),
+    )
+    _add(
+        'uptime', _('Uptime'), group=STATIONS_GROUP, kind='metric', span=2, timeout=NOW,
+        compute=lambda q: uptime.uptime(None, q.window, q.now),
+        render=lambda data, q: uptime_card.uptime_card(data, q, title=_('Uptime'), info=UPTIME_INFO),
+        empty=lambda data: data.empty, info=UPTIME_INFO, permission='radio_crestin.view_stationsuptime',
+        href='admin:radio_crestin_stationsuptime_changelist',
+    )
+    _add(
+        'most_downtime', _('Stations down the longest'), group=STATIONS_GROUP, kind='list', span=2, timeout=NOW,
+        compute=lambda q: uptime.most_down(None, q.window, q.now),
+        template='radio_crestin/overview/most_downtime.html', permission='radio_crestin.view_stationsuptime',
+        info=_('The enabled stations whose stream was down longest in the period, and their uptime.'),
+        href=lambda q: _url('stationsuptime_changelist', 'view=down'),
     )
     _add(
         'stations_with_song_info', _('Stations with song info'), group=STATIONS_GROUP, kind='chart', span=3,
@@ -142,8 +178,7 @@ def _listening_now_card(data, query):
 def _register_listeners():
     _add(
         'listening_now', _('Listening now'), group=LISTENERS, kind='metric', span=2, filtered=False, timeout=NOW,
-        compute=lambda q: overview.listening_now(q.now), render=_listening_now_card,
-        empty=lambda data: not data.total, info=LISTENING_NOW_INFO,
+        compute=lambda q: overview.listening_now(q.now), render=_listening_now_card, info=LISTENING_NOW_INFO,
         permission=('radio_crestin.view_listeningsessions', 'radio_crestin.view_stations'),
         href='admin:radio_crestin_listeningsessions_changelist',
     )
@@ -152,6 +187,7 @@ def _register_listeners():
         info=_("The listeners the stations' own stream servers report: each station's average in an interval, added "
                "up; the value is the average interval. Song history is kept for 7 days."),
         permission='radio_crestin.view_stationsnowplayinghistory', href='stationsnowplayinghistory_changelist',
+        empty=lambda data: data.unknown,  # a quiet period draws its zeros; only one no longer kept has words
     )
     _add(
         'top_stations', _('Top stations by listeners'), group=LISTENERS, kind='list', span=2, timeout=PERIOD,
@@ -214,7 +250,7 @@ def _register_inbox():
     )
     _add(
         'agreements', _('Agreements'), group=INBOX_GROUP, kind='chart', span=3, filtered=False, timeout=PERIOD,
-        version=versioned(AGREEMENTS), compute=lambda q: overview.agreements(), render=_agreements_chart,
+        placeholder='meter', version=versioned(AGREEMENTS), compute=lambda q: overview.agreements(), render=_agreements_chart,
         template='radio_crestin/overview/agreements.html', empty=lambda data: not data.total,
         permission='radio_crestin.view_agreement', info=_('Agreements with station owners and music producers.'),
         href='admin:radio_crestin_agreement_changelist',
@@ -248,7 +284,7 @@ def _register_content():
         href='admin:radio_crestin_reviews_changelist',
     )
     _add(
-        'app_devices', _('App devices'), group=APPS, kind='chart', span=2, timeout=PERIOD,
+        'app_devices', _('App devices'), group=APPS, kind='chart', span=2, timeout=PERIOD, placeholder='meter',
         compute=lambda q: overview.app_devices(q.window), render=_devices_chart, empty=lambda data: not data.total,
         permission='radio_crestin.view_appusers',
         info=_('Devices that opened the app in the period, by platform. A device is forgotten 7 days after it '

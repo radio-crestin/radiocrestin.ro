@@ -222,6 +222,7 @@
   /* The tick boxes: always there, a 48 px column, the box centred; 16 px, radius 4, --bg-sub with a 1 px
    * --control-edge border (3:1, like every checkbox); ticked: the accent with a white check. */
   .el-dt .el-dt-check { width: 40px; min-width: 40px; max-width: 40px; padding: 0; text-align: center; }
+  .el-dt-cell-label { display: none; }  /* shown on a phone card only (the column's header says it elsewhere) */
   .el-dt-box { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; vertical-align: middle; }
   .el-dt-box .el-hit { display: grid; place-items: center; min-width: 24px; min-height: 24px; }
   .el-dt-box input[type="checkbox"] {
@@ -244,6 +245,27 @@
    * as Stripe's empty spacer column does (Customers 548 px, Invoices 627 px at 1920), so an amount stays next to
    * its header and nothing stretches. */
   .el-dt .el-dt-menu { width: 100%; min-width: 48px; padding: 0 8px 0 4px; text-align: right; white-space: nowrap; }
+  /* With a primary column (ui/table.py primary_index: the record's name, a post's title) it is that column that takes
+   * the rest, and its text wraps to 2 lines (el-dt-lines-N), "…" after them, the whole in the cell's title: the table
+   * fills the page, no empty band at its right. It asks for no more than 10rem (less than the 300 px one line it had),
+   * so it never makes a table scroll sideways: a table too wide for its frame is too wide by its other columns
+   * (default_hidden_columns). A name beside its picture (`truncate`, one line elsewhere) wraps the same. Not on a
+   * phone's cards. */
+  @media (min-width: 640px) {
+    .el-dt.has-primary { --dt-lines: 2; }
+    .el-dt.el-dt-lines-1 { --dt-lines: 1; }
+    .el-dt.el-dt-lines-3 { --dt-lines: 3; }
+    .el-dt.el-dt-lines-4 { --dt-lines: 4; }
+    .el-dt.has-primary .el-dt-menu { width: auto; }
+    .el-dt .is-primary { width: 100%; min-width: 10rem; }
+    .el-dt tbody > tr > .is-primary { padding-top: 6px; padding-bottom: 6px; white-space: normal; }
+    .el-dt:not(.is-wrap) tbody .is-primary :is(.el-dt-clip, .truncate) {
+      display: -webkit-box; max-width: none; -webkit-box-orient: vertical; -webkit-line-clamp: var(--dt-lines);
+      line-clamp: var(--dt-lines); overflow: hidden; overflow-wrap: anywhere;
+      white-space: normal !important;  /* over the `truncate` utility's nowrap, in a later cascade layer */
+    }
+    .el-dt.is-wrap tbody .is-primary.el-dt-text { max-width: none; }
+  }
   .el-dt tbody .el-dt-menu .el-btn { color: var(--text-3); }
   .el-dt tbody > tr:hover .el-dt-menu .el-btn { color: var(--text); }
   .el-dt-quick { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
@@ -351,6 +373,8 @@
     .el-dt:not(.el-dt-mini) tbody > tr > :is(td, th) { display: none; height: auto; padding: 0; border: 0; background: transparent; white-space: normal; }
     .el-dt:not(.el-dt-mini) tbody > tr:hover > :is(td, th), .el-dt:not(.el-dt-mini) tbody > tr.sel > :is(td, th) { background: transparent; }
     .el-dt:not(.el-dt-mini) tbody > tr > [data-role] { display: block; min-width: 0; }
+    /* A yes/no fact says which (the card has no header): "Active ✓". */
+    .el-dt:not(.el-dt-mini) tbody .el-dt-cell-label { display: inline; margin-right: 6px; }
     /* A list_editable field stays on the card (the card shows only a few facts; a toggle was out of reach). */
     .el-dt:not(.el-dt-mini) tbody > tr > :is(td, th):not(.el-dt-check):has(:is(input:not([type="hidden"]), select, textarea)) { display: block; grid-column: 1 / 3; min-width: 0; }
     .el-dt:not(.el-dt-mini) tbody > tr > [data-role="key"] { grid-row: 1; grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; text-align: left; }

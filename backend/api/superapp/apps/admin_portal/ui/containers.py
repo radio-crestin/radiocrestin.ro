@@ -58,6 +58,7 @@ from django.urls import NoReverseMatch, path, reverse
 from django.utils import timezone
 from django.utils.text import capfirst, slugify
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from superapp.apps.admin_portal.ui import policy
 
@@ -121,6 +122,25 @@ def invalid(response: HttpResponse) -> HttpResponse:
 def section_slug(name: Any) -> str:
     """A fieldset's `?_fieldset=` value: its title as a slug ("Billing information" -> "billing-information")."""
     return slugify(str(name or ""))
+
+
+def is_autocomplete(widget: Any) -> bool:
+    """Django's autocomplete (select2), also inside the "add / change related" wrapper. radiocrestin.ro, for
+    upstream (the user: "all pages like …/stationsnowplaying/<id>/change/ should edit in modals"): a container loads
+    its scripts (`scripts_of`, containers.js) and starts it, so a form with one opens in its container too."""
+    from django.contrib.admin.widgets import AutocompleteMixin, RelatedFieldWidgetWrapper  # noqa: PLC0415
+
+    inner = widget.widget if isinstance(widget, RelatedFieldWidgetWrapper) else widget
+    return isinstance(inner, AutocompleteMixin)
+
+
+def scripts_of(form: Any) -> dict[str, list[str]]:
+    """The scripts and stylesheets of a container's form, in order (its autocompletes': jQuery, select2, Django's
+    autocomplete.js), for containers.js to load once; empty when it has none."""
+    media = form.media
+    js = [media.absolute_path(path) for path in getattr(media, "_js", [])]
+    css = [media.absolute_path(path) for paths in getattr(media, "_css", {}).values() for path in paths]
+    return {"js": js, "css": css} if js else {}
 
 
 def lower_first(text: Any) -> str:
@@ -391,7 +411,8 @@ def deleted_words(model_count: dict[Any, int], own: Any) -> str:
         left = count - 1 if str(plural) == str(own) else count
         if left > 0:
             name = singular.get(str(plural), str(plural)) if left == 1 else str(plural)
-            parts.append(f"{left} {name}")
+            # Through ngettext: some languages join a count and a name by the count ("20 de stații" in Romanian).
+            parts.append(ngettext("%(count)s %(name)s", "%(count)s %(name)s", left) % {"count": left, "name": name})
     if not parts:
         return ""
     return _("This also deletes %(things)s.") % {"things": get_text_list(parts, _("and"))}
@@ -586,6 +607,17 @@ class UIContainersMixin:
             raise Http404(_("This record has no such section."))
         return found[:1]
 
+    def get_prepopulated_fields(self, request: HttpRequest, obj: Any = None) -> dict[str, Any]:
+        """`?_fieldset=<slug>`: only what that fieldset's form holds, a field and the ones it fills from (Django's
+        AdminForm fails on one the form doesn't have: a slug filled from a title, opened in another section)."""
+        found: dict[str, Any] = super().get_prepopulated_fields(request, obj)  # type: ignore[misc]
+        if obj is None or not self._ui_section(request):
+            return found
+        from django.contrib.admin.utils import flatten_fieldsets  # noqa: PLC0415
+
+        shown = set(flatten_fieldsets(self.get_fieldsets(request, obj)))
+        return {name: sources for name, sources in found.items() if name in shown and set(sources) <= shown}
+
     def get_inline_instances(self, request: HttpRequest, obj: Any = None) -> list[Any]:
         """A dialog (one fieldset, a quick-create) has no inlines."""
         if container_of(request) == "dialog" or self._ui_section(request):
@@ -689,39 +721,45 @@ class UIContainersMixin:
         return opens(self._ui_add_kind())
 
     def add_view(self, request: HttpRequest, form_url: str = "", extra_context: Any = None) -> HttpResponse:
-        if container_of(request) and request.method == "GET" and (
-            self._ui_own_page(request, add=True) or self._ui_scripts(request)
-        ):
-            return go(request.get_full_path())  # the add page as a page
+        if container_of(request) and request.method == "GET":
+            # Permission first: someone who may not add gets Django's 403, not a form built (or its FieldError) only
+            # to choose the container.
+            if self.has_add_permission(request) and self._ui_as_page(request, add=True):  # type: ignore[attr-defined]
+                return go(request.get_full_path())  # the add page as a page
         return super().add_view(request, form_url, extra_context)  # type: ignore[misc, no-any-return]
 
     def change_view(
         self, request: HttpRequest, object_id: str, form_url: str = "", extra_context: Any = None
     ) -> HttpResponse:
-        if container_of(request) and request.method == "GET" and (
-            self._ui_own_page(request, add=False) or self._ui_scripts(request, object_id)
-        ):
-            from django.utils.http import urlencode  # noqa: PLC0415
+        if container_of(request) and request.method == "GET":
+            obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
+            # Permission first, as in add_view: without it, Django's own answer (403, or the record is gone).
+            allowed = obj is not None and self.has_view_or_change_permission(request, obj)  # type: ignore[attr-defined]
+            if allowed and self._ui_as_page(request, obj):
+                from django.utils.http import urlencode  # noqa: PLC0415
 
-            section = self._ui_section(request)
-            query = urlencode({FIELDSET_VAR: section} if section else {EDIT_VAR: "1"})
-            return go(f"{request.path}?{query}")
+                section = self._ui_section(request)
+                query = urlencode({FIELDSET_VAR: section} if section else {EDIT_VAR: "1"})
+                return go(f"{request.path}?{query}")
         return super().change_view(request, object_id, form_url, extra_context)  # type: ignore[misc, no-any-return]
 
-    def _ui_scripts(self, request: HttpRequest, object_id: str | None = None) -> bool:
-        """The form's widgets (or an inline's ordering) need scripts a swapped container doesn't run."""
+    def _ui_as_page(self, request: HttpRequest, obj: Any = None, add: bool = False) -> bool:
+        """A container can't show this form (the admin draws it, or its widgets bring scripts): it opens as a page."""
+        return self._ui_own_page(request, add=add) or self._ui_scripts(request, obj)
+
+    def _ui_scripts(self, request: HttpRequest, obj: Any = None) -> bool:
+        """The form's widgets (or an inline's ordering) need scripts a swapped container doesn't run (`obj`: the
+        record being changed, None to add). Django's autocompletes don't: the container loads theirs (scripts_of)."""
         own_form = getattr(self, "ui_add_form", None)
-        if own_form is not None and not object_id:
+        if own_form is not None and obj is None:
             return bool(getattr(own_form(request=request).media, "_js", None))
-        obj = self.get_object(request, unquote(object_id)) if object_id else None  # type: ignore[attr-defined]
-        if object_id and obj is None:
-            return False
         forms_ = [self.get_form(request, obj, change=obj is not None)]
         for formset, inline in self.get_formsets_with_inlines(request, obj):
             if getattr(inline, "ordering_field", None) or own_template(inline):
                 return True
             forms_.append(formset.form)
-        return any(getattr(f.widget.media, "_js", None) for form in forms_ for f in form.base_fields.values())
+        return any(getattr(f.widget.media, "_js", None) and not is_autocomplete(f.widget)
+                   for form in forms_ for f in form.base_fields.values())
 
     def render_change_form(
         self, request: HttpRequest, context: dict[str, Any], add: bool = False, change: bool = False,
@@ -756,7 +794,7 @@ class UIContainersMixin:
             submit = title
         elif section:
             title = capfirst(_("Edit %(section)s") % {"section": lower_first(sections[0].name if sections else name)})
-            submit = _("Update")
+            submit = _("Save")  # radiocrestin.ro, for upstream: a section's dialog saves ("Save" / "Cancel"), as asked
             sections = [Section(None, s.description, s.lines) for s in sections]  # the title says it
         else:
             title = capfirst(_("Edit %(name)s") % {"name": name})
@@ -786,6 +824,7 @@ class UIContainersMixin:
             "open_row": first_bad if not form.errors else "",
             "crumbs": trail,
             "cancel": _admin_url(self, "change", quote(obj.pk)) if obj is not None else _admin_url(self, "changelist"),
+            "scripts": json.dumps(scripts_of(form)) if kind else "",
         }
 
     def _ui_add_own_form(self, request: HttpRequest) -> HttpResponse:
@@ -851,7 +890,9 @@ class UIContainersMixin:
         """A record others use (an archivable admin) can't be deleted: asked again by a POST, it is refused."""
         if request.method == "POST" and archive_field(self):
             obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
-            if obj is not None and delete_blocked(self, request, obj):
+            # Permission first: delete_blocked reads the record's relations only for someone who may delete it.
+            may_delete = obj is not None and self.has_delete_permission(request, obj)  # type: ignore[attr-defined]
+            if may_delete and delete_blocked(self, request, obj):
                 raise PermissionDenied
         return super().delete_view(request, object_id, extra_context)  # type: ignore[misc, no-any-return]
 
@@ -883,6 +924,11 @@ class UIContainersMixin:
 
     def response_change(self, request: HttpRequest, obj: Any) -> HttpResponse:
         if container_of(request):
+            # radiocrestin.ro, for upstream: a toast says it saved (the record page shows the change in place: its
+            # #ui-detail loads itself again on ui:saved; detail_form.html).
+            from django.contrib import messages  # noqa: PLC0415
+
+            self.message_user(request, _("Changes saved"), messages.SUCCESS)  # type: ignore[attr-defined]
             return saved()
         if EDIT_VAR in request.GET or FIELDSET_VAR in request.GET:
             return HttpResponseRedirect(_admin_url(self, "change", quote(obj.pk)))

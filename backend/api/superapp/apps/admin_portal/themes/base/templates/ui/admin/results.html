@@ -5,15 +5,16 @@ cell is a real link (the whole row opens it: js/components/list.js), the tick bo
 right-aligned (`is-num`, also a key column such as "Amount"), and last the row's quick actions ("Edit", opening the record's change view in a drawer) and "…"
 menu, shown on hover (always on touch screens). The first column and the menu stay put while a wide table scrolls
 sideways, with a soft shadow on the side that has more (js/components/data_table.js). "Wrap cells" (Table settings)
-lets long cells wrap. The row menu is the one include below (swap it for another menu there). Context: table, cl,
-ui_wrap.
+lets long cells wrap. The primary column (`is-primary`, ui/table.py primary_index) takes the width the others leave
+and wraps to `el-dt-lines-N` lines. The row menu is the one include below (swap it for another menu there). Context:
+table, cl, ui_wrap.
 {% endcomment %}{% for hidden in table.hidden_fields %}{{ hidden }}{% endfor %}
 <div class="el-dt-scroll" data-dt-scroll{% if not cl.model_admin.ui_row_link %} data-no-row-link{% endif %}>
-    <table id="{{ table_id|default:"result_list" }}" class="el-dt{% if table.has_check %} has-check{% endif %}{% if ui_wrap %} is-wrap{% endif %}">
+    <table id="{{ table_id|default:"result_list" }}" class="el-dt{% if table.has_check %} has-check{% endif %}{% if ui_wrap %} is-wrap{% endif %}{% if table.primary >= 0 %} has-primary el-dt-lines-{{ table.primary_lines }}{% endif %}">
         <thead>
             <tr>
                 {% for column in table.columns %}
-                    <th scope="col" class="column-{{ column.name }} el-dt-{{ column.kind }}{% if column.numeric %} is-num{% endif %}{% if forloop.counter0 == table.sticky %} is-sticky{% endif %}{% if column.sorted %} is-sorted{% endif %}"{% if column.role %} data-role="{{ column.role }}"{% endif %}{% if column.sorted %} aria-sort="{% if column.ascending %}ascending{% else %}descending{% endif %}"{% endif %}>
+                    <th scope="col" class="column-{{ column.name }} el-dt-{{ column.kind }}{% if column.numeric %} is-num{% endif %}{% if forloop.counter0 == table.sticky %} is-sticky{% endif %}{% if forloop.counter0 == table.primary %} is-primary{% endif %}{% if column.sorted %} is-sorted{% endif %}"{% if column.role %} data-role="{{ column.role }}"{% endif %}{% if column.sorted %} aria-sort="{% if column.ascending %}ascending{% else %}descending{% endif %}"{% endif %}>
                         {% if column.kind == "check" %}<label class="el-dt-box">{{ column.html }}</label>
                         {% elif column.sortable %}<a class="el-dt-sort" href="{{ column.url_sort }}" hx-get="{{ column.url_sort }}">{{ column.label }}{% if not column.sorted %}{% icon "unfold_more" size=14 css="el-dt-arrow is-idle" %}{% elif column.ascending %}{% icon "arrowup" size=12 css="el-dt-arrow" %}<span class="el-sr">{% trans "(sorted ascending)" %}</span>{% else %}{% icon "arrowdown" size=12 css="el-dt-arrow" %}<span class="el-sr">{% trans "(sorted descending)" %}</span>{% endif %}</a>
                         {% else %}{{ column.label }}{% endif %}
@@ -26,7 +27,7 @@ ui_wrap.
             {% for row in table.rows %}
                 {% if row.errors %}<tr class="el-dt-errors"><td colspan="{{ table.columns|length|add:1 }}">{{ row.errors }}</td></tr>{% endif %}
                 <tr data-pk="{{ row.pk }}">
-                    {% for cell in row.cells %}<{{ cell.tag }} class="field-{{ cell.name }} el-dt-{{ cell.kind }}{% if cell.numeric %} is-num{% endif %}{% if forloop.counter0 == table.sticky %} is-sticky{% endif %}"{% if cell.tag == "th" %} scope="row"{% endif %}{% if cell.role %} data-role="{{ cell.role }}"{% endif %}{% if cell.title %} title="{{ cell.title }}"{% endif %}>{% if cell.kind == "check" %}<span class="el-dt-box">{{ cell.html }}</span>{% else %}{{ cell.html }}{% endif %}</{{ cell.tag }}>{% endfor %}
+                    {% for cell in row.cells %}<{{ cell.tag }} class="field-{{ cell.name }} el-dt-{{ cell.kind }}{% if cell.numeric %} is-num{% endif %}{% if forloop.counter0 == table.sticky %} is-sticky{% endif %}{% if forloop.counter0 == table.primary %} is-primary{% endif %}"{% if cell.tag == "th" %} scope="row"{% endif %}{% if cell.role %} data-role="{{ cell.role }}"{% endif %}{% if cell.title %} title="{{ cell.title }}"{% endif %}>{% if cell.kind == "check" %}<span class="el-dt-box">{{ cell.html }}</span>{% else %}{% if cell.label %}<span class="el-dt-cell-label">{{ cell.label }}</span>{% endif %}{{ cell.html }}{% endif %}</{{ cell.tag }}>{% endfor %}
                     <td class="el-dt-menu"><span class="el-dt-quick">{% if row.edit %}<a class="el-btn el-btn-ghost el-btn-sm el-btn-icon" href="{{ row.edit }}" data-ui-drawer data-no-prefetch aria-label="{% blocktrans with name=row.label %}Edit {{ name }}{% endblocktrans %}" data-tip="{% trans 'Edit' %}"><span class="el-ic-mask el-ic-edit" aria-hidden="true"></span></a>{% endif %}{% if row.menu_url %}{% blocktrans asvar actions_title with name=row.label %}Actions for {{ name }}{% endblocktrans %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon" aria-haspopup="menu" aria-expanded="false" aria-controls="ui-row-menu" aria-label="{{ actions_title }}" data-tip="{{ actions_title }}" data-row-menu="{{ row.menu_url }}"><span class="el-ic-mask el-ic-dots" aria-hidden="true"></span></button>{% endif %}</span></td>
                 </tr>
             {% endfor %}

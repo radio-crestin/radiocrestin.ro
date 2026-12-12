@@ -64,7 +64,7 @@ class LogoFieldTests(SimpleTestCase):
         form = posted({'logo': [upload]})
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors.as_data()['logo'][0].code, 'invalid_image')
-        self.assertIn('PNG, JPG sau WebP', form.errors['logo'][0])
+        self.assertIn('PNG, JPG or WebP', form.errors['logo'][0])
 
     def test_too_big(self):
         upload = SimpleUploadedFile('logo.png', b'\0' * (agreement_artwork.MAX_UPLOAD_BYTES + 1),
@@ -91,7 +91,7 @@ class LogoFieldTests(SimpleTestCase):
         html = str(form['logo'])
         self.assertRegex(html, r'name="logo-discard"[^>]*checked')
         self.assertIn('src="https://cdn.example.test/logo.png"', html)  # the current one shows again
-        self.assertIn('Pătrată, de cel puțin 512 pixeli.', html)
+        self.assertIn('Square, at least 512 pixels.', html)
 
     def test_a_new_picture_wins_over_dropping(self):
         form = posted({'logo': [picture()]}, logo__discard='1')
@@ -193,6 +193,41 @@ class WidgetHtmlTests(SimpleTestCase):
         self.assertIn('radio_crestin/widgets/widgets.js', str(form.media))
         self.assertNotIn('defer', str(form.media))  # it must register before Alpine starts
 
+    def test_unfold_file_name_helper_writes_into_the_logo_s_own_sink(self):
+        """Unfold's app.js sets the first input[type=text] three parents above a file input to the file's name."""
+        from html.parser import HTMLParser
+
+        html = LogoField().widget.render('artwork', None, attrs={'id': 'id_artwork'})
+
+        class Tree(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.stack, self.found = [], None
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                node = {'tag': tag, 'attrs': attrs, 'texts': []}
+                for ancestor in self.stack:
+                    if tag == 'input' and attrs.get('type') == 'text':
+                        ancestor['texts'].append(attrs)
+                if tag == 'input' and attrs.get('type') == 'file':
+                    self.found = list(self.stack)
+                if tag not in ('input', 'img', 'br', 'meta', 'link'):
+                    self.stack.append(node)
+
+            def handle_endtag(self, tag):
+                if self.stack and self.stack[-1]['tag'] == tag:
+                    self.stack.pop()
+
+        tree = Tree()
+        tree.feed(html)
+        third_parent = tree.found[-3]
+        self.assertIn('rc-logo', third_parent['attrs'].get('class', ''))
+        first_text = third_parent['texts'][0]
+        self.assertIn('rc-logo-sink', first_text.get('class', ''))
+        self.assertIn('disabled', first_text)
+        self.assertNotIn('name', first_text)
+
     def test_logo_carries_what_its_script_reads(self):
         _, html = self.render(current_url='https://cdn.example.test/logo.png', pending_url='/pending.png')
         logo = html['logo']
@@ -202,13 +237,13 @@ class WidgetHtmlTests(SimpleTestCase):
                           'x-ref="canvas"', 'name="logo-discard"', 'accept="image/png,image/jpeg,image/webp"'):
             self.assertIn(attribute, logo)
         self.assertIn('src="/pending.png"', logo)  # the logo waiting for review shows
-        self.assertIn('Sigla stației Radio Test', logo)
+        self.assertIn('Logo of Radio Test', logo)
         self.assertNotIn(' required', logo)
 
     def test_logo_without_pictures(self):
         _, html = self.render()
         self.assertNotIn('name="logo-discard"', html['logo'])
-        self.assertIn('Alegeți sigla', html['logo'])
+        self.assertIn('Choose the logo', html['logo'])
 
     def test_stream_url_carries_what_its_script_reads(self):
         _, html = self.render()

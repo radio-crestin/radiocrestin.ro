@@ -15,6 +15,12 @@ to every column, read from the field or the `@display` options:
 - ``bool``: yes/no icons; ``text``: everything else, on one line up to 300 px (an email 250) and then cut with an
   ellipsis, the whole text on hover (the key column too, unless it is a number).
 
+One column is the table's primary one (`primary_index`: the record's name, a post's title): from 640 px it takes the
+width the other columns leave, at least 10rem (less than the 300 px line it had: it makes no table scroll sideways),
+and wraps to 2 lines (`ui_primary_lines`), the rest cut with "…" and the whole in the cell's title; so the table fills
+the page and no empty band is left at its right. An admin names it with `ui_primary_column` (False: none, the row
+menu's column takes the rest as before).
+
 On a phone (< 640 px) the same rows become cards: the key and the status on top, the next two columns
 (`role="fact"`) below, the rest hidden. Every row ends with its "…" button; its menu (`row_menus`) is built when it
 opens (`row_menu_url`, ui/record_views.py row_menu), into the list's one menu.
@@ -91,6 +97,8 @@ class Cell:
     tag: str = "td"
     empty: bool = False
     numeric: bool = False
+    # A yes/no fact's column name: a phone card has no header, and a lone ✓ doesn't say what is true.
+    label: str = ""
 
 
 @dataclass
@@ -111,6 +119,8 @@ class Table:
     columns: list[Column]
     rows: list[Row]
     hidden_fields: list[Any] = field(default_factory=list)
+    primary: int = -1  # the primary column's index (primary_index), -1 for none
+    primary_lines: int = 2  # the lines its text wraps to before "…" (1-4)
 
     @property
     def has_check(self) -> bool:
@@ -245,15 +255,15 @@ def status_index(cl: ChangeList, kinds: list[str]) -> int | None:
     return None
 
 
-def _roles(kinds: list[str], status_at: int | None) -> list[str]:
-    """A phone card's parts: the key, the status, then two facts."""
+def _roles(kinds: list[str], status_at: int | None, shown_facts: int = PHONE_FACTS) -> list[str]:
+    """A phone card's parts: the key, the status, then two facts (the admin's `ui_card_facts`)."""
     roles, facts = [], 0
     for index, kind in enumerate(kinds):
         if kind == KEY:
             roles.append("key")
         elif index == status_at:
             roles.append("status")
-        elif kind in FACT_KINDS and facts < PHONE_FACTS:
+        elif kind in FACT_KINDS and facts < shown_facts:
             facts += 1
             roles.append("fact")
         else:
@@ -367,11 +377,28 @@ def _resolve_auto(cl: ChangeList, kinds: list[str]) -> list[str]:
     return resolved
 
 
+def primary_index(cl: ChangeList, kinds: list[str]) -> int:
+    """The column that takes the width the others leave: the admin's `ui_primary_column` (a list_display name; False:
+    none), else the key column when its value is text (not an ID, a number, a date or yes/no), else the first text
+    column; -1 for none."""
+    wanted = getattr(cl.model_admin, "ui_primary_column", None)
+    names = [str(name) for name in cl.list_display]
+    if wanted is False:
+        return -1
+    if wanted:
+        return names.index(str(wanted)) if str(wanted) in names else -1
+    for index, kind in enumerate(kinds):
+        if kind == KEY and column_kind(cl, cl.list_display[index], is_link=False) in (TEXT, AUTO):
+            return index
+    return next((index for index, kind in enumerate(kinds) if kind == TEXT), -1)
+
+
 def build(cl: ChangeList) -> Table:
     """The table of a ChangeList page: its columns (kind, header, sorting) and its rows (cells, link, menu)."""
     links = _links(cl)
     kinds = _resolve_auto(cl, [column_kind(cl, n, is_link=link) for n, link in zip(cl.list_display, links, strict=True)])
-    roles = _roles(kinds, status_index(cl, kinds))
+    # radiocrestin.ro: an admin may show fewer facts on a phone card (`ui_card_facts`); for upstream.
+    roles = _roles(kinds, status_index(cl, kinds), getattr(cl.model_admin, "ui_card_facts", PHONE_FACTS))
     columns = _headers(cl, kinds, roles)
     request = getattr(cl, "request", None)
     forms_by_row = list(cl.formset.forms) if getattr(cl, "formset", None) else [None] * len(cl.result_list)
@@ -402,6 +429,7 @@ def build(cl: ChangeList) -> Table:
                     tag="th" if links[index] else "td",
                     empty=empty,
                     numeric=columns[index].numeric,
+                    label=str(columns[index].label) if kinds[index] == BOOL and roles[index] == "fact" else "",
                 )
             )
         rows.append(
@@ -415,7 +443,11 @@ def build(cl: ChangeList) -> Table:
                 edit=row_edit(cl, request, result, url),
             )
         )
-    return Table(columns=columns, rows=rows, hidden_fields=list(result_hidden_fields(cl)))
+    lines = getattr(cl.model_admin, "ui_primary_lines", 2)
+    return Table(
+        columns=columns, rows=rows, hidden_fields=list(result_hidden_fields(cl)), primary=primary_index(cl, kinds),
+        primary_lines=lines if lines in (1, 2, 3, 4) else 2,
+    )
 
 
 def row_menu_url(cl: ChangeList, request: HttpRequest | None, instance: Any) -> str:

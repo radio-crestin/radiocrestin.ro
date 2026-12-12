@@ -12,6 +12,7 @@ from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 
 from ..models import SongThumbnailChecks
 from .picture_cells import picture, picture_name
+from .songs import MUSIC_SECTION
 
 RESULT_LABELS = {True: 'warning', False: 'success'}
 
@@ -32,6 +33,7 @@ class SongThumbnailChecksAdmin(SuperAppModelAdmin):
         QuickFilter('covers', _('Real covers'), q=Q(is_placeholder=False)),
     )
     ui_empty_text = _('A cover is checked the first time a station sends it.')
+    ui_section = MUSIC_SECTION
     ui_edit_action = False
     list_per_page = 50
     show_full_result_count = False

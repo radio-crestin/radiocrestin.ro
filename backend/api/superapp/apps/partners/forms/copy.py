@@ -1,50 +1,51 @@
-"""The portal's Romanian words for fields and errors, as the website's update pages had them
-(web/src/common/components/Agreement/copy.ts, before the portal): polite plural, correct diacritics."""
+"""The partner forms' words for errors and choices (Romanian in the admin's catalogue, as the website's update pages
+had them: polite plural, correct diacritics)."""
+from django.utils.translation import gettext_lazy as _
 
 ERRORS = {
-    'required': 'Completați acest câmp.',
-    'too_long': 'Textul este prea lung.',
-    'too_short': 'Textul este prea scurt.',
-    'invalid_email': 'Verificați adresa de e-mail.',
-    'invalid_url': 'Verificați adresa. Exemplu: exemplu.ro',
-    'invalid_phone': 'Verificați numărul de telefon. Exemplu: 0712 345 678',
-    'invalid_facebook': 'Verificați adresa paginii de Facebook. Exemplu: facebook.com/radio-exemplu',
-    'invalid_choice': 'Alegeți una dintre variante.',
-    'invalid_image': 'Alegeți o imagine în format PNG, JPG sau WebP.',
-    'too_small': 'Alegeți o imagine de cel puțin 200 × 200 pixeli.',
-    'too_large': 'Imaginea depășește 10 MB. Alegeți un fișier mai mic.',
-    'need_website_or_listen_url': 'Completați cel puțin site-ul web sau adresa fluxului live.',
-    'unsupported_image': 'Nu putem folosi acest fișier. Alegeți o imagine în format PNG, JPG sau WebP.',
-    'file_too_large': 'Imaginea depășește 10 MB. Alegeți un fișier mai mic.',
-    'image_too_large_dimensions': 'Imaginea este prea mare. Alegeți una cu dimensiuni mai mici.',
-    'too_many_files': 'Puteți adăuga o singură imagine.',
+    'required': _('Fill in this field.'),
+    'too_long': _('The text is too long.'),
+    'too_short': _('The text is too short.'),
+    'invalid_email': _('Check the email address.'),
+    'invalid_url': _('Check the address. Example: example.ro'),
+    'invalid_phone': _('Check the phone number. Example: 0712 345 678'),
+    'invalid_facebook': _('Check the Facebook page address. Example: facebook.com/radio-example'),
+    'invalid_choice': _('Choose one of the options.'),
+    'invalid_image': _('Choose a PNG, JPG or WebP image.'),
+    'too_small': _('Choose an image of at least 200 × 200 pixels.'),
+    'too_large': _('The image is over 10 MB. Choose a smaller file.'),
+    'need_website_or_listen_url': _('Fill in at least the website or the live stream address.'),
+    'unsupported_image': _("We can't use this file. Choose a PNG, JPG or WebP image."),
+    'file_too_large': _('The image is over 10 MB. Choose a smaller file.'),
+    'image_too_large_dimensions': _('The image is too large. Choose a smaller one.'),
+    'too_many_files': _('You can add one image only.'),
 }
-DEFAULT_ERROR = 'Verificați acest câmp.'
+DEFAULT_ERROR = _('Check this field.')
 
 
 def error(code: str) -> str:
     return ERRORS.get(code, DEFAULT_ERROR)
 
 
+# Who owns it: (value, label, hint), as radio_crestin's OwnerType.
 OWNER_TYPES = (
-    ('organization', 'Asociație sau biserică', 'ONG, cult sau parohie'),
-    ('company', 'Firmă', 'SRL, SA, PFA sau II'),
-    ('individual', 'Persoană fizică', 'Titularul este o persoană'),
+    ('organization', _('Organization'), _('A company, an association, a church or another legal entity')),
+    ('individual', _('Individual'), _('The owner is a person')),
 )
 
 DENOMINATIONS = (
-    ('pentecostal', 'Penticostal'),
-    ('baptist', 'Baptist'),
-    ('brethren', 'Creștini după Evanghelie'),
-    ('adventist', 'Adventist'),
-    ('orthodox', 'Ortodox'),
-    ('lords_army', 'Oastea Domnului'),
-    ('roman_catholic', 'Romano-Catolic'),
-    ('greek_catholic', 'Greco-Catolic'),
-    ('reformed', 'Reformat'),
-    ('lutheran', 'Luteran'),
-    ('evangelical', 'Biserica Evanghelică Română'),
-    ('nondenominational', 'Interconfesional'),
-    ('other', 'Altă confesiune'),
-    ('unknown', 'Nu știu'),
+    ('pentecostal', _('Pentecostal')),
+    ('baptist', _('Baptist')),
+    ('brethren', _('Christian Brethren')),
+    ('adventist', _('Adventist')),
+    ('orthodox', _('Orthodox')),
+    ('lords_army', _("The Lord's Army")),
+    ('roman_catholic', _('Roman Catholic')),
+    ('greek_catholic', _('Greek Catholic')),
+    ('reformed', _('Reformed')),
+    ('lutheran', _('Lutheran')),
+    ('evangelical', _('Romanian Evangelical Church')),
+    ('nondenominational', _('Interdenominational')),
+    ('other', _('Another denomination')),
+    ('unknown', _("I don't know")),
 )

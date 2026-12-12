@@ -1,0 +1,42 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n allauth_ui %}
+{% comment %}
+Why the mailed link shows no password form (views/access.py `problem`), or, to someone of the team, where the
+partner's login stands. An account page as the admin's sign-in (components/container.html).
+{% endcomment %}
+{% block head_title %}{% if problem == "staff" %}{% translate "The partner's link" %}{% else %}{% translate "The link doesn't work" %}{% endif %}{% endblock head_title %}
+{% block content %}
+    {% if problem == "staff" %}
+        {% blocktranslate asvar heading with name=agreement %}The link of {{ name }}{% endblocktranslate %}
+        {% if left == "account_deleted" %}
+            {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner deleted its account. Send the request email again to invite it back." as subheading %}
+        {% elif left %}
+            {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner rejected the terms; its login was deleted." as subheading %}
+        {% elif signs_in %}
+            {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The login exists: the link opens the sign-in page." as subheading %}
+        {% else %}
+            {% translate "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner hasn't chosen it yet: the link asks for it." as subheading %}
+        {% endif %}
+    {% elif problem == "not_found" %}
+        {% translate "The link isn't valid" as heading %}
+        {% translate "Check that you copied the whole link from the email. If it still doesn't work, write to us at contact@radiocrestin.ro and we send you a new link." as subheading %}
+    {% elif problem == "rate_limited" %}
+        {% translate "Too many tries" as heading %}
+        {% translate "You opened too many links in a short time. Try again in an hour." as subheading %}
+    {% elif problem == "deleted" %}
+        {% translate "You deleted your account" as heading %}
+        {% translate "The account was deleted at your request. To come back to Radio Creștin, write to us at contact@radiocrestin.ro." as subheading %}
+    {% elif problem == "rejected" %}
+        {% translate "You rejected the terms" as heading %}
+        {% translate "The account was deleted when you rejected the terms. To come back to Radio Creștin, write to us at contact@radiocrestin.ro." as subheading %}
+    {% elif problem == "no_email" %}
+        {% translate "We don't have your email address" as heading %}
+        {% translate "The account is made with the address we write to. Write to us at contact@radiocrestin.ro from the address you want and we send you a new link." as subheading %}
+    {% elif problem == "email_taken" %}
+        {% translate "The address already has an account" as heading %}
+        {% translate "There is already an account with the address we wrote to. Write to us at contact@radiocrestin.ro and we help you sign in." as subheading %}
+    {% endif %}
+    {% #container heading=heading subheading=subheading %}
+    {% if problem != "staff" %}<p class="el-auth-links"><a class="el-link" href="{% url 'account_login' %}">{% translate "Have an account? Sign in" %}</a></p>{% endif %}
+    {% /container %}
+{% endblock content %}

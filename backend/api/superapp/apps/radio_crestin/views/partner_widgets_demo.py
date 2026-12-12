@@ -16,9 +16,9 @@ from ..widgets import LogoField, StreamCheckPolicyMixin, StreamUrlField, WhatsAp
 
 
 class PartnerWidgetsForm(forms.Form):
-    logo = LogoField(label=_('Sigla stației'), required=False)
-    stream_url = StreamUrlField(label=_('Adresa fluxului live'))
-    phone = forms.CharField(label=_('Telefon'), required=False, max_length=40,
+    logo = LogoField(label=_("Station's logo"), required=False)
+    stream_url = StreamUrlField(label=_('Live stream address'))
+    phone = forms.CharField(label=_('Phone'), required=False, max_length=40,
                             widget=forms.TextInput(attrs={'class': 'el-input', 'type': 'tel'}))
     whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
 

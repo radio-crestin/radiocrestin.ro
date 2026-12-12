@@ -1,8 +1,0 @@
-{% autoescape off %}Bună ziua,
-
-Cineva a cerut o parolă nouă pentru adresa {{ email }} în portalul partenerilor Radio Creștin, dar nu avem niciun cont cu această adresă.
-
-Contul se face din linkul primit pe e-mail de la noi. Dacă nu îl mai găsiți, scrieți-ne la contact@radiocrestin.ro. Dacă nu ați cerut dumneavoastră, ignorați acest mesaj.
-
-Echipa Radio Creștin
-{% endautoescape %}

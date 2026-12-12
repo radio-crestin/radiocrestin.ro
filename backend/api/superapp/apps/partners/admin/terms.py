@@ -19,13 +19,14 @@ from superapp.apps.admin_portal.ui.pages import DetailRow
 from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 
-from ..models import TACIT_DAYS, TermsDecision, TermsDecisionKind, TermsVersion
+from ..models import LEAVING, TACIT_DAYS, TermsDecision, TermsDecisionKind, TermsVersion
 from ..services import terms
 from ..tasks.terms import queue_published
 
 TERMS_SECTION = (_("Terms"), ("partners.termsversion", "partners.termsdecision"))
 VERSION_LABELS = {'draft': '', 'published': 'info', 'in_force': 'success'}
-DECISION_LABELS = {TermsDecisionKind.ACCEPT: 'success', TermsDecisionKind.REJECT: 'danger'}
+DECISION_LABELS = {TermsDecisionKind.ACCEPT: 'success', TermsDecisionKind.REJECT: 'danger',
+                   TermsDecisionKind.ACCOUNT_DELETED: 'danger'}
 CONSENT_KEYS = {'key', 'ro', 'ro_many', 'en', 'en_many'}
 
 
@@ -89,7 +90,7 @@ class TermsVersionAdmin(SuperAppModelAdmin):
     form = TermsVersionForm
     ui_section = TERMS_SECTION
     ui_summary = _("What partners accept. Publish a new version: partners who accepted an earlier one are emailed, "
-                   "and it counts as accepted 30 days later unless they reject it.")
+                   "and it counts as accepted 30 days later unless they delete their account.")
     ui_add_label = _("Add terms version")
     ui_create_description = _("New terms for stations or producers")
     ui_empty_text = _("Versions appear here once written; the first ones came with the partner portal.")
@@ -166,7 +167,7 @@ class TermsVersionAdmin(SuperAppModelAdmin):
         decided = obj.decisions.values_list('decision', flat=True)
         return [
             DetailRow(_('Accepted'), sum(1 for d in decided if d == TermsDecisionKind.ACCEPT)),
-            DetailRow(_('Rejected'), sum(1 for d in decided if d == TermsDecisionKind.REJECT)),
+            DetailRow(_('Left'), sum(1 for d in decided if d in LEAVING)),
             DetailRow(_('Not decided yet'), terms.eligible(obj).count()),
         ]
 
@@ -216,7 +217,7 @@ class TermsVersionAdmin(SuperAppModelAdmin):
                                                          else '')} if concerned else \
             gettext('No partner accepted an earlier version yet: nobody is emailed.')
         notice += ' ' + gettext('It applies in %(days)d days, with a reminder 7 days before; then it counts as '
-                                'accepted by whoever didn\'t reject it. Its words can\'t change once published.') % {
+                                'accepted by every partner that kept its account. Its words can\'t change once published.') % {
             'days': TACIT_DAYS}
         return record_views.dialog_response(request, {
             **self.admin_site.each_context(request),
@@ -232,10 +233,11 @@ class TermsDecisionAdmin(SuperAppModelAdmin):
     """Every decision on the terms, read-only: the evidence is never edited or deleted."""
 
     ui_section = TERMS_SECTION
-    ui_summary = _("Each partner's acceptance or rejection of a version, with who, when and from where.")
-    ui_empty_text = _("Decisions appear here as partners accept or reject the terms.")
+    ui_summary = _("Each partner's acceptance of a version, or its account deleted, with who, when and from where.")
+    ui_empty_text = _("Decisions appear here as partners accept the terms or delete their account.")
     ui_views = (
         (_("Accepted"), {"decision__exact": "accept"}, {"key": "accepted"}),
+        (_("Account deleted"), {"decision__exact": "account_deleted"}, {"key": "deleted"}),
         (_("Rejected"), {"decision__exact": "reject"}, {"key": "rejected"}),
         (_("Tacit"), {"method__exact": "tacit"}, {"key": "tacit"}),
     )
@@ -270,7 +272,7 @@ class TermsDecisionAdmin(SuperAppModelAdmin):
     @admin.display(description=_('Confirmations ticked'))
     def consents_display(self, obj):
         if not obj.consents:
-            return gettext('None (tacit, or a rejection).')
+            return gettext('None (tacit, a deleted account, or a rejection).')
         return format_html_join('', '<p class="mb-2">{}</p>', ((item.get('text'),) for item in obj.consents))
 
     def get_ui_detail_facts(self, request, obj):

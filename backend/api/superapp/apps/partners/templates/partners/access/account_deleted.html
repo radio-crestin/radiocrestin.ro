@@ -1,0 +1,19 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n allauth_ui %}
+{% comment %}
+After a partner deletes its account (views/account.py AccountDeletedPage): signed out, the confirmation of what
+happened. An account page as the admin's sign-in (components/container.html).
+{% endcomment %}
+{% block head_title %}{% translate "Account deleted" %}{% endblock head_title %}
+{% block content %}
+    {% translate "Your account was deleted" as heading %}
+    {% #container heading=heading %}
+    {% if station_titles %}
+        <p class="el-auth-text">{% blocktranslate with titles=station_titles|join:", " %}We took off the Radio Creștin website and apps: {{ titles }}.{% endblocktranslate %}</p>
+    {% elif not is_station %}
+        <p class="el-auth-text">{% translate "We no longer include your songs in Radio Creștin." %}</p>
+    {% endif %}
+    <p class="el-auth-text">{% if email %}{% blocktranslate %}We keep only the record of the agreement and of the decisions. We sent the confirmation to {{ email }}.{% endblocktranslate %}{% else %}{% translate "We keep only the record of the agreement and of the decisions." %}{% endif %}</p>
+    <p class="el-auth-text">{% translate "If you change your mind, write to us at contact@radiocrestin.ro." %}</p>
+    {% /container %}
+{% endblock content %}

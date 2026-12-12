@@ -2,11 +2,17 @@
 its cover, times as "5 min ago", and the two sections their lists form ("Live", "Station setup").
 
 Nothing here queries: it reads what the lists and record pages fetched (their select_related)."""
+from django.db import models
 from django.db.models import Q
+from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
+from django.utils.formats import date_format, number_format, time_format
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+
+from unfold.overrides import FORMFIELD_OVERRIDES_INLINE
+from unfold.widgets import UnfoldAdminTextInputWidget
 
 from superapp.apps.admin_portal.templatetags.ui import when
 
@@ -17,30 +23,55 @@ from ..services.song_thumbnail import clean_song_thumbnail_url
 # A radio whose song started this long ago, or that has no song, has stale metadata: its scraper or its stream's
 # titles stopped (or repeat). The Overview's "no new song" (services/station_health.py), so both agree.
 STALE_AFTER = station_health.NO_NEW_SONG_AFTER
+# Its pod and the uptime task report every minute: no report for this long, and nothing is watching it (the Overview's).
+NOT_REPORTING_AFTER = station_health.NOT_REPORTING_AFTER
 
-LIVE, DOWN, PRIVATE, DISABLED, UNCHECKED = 'live', 'down', 'private', 'disabled', 'unchecked'
+# The setup records' text columns (an address, a name, a slug) hold one line: a one-line input, not a three-row box.
+# An admin's formfield_overrides go over Unfold's; an inline's replace them, so it keeps Unfold's inline ones too.
+ONE_LINE_TEXT = {models.TextField: {'widget': UnfoldAdminTextInputWidget}}
+ONE_LINE_TEXT_INLINE = {**FORMFIELD_OVERRIDES_INLINE, **ONE_LINE_TEXT}
+
+LIVE, DOWN, NOT_REPORTING, PRIVATE, DISABLED, UNCHECKED = (
+    'live', 'down', 'not_reporting', 'private', 'disabled', 'unchecked')
 # Unfold's label types (@display(label=...)), drawn as the theme's badges.
-STATION_STATUS_LABELS = {LIVE: 'success', DOWN: 'danger', PRIVATE: 'info', DISABLED: '', UNCHECKED: 'warning'}
+STATION_STATUS_LABELS = {
+    LIVE: 'success', DOWN: 'danger', NOT_REPORTING: 'warning', PRIVATE: 'info', DISABLED: '', UNCHECKED: 'warning',
+}
 STATION_STATUS_WORDS = {
-    LIVE: _('Live'), DOWN: _('Down'), PRIVATE: _('Private'), DISABLED: _('Disabled'), UNCHECKED: _('Not checked'),
+    LIVE: _('Live'), DOWN: _('Down'), NOT_REPORTING: _('Not reporting'), PRIVATE: _('Private'),
+    DISABLED: _('Disabled'), UNCHECKED: _('Not checked'),
 }
 
 
+def not_reporting(uptime):
+    """No uptime report at all, or none for NOT_REPORTING_AFTER (as the Overview's "Not reporting")."""
+    return uptime is None or uptime.timestamp < timezone.now() - NOT_REPORTING_AFTER
+
+
 def station_status(station):
-    """(key, words): disabled first, then down (its latest uptime check failed), private, not checked (no check yet,
-    or checks are off and nothing else reports it), live."""
+    """(key, words): disabled first, then down (its latest uptime check failed), not reporting, private, not checked
+    (checks are off and nothing else reports it), live; in the Overview's order (services/station_health.py)."""
     uptime = station.latest_station_uptime
     if station.disabled:
         key = DISABLED
     elif uptime is not None and not uptime.is_up:
         key = DOWN
+    elif not_reporting(uptime):
+        key = NOT_REPORTING
     elif not station.is_public:
         key = PRIVATE
-    elif uptime is None or uptime_skipped(uptime):
+    elif uptime_skipped(uptime):
         key = UNCHECKED
     else:
         key = LIVE
+    if key == DOWN and uptime.status_since:
+        return key, down_for(uptime)
     return key, STATION_STATUS_WORDS[key]
+
+
+def down_for(uptime):
+    """"Down for 2 h", from when the station went down (the uptime row's status_since)."""
+    return _('Down for %(lasted)s') % {'lasted': station_health.lasted(uptime.status_since)}
 
 
 # The uptime task's report for a station whose checks are off: "up", 0 ms, never really checked.
@@ -60,12 +91,31 @@ def _skipped_uptimes():
 
 
 def live_q():
-    return Q(disabled=False, is_public=True, latest_station_uptime__is_up=True) & ~Q(
-        latest_station_uptime__in=_skipped_uptimes())
+    reported = timezone.now() - NOT_REPORTING_AFTER
+    return Q(disabled=False, is_public=True, latest_station_uptime__is_up=True,
+             latest_station_uptime__timestamp__gte=reported) & ~Q(latest_station_uptime__in=_skipped_uptimes())
 
 
 def down_q():
     return Q(disabled=False, latest_station_uptime__is_up=False)
+
+
+def stream_works_q():
+    """Stations whose stream works now: up in a report of the last NOT_REPORTING_AFTER that something checked (as
+    live_q, public or not: a partner's view of its stream)."""
+    reported = timezone.now() - NOT_REPORTING_AFTER
+    return Q(disabled=False, latest_station_uptime__is_up=True, latest_station_uptime__timestamp__gte=reported) & \
+        ~Q(latest_station_uptime__in=_skipped_uptimes())
+
+
+def stream_state(station):
+    """The key of a station's stream (uptime_status's UP, DOWN, NOT_REPORTING, NOT_CHECKED, DISABLED), without a
+    query: NOT_CHECKED when it was never checked."""
+    uptime = station.latest_station_uptime
+    if uptime is None:
+        return NOT_CHECKED
+    uptime.station = station
+    return uptime_status(uptime)[0]
 
 
 def stale_metadata_q():
@@ -116,8 +166,11 @@ def now_playing_stale_q():
 # Uptime rows --------------------------------------------------------------------------------------------------------
 
 UP, NOT_CHECKED = 'up', 'not_checked'
-UPTIME_LABELS = {UP: 'success', DOWN: 'danger', NOT_CHECKED: '', DISABLED: ''}
-UPTIME_WORDS = {UP: _('Up'), DOWN: _('Down'), NOT_CHECKED: _('Not checked'), DISABLED: _('Station disabled')}
+UPTIME_LABELS = {UP: 'success', DOWN: 'danger', NOT_REPORTING: 'warning', NOT_CHECKED: '', DISABLED: ''}
+UPTIME_WORDS = {
+    UP: _('Up'), DOWN: _('Down'), NOT_REPORTING: _('Not reporting'), NOT_CHECKED: _('Not checked'),
+    DISABLED: _('Station disabled'),
+}
 
 
 def uptime_skipped(uptime):
@@ -127,28 +180,49 @@ def uptime_skipped(uptime):
 
 
 def uptime_status(uptime):
-    """(key, words): a disabled station's, one nothing checks (its report says "up" anyway), else up / down."""
+    """(key, words): a disabled station's, down, an old report (not reporting), one nothing checks (its report says
+    "up" anyway), else up."""
     if uptime.station.disabled:
         key = DISABLED
+    elif not uptime.is_up:
+        key = DOWN
+    elif not_reporting(uptime):
+        key = NOT_REPORTING
     elif uptime_skipped(uptime):
         key = NOT_CHECKED
     else:
-        key = UP if uptime.is_up else DOWN
+        key = UP
     return key, UPTIME_WORDS[key]
 
 
+def state_since(uptime):
+    """When the station's current state (up or down) began; None when not known or when nothing checks it."""
+    if uptime.status_since is None or uptime_skipped(uptime):
+        return None
+    return uptime.status_since
+
+
 def uptime_up_q():
-    return Q(is_up=True, station__disabled=False) & ~Q(pk__in=_skipped_uptimes())
+    reported = timezone.now() - NOT_REPORTING_AFTER
+    return Q(is_up=True, station__disabled=False, timestamp__gte=reported) & ~Q(pk__in=_skipped_uptimes())
+
+
+def uptime_not_reporting_q():
+    return Q(station__disabled=False, timestamp__lt=timezone.now() - NOT_REPORTING_AFTER)
 
 
 def uptime_not_checked_q():
     return Q(station__disabled=False) & _skipped_q()
 
 
+def pod_reported(uptime):
+    """Whether the station's streaming pod sent the latest check (it does while it makes HLS segments)."""
+    return isinstance(uptime.raw_data, dict) and uptime.raw_data.get('source') == 'ffmpeg_pod'
+
+
 def uptime_checked_by(uptime):
     """Who checked the station last: its streaming pod (while it makes HLS segments), the uptime task, or nobody."""
-    raw = uptime.raw_data
-    if isinstance(raw, dict) and raw.get('source') == 'ffmpeg_pod':
+    if pod_reported(uptime):
         return _('Its streaming pod')
     if uptime_skipped(uptime):
         return _('Nobody: uptime checks are off')
@@ -207,6 +281,13 @@ def song_cover(song, now_playing=None):
     return clean_song_thumbnail_url(url)
 
 
+def latency(uptime):
+    """An uptime check's latency in words ("3,792 ms"), or None when nothing was measured."""
+    if uptime is None or not uptime.latency_ms or uptime.latency_ms <= 0:
+        return None
+    return _('%(ms)s ms') % {'ms': number_format(uptime.latency_ms, force_grouping=True)}
+
+
 def order(value):
     """An order as people write it: 3, 2.5 (a float field; 3.0 is 3)."""
     if value is None:
@@ -221,14 +302,23 @@ def ago(value):
     return when(value)
 
 
+def clock(value):
+    """When, as a clock reads it ("14:05" today, else the date and time), the whole date and time on hover; a list of
+    songs reads down by their times."""
+    if not value:
+        return None
+    local = timezone.localtime(value)
+    shown = time_format(local) if local.date() == timezone.localdate() else date_format(local, 'SHORT_DATETIME_FORMAT')
+    return format_html('<time class="tabular-nums" datetime="{}" title="{}">{}</time>', value.isoformat(),
+                       date_format(local, 'DATETIME_FORMAT'), shown)
+
+
 # Sections -----------------------------------------------------------------------------------------------------------
 
-LIVE_SECTION = (_('Live'), (
-    'radio_crestin.stationsnowplaying', 'radio_crestin.stationsuptime', 'radio_crestin.stationsnowplayinghistory',
-))
+# Now playing and the streams have no list of their own: each station's page shows its own (ListOnStationPage).
+LIVE_SECTION = (_('Live'), ('radio_crestin.stationsuptime', 'radio_crestin.stationsnowplayinghistory'))
 SETUP_SECTION = (_('Station setup'), (
-    'radio_crestin.stationstreams', 'radio_crestin.stationsmetadatafetch', 'radio_crestin.stationplaylistitems',
-    'radio_crestin.stationtostationgroup',
+    'radio_crestin.stationsmetadatafetch', 'radio_crestin.stationplaylistitems', 'radio_crestin.stationtostationgroup',
 ))
 # The section's tabs say what each list is; the models' plural names repeat "Station" and are in title case.
 SECTION_TABS = {
@@ -240,6 +330,57 @@ SECTION_TABS = {
     'radio_crestin.stationplaylistitems': _('Playlist items'),
     'radio_crestin.stationtostationgroup': _('Group memberships'),
 }
+
+
+def relabel(form, labels):
+    """Sentence-case labels on a form's fields whose models name them in Title Case ("Split Character"): renaming
+    the model fields would need a migration. The record page reads the same labels."""
+    for name, label in labels.items():
+        if name in form.base_fields:
+            form.base_fields[name].label = label
+    return form
+
+
+def titled(model, field_path, title):
+    """A list_filter entry: the theme's filter for `field_path` (admin_portal.ui.filters) under `title`, the
+    column's name or a plain one, not the field's verbose name ("Timestamp", "Station Type")."""
+    from django.contrib.admin.utils import get_fields_from_path
+
+    from superapp.apps.admin_portal.ui.filters import filter_for
+
+    base = filter_for(get_fields_from_path(model, field_path)[-1])
+
+    def __init__(self, *args, **kwargs):
+        base.__init__(self, *args, **kwargs)
+        self.title = title
+
+    return field_path, type(f'Titled{base.__name__}', (base,), {'__init__': __init__})
+
+
+class SearchWords:
+    """One phrase for what a list's search finds (`ui_search_words`, "title, URL or station"): the search box says
+    "Search by ..." and "No results" says "Try searching by ...", not the columns' names ("media url")."""
+    ui_search_words = ''
+
+    def get_ui_search_placeholder(self, request):
+        if not self.ui_search_words:
+            return super().get_ui_search_placeholder(request)
+        return _('Search by %(fields)s') % {'fields': self.ui_search_words}
+
+    def get_ui_search_hint(self, request):
+        return str(self.ui_search_words) or super().get_ui_search_hint(request)
+
+
+class ListOnStationPage:
+    """Records shown only on their station's page (the user: "integrated in each station directly, no need for this
+    admin page"): the list redirects there (filtered to a station: that station's page; else Stations). The admin stays
+    for the forms the page opens, the record pages and the permissions."""
+
+    def changelist_view(self, request, extra_context=None):
+        station = request.GET.get('station__id__exact') or request.GET.get('station')
+        if station and station.isdigit():
+            return redirect('admin:radio_crestin_stations_change', int(station))
+        return redirect('admin:radio_crestin_stations_changelist')
 
 
 class SectionTabsMixin:

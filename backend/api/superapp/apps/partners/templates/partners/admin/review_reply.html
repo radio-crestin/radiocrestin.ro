@@ -1,0 +1,44 @@
+{% load i18n ui %}{% comment %}
+The station's reply, the band under the listener's message on its owner's review page (radio_crestin's
+review_card.html), swapped in place by htmx: the reply ("Edit reply" turns it back into the box, "Delete reply" asks
+in a dialog), the reply the team hid (only shown, muted), or the box (no reply yet, or being changed), drawn as a mail
+composer: the text grows with what is written, and its bar says who sees the reply, with the button. It posts to the
+reply view (hx-post; without JavaScript a plain form), its error under it; ⌘/Ctrl+Enter sends it, and the count of
+characters shows near the limit (partners/static/partners/reviews.js). Styles: partners/static/partners/reviews.css.
+{% endcomment %}<section id="review-reply" class="review-reply{% if review.station_reply_hidden_at %} is-hidden{% endif %}" aria-label="{% translate 'Your reply' %}">
+    <header class="review-reply-head">
+        {% include "admin/radio_crestin/reviews/station_logo.html" %}
+        {% if show_form %}
+            <p class="review-reply-who">{% blocktranslate with station=review.station.title %}Reply as <strong>{{ station }}</strong>{% endblocktranslate %}</p>
+        {% else %}
+            <p class="review-reply-who"><strong>{{ review.station.title }}</strong> <span class="review-reply-when">{% translate "replied" %} {% when review.station_reply_at %}</span></p>
+        {% endif %}
+    </header>
+    {% if show_form %}
+        <form class="partner-composer" method="post" action="{{ reply_url }}" hx-post="{{ reply_url }}" hx-target="#review-reply" hx-swap="outerHTML" data-partner-reply>
+            {% csrf_token %}
+            <label class="el-sr" for="id_reply">{% translate "Your reply" %}</label>
+            <div class="partner-composer-box{% if form.reply.errors %} is-invalid{% endif %}">
+                <textarea class="partner-composer-text" id="id_reply" name="reply" rows="3" maxlength="{{ max_length }}" placeholder="{% translate 'Write your reply to the listener…' %}" aria-describedby="reply-note{% if form.reply.errors %} reply-error{% endif %}"{% if form.reply.errors %} aria-invalid="true"{% endif %}{% if editing or form.reply.errors %} autofocus{% endif %} data-partner-grow>{{ form.reply.value|default_if_none:"" }}</textarea>
+                <div class="partner-composer-bar">
+                    <p class="partner-composer-note" id="reply-note">{% icon "globe" size=14 %}<span>{% translate "Public: under the review on the website and in the apps." %} <span class="partner-composer-email">{% translate "The listener also gets it by email if they left an address (you never see it)." %}</span></span></p>
+                    <span class="partner-composer-count" data-partner-count aria-live="polite" hidden></span>
+                    <div class="partner-composer-actions">
+                        {% if editing %}<a class="el-btn el-btn-sm el-btn-ghost" href="{{ change_url }}" hx-get="{{ reply_url }}?cancel=1" hx-target="#review-reply" hx-swap="outerHTML">{% translate "Cancel" %}</a>{% endif %}
+                        <button type="submit" class="el-btn el-btn-primary el-btn-sm">{% if editing %}{% translate "Save reply" %}{% else %}{% translate "Publish reply" %}{% endif %} <kbd class="el-btn-kbd" data-partner-mod>Ctrl ↵</kbd></button>
+                    </div>
+                </div>
+            </div>
+            {% if form.reply.errors %}<p class="el-ff-err" id="reply-error" role="alert">{% icon "alert" size=12 %}<span>{{ form.reply.errors.0 }}</span></p>{% endif %}
+        </form>
+    {% else %}
+        {% if review.station_reply_hidden_at %}<p class="review-hidden-note">{% icon "eyeoff" size=14 %}<span><strong>{% translate "Hidden by the team" %}</strong>: {% translate "it no longer shows on the website or in the apps, and it can't be changed. Write to contact@radiocrestin.ro with any question." %}</span></p>{% endif %}
+        <div class="review-reply-body">{{ review.station_reply }}</div>
+        {% if not review.station_reply_hidden_at %}
+            <div class="review-reply-actions">
+                <a class="el-btn el-btn-sm" href="{{ change_url }}?reply=edit" hx-get="{{ reply_url }}" hx-target="#review-reply" hx-swap="outerHTML">{% icon "edit" size=14 %}{% translate "Edit reply" %}</a>
+                <a class="el-btn el-btn-sm el-btn-ghost" href="{{ remove_url }}" data-ui-dialog data-ui-size="sm">{% translate "Delete reply" %}</a>
+            </div>
+        {% endif %}
+    {% endif %}
+</section>

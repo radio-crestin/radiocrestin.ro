@@ -19,7 +19,7 @@ class StationToStationGroup(models.Model):
         ordering = ('group',)
 
     def __str__(self):
-        return f"{self.station}-{self.group}"
+        return f"{self.station} · {self.group}"
 
     def save(self, *args, **kwargs):
         self.order = round(self.station_to_station_group_order) if self.station_to_station_group_order is not None else 0

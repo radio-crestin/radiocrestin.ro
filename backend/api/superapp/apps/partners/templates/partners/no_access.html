@@ -1,9 +1,0 @@
-{% extends "partners/auth.html" %}
-{% load ui %}
-{% block title %}Fără acces{% endblock %}
-{% block card %}
-    <span class="el-auth-ic el-warn" aria-hidden="true">{% icon "lock" size=20 %}</span>
-    <h1 class="el-auth-title">Contul nu are acces la portal</h1>
-    <p class="el-auth-text">Sunteți în contul {{ request.user.email }}, care nu este al unui partener Radio Creștin. Ieșiți și intrați cu contul făcut din linkul primit pe e-mail.</p>
-    <form method="post" action="{% url 'partners:logout' %}">{% csrf_token %}<button type="submit" class="el-btn el-btn-primary el-auth-submit">Ieșiți din cont</button></form>
-{% endblock %}

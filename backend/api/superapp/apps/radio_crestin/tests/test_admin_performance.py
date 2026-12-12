@@ -298,20 +298,36 @@ class SidebarLinkTests(TestCase):
         self.assertFalse(sidebar.get('show_all_applications'))
         self.assertFalse([link for link in links if 'posthog' in link])
         links = {link.split('?')[0] for link in links}
-        # From each share link's visit count, and from each station agreement's answers.
-        linked_elsewhere = {'radio_crestin_sharelinkvisit', 'radio_crestin_agreementanswer'}
-        # Lists of a section (radio_crestin/sidebar.py): the sidebar opens its first, the section's tabs the rest.
-        from superapp.apps.radio_crestin import sidebar as radio_sidebar
-        def label(name):
-            return '{}_{}'.format(*radio_sidebar.app_and_model(name))
 
-        linked_elsewhere |= {label(name) for *_, names, _key, _count in radio_sidebar.PAGES for name in names}
-        linked_elsewhere |= {label(name) for _title, names in radio_sidebar.CONFIGURATION for name in names}
+        def changelist(model):
+            return reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist')
+
+        # A list the sidebar opens brings its section's other lists as tabs (an admin's ui_section), and its record
+        # pages the lists of their related tables (ui_related: "N results" opens the list, filtered to the record).
+        from django.apps import apps
+
+        def opened_from(model, model_admin):
+            members = [apps.get_model(label) for label in (getattr(model_admin, 'ui_section', None) or ('', ()))[1]]
+            related = [relation.related_model for relation in model._meta.related_objects
+                       if relation.get_accessor_name() in {entry if isinstance(entry, str) else entry[0]
+                                                           for entry in getattr(model_admin, 'ui_related', ())}]
+            return members + related
+
+        reachable = set(links)
+        while True:
+            more = {changelist(found) for model, model_admin in superapp_admin_site._registry.items()
+                    if changelist(model) in reachable for found in opened_from(model, model_admin)} - reachable
+            if not more:
+                break
+            reachable |= more
+        # From each station agreement's answers; a station's streams and now playing from its own page.
+        linked_elsewhere = {'radio_crestin_agreementanswer', 'radio_crestin_stationstreams',
+                            'radio_crestin_stationsnowplaying'}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry
             if f'{model._meta.app_label}_{model._meta.model_name}' not in linked_elsewhere
-            and reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist') not in links
+            and changelist(model) not in reachable
         ]
         self.assertEqual(unreachable, [])
 

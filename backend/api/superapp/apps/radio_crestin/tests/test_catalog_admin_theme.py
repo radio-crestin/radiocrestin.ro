@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
 from django.db import connection
 from django.test import Client, TestCase, override_settings
@@ -13,10 +14,12 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from superapp.apps.partners.tests.helpers import PortalTestCase, station_agreement
+
 from ..models import (
     Announcement, AnnouncementCategory, AnnouncementSettings, AppUsers, Artists, BackgroundImage, DailyVerse, Form,
     FormSubmission, ListeningSessions, Posts, Reviews, SessionRecordingConfig, SessionRecordingOverride, ShareLink,
-    ShareLinkVisit, SongThumbnailChecks, Songs, StationsNowPlayingHistory,
+    ShareLinkVisit, SongThumbnailChecks, Songs, Stations, StationsNowPlayingHistory,
 )
 from ..services import announcement_push
 from .helpers import make_station
@@ -298,3 +301,291 @@ class ActionsActOnPostTests(CatalogAdminTestCase):
         verse.refresh_from_db()
         self.assertEqual((verse.date, verse.enabled), (date(2031, 2, 3), True))
         self.assertContains(self.client.get(admin_url('dailyverse')), 'name="_save"')
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class SharedPagesTests(TestCase):
+    """The Administration pages of the shared apps, on the theme."""
+
+    def setUp(self):
+        cache.clear()
+        self.admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
+        self.client.force_login(self.admin)
+
+    def test_an_uncounted_list_shows_no_fake_total(self):
+        from django_celery_results.models import TaskResult
+
+        url = reverse('admin:django_celery_results_taskresult_changelist')
+        empty = self.client.get(url)
+        self.assertNotContains(empty, 'el-dt-pager')  # the empty state, not an empty table
+        per_page = empty.context['cl'].list_per_page
+        TaskResult.objects.bulk_create([
+            TaskResult(task_id=f'synthetic-{index}', task_name='example', status='FAILURE' if index else 'SUCCESS')
+            for index in range(per_page + 1)
+        ])
+        first = self.client.get(url)
+        body = first.content.decode()
+        self.assertNotIn('9,999,999,999', body)
+        self.assertIn(f'1 – {per_page}</p>', body)
+        self.assertIn('rel="next"', body)
+        last = self.client.get(url, {'p': 2}).content.decode()
+        self.assertIn(f'{per_page + 1} – {per_page + 1} of {per_page + 1} results', last)
+        self.assertNotIn('rel="next"', last)
+
+    def test_task_results_read_as_badges_and_cant_be_added(self):
+        from django_celery_results.models import TaskResult
+
+        TaskResult.objects.create(task_id='synthetic-1', task_name='example', status='FAILURE')
+        response = self.client.get(reverse('admin:django_celery_results_taskresult_changelist'))
+        self.assertContains(response, '>Failed<')
+        self.assertNotContains(response, 'Add task result')
+
+    def test_what_the_apps_and_celery_write_has_no_new_in_the_create_menu(self):
+        from django.test import RequestFactory
+
+        from superapp.apps.admin_portal.ui import search
+
+        request = RequestFactory().get('/portal/')
+        request.user = self.admin
+        offered = {str(entry.title) for _list, entry in search.creatable(request)}
+        self.assertIn('New announcement', offered)  # staff do write those
+        for name in ('listening session', 'review', 'app user', 'group result', 'task result', 'share link visit',
+                     'form submission'):
+            self.assertNotIn(f'New {name}', offered)
+        for name in ('listeningsessions', 'reviews', 'appusers'):
+            self.assertEqual(self.client.get(admin_url(name, 'add')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('admin:django_celery_results_groupresult_add')).status_code, 403)
+
+    def _export_header(self, model, resource, fields):
+        """The CSV export's first line, every given field ticked (as a crafted POST would)."""
+        data = {'format': '0', 'resource': '0', **{f'{resource}_{name}': 'on' for name in fields}}
+        response = self.client.post(admin_url(model, 'export'), data)
+        self.assertEqual(response.status_code, 200)
+        return b''.join(response.streaming_content).decode().splitlines()[0].split(',')
+
+    def test_an_export_without_a_resource_has_only_shown_fields_and_no_secrets(self):
+        AppUsers.objects.create(email='device@example.invalid', password='pbkdf2_sha256$synthetic',
+                                device_fcm_token='synthetic-token', device_last_ip='192.0.2.1')
+        every = [field.name for field in AppUsers._meta.concrete_fields]
+        header = self._export_header('appusers', 'appusersresource', every)
+        self.assertIn('email', header)
+        self.assertIn('device_model', header)  # a list column
+        for secret in ('password', 'device_fcm_token', 'device_last_ip', 'device_app_version_code'):
+            self.assertNotIn(secret, header)  # a secret, or a field the page doesn't show
+        sessions = self._export_header('listeningsessions', 'listeningsessionsresource',
+                                       ['station', 'anonymous_session_id', 'ip_address'])
+        self.assertIn('station', sessions)
+        self.assertNotIn('anonymous_session_id', sessions)  # nor a session id
+
+    def test_the_stations_resource_exports_no_playlist_api_key(self):
+        make_station('export-test', playlist_api_key='synthetic-key')
+        header = self._export_header('stations', 'stationresource', ['id', 'slug', 'playlist_api_key'])
+        self.assertEqual(header[:2], ['id', 'slug'])
+        self.assertNotIn('playlist_api_key', header)
+
+    def test_an_import_without_a_resource_is_refused_and_recorded(self):
+        from superapp.apps.admin_portal.audit.models import AuditEvent, Result
+
+        page = self.client.get(admin_url('appusers'))
+        self.assertNotContains(page, admin_url('appusers', 'import'))
+        upload = SimpleUploadedFile('rows.csv', b'id,email,is_superuser\n,someone@example.invalid,1\n')
+        response = self.client.post(admin_url('appusers', 'import'), {'format': '0', 'import_file': upload})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(AppUsers.objects.filter(email='someone@example.invalid').exists())
+        event = AuditEvent.objects.get(action='data.import')
+        self.assertEqual((event.result, event.details.get('refused')), (Result.DENIED, 'This list takes no import.'))
+        self.assertContains(self.client.get(admin_url('stations')), admin_url('stations', 'import'))  # it names one
+
+    def test_groups_are_on_the_theme_list(self):
+        from django.contrib.auth.models import Group
+
+        Group.objects.create(name='Editori (test)')
+        response = self.client.get(reverse('admin:auth_group_changelist'))
+        self.assertIn('ui/admin/change_list.html', [template.name for template in response.templates])
+
+    def test_users_open_on_people_without_a_filter_or_the_anonymous_user(self):
+        from guardian.utils import get_anonymous_user
+
+        anonymous = get_anonymous_user()
+        app_account = get_user_model().objects.create_user(email='app@example.invalid', password=None)
+        app_account.anonymous_id = 'synthetic'
+        app_account.save()
+        url = reverse('admin:authentication_user_changelist')
+        response = self.client.get(url)
+        people = list(response.context['cl'].result_list)
+        self.assertIn(self.admin, people)
+        self.assertNotIn(anonymous, people)
+        self.assertFalse(any(user.anonymous_id for user in people))
+        body = response.content.decode()
+        self.assertNotIn('href="/portal/authentication/user/?user_type=authenticated"', body)  # the sidebar's link
+        self.assertEqual(response.context['cl'].ui_pills(), [])  # no filter shown as applied
+        self.assertIn('Authenticated users', body)
+        self.assertIn('class="el-dt-cell-label">Active<', body)  # a phone card says what the ✓ means
+        anonymous_rows = self.client.get(url, {'user_type': 'anonymous'}).context['cl'].result_list
+        self.assertEqual([user.email for user in anonymous_rows], ['app@example.invalid'])
+
+    def test_invitations_are_called_so_and_their_state_is_a_badge(self):
+        from datetime import timedelta as days
+
+        from superapp.apps.authentication.models import Invite
+
+        invited = get_user_model().objects.create_user(email='invited@example.invalid', password=None)
+        Invite.objects.create(user=invited, email=invited.email, token_hash='0' * 64,
+                              expires_at=timezone.now() + days(days=7), created_by=self.admin)
+        response = self.client.get(reverse('admin:authentication_invite_changelist'))
+        # Users' section (admin/people.py): "Users" above, the invitations its current tab ("Invitații" in Romanian).
+        self.assertContains(response, 'href="/portal/authentication/invite/" aria-current="page">Invites</a>')
+        self.assertContains(response, '>Pending<')
+
+    def test_an_irreversible_dialog_focuses_cancel(self):
+        settings = AnnouncementSettings.load()
+        url = admin_url('announcementsettings', 'rotate_preview_token', settings.pk)
+        dialog = self.client.get(url, headers={'HX-Request': 'true', 'X-UI-Container': 'dialog'})
+        self.assertRegex(dialog.content.decode(), r'<button[^>]*data-ui-cancel data-autofocus')
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class ShellAndContainerGuardsTests(TestCase):
+    """admin_portal's generic guards, on our admins: containers check permission before building a form, and the
+    Server-Timing header and the account's role words don't treat every staff account as the team."""
+
+    def setUp(self):
+        from django.contrib.auth.models import Permission
+
+        cache.clear()
+        self.viewer = get_user_model().objects.create_user(email='viewer@example.invalid', password='x')
+        self.viewer.is_staff = True
+        self.viewer.email_verified = timezone.now()
+        self.viewer.save()
+        self.viewer.user_permissions.add(Permission.objects.get(codename='view_songs'))
+        self.client.force_login(self.viewer)
+
+    def test_a_container_asked_without_permission_is_a_403_before_any_form(self):
+        from ..admin.artists import ArtistsAdmin
+        from ..admin.songs import SongsAdmin
+
+        artist = Artists.objects.create(name='Synthetic artist')
+        drawer = {'HX-Request': 'true', 'X-UI-Container': 'drawer'}
+        unfold_modal = {'HX-Request': 'true', 'HX-Target': 'modal-content'}
+        with patch.object(SongsAdmin, 'get_form', side_effect=AssertionError('a form was built')), \
+                patch.object(ArtistsAdmin, 'get_form', side_effect=AssertionError('a form was built')):
+            for headers in (drawer, unfold_modal):
+                with self.subTest(headers):
+                    self.assertEqual(self.client.get(admin_url('songs', 'add'), headers=headers).status_code, 403)
+            change = self.client.get(admin_url('artists', 'change', artist.pk) + '?_edit=1', headers=drawer)
+            self.assertEqual(change.status_code, 403)
+
+    @override_settings(DEBUG=False)
+    def test_server_timing_goes_to_superusers_only(self):
+        self.assertNotIn('Server-Timing', self.client.get(admin_url('songs')))
+        self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
+        self.assertIn('Server-Timing', self.client.get(admin_url('songs')))
+
+    def test_the_account_says_the_projects_word_for_its_role(self):
+        page = self.client.get(admin_url('songs')).content.decode()
+        self.assertIn('<span>Staff</span>', page)
+        self.assertIn('<span>Admin</span>', page)
+        with self.settings(SUPERAPP_ROLE_LABEL=lambda request: 'Partner' if not request.user.is_superuser else None):
+            page = self.client.get(admin_url('songs')).content.decode()
+        self.assertNotIn('<span>Staff</span>', page)
+        self.assertEqual(page.count('<span>Partner</span>'), 2)  # under the name and under the site's
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class PrimaryColumnTests(TestCase):
+    """The user: "the title long enough so that the entire table is filled in, everywhere": admin_portal's table gives
+    one column the room the others leave (ui/table.py primary_index), wrapped to 2 lines, the whole in its title."""
+
+    def setUp(self):
+        cache.clear()
+        self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
+
+    def primary(self, page):
+        import re
+
+        found = re.findall(r'<th scope="col" class="column-(\w+)[^"]*is-primary', page)
+        return found[0] if found else None
+
+    def test_the_name_or_the_title_takes_the_room(self):
+        long = 'Un titlu de articol foarte lung, ' * 6
+        Posts.objects.create(station=make_station('primary-test'), title=long.strip(), link='https://example.com/a',
+                             published=timezone.now())
+        Songs.objects.create(name='Synthetic song', artist=Artists.objects.create(name='Synthetic artist'))
+        DailyVerse.objects.create(reference='Ioan 3:16', text='Fiindcă atât de mult a iubit Dumnezeu lumea…',
+                                  date=date(2026, 12, 12))
+        Reviews.objects.create(station=Stations.objects.get(slug='primary-test'), stars=5, message='Synthetic review',
+                               ip_address='192.0.2.1')
+        for model, column in (('posts', 'title_short'), ('songs', 'song_cell'), ('artists', 'artist_cell'),
+                              ('stations', 'station_cell'), ('reviews', 'message_preview'),
+                              ('dailyverse', 'text_preview')):
+            with self.subTest(model):
+                page = self.client.get(admin_url(model)).content.decode()
+                self.assertIn('has-primary el-dt-lines-2', page)
+                self.assertEqual(self.primary(page), column)
+        self.assertIn(f'title="{long.strip()}"', self.client.get(admin_url('posts')).content.decode())  # whole
+
+    def test_the_widest_lists_hide_columns_until_chosen(self):
+        """The lead: no list scrolls sideways at 1440 px. The primary asks for 10rem at most (list.css), and the four
+        widest lists show fewer columns by default, so they fit from 1280 px (checked in the browser)."""
+        station = make_station('wide-lists')
+        Reviews.objects.create(station=station, stars=5, message='Synthetic review', ip_address='192.0.2.3')
+        AppUsers.objects.create(anonymous_id='synthetic-device', device_platform='android')
+        self.assertTrue(Announcement.objects.exists())  # the data migration's
+        hidden = {
+            'stations': ('groups_cell',),
+            'reviews': ('user_identifier', 'song'),
+            'announcement': ('placement', 'unique_viewers_display', 'push_cell'),
+            'appusers': ('device_model', 'device_country', 'created_at'),
+        }
+        for model, columns in hidden.items():
+            page = self.client.get(admin_url(model)).content.decode()
+            self.assertIn('class="column-', page)  # the theme's table, its headers named after their columns
+            for column in columns:
+                with self.subTest(model=model, column=column):
+                    self.assertNotIn(f'class="column-{column} ', page)
+
+    def test_an_admin_can_name_none(self):
+        from ..admin.artists import ArtistsAdmin
+
+        with patch.object(ArtistsAdmin, 'ui_primary_column', False, create=True):
+            page = self.client.get(admin_url('artists')).content.decode()
+        self.assertNotIn('has-primary', page)
+        self.assertIsNone(self.primary(page))
+
+
+class PartnerPrimaryColumnTests(PortalTestCase):
+    def test_the_partners_lists_too(self):
+        agreement = station_agreement('radio-primar')
+        Reviews.objects.create(station=agreement.owner.stations.get(), stars=4, message='Synthetic review',
+                               ip_address='192.0.2.2')
+        self.client.force_login(self.ready_account(agreement).user)
+        for name in ('partnerstation', 'partnerreview'):
+            with self.subTest(name):
+                page = self.client.get(reverse(f'admin:partners_{name}_changelist') + '?view=all')
+                self.assertEqual(page.status_code, 200)
+                self.assertIn('has-primary', page.content.decode())
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class OnStationPageTests(TestCase):
+    """The user: streams and now playing "integrated in each station directly, no need for this admin page"."""
+
+    def setUp(self):
+        cache.clear()
+        self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
+        self.station = make_station('on-page')
+
+    def test_their_lists_lead_to_the_stations(self):
+        for model in ('stationstreams', 'stationsnowplaying'):
+            with self.subTest(model):
+                self.assertRedirects(self.client.get(admin_url(model)), admin_url('stations'),
+                                     fetch_redirect_response=False)
+                filtered = self.client.get(admin_url(model), {'station__id__exact': self.station.pk})
+                self.assertRedirects(filtered, admin_url('stations', 'change', self.station.pk),
+                                     fetch_redirect_response=False)
+
+    def test_the_sidebar_and_the_section_tabs_leave_them_out(self):
+        page = self.client.get(admin_url('stationsuptime')).content.decode()
+        for model in ('stationstreams', 'stationsnowplaying'):
+            self.assertNotIn(f'href="{admin_url(model)}"', page)
+        self.assertIn(f'href="{admin_url("stationsnowplayinghistory")}"', page)  # the Live section keeps History

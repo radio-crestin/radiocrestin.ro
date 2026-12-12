@@ -18,6 +18,7 @@ from django.conf import settings
 from django.core.cache import caches
 from django.utils import timezone, translation
 
+from ...components.charts import ChartPlaceholder
 from ..htmx import is_htmx
 from .filters import DashboardFilters
 from .registry import Rows, WidgetQuery
@@ -52,7 +53,7 @@ class WidgetFragment:
     def __init__(self, request: HttpRequest, widget: Widget) -> None:
         self.request = request
         self.widget = widget
-        self.filters = DashboardFilters(request.GET)
+        self.filters = DashboardFilters(request.GET, page=widget.page)
         self.query = WidgetQuery(request, self.filters.window(), self.filters.values, timezone.localtime())
         self._kept: tuple[datetime, Any] | None = None
 
@@ -61,7 +62,8 @@ class WidgetFragment:
         version = widget.version() if widget.version else "-"
         return "ui-dash:" + fingerprint(
             widget.page, widget.slug, audience(self.request.user, widget),
-            self.filters.key() if widget.filtered else "-", timezone.get_current_timezone_name(), version,
+            self.filters.key() if widget.filtered else self.filters.extra_key() or "-",
+            timezone.get_current_timezone_name(), version,
         )  # fmt: skip
 
     def kept(self) -> tuple[datetime, Any]:
@@ -90,6 +92,7 @@ class WidgetFragment:
         drawn = replace(self.query, updated=timezone.localtime(computed))
         chart = widget.render(data, drawn) if widget.render and not empty else None
         return {
+            "placeholder": ChartPlaceholder(widget.placeholder_kind()) if empty else None,
             "widget": widget,
             "data": data,
             "chart": chart,

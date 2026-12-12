@@ -3,7 +3,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget
 
-from ..models import Platform
+from ..models import Platform, StationPlatformSettings
 
 
 class PlatformsField(forms.MultipleChoiceField):
@@ -37,8 +37,8 @@ class StationPlatformsForm(forms.ModelForm):
 
     allowed_platforms = PlatformsField(
         label=_("Platforms"),
-        help_text=_("Where the station may show. A station that asked to be removed shows nowhere, and one that "
-                    "hasn't accepted its agreement yet stays off the platforms in Station Platforms settings."),
+        help_text=_("Where the station may show. A station that asked to be removed shows nowhere, and one whose "
+                    "owner hasn't accepted yet stays off the platforms chosen in Station platforms (Configuration)."),
     )
 
     def __init__(self, *args, **kwargs):
@@ -53,4 +53,11 @@ class StationPlatformsForm(forms.ModelForm):
 
 
 class StationPlatformSettingsForm(forms.ModelForm):
-    permission_required_platforms = PlatformsField()
+    permission_required_platforms = PlatformsField(
+        label=_("Keep the station off"),
+        help_text=_("Ticked: the station shows there once its owner accepts. Unticked: it shows there already."),
+    )
+
+    class Meta:
+        model = StationPlatformSettings
+        fields = ['permission_required_platforms']

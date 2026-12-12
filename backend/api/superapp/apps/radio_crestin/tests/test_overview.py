@@ -13,6 +13,8 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from superapp.apps.admin_portal.components.charts import ChartPlaceholder
+from superapp.apps.admin_portal.components.charts.placeholder import KINDS as PLACEHOLDER_KINDS
 from superapp.apps.admin_portal.ui.dashboard.periods import window_between
 from superapp.apps.admin_portal.ui.dashboard.registry import registered
 
@@ -23,13 +25,14 @@ from ..models import (
 from ..models.agreements import AgreementStatus
 from ..models.contact_messages import ContactStatus
 from ..services import overview, station_health
-from ..overview_widgets import DEFAULTS, PAGE
+from ..overview_widgets import DEFAULTS, EMPTY_TEXTS, PAGE
 from .helpers import make_station
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 BERLIN = ZoneInfo('Europe/Berlin')
 NOW = datetime(2026, 12, 10, 15, 0, tzinfo=BERLIN)
 TODAY = NOW.date()
+ZEROS = ('listening_now', 'reported_listeners')  # listener cards: a quiet station's are zeros, never words
 
 
 def window(first=TODAY, last=TODAY, interval='hour', compare='none'):
@@ -73,6 +76,7 @@ class StationHealthTests(TestCase):
         with_now_playing(cls.live)
         cls.down = make_station('down')
         with_uptime(cls.down, is_up=False, at=NOW - timedelta(seconds=20), reason='ffmpeg exited')
+        StationsUptime.objects.filter(station=cls.down).update(status_since=NOW - timedelta(hours=2))
         cls.silent = make_station('silent')
         with_uptime(cls.silent, at=NOW - timedelta(minutes=30))
         with_now_playing(cls.silent)
@@ -99,6 +103,7 @@ class StationHealthTests(TestCase):
         )
         down, silent, never, stuck = rows
         self.assertEqual((down.reason, down.label, down.tone), ('ffmpeg exited', 'Down', 'bad'))
+        self.assertEqual(down.since, NOW - timedelta(hours=2))  # when it went down, not its last report
         self.assertEqual(silent.since, NOW - timedelta(minutes=30))
         self.assertIsNone(never.since)
         self.assertEqual(stuck.since, NOW - timedelta(hours=5))
@@ -146,6 +151,12 @@ class ListenerTests(TestCase):
         self.assertEqual((points[nine], points[nine.replace(hour=10)], points[nine.replace(hour=11)]), (25, 8, 0))
         self.assertEqual(metric.value, round((25 + 8) / 2))  # the average of the hours with listeners
         self.assertIsNone(metric.previous)
+
+    def test_quiet_reported_listeners_are_zeros_and_an_unkept_period_is_unknown(self):
+        quiet = overview.reported_listeners(window(), NOW)
+        self.assertEqual((quiet.value, {y for _x, y in quiet.points}, quiet.unknown), (0, {0}, False))
+        gone = overview.reported_listeners(window(TODAY - timedelta(days=40), TODAY - timedelta(days=30), 'day'), NOW)
+        self.assertEqual((gone.value, gone.unknown), (None, True))
 
     def test_top_stations_by_average_listeners(self):
         played(self.one, None, NOW - timedelta(hours=2), listeners=10)
@@ -297,14 +308,56 @@ class OverviewPageTests(TestCase):
         self.assertContains(self.fragment('new_messages'), 'Radio Nou')
         self.assertContains(self.fragment('latest_reviews'), 'Frumos')
         self.assertContains(self.fragment('stations_attention'), '/portal/radio_crestin/stations/?view=attention')
+        for slug in ('new_messages', 'latest_reviews', 'listening_now', 'stations_live', 'agreements'):
+            with self.subTest(widget=slug):
+                self.assertNotContains(self.fragment(slug), 'el-chart-ph')  # data: no shaded chart
 
-    def test_every_widget_says_no_data_when_empty(self):
+    def test_every_widget_says_what_is_missing_when_empty(self):
         for model in (ContactMessage, Agreement, Reviews, Announcement, StationsNowPlaying, Stations):
             model.objects.all().delete()
         self.client.force_login(self.admin)
+        for slug in ZEROS:  # nobody listening: the real card with its zeros, so the page looks live
+            with self.subTest(widget=slug):
+                response = self.fragment(slug)
+                self.assertNotContains(response, 'el-chart-ph')
+                self.assertContains(response, '<span class="el-mcard-value el-num">0</span>', html=True)
         for widget in registered(PAGE):
+            if widget.slug in ZEROS:
+                continue
             with self.subTest(widget=widget.slug):
-                self.assertContains(self.fragment(widget.slug), 'No data')
+                response = self.fragment(widget.slug)
+                self.assertContains(response, f'<span class="el-wcard-pill">{EMPTY_TEXTS[widget.slug]}</span>',
+                                    html=True)
+                self.assertNotContains(response, 'No data')
+                # Under the words, a shaded chart of the widget's kind, hidden from screen readers.
+                self.assertContains(response, f'<div class="el-chart-ph is-{widget.placeholder_kind()}" '
+                                              'aria-hidden="true">')
+
+    def test_a_shaded_chart_is_drawn_the_same_each_time_in_greys_only(self):
+        for kind in (*PLACEHOLDER_KINDS, 'unknown'):
+            with self.subTest(kind=kind):
+                html = str(ChartPlaceholder(kind))
+                self.assertEqual(html, str(ChartPlaceholder(kind)))
+                self.assertIn(f'is-{kind if kind in PLACEHOLDER_KINDS else "line"}"', html)
+                self.assertIn('aria-hidden="true"', html)
+                self.assertNotIn('chart-1', html)  # no colour of real data
+                self.assertNotIn('style=', html)  # the CSP: classes only
+        self.assertEqual(str(ChartPlaceholder('bar')).count('<rect'), 12)
+        self.assertEqual({w.slug: w.placeholder_kind() for w in registered(PAGE) if w.slug in (
+            'agreements', 'app_devices', 'stations_with_song_info', 'reported_listeners', 'top_songs')},
+            {'agreements': 'meter', 'app_devices': 'meter', 'stations_with_song_info': 'line',
+             'reported_listeners': 'metric', 'top_songs': 'list'})
+
+    def test_listening_now_counts_only_fresh_reports(self):
+        """A local copy of production's data reads 0 listeners an hour after its last report: its counts are no
+        longer fresh (FRESH_REPORT), which is the number changing, not a cache race."""
+        station = Stations.objects.get(slug='page-station')
+        self.client.force_login(self.admin)
+        value = '<span class="el-mcard-value el-num">{}</span>'
+        self.assertContains(self.fragment('listening_now'), value.format(3), html=True)
+        StationsNowPlaying.objects.filter(station=station).update(updated_at=timezone.now() - timedelta(hours=2))
+        cache.clear()  # what the widget kept for its NOW seconds
+        self.assertContains(self.fragment('listening_now'), value.format(0), html=True)
 
     def test_a_widget_is_hidden_and_refused_without_its_permission(self):
         self.client.force_login(staff('inbox@example.com', 'view_contactmessage'))
@@ -325,6 +378,17 @@ class OverviewPageTests(TestCase):
                 with CaptureQueriesContext(connection) as kept:
                     self.fragment(widget.slug)
                 self.assertEqual(len(first) - len(kept), 1, [q['sql'] for q in first])
+
+    def test_the_attention_list_says_for_how_long_and_since_when(self):
+        station = make_station('gone-quiet')
+        went_down = timezone.now() - timedelta(hours=2, minutes=5)
+        with_uptime(station, is_up=False, at=timezone.now(), reason='ffmpeg exited')
+        StationsUptime.objects.filter(station=station).update(status_since=went_down)
+        self.client.force_login(self.admin)
+        response = self.fragment('stations_attention')
+        self.assertContains(response, 'Down for 2 h · since')
+        self.assertContains(response, f'datetime="{went_down.isoformat()}"')  # the date, with the full one on hover
+        self.assertContains(response, 'ffmpeg exited')
 
     def test_a_new_message_shows_at_once(self):
         self.client.force_login(self.admin)

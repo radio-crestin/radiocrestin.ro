@@ -272,9 +272,12 @@ class ApiTests(AgreementTestCase):
                 self.assertEqual(errors, {'stream_url': 'invalid_url'})
         self.assertEqual(self.post(accept(public_email='contact@')).json()['errors'], {'public_email': 'invalid_email'})
 
-    def test_decline_needs_only_a_name_and_email_and_keeps_nothing_else(self):
-        self.assertEqual(self.post(decline(representative_email='')).json()['errors'],
-                         {'representative_email': 'required'})
+    def test_decline_needs_only_a_name_and_keeps_nothing_else(self):
+        self.assertEqual(self.post(decline(representative_name='')).json()['errors'],
+                         {'representative_name': 'required'})
+        # No representative's email is asked any more (2026-12-11); one the old page sends is kept as evidence.
+        self.assertEqual(self.post(decline(representative_email='')).status_code, 200)
+        AgreementAnswer.objects.all().delete()
         response = self.post(decline())
         self.assertEqual(response.status_code, 200, response.content)
         submission = AgreementAnswer.objects.get()
@@ -409,6 +412,9 @@ class AdminTests(AgreementTestCase):
         self.assertContains(report, STATION.consents[0].en)
         self.assertContains(report, '203.0.113.9')
         self.assertContains(report, 'Not accepted yet')
+        # Where the answers come from: the website's form before the partner portal, the admin since.
+        self.assertContains(report, 'Until December 2026 the link opened a form on www.radiocrestin.ro')
+        self.assertContains(report, 'the answers are given in the Radio Creștin admin, after signing in')
         csv = self.client.get(reverse('admin:radio_crestin_agreement_export_csv')).content.decode()
         self.assertIn('Asociația Speranța', csv)
         self.assertIn('waiting', csv)
@@ -516,7 +522,7 @@ class ProducerTests(TestCase):
     def test_its_link_and_page_are_the_producers(self):
         # The partner portal's access page, on the admin's address (the website's pages redirect there).
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://admin.radiocrestin.ro/parteneri/acces/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/portal/acces/{self.agreement.code}/')
         body = self.client.get(url(self.agreement.code)).json()
         self.assertEqual(body['kind'], 'producer')
         self.assertEqual(body['subject']['title'], 'Grupul Speranța')
@@ -568,4 +574,4 @@ class ProducerTests(TestCase):
 class LinkTests(AgreementTestCase):
     def test_a_stations_link_is_the_portal_access_page_opened_with_its_code(self):
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://admin.radiocrestin.ro/parteneri/acces/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/portal/acces/{self.agreement.code}/')

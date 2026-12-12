@@ -18,20 +18,20 @@ READY_TIMEOUT_MS = 10_000
 HLS_SCRIPT = 'radio_crestin/vendor/hls/hls.min.js'
 
 COPY = {
-    'play': _('Ascultați fluxul live'),
-    'stop': _('Opriți'),
-    'checking': _('Verificăm adresa…'),
-    'ok': _('Fluxul live funcționează.'),
-    'failed': _('Nu am putut reda fluxul live. Verificați adresa.'),
-    'insecure': _('Adresa începe cu http:// și nu poate fi redată în această pagină. O vom verifica după ce salvați '
-                  'datele.'),
-    'loading': _('Se încarcă fluxul live…'),
-    'playing': _('Fluxul live se redă.'),
+    'play': _('Listen to the live stream'),
+    'stop': _('Stop'),
+    'checking': _('Checking the address…'),
+    'ok': _('The live stream works.'),
+    'failed': _("We couldn't play the live stream. Check the address."),
+    'insecure': _("The address starts with http:// and can't play in this page. We check it after you save the "
+                  "details."),
+    'loading': _('Loading the live stream…'),
+    'playing': _('The live stream is playing.'),
 }
 ERRORS = {
-    'invalid': _('Verificați adresa fluxului live. Exemplu: https://stream.radio-exemplu.ro/live'),
-    'max_length': _('Scrieți cel mult %(limit_value)d de caractere.'),
-    'required': _('Completați acest câmp.'),
+    'invalid': _('Check the live stream address. Example: https://stream.radio-exemplu.ro/live'),
+    'max_length': _('Write at most %(limit_value)d characters.'),
+    'required': _('Fill in this field.'),
 }
 
 

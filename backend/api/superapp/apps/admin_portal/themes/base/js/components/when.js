@@ -21,9 +21,10 @@ export function initWhen() {
   const lang = document.documentElement.lang || "en";
   let format;
   try {
-    // "6h ago" in English; German's narrow style ("vor 25 m") reads like a
-    // code, its short one ("vor 25 Min.") doesn't (templatetags/ui.py relative).
-    const style = lang.startsWith("de") ? "short" : "narrow";
+    // "6h ago" in English; other languages' narrow style ("vor 25 m", "-25 m")
+    // reads like a code, their short one ("vor 25 Min.", "acum 25 min.")
+    // doesn't (templatetags/ui.py relative).
+    const style = lang.startsWith("en") ? "narrow" : "short";
     format = new Intl.RelativeTimeFormat(lang, { numeric: "auto", style });
   } catch (error) {
     return;

@@ -31,10 +31,10 @@ web-bash:
 web-logs:
 	docker-compose logs -f web -n 1000
 
-start-docker: ui-css
+start-docker: ui-css compilemessages
 	docker-compose up -d --build --remove-orphans
 
-force-start-docker: ui-css
+force-start-docker: ui-css compilemessages
 	docker-compose up -d --build --force-recreate --remove-orphans
 
 stop-docker:
@@ -71,25 +71,25 @@ list_all_permissions:
 list_all_urls_patterns:
 	docker-compose exec web python3 manage.py list_all_urls_patterns
 
-makemessages:
-	mkdir -p site-packages
-	ln -s venv/lib/python3.13/site-packages/unfold site-packages/unfold
-	ln -s venv/lib/python3.13/site-packages/django site-packages/django
-	docker-compose exec web python3 manage.py makemessages -l ro -l en -i venv -s
-	rm -rf site-packages
+# The admin's Romanian (docs/admin-romanian.md): extracts every text the admin shows, keeps the translations made, and
+# prints what is left to translate. Needs GNU gettext and the project's Python ($PYTHON, default python3).
+messages:
+	./scripts/messages.sh
 
+# locale/ro/LC_MESSAGES/django.mo and djangojs.mo (git-ignored) from the .po files, for local runs; the image builds its own (Dockerfile,
+# messages stage). With GNU gettext's msgfmt, which also checks them, else in plain Python (superapp/catalogues.py, which
+# runserver and the tests also call); start-docker runs it (the compose mount needs it).
 compilemessages:
-	docker-compose exec web python3 manage.py compilemessages
-	rm -rf site-packages
-
-generate_django_translations:
-	docker-compose exec web python3 manage.py generate_django_translations
+	@if command -v msgfmt >/dev/null; then \
+		for domain in django djangojs; do \
+			msgfmt --check -o locale/ro/LC_MESSAGES/$$domain.mo locale/ro/LC_MESSAGES/$$domain.po || exit 1; \
+		done; \
+	else \
+		$${PYTHON:-python3} -m superapp.catalogues; \
+	fi
 
 generate_material_variant_prices:
 	docker-compose exec web python3 manage.py generate_material_variant_prices
-
-generate_translation_values:
-	docker-compose exec web python3 manage.py generate_translation_values
 
 
 # Without personal data or secrets; from production: see dump_dev_fixtures.py

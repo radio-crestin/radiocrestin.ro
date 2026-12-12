@@ -1,29 +1,69 @@
-# The partner portal
+# Partners in the admin
 
-Where station owners and music producers sign in, accept our terms and keep their details current:
-`https://admin.radiocrestin.ro/parteneri/`, the same Django as the staff admin (`/portal/`), its own small set of
-pages in Romanian (app `superapp/apps/partners/`). Open it before changing the portal, the terms' versions, or
-what staff see of a partner. The owners, agreements and answers it writes: [station-owner-agreements.md](station-owner-agreements.md).
+How station owners and music producers sign in, accept our terms and keep their details current: they use the
+staff admin itself (`https://admin.radiocrestin.ro/portal/`), with their own view of it (app
+`superapp/apps/partners/`). Open it before changing a partner page, the terms' versions, or what staff see of a
+partner. The owners, agreements and answers it writes: [station-owner-agreements.md](station-owner-agreements.md).
 
-## Who has a login
+## Who is a partner, and what of the admin is theirs
 
-- **`PartnerAccount`** (`partner_accounts`): one login (`authentication.User`, never staff, its email verified)
-  for one `Agreement`: a station owner's (all its stations) or a music producer's. The login's email is the
-  owner's `email` (a producer's `send_to`); none, or one another account already uses: no login, and the link
-  page says to write to us.
-- Staff never use the portal: signed in as staff, `/parteneri/` sends them to the admin, and a partner never
-  reaches `/portal/` (not staff).
+- **`PartnerAccount`** (`partner_accounts`): one login (`authentication.User`, its email verified) for one
+  `Agreement`: a station owner's (all its stations) or a music producer's. The login's email is the owner's
+  `email` (a producer's `send_to`); none, or one another account already uses: no login, and the link page says to
+  write to us.
+- A partner is an account with a `PartnerAccount` that is not a superuser and has no staff role
+  (`partners/access.py`: `is_partner`, `owner_for(request)`, `producer_for(request)`). Partners are `is_staff` (the
+  admin lets only staff in) and in the **"Parteneri"** group, whose permissions are exactly what the partner admins
+  declare (`partner_permissions`), synced after every `migrate` (`access.sync_group`, which also makes older
+  partner accounts staff and members).
+- **The guard** (`partners/middleware.py` `PartnerGuardMiddleware`): under `/portal/` a partner reaches only
+  partner admins (`PartnerModelAdmin`), pages marked `partner_view`, and the admin's own shell listed in
+  `PARTNER_ADMIN_URLS` (home, search, shortcuts, notifications, personal settings, appearance, dashboard widgets,
+  sign-out). Every other admin page answers 403. Until its first steps are done, every page sends it to its step.
+- **`PartnerModelAdmin`** (`partners/partner_admin.py`): the base of every partner admin, always on a proxy model
+  (the staff admin stays as it is): the partner's rows only (`partner_queryset`; another partner's row is a 404),
+  only the fields it names, none of the staff tools (bulk actions, delete, history, notes, inline edits, metadata,
+  import, export, activity); `partner_kind` limits it to station owners or producers. Staff get 403 on it.
+- **`partner_view`**: marks a function view or a theme page (`UIPage`, `UIFormPage`) as a partner's (anyone else 403).
+- **The sidebar** (`radio_crestin/sidebar.py`): staff's pages never show to a partner; `PARTNER_PAGES` show only
+  to partners, by kind. Partners have "Home"; staff "Overview".
+- What `is_staff` still means for a partner: the admin lets it in; search, shortcuts, the bell and the settings
+  page show it only what its permissions and sidebar allow; Platform health and the API docs need permissions it
+  doesn't hold; the Users admin counts it as privileged (only a superuser changes its password, email or second
+  factor there); a required second factor (`SUPERAPP_SECOND_FACTOR_REQUIRED`, off) would apply to it too. The
+  Server-Timing header goes to superusers only. Error reports tag it `is_partner`. The account menu and the site's
+  name call it "Partner" (a station owner) or "Producer", not "Staff" or "Admin" (`SUPERAPP_ROLE_LABEL` → `access.role_label`).
 
-## The link: `/parteneri/acces/<code>/`
+## The login: made at the invite
 
-The request email (`radio_crestin/agreements/request_email_*.txt`) links here. `Agreement.code` is the secret.
-- No login yet: "Setați parola" (the email shown, read-only; the password twice, Django's validators). Saving
-  makes the login and signs the partner in.
-- A login exists: the sign-in page with the email filled in. The code never signs anyone in after the first time,
-  so a forwarded link can't take the account over.
-- Terms rejected: "Ați respins termenii" (the login was deleted), and no new login, until the team invites it again:
-  a request email sent (or counted as sent) after the rejection (`terms.rejected_since_invited`). Rejecting gave
-  the agreement a new code, so only that email's link works.
+Each agreement has its partner's login (a User with a `PartnerAccount`) from the start (`services/accounts.py`
+`invite`; the user: "create users for the owners which are invited", "so the station owner will be a link to a
+user"): made with the agreement, inactive and without a password, its address unverified, in the "Parteneri" group.
+Every request email (`agreements.mark_sent`) reuses it and, while the link wasn't used, moves it to the agreement's
+current address (so does a change of the owner's or producer's address: `signals/agreements.py`). None for an
+agreement without an address, with an address another account signs in with, or whose partner left and wasn't
+invited again. Agreements made before 2026-12-12 got theirs from partners migration 0011.
+
+Staff see it as a link to the user's page with where it stands (`services/staff.py` `login_of`): on the owner's
+page (a fact at the top, and "Partner login" with the last sign-in and the first steps), on the agreement's, and as
+the owners' list's "Partner login" column; the user's page names the owner (or producer) and its agreement, links back
+(`staff.user_sections`, through the authentication app's `SUPERAPP_USER_SECTIONS` hook). States: Not invited yet (no request email yet), Invited (the link not
+used), Active, Deactivated (by the team), Account deleted (by the partner), No login.
+
+## The link: `/portal/acces/<code>/`
+
+The request email (`radio_crestin/agreements/request_email_*.txt`) links here (`admin:partners_access`,
+`views/access.py`): an account page of the admin, in the sign-in card with the site's logo, as `/accounts/login/`
+(`templates/partners/access/`; its visitor isn't signed in). `Agreement.code` is the secret.
+- Its password not set yet: "Set your password" (the email shown, disabled; the password twice, Django's
+  validators). Saving sets it (`accounts.activate`), activates the login, verifies its address, signs the partner
+  in and opens the admin, at the first step.
+- Its password is set: the admin's sign-in page. The code never signs anyone in after the first time, so a forwarded
+  link can't take the account over.
+- The account deleted: "You deleted your account" (or, for a partner that rejected the terms before 2026-12-11, "You
+  rejected the terms"), and no new login, until the team invites it again: a request email sent (or counted as
+  sent) after it (`terms.left_since_invited`). Leaving gave the agreement a new code, so only that email's link
+  works.
 - Staff opening it ("Open its link" on the agreement) see where the login stands, never the form; it doesn't
   count as opened.
 - Rate limits per IP: 60 requests an hour, and the agreements' API's limit of 20 wrong codes an hour (shared, so
@@ -31,39 +71,195 @@ The request email (`radio_crestin/agreements/request_email_*.txt`) links here. `
   `no-referrer`: the browser would post `Origin: null` and the CSRF check would refuse the form).
 - "New secret link" (admin) changes the code: the old link stops at once; the login stays.
 - The website's old links, `/actualizare-radio/<slug>/<code>/` and `/actualizare-producator/<slug>/<code>/`,
-  redirect here (`web/src/common/utils/partnerPortal.ts`).
+  redirect here (`web/src/common/utils/partnerPortal.ts`). So does `/parteneri/acces/<code>/`, the address of emails
+  sent before the move (with the same private headers); every other `/parteneri/…` address (the old portal's pages)
+  goes to `/portal/`.
 
-Sign in, sign out and the forgotten password are allauth's (its lockouts, rate limits, session limits) in the
-portal's look: `partners/adapters.py` (`ACCOUNT_ADAPTER`) sends a partner home after signing in and mails a
-partner Romanian emails (`templates/partners/emails/`) with portal links.
+Signing in, out and the forgotten password are the admin's (allauth: lockouts, rate limits, session limits).
+`partners/adapters.py` (`ACCOUNT_ADAPTER`) mails a partner the partners' Romanian password emails
+(`templates/partners/emails/`).
 
-## Onboarding, in order, can't be skipped
+## The first steps, in order, can't be skipped
 
-1. The password (the link above).
-2. The terms: the current version's confirmations, each ticked (`TermsDecision`, explicit).
-3. The owner (stations only): individual, company or organisation, with its legal details; a company or an
-   organisation names its legal representative (name, role, email, phone); an individual is its own
-   (role "Titular", the login's email). Saved into the owner (`apply_legal_details`) and recorded as an
-   `AgreementAnswer` (evidence), with the signer's copy of the email.
+Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views/onboarding.py`,
+`templates/partners/onboarding/`), one section each under a stepper; the fields at the card's large size.
 
-Every page sends the partner to the first step not done (`services/onboarding.py`); they resume where they
-stopped. Then the home page.
+1. The password (the link above; the address shown, disabled).
+2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
+   entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
+   phone (not published) and its rights.
+3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
+   address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").
+4. The terms (`…/termeni/`), accepted by the representative or the person just named ("You accept as …"): each
+   confirmation ticked (`TermsDecision`, explicit). Then the owner and the representative become an accepting
+   `AgreementAnswer` (evidence, with these confirmations; into the owner at once, `apply_legal_details`), and the
+   signer's copy goes to the account's address.
 
-## The home page and the rest
+Until the terms, steps 2 and 3 wait in `PartnerAccount.draft`; a step done can be opened again from the stepper. The
+guard sends the partner to the step it is on (`services/onboarding.py`, `views/pages.py`); `onboarded_at` marks them
+done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
 
-- A station owner: a card per station (logo, name, where it shows), each with its page (name, logo, website,
-  Facebook, stream address, its own email / phone / WhatsApp, "take it out of Radio Creștin"); the logo editor, the
-  stream check and "the same number as the phone" are radio_crestin's form fields (`radio_crestin/widgets/`; the
-  station's page answers with their wider policy, `StreamCheckPolicyMixin`); the owner's public
-  contacts; up to 5 open "add a station" requests (each a "New station" contact message linked to the owner).
-- A music producer: its details (name, logo, where its songs are, rights).
-- "Contul meu": the password, the owner's legal details, the terms accepted, and rejecting them.
+Then a station owner goes to My stations, a producer Home. Each station waits for its owner's review until the owner
+saves its details (the edit drawer) or presses "The details are correct" ("Datele sunt corecte") on its page (the user,
+2026-12-11: the stations guide, one station at a time, is gone; its old addresses lead to My stations or the
+station's page). Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and
+agreement, so a station given to another owner waits for that owner's. One definition, `services/station_reviews.py`,
+drives the station page's banner ("Check this station"), My stations' "To review" tab and column (`needs_review_q`,
+`annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
+station is reviewed, saved or deleted) and Home's "Complete your stations' details" (to the list's `?view=review`). After signing in a partner always lands on Home, unless the link was to one of its own
+pages that isn't a list (`middleware.landing`, from the account adapter).
+
+## The partner's pages
+
+- **Home** and **Songs** (station owners): below, "Numbers: the home page and "Songs" in the admin"; a producer's
+  home has no numbers.
+- **Reviews** (station owners): below, "Reviews and the station's reply".
+- **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
+  not disabled, each with where it shows. A station opens straight in its edit form, in the right drawer over the
+  list (`<change url>?_edit=1`, as staff's "Edit"; the user, 2026-12-11): name, logo, website, Facebook, stream
+  address, its own email / phone / WhatsApp (`views/stations.py`; the logo editor, the stream check and "the same
+  number as the phone" are radio_crestin's form fields, `radio_crestin/widgets/`). Their script is in the list's
+  and the record page's head (scripts in a drawer never run; the list loads fully, `ui_boost = False`) and both
+  answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
+  with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
+  remove" (a dialog; never the only station); the pencils of "Public details" and "Listening" open only that
+  section's fields in a dialog (`views/stations.py` StationSectionPage, `forms.STATION_SECTIONS`; t1's
+  `partner_section_url` hook), saved as the whole form is (an answer for staff's review; the station reviewed); the old `<id>/details/` address opens the list with the drawer open.
+  Each station waits for the owner's review (above, "The first steps"). "Add a station" (up to 5 open requests, each a "New station" contact message linked to the owner) is a
+  page of its own (`views/details.py`).
+- **My details** (music producers): name, picture, website, email, where its songs are.
+- **Terms**: what stands, a new version to accept (who doesn't agree deletes its account before it applies), the
+  decisions so far.
+- **My account**: the sign-in, the owner and its representative, a station owner's public contacts (for its stations
+  without their own), the terms, the emails it gets (a station owner's switch for the email about each new review),
+  and leaving. Each "Change", "Change password" and "Delete account" opens in admin_portal's centered dialog (the
+  user, 2026-12-11); a save closes it and loads only its section again (`views/pages.py` `SectionDialogMixin`; each
+  section of `account.html` is a partial named by its id). Their addresses (`/portal/partener/cont/titular/`,
+  `/portal/partener/contacte/`, `/portal/partener/cont/emailuri/`, `/accounts/password/change/`) are pages when
+  opened directly. The password dialog is the authentication app's (`PasswordChangeInDialog`), for staff too.
+- Forms inside the admin use the admin's own field size (`el-input`, 32 px); the first steps, in the sign-in card,
+  the large one (`forms.large_inputs`). The stream address and WhatsApp fields follow the same sizes, the play button
+  as tall as its input; fields side by side keep their labels on one line.
 
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
-An answer never changes a station by itself: public details wait for "Review changes" in the admin. A partner sees
-and changes only its own agreement's owner and stations (404 otherwise); every change is a POST through a Django
-form with CSRF; logos are kept in private storage with the answer.
+An answer never changes a station by itself: public details wait for "Review changes" in the admin. Logos are kept
+in private storage with the answer. Pages are English in the code and Romanian in the admin's catalogue, as the
+rest of the admin ([admin-romanian.md](admin-romanian.md)); emails are plain Romanian.
+
+## Numbers: the home page and "Songs" in the admin
+
+A station owner's numbers, aggregates only (never a device, IP, browser or email), for its own stations. Its home in
+the admin (`/portal/`: `radio_crestin/views/overview.py` hands a partner to partners `views/home.py`; staff keep the
+Overview) is a dashboard of admin_portal widgets on page `partner` (partners `dashboard_widgets.py`; numbers:
+`services/stats.py`): listening now, average listeners, listening hours, peak listeners and songs played over the
+toolbar's dates, each against the period before; the busiest hours of the day; the most played songs; the uptime of
+its streams and their latest outages; each station, for an owner of several, each row a link to that station's page.
+It opens on all the owner's stations, every time ("All your stations (3)"); the "Station" chip in the toolbar's row
+picks one, with its logo (a list with a search field from 9 stations), and the URL keeps it (`?station=<id>`, so a
+link or the back button shows the same; another owner's station is a 404). The page names it as the dashboard's
+own parameter (admin_portal `register_dashboard_params`): the toolbar's chips and form keep it, every widget's
+fragment gets it, and its cache key counts it. Widgets answer only station owners (403 for staff and producers); a
+producer's home has no numbers.
+
+- Now: each station's own count (reported in the last hour) plus those listening through our stream (sessions active
+  in the last minute), as the apps add them.
+- Days, hours and songs: the daily roll-ups `station_listening_days` and `station_song_days` (radio_crestin
+  `services/listening_days.py`, Celery `update_listening_days` at :40 every hour, `manage.py fill_listening_days` to
+  backfill), filled from the 7 days of now-playing history once a Romanian day is over, so today shows tomorrow.
+  A count stands until the station's next report, 30 minutes at most. A station's average is its time-weighted count
+  while it reported one; stations together add their averages; hours add listeners × time; the peak is one station's.
+  A filled day is a number for every station, 0 without listeners (or before the station existed), so a quiet
+  station's cards draw their zeros; only a period with no filled day (today alone) says so in words. Listening now
+  is always a number. Song days are kept 35 days, listening days for good.
+- Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
+  checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
+  year). A station counts from when the log began (its migration; no history before it) or when it was made, until
+  now; an outage still open runs until now; the bars are the minutes down per interval. Disabled stations and
+  stations without a stream check don't count. The staff Overview has the same card for every station, and
+  "Stations down the longest".
+- A day without numbers (today, or before the station reported) is a gap, not a zero, and the period before counts
+  only the days whose counterpart has numbers. Days are cached 5 minutes per set of stations and dates, and dropped
+  as soon as new days are filled (`overview_cache.LISTENING`).
+
+"Songs" (partners `admin/partner_songs.py`, a `PartnerModelAdmin` on the proxy `PartnerSong`, view only): the songs
+its stations played in the last 30 or 7 days (the tabs; days that are over), with plays, average listeners while it
+played, and its verified reviews on the owner's stations (how many, average stars); sortable by each, searchable by
+song or artist, filtered by station and "With reviews". A song's page: its plays and listeners per station, and its
+latest reviews, each leading to the review in "Reviews" (where the owner replies). Another owner's song is a 404,
+staff get 403.
+
+## Reviews and the station's reply
+
+A station owner's "Reviews" in the admin (partners `admin/partner_reviews.py`, a `PartnerModelAdmin` on the proxy
+`PartnerReview`; `services/reviews.py`): the public (verified) reviews of its stations that aren't disabled, newest
+first; views "Unopened" (first while there are any), "Not replied" (written reviews without a reply: star-only
+ratings need none), "Replied", "1–2 stars"; filters `?station=<id>` (its own stations only) and `?song=<id>` (the
+songs page links with them). The review column
+takes the room (its message on 3 lines, the song after the stars), the others stay narrow
+(`partners/static/partners/reviews.css`, the admin's Media; the page loads in full, `ui_boost = False`, so the
+stylesheet is always there).
+
+A review's page is one conversation, the same for staff (radio_crestin `admin/review_page.py`, its templates in
+`templates/admin/radio_crestin/reviews/`, `static/radio_crestin/admin/review_page.css`):
+- the card: who wrote it (an anonymous listener unless an app user's first name), the station and the song as chips
+  with their pictures, "acum 2 h" (the date on hover), the stars large with "4 din 5", then the message, the page's
+  main text (18 px);
+- the station's reply in a band across the card's foot, tinted with the accent (grey when the team hid it, or for
+  staff when there is none yet). Without a reply, or while "Edit reply" is open, the owner's band is the reply box
+  (`partners/admin/review_reply.html`), a mail composer: the text grows as it is written, its bar says who sees the
+  reply and holds "Publică răspunsul ⌘↵"; the count of characters shows past 80% of the limit (`reviews.js`). Saved
+  in place with htmx (the page then shows it, `ui:saved`, and a toast), its error under the box, ⌘/Ctrl+Enter sends
+  it; without JavaScript a plain form and `?reply=edit`. "Delete reply" asks in a dialog;
+- the rail beside it: "Next unopened" (the newest unopened review, with how many are left; the owner's only), "Newer"
+  and "Older" (the list's order, newest first; they keep the list the page came from, as its breadcrumb does),
+  "Back to reviews"; the station (logo, average stars and number of its public reviews, a link to them). On staff's
+  page only (the user's choice: never the owner's), the listener's other reviews (by its app login, else the device
+  it wrote from: counted, linked to the list searched for it; none known, no such block), then their own fields:
+  Details, the reply's author and email, the reviewer (IP, device, login, email), verified. On a phone and a tablet
+  the card comes first.
+
+Partners never see the ID, the dates' fields, the IP, the device, the address or the other technical fields (staff
+have them in their own Reviews admin). Another owner's review is a 404; staff get 403 there and keep their own
+Reviews admin.
+
+- Unopened: a review with a message whose page the owner hasn't opened yet (`Reviews.owner_opened_at`, set the first
+  time the owner opens it; not by staff, the list or the browser's prefetch, which is refused while it is unopened).
+  Their number is the badge on the owner's sidebar "Reviews" (`partners/badges.py`, cached per owner for 10 minutes
+  and counted again when a review of its stations is saved or opened); the list opens on "Unopened" while there are
+  any and marks those rows (an accent dot, bold text). Star-only ratings (song likes too) are never unopened. The
+  reviews written before the release are unopened too: they count from day one (the user's choice).
+
+- The reply (`Reviews.station_reply`, `_at`, `_by`; radio_crestin `services/review_replies.py`) is public at once:
+  /api/v1/reviews (pages: `limit`, `offset`), the stations' reviews and GraphQL serve `station_reply` and
+  `station_reply_at` (null when hidden); the public GET answers per 10-second window, so it shows within seconds.
+  Saving it leaves the review's own `updated_at` alone.
+- Staff see it on the review's admin page (who wrote it, when, whether the reviewer was emailed) and can "Hide
+  reply" (`station_reply_hidden_at`: the API stops serving it; the owner sees it marked hidden and can no longer
+  change or delete it) or "Show reply" again (no email).
+- The reviewer's email (`Reviews.email`, optional when writing a review) is private: never served, never shown to
+  the owner, left out of exports, on the admin page only for people who may change reviews; kept only for the
+  reply email and deleted with the review. Anyone can type any address, so: an update sets it only when the review
+  has none or comes from the device that wrote it (`user_identifier`), and every reply email carries a "not me /
+  stop" link (radio_crestin `services/reviewer_email.py`: a signed token naming the review and a fingerprint of the
+  address; `/api/v1/reviews/email/<token>/` asks, then takes the address off). No confirmation email first (it
+  would cost one more email per review against the 200 a day).
+- Emails (Romanian, `services/emails.py`, through Celery after the commit, Reply-To contact@radiocrestin.ro):
+  - to the reviewer who left an address, 10 minutes after the reply is published or edited (a quick fix goes in
+    the same email): the station's name, the stars, the date, the reply, the station's reviews on radiocrestin.ro
+    and the stop link, never the review's own text; at most one reply email a day per address
+    (`station_reply_emailed_at`); a deleted or hidden reply sends nothing.
+  - to the owner's login, for each new review with a message (radio_crestin's `review_written`: a new review with
+    one, or a star-only one that gets one), with the link to its page in the admin; only once the login finished
+    its first steps; off with the switch in "My account" (`PartnerAccount.review_emails`, on by default); at most
+    20 a day per owner (Romania's day; a counter in the cache), then nothing more that day: "Reviews" shows them.
+- Every email the backend sends counts toward 200 a day (radio_crestin `mail/capped_backend.py`,
+  `EMAIL_DAILY_LIMIT`), and notifications (these emails, terms, update emails) stop at 150
+  (`EMAIL_DAILY_NOTIFICATION_LIMIT`), so that what anyone can set off never uses up sign-in and password emails
+  (allauth's, marked by the account adapter). Past a limit the rest are dropped; the team gets one alert per limit.
+- Reviews with an email: 10 an hour per IP (`REVIEW_EMAIL_RATE_PER_IP`); password resets: 10 an hour per IP, 3 per
+  address (`ACCOUNT_RATE_LIMITS`). A review's `user_identifier` is never served (null in every answer): it is what
+  lets the reviewer's own device change the review's email.
 
 ## Terms and their versions
 
@@ -72,34 +268,39 @@ form with CSRF; logos are kept in private storage with the answer.
   confirmations (`[{key, ro, ro_many, en, en_many}]`: the Romanian ticked, the English the App Store evidence
   prints). Written as a draft in the admin ("Terms"), then **published** ("Publish terms", a dialog naming who is
   emailed): `published_at` now, `effective_at` 30 days later. Published words never change.
-- **`TermsDecision`** (`partner_terms_decisions`): each partner's accept or reject of a version, explicit or
-  tacit, with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
+- **`TermsDecision`** (`partner_terms_decisions`): each partner's acceptance of a version, explicit or tacit, or its
+  account deleted ("Rejected", before 2026-12-11, for a partner that rejected the terms then), with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
   admin; never deleted with the login (`PROTECT`).
-- Publishing emails the partners whose latest decision accepts an earlier version (30 a minute); 7 days before
-  `effective_at` they get a reminder; from `effective_at` the daily task (`partners-terms-daily`, 09:00, behind
-  `SETUP_SCHEDULED_TASKS`) records a tacit acceptance for whoever didn't decide, and tells them. Until they decide,
-  the portal shows a banner on every page (what changed, the date, Acceptă / Respinge).
+- Publishing emails the partners whose latest decision accepts an earlier version (30 a minute), with a link to
+  their Terms page; 7 days before `effective_at` they get a reminder; from `effective_at` the daily task
+  (`partners-terms-daily`, 09:00, behind `SETUP_SCHEDULED_TASKS`) records a tacit acceptance for whoever didn't
+  decide, and tells them. Until they decide, their pages show a banner (what changed, the date, "Read and accept",
+  and how to leave: "If you don't agree, delete your account before …").
 - The first versions (2026-12-09) came with migration `0002_first_terms`, with an explicit acceptance for every
   agreement whose latest answer accepted.
 
-## Rejecting the terms
+## Deleting the account
 
-On its own page, which names the consequences. In one transaction (`services/rejection.py`): the decision row;
+The way out, for a partner that doesn't agree any more or doesn't want to be in Radio Creștin (the user, 2026-12-11:
+no "Reject the terms" button anywhere). "Delete account" at the bottom of My account opens a dialog that names the
+consequences (each station by name; for a producer, its songs), with a box to tick. In one transaction
+(`services/leaving.py`): the decision row (`account_deleted`, its own kind; old `reject` rows stay as they were);
 every station of the owner disabled and taken off every platform; a declining `AgreementAnswer`; the agreement
 declined; the login deleted and the session ended; a new code, so every link mailed so far stops working. Staff
-invite it again with "Invite again" (the request email, with the new link) on the agreement. Then the partner gets a confirmation and the team an email and
-an admin notification. The owner, the agreement, its answers and every decision stay, as evidence.
+invite it again with "Invite again" (the request email, with the new link) on the agreement. Then the partner gets
+a confirmation (an account page in the sign-in card, and an email) and the team an email and an admin notification. The
+owner, the agreement, its answers and every decision stay, as evidence.
 
 ## Staff
 
-The admin's "Partners" (station owners, agreements) and "Terms" (versions, decisions), in English. An owner's and
-an agreement's pages show the login (none, created, last sign-in), the onboarding, the terms decided and waiting,
-the answers; actions follow the state (review changes, the request email or a reminder, a new secret link, open
-its link). An owner or agreement with answers or decisions can't be deleted.
+The admin's "Partners" (station owners, agreements) and "Terms" (versions, decisions). An owner's and an
+agreement's pages show the login (none, created, last sign-in), the onboarding, the terms decided and waiting, the
+answers; actions follow the state (review changes, the request email or a reminder, a new secret link, open its
+link). An owner or agreement with answers or decisions can't be deleted. Staff never open the partners' pages.
 
 ## Settings
 
-- `PARTNER_PORTAL_URL` (env, default `https://admin.radiocrestin.ro`): the portal's address in emails and links.
+- `PARTNER_PORTAL_URL` (env, default `https://admin.radiocrestin.ro`): the admin's address in emails and links.
 - The team's emails go to `CONTACT_NOTIFY_EMAILS`, as the website's answers did.
 - The agreements' API (`/api/v1/agreements/<code>/`) still answers this release, deprecated: the website no longer
   uses it.
