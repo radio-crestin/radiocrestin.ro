@@ -334,7 +334,7 @@ class ReplyEmailTests(ReviewsTestCase):
         link = reviewer_email.stop_url(review).split('radiocrestin.ro', 1)[1]
         self.client.logout()
         page = self.client.get(link)
-        self.assertContains(page, 'Șterge adresa de e-mail')
+        self.assertContains(page, 'Ștergeți adresa de e-mail')
         self.assertNotContains(page, LISTENER)
         self.assertEqual(page['Cache-Control'], 'private, no-store')
         self.assertContains(self.client.post(link), 'Am șters adresa')
