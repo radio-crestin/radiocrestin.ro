@@ -129,15 +129,15 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   with the toast. The record page's right column holds the station's numbers (`views/station_stats.py`,
   `services/station_summary.py`; the user, 2026-12-12: "to the top display the statistics, nicely organized with the
   most important ones", then "integrate the statistics on the right side"): a card loaded after the page (a skeleton
-  of its size meanwhile, `<id>/stats/`; on a phone under the header, `.el-rail-first`), with "View all" (the home for
-  this station and these dates), a 7 / 30 days switch kept in the page's `?days=`, five numbers one a row, each a
+  of its size meanwhile, `<id>/stats/`; on a phone under the header, `.el-rail-first`), with a 7 / 30 days switch kept in the page's `?days=`, five numbers one a row, each a
   link (listening now; average listeners and listening hours against the days before; uptime and the last outage;
   the rating and the reviews not opened yet), then two compact bar charts of the home's "Busiest hours" kind, the
   average listeners each day and at each hour of the day with its busiest four hours in words ("Most listeners:
   10:00–14:00", `stats.busiest_span`; asked 2026-12-12: per-day bars "like the Home's Ore de vârf", and the hours
   "integrated nicely": in the column, as the main column is longer than it at 1440 and 1920, and on a phone both read
-  at full width; no previous period, two bars a day don't fit), then the most played songs. So the strip under the
-  header keeps only the song playing. Record pages are a step wider than the overview (a 1440 px
+  at full width; no previous period, two bars a day don't fit), then the most played songs, and last "All
+  statistics" (a full-width button): the home for this station and these dates in a new tab
+  (`?start=&end=&station=`). So the strip under the header keeps only the song playing. Record pages are a step wider than the overview (a 1440 px
   content box, the theme's `--record-max`; Full width in Appearance still wins). The main column shows what listeners see, with
   "Change details" (the same drawer) and "Ask to
   remove" (a dialog; never the only station); the pencils of "Public details" and "Listening" open only that

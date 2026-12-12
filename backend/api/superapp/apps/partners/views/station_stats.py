@@ -1,10 +1,10 @@
 """The numbers in the right column of a station owner's station page (admin/partner_stations.py): a card that loads
-after the page (`station_stats_lazy.html`, a skeleton of its size meanwhile) from `<id>/stats/?days=7|30`. Its head
-has "View all" (the home, this station, these dates), then the period switch and five numbers, one a row, the most
-important first (listeners now; average listeners and listening hours against the days before; uptime and the last
-outage; the rating and the reviews not opened yet), each a link to where it comes from; then two compact bar charts,
-the home's "Busiest hours" kind: the average listeners each day and at each hour of the day (with the busiest
-stretch in words); then the most played songs. Numbers: services/station_summary.py."""
+after the page (`station_stats_lazy.html`, a skeleton of its size meanwhile) from `<id>/stats/?days=7|30`: the
+period switch and five numbers, one a row, the most important first (listeners now; average listeners and listening
+hours against the days before; uptime and the last outage; the rating and the reviews not opened yet), each a link
+to where it comes from; then two compact bar charts, the home's "Busiest hours" kind: the average listeners each day
+and at each hour of the day (with the busiest stretch in words); then the most played songs, and "All statistics":
+the home for this station and these dates, in a new tab. Numbers: services/station_summary.py."""
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.html import format_html
