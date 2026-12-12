@@ -771,7 +771,8 @@ class UIDetailMixin:
     get_ui_cards(request, obj)           [DetailCard]: cards of the admin's own HTML between the fieldsets'
                                          modules or in the rail
     ui_related                           reverse relations shown as tables: ("payments", ("invoices",
-                                         {"columns": ("number", "total"), "title": _("Invoices")}))
+                                         {"columns": ("number", "total"), "title": _("Invoices")}));
+                                         also "add": False, "rows": N (5), "more": False (ui/record.py)
     ui_notes                             True: notes on the record ("+ Add note", the pinned note in the rail)
     ui_activity                          False: no "Recent activity" and "Events"
     ui_activity_first                    True: "Recent activity" first in the main column (a payment, an invoice)

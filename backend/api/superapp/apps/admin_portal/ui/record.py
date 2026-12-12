@@ -714,7 +714,9 @@ def _or_empty(shown: Any) -> Any:
 
 def related_modules(model_admin: Any, request: HttpRequest, obj: Any) -> list[TableModule]:
     """The admin's `ui_related` as tables: each entry a reverse relation's accessor ("payments"), or (accessor,
-    {"columns": [...], "title": ..., "add": False (no "+": records that never start from here)}). The rows and their count come from the related admin's own queryset
+    {"columns": [...], "title": ..., "add": False (no "+": records that never start from here), "rows": how many
+    (TABLE_ROWS), "more": False (no "N results" link: a relation shown only here)}). The rows and their count come
+    from the related admin's own queryset
     (`get_queryset(request)`: its scoping, soft deletes, per-person filters) filtered to this record, never from the
     relation's manager; a row its admin doesn't let this person view (object permissions) is left out. One with no
     admin on the site, or whose admin doesn't let this person view its records, isn't shown."""
@@ -729,8 +731,10 @@ def related_modules(model_admin: Any, request: HttpRequest, obj: Any) -> list[Ta
             continue
         names = _related_columns(related_admin, request, fk, options.get("columns"))
         queryset = _joined(related_admin, model, names, related_admin.get_queryset(request).filter(**{fk.name: obj}))
-        found = list(queryset[:TABLE_ROWS])
-        count = len(found) if len(found) < TABLE_ROWS else queryset.count()
+        # An admin may show more rows of one relation (a station's last 20 songs) than the compact default.
+        limit = options.get("rows") or TABLE_ROWS
+        found = list(queryset[:limit])
+        count = len(found) if len(found) < limit else queryset.count()
         # The related admin's own scoping made the queryset; its object rules decide each row.
         found = [row for row in found if related_admin.has_view_permission(request, row)]
         rows, numeric = [], [False] * len(names)
@@ -750,7 +754,8 @@ def related_modules(model_admin: Any, request: HttpRequest, obj: Any) -> list[Ta
                 numeric=numeric,
                 rows=rows,
                 count=count,
-                more=_filtered_list(model_admin, model, fk, obj),
+                # No "N results" for a relation whose own list the project leaves out (it redirects).
+                more=_filtered_list(model_admin, model, fk, obj) if options.get("more", True) else "",
                 add=_add_with(model_admin, request, model, fk, obj) if options.get("add", True) else "",
                 add_label=_("Add %(name)s") % {"name": model._meta.verbose_name},
                 add_container="page" if getattr(related_admin, "ui_editor", "") == "document" else "drawer",
