@@ -227,7 +227,8 @@ def extend_superapp_settings(main_settings):
   (partners `PartnerReview`); the reply is public (`station_reply`, `station_reply_at` in every review the API
   serves, null once staff hide it), and the reviewer's optional `email` is private (never served or exported; only
   to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
-  switch in "My account"). How it works:
+  switch in "My account"). A review's page is one conversation, the same for staff and the owner (card, reply band,
+  rail: `radio_crestin/admin/review_page.py`). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
 - A station owner's home in the admin is its own dashboard (partners `dashboard_widgets.py`: listeners, listening
   hours, busiest hours, most played songs) and "Songs" lists what its stations played with plays, listeners and

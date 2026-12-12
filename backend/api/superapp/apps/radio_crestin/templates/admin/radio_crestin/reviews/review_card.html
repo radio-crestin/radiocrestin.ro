@@ -1,0 +1,34 @@
+{% load i18n ui %}{% comment %}
+A review's page as one conversation, staff's and its station owner's (radio_crestin/admin/review_page.py): who wrote
+it and when, the station and the song it is about, the stars, then the message, the page's main text. Under it, in a
+band of its own, the station's reply: `reply_template` (the owner's, with its reply box: partners/admin/review_reply.html;
+staff's, read only: station_reply.html). Never the reviewer's address, IP or device.
+Styles: radio_crestin/static/radio_crestin/admin/review_page.css.
+{% endcomment %}<article class="review-card" aria-labelledby="review-from">
+    <div class="review-letter">
+        <header class="review-head">
+            <span class="review-avatar" aria-hidden="true">{{ reviewer_initial }}</span>
+            <div class="review-who">
+                <h2 class="review-name" id="review-from">{{ reviewer }}</h2>
+                <ul class="review-chips">
+                    <li class="review-chip">
+                        {% if review.station.thumbnail_url %}<img class="review-chip-pic is-round" src="{{ review.station.thumbnail_url }}" alt="" width="20" height="20" loading="lazy">{% else %}<span class="review-chip-pic is-round is-empty" aria-hidden="true">{% icon "wave" size=12 %}</span>{% endif %}
+                        <span class="el-sr">{% translate "Station" %}:</span>
+                        <span class="review-chip-text">{{ review.station.title }}</span>
+                    </li>
+                    {% if review.song_id %}
+                        <li class="review-chip">
+                            {% if review.song.thumbnail_url %}<img class="review-chip-pic" src="{{ review.song.thumbnail_url }}" alt="" width="20" height="20" loading="lazy">{% else %}<span class="review-chip-pic is-empty" aria-hidden="true">{% icon "disc" size=12 %}</span>{% endif %}
+                            <span class="el-sr">{% translate "Song" %}:</span>
+                            <span class="review-chip-text">{{ review.song.name }}{% if review.song.artist_id %} <span class="review-chip-sub">{{ review.song.artist.name }}</span>{% endif %}</span>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+            <p class="review-date">{% when review.created_at %}</p>
+        </header>
+        <p class="review-stars"><span class="review-stars-on" aria-hidden="true">{{ stars_on }}</span><span class="review-stars-off" aria-hidden="true">{{ stars_off }}</span><span class="review-stars-label">{{ stars_label }}</span></p>
+        {% if review.message %}<div class="review-message">{{ review.message }}</div>{% else %}<p class="review-message is-empty">{% translate "Stars only, no message" %}</p>{% endif %}
+    </div>
+    {% include reply_template %}
+</article>

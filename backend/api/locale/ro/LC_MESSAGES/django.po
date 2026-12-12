@@ -19593,3 +19593,70 @@ msgstr "Până acceptă proprietarul"
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/stationplatformsettings/page.html
 msgid "Waiting now"
 msgstr "Așteaptă acum"
+
+msgid "This listener's first review of your stations."
+msgstr "Prima recenzie a acestui ascultător la stațiile dumneavoastră."
+
+#, python-format
+msgid "Reply as <strong>%(station)s</strong>"
+msgstr "Răspundeți ca <strong>%(station)s</strong>"
+
+msgid "Public: under the review on the website and in the apps."
+msgstr "Public: sub recenzie, pe site și în aplicații."
+
+msgid "This listener's first review."
+msgstr "Prima recenzie a acestui ascultător."
+
+msgid "Other reviews"
+msgstr "Alte recenzii"
+
+msgid "Next unopened"
+msgstr "Următoarea nedeschisă"
+
+#, python-format
+msgid "One more unopened review"
+msgid_plural "%(count)s more unopened reviews"
+msgstr[0] "Încă o recenzie nedeschisă"
+msgstr[1] "Încă %(count)s recenzii nedeschise"
+msgstr[2] "Încă %(count)s de recenzii nedeschise"
+
+msgid "No unopened reviews left."
+msgstr "Nu mai aveți recenzii nedeschise."
+
+msgid "Newer review"
+msgstr "Recenzia mai nouă"
+
+msgid "Newer"
+msgstr "Mai nouă"
+
+msgid "Older review"
+msgstr "Recenzia mai veche"
+
+msgid "Older"
+msgstr "Mai veche"
+
+msgid "Back to reviews"
+msgstr "Înapoi la recenzii"
+
+msgid "average rating"
+msgstr "nota medie"
+
+#, python-format
+msgid "%(count)s review"
+msgid_plural "%(count)s reviews"
+msgstr[0] "%(count)s recenzie"
+msgstr[1] "%(count)s recenzii"
+msgstr[2] "%(count)s de recenzii"
+
+msgid "No public reviews yet."
+msgstr "Încă nu are recenzii publice."
+
+#, python-format
+msgid "One other review by this listener"
+msgid_plural "%(count)s other reviews by this listener"
+msgstr[0] "Încă o recenzie de la acest ascultător"
+msgstr[1] "Încă %(count)s recenzii de la acest ascultător"
+msgstr[2] "Încă %(count)s de recenzii de la acest ascultător"
+
+msgid "The listener also gets it by email if they left an address (you never see it)."
+msgstr "Ascultătorul îl primește și pe e-mail, dacă și-a lăsat adresa (nu o vedeți)."

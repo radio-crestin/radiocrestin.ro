@@ -192,18 +192,33 @@ staff get 403.
 A station owner's "Reviews" in the admin (partners `admin/partner_reviews.py`, a `PartnerModelAdmin` on the proxy
 `PartnerReview`; `services/reviews.py`): the public (verified) reviews of its stations that aren't disabled, newest
 first; views "Unopened" (first while there are any), "Not replied" (written reviews without a reply: star-only
-ratings need none), "Replied", "1–2 stars"; filters `?station=<id>` (its own stations only) and `?song=<id>` (the
-songs page links with them). The review column takes the room (its message on 3 lines, the song after the stars),
-the others stay narrow (`partners/static/partners/reviews.css`, the admin's Media; the page loads in full,
-`ui_boost = False`, so the stylesheet is always there). A review's page reads as an email thread
-(`templates/partners/admin/review_thread.html`): the listener's message first (an anonymous listener unless an
-app user's first name, the stars, the station, "acum 2 h" with the date on hover, the song, then the message in
-body text), the station's reply under it as a reply (`review_reply.html`); without one, or while "Edit reply" is
-open, the reply box sits there: saved in place with htmx (the page then shows it, `ui:saved`, and a toast), its
-error under the text, ⌘/Ctrl+Enter sends it (`reviews.js`); without JavaScript a plain form and `?reply=edit`.
-"Delete reply" asks in a dialog. Partners never see the ID, the dates' fields, the IP, the device, the address or
-the other technical fields (staff have them in their own Reviews admin). Another owner's review is a 404; staff get
-403 there and keep their own Reviews admin.
+ratings need none), "Replied", "1–2 stars"; filters `?station=<id>` (its own stations only), `?song=<id>` (the
+songs page links with them) and `?listener=<review id>` (that review's listener's, from its page). The review column
+takes the room (its message on 3 lines, the song after the stars), the others stay narrow
+(`partners/static/partners/reviews.css`, the admin's Media; the page loads in full, `ui_boost = False`, so the
+stylesheet is always there).
+
+A review's page is one conversation, the same for staff (radio_crestin `admin/review_page.py`, its templates in
+`templates/admin/radio_crestin/reviews/`, `static/radio_crestin/admin/review_page.css`):
+- the card: who wrote it (an anonymous listener unless an app user's first name), the station and the song as chips
+  with their pictures, "acum 2 h" (the date on hover), the stars large with "4 din 5", then the message, the page's
+  main text (18 px);
+- the station's reply in a band across the card's foot, tinted with the accent (grey when the team hid it, or for
+  staff when there is none yet). Without a reply, or while "Edit reply" is open, the owner's band is the reply box
+  (`partners/admin/review_reply.html`), a mail composer: the text grows as it is written, its bar says who sees the
+  reply and holds "Publică răspunsul ⌘↵"; the count of characters shows past 80% of the limit (`reviews.js`). Saved
+  in place with htmx (the page then shows it, `ui:saved`, and a toast), its error under the box, ⌘/Ctrl+Enter sends
+  it; without JavaScript a plain form and `?reply=edit`. "Delete reply" asks in a dialog;
+- the rail beside it: "Next unopened" (the newest unopened review, with how many are left; the owner's only), "Newer"
+  and "Older" (the list's order, newest first; they keep the list the page came from, as its breadcrumb does),
+  "Back to reviews"; the station (logo, average stars and number of its public reviews, a link to them); the
+  listener's other reviews (by its app login, else the device it wrote from: counted and linked, the device never
+  shown; none known, no such block). Staff's rail goes on with their own fields: Details, the reply's author and
+  email, the reviewer (IP, device, login, email), verified. On a phone and a tablet the card comes first.
+
+Partners never see the ID, the dates' fields, the IP, the device, the address or the other technical fields (staff
+have them in their own Reviews admin). Another owner's review is a 404; staff get 403 there and keep their own
+Reviews admin.
 
 - Unopened: a review with a message whose page the owner hasn't opened yet (`Reviews.owner_opened_at`, set the first
   time the owner opens it; not by staff, the list or the browser's prefetch, which is refused while it is unopened).
