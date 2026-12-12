@@ -1,0 +1,11 @@
+{% load i18n %}{% comment %}
+Rights and licences (radio_crestin/widgets/rights.py): a box per choice; a ticked licence shows the input for its
+number, "Altele" its text. rcRights (static/radio_crestin/widgets/widgets.js) shows them as boxes are ticked and keeps
+"conținut propriu" apart from the others; without the script every input shows, and the server checks the same.
+{% endcomment %}<div class="rc-rights" x-data="rcRights">{% for option in widget.options %}
+<div class="rc-rights-option">
+<label class="el-check-row" for="{{ option.id }}"><input type="checkbox" class="el-check" name="{{ widget.name }}" value="{{ option.value }}" id="{{ option.id }}"{% if option.ticked %} checked{% endif %} x-on:change="toggled"><span class="rc-rights-text"><span>{{ option.label }}</span>{% if option.covers %}<span class="el-hint">{{ option.covers }}</span>{% endif %}</span></label>
+{% if option.number_name %}<div class="rc-rights-detail" x-show="has('{{ option.value }}')"><input type="text" class="{{ widget.attrs.class }}" name="{{ option.number_name }}" value="{{ option.number }}" maxlength="{{ widget.number_max }}" placeholder="{% translate 'e.g. no. 123/2025' %}" aria-label="{{ option.number_label }}"></div>{% endif %}
+{% if option.value == "other" %}<div class="rc-rights-detail" x-show="has('other')"><textarea class="el-textarea" name="{{ widget.other_name }}" rows="2" maxlength="{{ widget.other_max }}" placeholder="{% translate 'e.g. a contract with each artist we broadcast' %}" aria-label="{% translate 'Other rights or licences' %}">{{ widget.other }}</textarea></div>{% endif %}
+</div>{% endfor %}
+</div>

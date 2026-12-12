@@ -84,10 +84,15 @@ Signing in, out and the forgotten password are the admin's (allauth: lockouts, r
 Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views/onboarding.py`,
 `templates/partners/onboarding/`), one section each under a stepper; the fields at the card's large size.
 
-1. The password (the link above; the address shown, disabled).
+1. The password (the link above): "Vă creați contul cu adresa …", in a sentence (a hidden username field keeps it for
+   password managers).
 2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
    entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
-   phone (not published) and its rights.
+   phone (not published) and its rights. A person's address and phone are optional (the user, 2026-12-12); the name
+   and address read as the type chosen ("Denumirea organizației" / "Numele și prenumele", `forms.OWNER_WORDING`,
+   switched at once by admin.js). The rights are a box per choice (radio_crestin `widgets/rights.py`): a licence from
+   UCMR-ADA, CREDIDAM or UPFR with its number, "Difuzăm doar conținut propriu" (alone), or "Altele" with a text; kept
+   as text in `rights_info`, a line per choice, which reads back into them (an older free text as "Altele").
 3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
    address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").
 4. The terms (`…/termeni/`), accepted by the representative or the person just named ("You accept as …"): each

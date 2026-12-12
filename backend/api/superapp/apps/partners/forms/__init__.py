@@ -9,7 +9,9 @@ from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from superapp.apps.radio_crestin.models import OwnerType
 from superapp.apps.radio_crestin.services import agreements as rc, contact_form
-from superapp.apps.radio_crestin.widgets import LogoField, LogoInput, StreamUrlField, StreamUrlInput, WhatsAppField
+from superapp.apps.radio_crestin.widgets import (
+    LogoField, LogoInput, RightsField, StreamUrlField, StreamUrlInput, WhatsAppField,
+)
 
 from . import copy
 
@@ -116,8 +118,9 @@ class TermsForm(forms.Form):
 OWNER_PART = ('owner_type', 'legal_name', 'tax_id', 'registration_number', 'address', 'country',
               'representative_phone', 'rights_info')
 REPRESENTATIVE_PART = ('representative_name', 'representative_role')
-INDIVIDUAL_REQUIRED = ('owner_type', 'legal_name', 'address', 'country')
-ORGANIZATION_REQUIRED = (*INDIVIDUAL_REQUIRED, 'tax_id')
+# A person's address and phone are optional (the user, 2026-12-12); an organization's aren't.
+INDIVIDUAL_REQUIRED = ('owner_type', 'legal_name', 'country')
+ORGANIZATION_REQUIRED = (*INDIVIDUAL_REQUIRED, 'tax_id', 'address', 'representative_phone')
 
 
 # What an owner field says for each owner type, and before one is chosen (''): its label, placeholder and hint. The
@@ -136,7 +139,13 @@ OWNER_WORDING = {
         '': (_('Address'), _('e.g. 1 Mare Street, Cluj-Napoca'), _('Registered office or home address')),
         OwnerType.ORGANIZATION: (_('Registered office address'), _('e.g. 1 Mare Street, Cluj-Napoca'),
                                  _("As in the organization's documents.")),
-        OwnerType.INDIVIDUAL: (_('Home address'), _('e.g. 1 Mare Street, Cluj-Napoca'), _('As in the identity card.')),
+        OwnerType.INDIVIDUAL: (_('Home address (optional)'), _('e.g. 1 Mare Street, Cluj-Napoca'),
+                               _('As in the identity card.')),
+    },
+    'representative_phone': {
+        '': (_('Contact phone'), _('e.g. 0712 345 678'), _('For us only: not published.')),
+        OwnerType.ORGANIZATION: (_('Contact phone'), _('e.g. 0712 345 678'), _('For us only: not published.')),
+        OwnerType.INDIVIDUAL: (_('Contact phone (optional)'), _('e.g. 0712 345 678'), _('For us only: not published.')),
     },
 }
 
@@ -161,12 +170,10 @@ class OwnerForm(RulesForm):
                                hint=_('From the Trade Register or the register of associations.'))
     address = text(_('Address'), autocomplete='street-address')  # its words: OWNER_WORDING
     country = text(_('Country'), placeholder=_('e.g. Romania'), autocomplete='country-name')
-    representative_phone = text(_('Contact phone'), kind='phone', placeholder=_('e.g. 0712 345 678'),
-                                autocomplete='tel', hint=_('For us only: not published.'))
-    rights_info = text(_('Rights and licences (optional)'), textarea=True,
-                       placeholder=_('e.g. UCMR-ADA licence no. 123/2020'),
-                       hint=_('For example: UCMR-ADA no. …, CREDIDAM no. …, UPFR no. … or "we broadcast only our '
-                              'own content". It helps us show that the owner holds the rights needed.'))
+    representative_phone = text(_('Contact phone'), kind='phone', autocomplete='tel')  # its words: OWNER_WORDING
+    rights_info = RightsField(label=_('Rights and licences'),
+                              help_text=_('What lets the owner broadcast its content: tick each licence and write its '
+                                          'number. It helps us show that the owner holds the rights needed.'))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
