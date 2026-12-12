@@ -69,5 +69,6 @@ same height.
 | `MeterChart` | one bar of parts with a legend of values and shares (`rows=True`: a breakdown, a row per part with its value on the right) | `MeterChart(segments=[(_("Card"), 820), (_("SEPA"), 310, "chart-2")])` |
 | `DonutChart` | a ring of at most 5 parts (the rest is "Other"), the total in the middle | `DonutChart(segments=by_country, center_label=_("Customers"))` |
 | `MetricCard` | a KPI: title with (i) and the change as a badge ("+∞" from zero), the value with the previous period beside it, a chart, "View more" and "Updated" | `MetricCard(title=_("Net volume"), value=12480, previous=11020, value_format=Format.currency("EUR"), chart=AreaChart([...]))` |
+| `ChartPlaceholder` | an empty chart's stand-in: its kind's shape in grey, aria-hidden (a widget with no data, under its words) | `ChartPlaceholder("bar")` |
 | `ChartSkeleton` | the loading shape at the chart's height (`{% chart_skeleton 180 %}`) | `ChartSkeleton(height=180)` |
 | `ChartPlaceholder` | an empty chart's stand-in: its kind's shape in grey, aria-hidden (a widget with no data) | `ChartPlaceholder("bar")` |

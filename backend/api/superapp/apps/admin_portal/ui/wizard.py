@@ -158,10 +158,12 @@ class UIWizardMixin:
         if wizard_class is None:
             raise Http404
         obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
-        if obj is None:
-            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)  # type: ignore[attr-defined, no-any-return]
+        # Permission first, as Django's change view (of no record: may they change any?): a record this person may
+        # not change answers as a missing one would, never "doesn't exist" for one and 403 for the other.
         if not self.has_change_permission(request, obj):  # type: ignore[attr-defined]
             raise PermissionDenied
+        if obj is None:
+            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)  # type: ignore[attr-defined, no-any-return]
         wizard = wizard_class(self, request, obj)
         return _Run(self, request, obj, wizard, name).respond()
 

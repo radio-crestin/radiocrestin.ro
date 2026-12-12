@@ -197,26 +197,43 @@ PATHS: Final[dict[str, str]] = {
     "alignleft": '<path d="M21 5H3"/><path d="M15 12H3"/><path d="M17 19H3"/>',  # text-align-start
     "alignright": '<path d="M21 5H3"/><path d="M21 12H9"/><path d="M21 19H7"/>',  # text-align-end
     "apps": '<path d="M12 3v17a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1H3"/><path d="M16 19h6"/><path d="M19 22v-6"/>',  # grid-2x2-plus
-    # The email inbox's (superapp/apps/email/templates/admin/email/inbox/; radiocrestin.ro, for upstream)
-    "paperclip": '<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
-    "ban": '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
-    "bold": '<path d="M6 12h9a4 4 0 0 1 0 8H6V4h8a4 4 0 0 1 0 8"/>',
-    "italic": '<path d="M19 4h-9M14 20H5M15 4 9 20"/>',
-    "reply": '<path d="m9 17-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
-    "replyall": '<path d="m7 17-5-5 5-5"/><path d="m12 17-5-5 5-5"/><path d="M22 18v-2a4 4 0 0 0-4-4H7"/>',
-    "forward": '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>',
-    "image": '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    # The email component's inbox (superapp/apps/email: its threads, conversation and compose form)
+    "paperclip": '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',  # paperclip
+    "ban": '<circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/>',  # ban
+    "bold": '<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>',  # bold
+    "italic": '<line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/>',  # italic
+    "reply": '<path d="M20 18v-2a4 4 0 0 0-4-4H4"/><path d="m9 17-5-5 5-5"/>',  # reply
+    "replyall": '<path d="m12 17-5-5 5-5"/><path d="M22 18v-2a4 4 0 0 0-4-4H7"/><path d="m7 17-5-5 5-5"/>',  # reply-all
+    "forward": '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>',  # forward
+    "image": '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',  # image
+    "at": '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',  # at-sign
+    "archive": '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',  # archive
+    "maildot": '<path d="M12.674 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4.675"/><path d="m2 7 9 5.701a2 2 0 0 0 2 0l1.084-.686"/><circle cx="19" cy="7" r="3"/>',  # mail-dot
+    "mailsend": '<path d="M21.317 14.035a.5.5 0 0 1 .649.647l-2.75 7a.5.5 0 0 1-.928.01l-1.012-2.428a1 1 0 0 0-.54-.54l-2.427-1.008a.5.5 0 0 1 .008-.927z"/><path d="M22 10V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6.93"/><path d="m22 7-8.97 5.7a2 2 0 0 1-2.06 0L2 7"/>',  # mail-send
+    "mailopen": '<path d="M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0z"/><path d="m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10"/>',  # mail-open
+    "searchx": '<path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',  # search-x
 }
 # fmt: on
 
 # Material Symbols name (Unfold, older settings) -> our icon.
 MATERIAL: Final[dict[str, str]] = {
+    "all_inbox": "inbox",
+    "alternate_email": "at",
     "arrow_range": "movex",
+    "attach_file": "paperclip",
+    "block": "ban",
+    "chevron_left": "chevleft",
     "cloud_download": "clouddown",
     "cloud_sync": "sync",
+    "drafts": "mailopen",
+    "email": "mail",
+    "format_bold": "bold",
+    "format_italic": "italic",
     "forum": "messages",
+    "forward_to_inbox": "mailsend",
     "list": "list",
     "list_alt": "list",
+    "mark_email_unread": "maildot",
     "playlist_add_check": "listchecks",
     "phone": "phone",
     "phone_forwarded": "phone",
@@ -229,6 +246,8 @@ MATERIAL: Final[dict[str, str]] = {
     "psychology_alt": "brain",
     "record_voice_over": "wave",
     "graphic_eq": "wave",
+    "reply_all": "replyall",
+    "search_off": "searchx",
     "shopping_basket": "cart",
     "shopping_cart": "cart",
     "smart_toy": "bot",
@@ -391,22 +410,4 @@ MATERIAL: Final[dict[str, str]] = {
     "visibility": "eye",
     "warning": "alert",
     "workspaces": "groups",
-    # The email inbox's (superapp/apps/email/templates/admin/email/inbox/; radiocrestin.ro, for upstream)
-    "all_inbox": "inbox",
-    "alternate_email": "mail",
-    "archive": "box",
-    "attach_file": "paperclip",
-    "block": "ban",
-    "chevron_left": "back",
-    "drafts": "edit",
-    "format_bold": "bold",
-    "format_italic": "italic",
-    "forward": "forward",
-    "forward_to_inbox": "forward",
-    "image": "image",
-    "mark_email_unread": "mail",
-    "reply": "reply",
-    "reply_all": "replyall",
-    "search_off": "search",
-    "send": "send",
 }

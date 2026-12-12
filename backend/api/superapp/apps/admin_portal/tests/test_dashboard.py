@@ -291,10 +291,27 @@ class WidgetViewTests(_Dashboard):
         finally:
             unregister_widget(PAGE, "versioned")
 
-    def test_no_data_shows_the_dashed_box(self):
-        self.assertContains(self.client.get(self._url("groups"), **HTMX), "No data")
+    def test_no_data_shows_a_shaded_chart_of_its_kind_under_the_words(self):
+        body = self.client.get(self._url("groups"), **HTMX).content.decode()
+        empty = body[body.index('<div class="el-wcard-empty">') :]
+        shaded = '<div class="el-wcard-empty"><div class="el-chart-ph is-list" aria-hidden="true">'
+        self.assertTrue(empty.startswith(shaded))
+        self.assertLess(empty.index("el-chart-ph"), empty.index('<span class="el-wcard-pill">No data</span>'))
 
-    def test_the_dashed_box_says_why_the_card_has_nothing(self):
+    def test_a_widget_chooses_its_own_placeholder(self):
+        kinds = {kind: register_widget("shaded", "Shaded", page=PAGE, kind=kind, compute=lambda q: None)
+                 for kind in ("metric", "chart", "list")}  # fmt: skip
+        self.assertEqual({kind: w.placeholder_kind() for kind, w in kinds.items()},
+                         {"metric": "metric", "chart": "line", "list": "list"})  # fmt: skip
+        register_widget("shaded", "Shaded", page=PAGE, kind="chart", compute=lambda q: None, placeholder="bar")
+        try:
+            self.assertContains(self.client.get(self._url("shaded"), **HTMX), '<div class="el-chart-ph is-bar"')
+            with self.assertRaisesMessage(ValueError, "placeholder must be one of"):
+                register_widget("shaded", "Shaded", page=PAGE, compute=lambda q: None, placeholder="pie")
+        finally:
+            unregister_widget(PAGE, "shaded")
+
+    def test_the_empty_card_says_why_over_its_shaded_chart(self):
         # One card, two reasons: its empty_text reads them from the data; "" keeps "No data"; the words are escaped.
         data = {}
         reasons = {"silent": "Not reported", "early": "Not counted yet", "odd": "<b>Odd</b>", "plain": ""}
@@ -308,18 +325,21 @@ class WidgetViewTests(_Dashboard):
                     data.update(why=why)
                     body = self.client.get(self._url("reasons"), **HTMX).content.decode()
                     self.assertIn(f'<span class="el-wcard-pill">{shown}</span>', body)
+                    self.assertIn('<div class="el-chart-ph is-line" aria-hidden="true">', body)
             cache.clear()
-            data.update(value=3)  # something to show: no words asked for
+            data.update(value=3)  # something to show: no words asked for, no placeholder drawn
             with mock.patch.dict(reasons, clear=True):
-                self.assertNotContains(self.client.get(self._url("reasons"), **HTMX), "el-wcard-pill")
+                body = self.client.get(self._url("reasons"), **HTMX).content.decode()
+            self.assertNotIn("el-wcard-pill", body)
+            self.assertNotIn("el-chart-ph", body)
         finally:
             unregister_widget(PAGE, "reasons")
 
-    def test_a_long_reason_wraps_centred_clear_of_the_dashed_edge(self):
+    def test_a_long_reason_wraps_centred_clear_of_the_edges_over_the_chart(self):
         css = (Path(__file__).resolve().parent.parent / "static/admin_portal/theme/ui.css").read_text(encoding="utf-8")
-        # radiocrestin.ro, for upstream: the pill over the shaded chart (no dashed box) keeps 8 px clear of each edge.
         self.assertRegex(css, r"\.el-wcard-empty>\.el-wcard-pill\{[^}]*max-width:calc\(100% - 16px\)")
         self.assertRegex(css, r"\.el-wcard-empty>\.el-wcard-pill\{[^}]*text-align:center")
+        self.assertNotRegex(css, r"\.el-wcard-empty\{[^}]*dashed")  # no dashed box any more
 
     def test_unknown_is_404_and_forbidden_is_403_before_anything_is_computed(self):
         self.assertEqual(self.client.get(self._url("nope"), **HTMX).status_code, 404)

@@ -27,6 +27,20 @@ class MarkdownEditorWidget(Textarea):
             )
         }
 
+    # Its parts' heights in px around the editor (markdown_editor.css, EasyMDE's): the toolbar, wide and on a phone
+    # (two rows), the editor's padding and border, and the status bar.
+    TOOLBAR_PX = (49, 79)
+    FRAME_PX = 22
+    STATUS_PX = 33
+
+    @property
+    def skeleton_px(self) -> tuple[int, int]:
+        """Its height while a container's form loads (ui/containers.py field_height), wide and on a phone: the
+        toolbar, the editor at its least height (markdown_editor.js: `rows` x 1.4em, at least 8em, of 14 px text)
+        and the status bar. A longer text grows the editor after."""
+        least = max(int(self.attrs.get("rows") or 12) * 1.4, 8) * 14 + self.FRAME_PX + self.STATUS_PX
+        return round(self.TOOLBAR_PX[0] + least), round(self.TOOLBAR_PX[1] + least)
+
     def __init__(self, attrs=None):
         attrs = attrs or {}
         attrs.setdefault("rows", 12)

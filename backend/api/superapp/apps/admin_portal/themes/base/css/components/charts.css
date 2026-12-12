@@ -81,7 +81,7 @@
   .el-chart-skel-plot .el-skel:nth-child(4n) { height: 82%; }
 
   /* An empty chart's stand-in (components/charts/placeholder.html; a widget with nothing to show): its kind's shape
-     in the border greys at low opacity, never a data colour, deaf to the pointer. Added by radio-crestin. */
+     in the border greys at low opacity, never a data colour, deaf to the pointer. */
   .el-chart-ph {
     display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; width: 100%; min-height: 120px;
     color: var(--border-strong); opacity: .7; pointer-events: none; user-select: none;

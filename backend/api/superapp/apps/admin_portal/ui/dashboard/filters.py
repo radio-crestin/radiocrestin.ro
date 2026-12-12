@@ -63,7 +63,8 @@ class DashboardFilters(forms.Form):
         data = data or {}
         super().__init__({name: data.get(name) or "" for name in ("interval", "compare")}, **kwargs)
         self.first, self.last = self._days(*read_range(data, "start", "end"))
-        # The page's own parameters (registry.register_dashboard_params), as given: the page checks them.
+        # The page's own parameters (registry.register_dashboard_params), as given: the page checks them
+        # (radiocrestin.ro, for upstream).
         self.extra = {name: str(data.get(name)) for name in dashboard_params(page) if data.get(name)}
 
     @staticmethod

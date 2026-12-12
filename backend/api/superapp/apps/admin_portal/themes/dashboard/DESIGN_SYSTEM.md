@@ -284,8 +284,12 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   its rail both need the room. Each is **centred** in the space beside the sidebar (a record x 353–1793 at 1920; the
   overview x 433–1713, as Stripe's), so a page reads in the middle of the screen instead of leaving a wide empty
   strip on the right; below 1760 px wide (1600 for the overview) the box fills the space and every page starts at
-  the same edge. The Unfold theme keeps one width, 1440 px with its gutters, for all three. A person who prefers it picks Full width in Settings > Appearance
-  (§15): every page then as wide as a list. The settings index's cards stop at 1200. The scrollbar's gutter is
+  the same edge. The Unfold theme keeps one width, 1440 px with its gutters, for all three. **Centred lists**
+  (opt-in, per person): an app whose people have a few short rows a list (a partner's portal) puts
+  `el-lists-centred` on `<html>` (`ui/layers.py`: `register_html_class(...)` returning `layers.LISTS_CENTRED` for
+  them), and their lists sit in the overview's 1280 px box, so the width doesn't change between their pages; staff's
+  lists still fill the window. A person who prefers it picks Full width in Settings > Appearance (§15): every page
+  then as wide as a list, centred lists too. The settings index's cards stop at 1200. The scrollbar's gutter is
   always kept, so a short page and a long one sit on the same line. The title sits
   16 px under the top bar on a list (`--list-pt`), 24 elsewhere (`--page-pt`: the record's breadcrumbs, the overview's
   title).
@@ -311,7 +315,7 @@ item on a grey pill; CSS in `themes/base/css/components/shell.css`, behaviour in
 
 | Part | Template | Classes and behaviour |
 |---|---|---|
-| Frame | `themes/base/template_overrides/admin/base.html` | `#page.el-app` (grid: `--side-w`, or `--side-w-rail` with `.el-rail`), `.el-main-col` (`--page-cap`: `--list-max` when `#content` holds a list `.el-dt-page` or the table skeleton, `--record-max` a record `.el-record` or its skeleton `.el-skel-record`, else `--page-max`; Full width: `--list-max` everywhere), `#main-content.el-main`, `#content.el-page` (`--page-cap`, `--page-px`, `--page-pt` / `--list-pt`); Alpine `elShell` (`sideOpen`, `openSide()`, `closeSide()`, `toggleRail()`) |
+| Frame | `themes/base/template_overrides/admin/base.html` | `#page.el-app` (grid: `--side-w`, or `--side-w-rail` with `.el-rail`), `.el-main-col` (`--page-cap`: `--list-max` when `#content` holds a list `.el-dt-page` or the table skeleton (`--page-max` under `html.el-lists-centred`), `--record-max` a record `.el-record` or its skeleton `.el-skel-record`, else `--page-max`; Full width: `--list-max` everywhere), `#main-content.el-main`, `#content.el-page` (`--page-cap`, `--page-px`, `--page-pt` / `--list-pt`); Alpine `elShell` (`sideOpen`, `openSide()`, `closeSide()`, `toggleRail()`) |
 | Sidebar | `themes/base/template_overrides/admin/nav_sidebar.html` | `#nav-sidebar.el-side` (`--side-bg`, `--side-px`, `--side-border`: the right edge's hairline, `--border` here), `.el-side-nav` (`elSideNav`: own scroll, fading edges `.more-above` / `.more-below`), `.el-nav-group`, `.el-nav-label`, `a.el-nav-item` (`--nav-h`; current: `aria-current="page"`, `--nav-active-*`), `.el-nav-text`, `.el-nav-count`, `.el-nav-badge`, `.el-side-foot` |
 | Accordion | same | `.el-nav-tree[data-tree]` (`.open`, `.current`), `.el-nav-row`, `.el-nav-chev` / `button.el-nav-item[data-nav-toggle]`, `.el-nav-sub` > `.el-nav-sub-in` > `a.el-nav-subitem`; the groups open on screen in the `ui_nav_open` cookie (shell.js), which the server draws them from (`sites.py` `ui_open`, `ui_current`); the current page's group always open, opened at once in a page change |
 | Account switcher | `themes/base/templates/ui/shell/switcher.html` | `.el-switch`, `.el-switch-btn`, `.el-switch-mark` (24 px), `.el-switch-txt` (name; `ENVIRONMENT`, `SITE_SUBHEADER` or "Admin"), menu `.el-switch-pop`: Overview, `SITE_DROPDOWN`, View site (`SITE_URL`) |
@@ -375,7 +379,9 @@ eyebrow: the list's section or name, "Transactions", back to the list with the p
 parent shows the parent's trail, "Products › Pro plan"; `ui/crumbs.py`) → title (the record's name, 28/36; an amount as "€102.94" with a lighter "EUR") with its status badge →
 one line of key facts in 14/20 `--text-2` ("Charged to <customer> · pi_3N… ⧉", copy buttons on IDs and emails) →
 actions on the right (up to three 28 px buttons, the primary first, then "…" "More actions": the rest, grouped under
-headings, destructive last in red; no key chips on them: the shortcut is in the tooltip and in the menu) → an optional strip of 3-5 key facts
+headings, destructive last in red; no key chips on them: the shortcut is in the tooltip and in the menu) → the next
+step, when it comes before anything else (`ui_next_step_first`: a review; else it opens the main column), a band
+across the page 32 px over what follows → an optional strip of 3-5 key facts
 (label 12/16 over value 14/20, divided) → a 12-column grid from 1200 px, **main** 9 / **right** 3, 48 px apart (1068 /
 324 in the 1440 px box); below 1200 px one column: the rail, main, then the activity; never sticky.
 Main: a module per fieldset (title 20/28 700, a pencil on the right that opens that fieldset in a dialog; label
@@ -394,7 +400,9 @@ there). A payment (Stripe's "Payment detail"): "Timeline" first
 amount opening to its refunds, the net amount bold under a rule); only "Refund" and "…" in the header.
 On a phone: the rail first (as below 1200 px), the activity last, the key facts as a grey `--bg-sub` band of rows
 (label left, value right, 600), and the actions in a bar stuck to the bottom above the safe area (the first action
-wide and filled, then "…"). So a record's own numbers (a station's listeners, an account's usage) go in the rail, a
+that can be done now wide and filled, then "…"; a disabled action never leads, since a tap can't show its reason: it
+goes into "…" with the reason under its label; when none can be done, the menu alone fills the bar as "More actions"
+in words). So a record's own numbers (a station's listeners, an account's usage) go in the rail, a
 `ui-aside` fieldset or an `aside` card (`get_ui_cards`): on a phone they then sit right under the header, with no
 class to add.
 Built as `ui/admin/detail_form.html` (`#ui-detail`: re-renders itself on `ui:saved`; `.el-record-cols` >
@@ -415,7 +423,8 @@ with its own Cancel and Save (or choices that apply at once).
   a sticky footer: Cancel · the primary that says what happens ("Add customer", "Update customer") with its `⌘↵`
   hint. No "Save and continue".
 - **Dialog**, centred (496 px; `sm` 368 for a short confirmation, `md` 648, `lg` 944): one section's edit ("Edit
-  billing information" / "Update"), a record added from a picker, small object actions and every confirmation.
+  billing information" / "Save": a part of the record, saved where it is; the drawer's whole form says "Update
+  customer"), a record added from a picker, small object actions and every confirmation.
   Anatomy (Stripe's Export payments, Add funds): a white header with the title 16/24 600 and a divider, the body of
   a form on `--bg-sub`, a white footer with a divider, Cancel + the primary at the right (28 px buttons). A short
   confirmation is white throughout, without dividers (frame.html `body="sub"|"plain"`; the default follows the
@@ -425,7 +434,8 @@ with its own Cancel and Save (or choices that apply at once).
   product) are summary rows inside its drawer: "+ Add another price" or a row's Edit swaps the drawer's body to that
   row's form (Back / Next), all saved with the record.
 - **After it**: a created record's page opens (no toast); an edit closes the container, the page shows the change
-  where it was and focus goes back to what opened it; a row added from a parent's "+" appears on the parent's page.
+  where it was, a "Changes saved" toast says it saved, and focus goes back to what opened it; a row added from a
+  parent's "+" appears on the parent's page.
 - **Unsaved changes**: Esc, ✕, the scrim or Back on a changed form ask "Your progress will be lost" (Cancel focused,
   Exit red); the footer's Cancel discards at once.
 - **Every edit in its container**, whatever its widgets: a rich-text editor's or a select2 picker's scripts and
@@ -437,7 +447,8 @@ with its own Cancel and Save (or choices that apply at once).
 - **Opens at its final size**: while the form loads, the container shows a skeleton shaped like it: the locked strip,
   each section's heading (a divider before the next), a closed section's line, and each row of fields as tall as its
   widget draws it (a label line over a 32 px box; a two-box selector, a rich-text editor or a text area as tall as
-  theirs; a checkbox one line), and the primary's place; a confirmation's title and its lines of text. Its shape is
+  theirs; a checkbox one line; a widget of a project's own as tall as it says, `skeleton_px`: px under its label
+  line, an int or (wide, phone), `containers.field_height`), and the primary's place; a confirmation's title and its lines of text. Its shape is
   the one the same form had, else the opener's (`data-ui-rows`: the record page's pencils, Edit and Delete, a list's
   Add, a related list's add; `containers.form_rows`), else 4 plain rows. A dialog opens at the height that form last
   took on this kind of screen (every record's form alike); the drawer is full height anyway. The form replaces the
@@ -517,7 +528,7 @@ Our templates are in `themes/base/templates/ui/components/` and `themes/base/tem
 | **Spinner** [Spinner] | small 12 (cells, buttons), medium 20 (a section), large 32 (a page); appears only after 200-300 ms. |
 | **Avatar** | initials on `--brand-bg`, 24 / 32 px, radius full (people) or 6 (accounts). |
 | **Kbd** | 18 px chip, `--bg-sub`, 11/16 500 mono-ish, radius 4. A chord: its keys side by side ("c" "i"), or "g then h" in a list. |
-| **Widget card** | a dashboard's card (`.el-wcard` on `.el-mcard`: white, radius 8, padding 16): title 16/24 600 with an (i) tooltip, the body (a metric card, a chart, or rows: `.el-wlist`, 56 px rows: the amount or name 600, "6 Dec, 00:41 · email" 13/18 `--text-3` under it, a badge or an amount 600 on the right, a divider under each), foot "View more" left (a list of `Rows`: "5 of 10 results", the count a link) and "Updated 11:05" right. Loading: the skeleton of its kind (metric, chart, list) at its final size; no data: a shaded chart of its kind (`ChartPlaceholder`: a line, bars, a meter, a number, three rows; border greys at low opacity, aria-hidden) under its empty sentence ("No data") in a pill. |
+| **Widget card** | a dashboard's card (`.el-wcard` on `.el-mcard`: white, radius 8, padding 16): title 16/24 600 with an (i) tooltip, the body (a metric card, a chart, or rows: `.el-wlist`, 56 px rows: the amount or name 600, "6 Dec, 00:41 · email" 13/18 `--text-3` under it, a badge or an amount 600 on the right, a divider under each), foot "View more" left (a list of `Rows`: "5 of 10 results", the count a link) and "Updated 11:05" right. Loading: the skeleton of its kind (metric, chart, list) at its final size; no data: a shaded chart of its kind (`ChartPlaceholder`, or the widget's own `placeholder=`: a line, an area, bars, a meter, a ring, a number, three rows; border greys at low opacity, aria-hidden, no data colour) under a pill centred in it that says what is missing (the widget's `empty_text`, words or a callable of its data when the reason can differ; default "No data"). |
 | **Toast** (§13) | dark, bottom centre. |
 | **Dialog / drawer** [FocusView] | `--raised`, `--modal`, radius 12 (dialog) / 0 on its edge (drawer), over a light scrim; header with a divider (20/28 700 in the drawer, 16/24 600 in a dialog), body scrolls (on `--bg-sub` in a dialog with fields), sticky footer: actions right, Cancel left of the primary, `⌘↵` presses the primary. Focus moves in (the first error, else the first field), stays in (Tab goes round) and returns to the trigger. Sizes, behaviour and when to use which: §8 Form. The delete confirmation: "Delete customer Jane Diaz?", what goes with it ("This also deletes 3 invoices."), "This can't be undone.", Cancel focused, red "Delete customer"; a record in use of an archivable admin says "Products that are in use can only be archived." and offers Archive. |
 | **Wizard** (status change) | A change with consequences, step by step in the right drawer: 385 px, 730 px on the last step with the summary column (345 px on `--bg-sub`, full height: the record, what it adds "✓ €1,200.00 payment applied", "Status: [Open] to [Paid]", rows "Unpaid balance €0.00"). Header: the eyebrow 12/16 `--text-3` "Change invoice status · Step 2 of 3", the step's title 20/28 700, ×. Choices as radio cards with a line each; a caution (warn banner) above the footer where it can't be undone ("Voiding is permanent."). Footer right: Cancel on the first step, then Back; Next, and Confirm on the last (⌘↵). After Confirm the drawer closes and the record page shows the change and its timeline event; no toast. On a phone the whole screen, the summary under the fields. |
@@ -531,6 +542,7 @@ Where each one is (the gallery shows them with their arguments):
 | Button, icon button | `{% component "unfold/components/button.html" with variant="primary\|default\|danger\|ghost\|link" size="sm\|lg" icon= icon_end= kbd= %}`; no text + `title=`: an icon button with its `aria-label` and tooltip. Classes `el-btn el-btn-primary\|-danger\|-ghost\|-link el-btn-sm\|-lg el-btn-icon`. |
 | Badge | `{% pill "positive" _("Succeeded") %}`; with a trailing icon `ui/components/badge.html` (`tone`, `text`, `icon`). Tones `positive`/`ok`, `negative`/`bad`, `warning`/`warn`, `urgent`, `info`, `neutral`, `brand`. A model's statuses: `@display(label={...})` (+ `ui_status_icons` on the admin). |
 | Banner | `ui/components/callout.html`: `tone="default\|caution\|critical\|info\|ok\|promo"`, `heading`, `text`, `action`, `dismiss=1`. |
+| Next step | `ui/components/next_step.html` with `ui.pages.NextStep(title, text, action, tone, progress=, percent=)`: the one thing to do, its button at the end; one step of several says how far along under its words ("3 of 5 stations checked", 13/18 `--text-2`) with a 6 px bar at `percent`, a `progressbar` named by the title. |
 | Setup banner | `ui/components/setup_banner.html`: `title`, `next_label`, `next_href`, `all_href`, `dismiss`. |
 | Card / module | `unfold/components/card.html`; `.el-card` (`.el-card-head`, `.el-card-body`); cards on grey: `.el-offset`. |
 | Tabs | `<nav class="el-tabs">` of links, the current one `aria-current="page"`. |
@@ -727,7 +739,9 @@ row each with an example: [components/README.md](../../components/README.md)). S
   only at the ends or every few ticks; the live point as a dot with a soft halo.
 - **Area**: the line plus a fill fading from 16 % to 0.
 - **Bars**: stacked or grouped, 2 px radius on top, 4-8 px gaps; hover highlights the column with `--chart-band`
-  and puts the x label in a pill.
+  and puts the x label in a pill. The x labels are the ends and a few between, the middle ones hidden under 420 px;
+  a chart in a narrow column names its own (`x_ticks`: indexes, or {index: text}), shown at every width, the first
+  and last inside the plot's edges, the tooltip keeping the category's name.
 - **Tooltip**: `--raised`, `--pop`, radius 8: header (the date, 12 600), a row per series (colour square, label,
   value right, tabular), a divider and "Total".
 - **Sparkline**: 24-32 px tall, no axes, in KPI cards and table cells.
@@ -750,8 +764,9 @@ row each with an example: [components/README.md](../../components/README.md)). S
   (a raised zinc in dark mode), white 14/20 at 400, radius 4, its medium shadow, 8 px above the bottom, centred; a
   white ✓ in a circle (a coloured ⏱ pending, ⚠ caution); an optional action as its own segment at the end
   ("Product created | View product"); no ×, it leaves by itself; under 30 characters
-  ("Payment refunded"). 4 s, 6 s with an action; hover pauses. Adding (the new record's page opens) and a change saved on a record's page need none: the
-  page re-renders and shows it (a badge, a timeline entry); a dialog opened from a list row says it in a toast.
+  ("Payment refunded"). 4 s, 6 s with an action; hover pauses. Adding needs none (the new record's page opens); an
+  edit saved in a drawer or a dialog (a section, one field, Metadata) says "Changes saved" while the page shows the
+  change in place; a dialog opened from a list row says what it did ("Payment refunded").
 - **Banner** (persistent condition): at the top of what it concerns; critical only when something is broken.
 - **Inline** (one field or one row): next to it.
 - **Confirm** before anything costly or irreversible: a small dialog (368 px) naming the thing ("Delete customer
@@ -903,7 +918,8 @@ row each with an example: [components/README.md](../../components/README.md)). S
 ## 17. Responsive
 
 Mobile-first, fluid between: `sm 640` · `md 900` (the sidebar becomes a drawer) · `lg 1200` (the detail rail sits
-beside the main column). A list grows with the window; other pages stop at a 1280 px content box (§7).
+beside the main column). A list grows with the window (unless an app centres it, §7); a record stops at a 1440 px
+content box, other pages at 1280 (§7).
 
 - Page margins 16 px under 900 px, 40 from there; titles 24/32 on a phone.
 - Tables become cards (§10); count cards scroll sideways in one row; chips wrap; the toolbar becomes search + a

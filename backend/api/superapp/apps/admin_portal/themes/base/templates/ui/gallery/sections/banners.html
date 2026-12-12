@@ -3,6 +3,7 @@
     <p class="el-muted">{% trans "A lasting condition, at the top of what it is about; critical only when something is broken." %}</p>
     {% include "ui/components/setup_banner.html" with title=_("3 steps remaining to set up Billing") next_label=_("Add your bank account") next_href="#g-banners" all_href="#g-banners" dismiss=1 %}
     {% component "ui/components/next_step.html" with step=next_step %}{% endcomponent %}
+    {% component "ui/components/next_step.html" with step=next_step_progress %}{% endcomponent %}
     {% component "ui/components/callout.html" with heading=_("New prices") text=_("New prices apply to orders placed from Monday on.") dismiss=1 %}{% endcomponent %}
     {% capture as fix silent %}{% component "unfold/components/button.html" with size="sm" variant="default" icon_end="arrow" %}{% trans "Add sender" %}{% endcomponent %}{% endcapture %}
     {% component "ui/components/callout.html" with tone="caution" icon="alert" heading=_("Setting missing") text=_("No sender address is set for invoices.") action=fix %}{% endcomponent %}

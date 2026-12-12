@@ -71,6 +71,28 @@ class EditorPageTests(TestCase):
         self.assertEqual(self.client.get(_url("preview", group.pk, "doc")).status_code, 200)  # viewing is enough
         self.assertEqual(self.client.post(_url("preview_add", "doc")).status_code, 403)
 
+    def test_a_hidden_record_answers_as_a_missing_one(self):
+        # Permission first (of no record: may they change, or view, any?): a record the person may not use answers
+        # 403 as a missing one does, never "doesn't exist" for one and 403 for the other.
+        group = Group.objects.create(name="Editors")
+        missing = group.pk + 1000
+        asks = {
+            ("view_group",): [("get", "editor"), ("get", "review"), ("get", "wizard", "rename")],
+            (): [("post", "duplicate"), ("get", "history")],
+        }
+        from .urls_editor import editor_site  # noqa: PLC0415
+
+        unread = mock.patch.object(type(editor_site._registry[Group]), "get_ui_timeline", side_effect=AssertionError)
+        for perms, views in asks.items():
+            self.client.force_login(_user(f"staff-{len(perms)}", *perms))
+            for method, view, *more in views:
+                for pk in (group.pk, missing):
+                    with self.subTest(view=view, pk=pk), unread:  # nothing of the record read before the answer
+                        response = getattr(self.client, method)(_url(view, pk, *more))
+                        self.assertEqual(response.status_code, 403)
+        self.client.force_login(_user("chief", is_superuser=True))
+        self.assertEqual(self.client.get(_url("editor", missing)).status_code, 302)  # Django's "doesn't exist"
+
 
 @override_settings(ROOT_URLCONF=URLS)
 class EditLinkTests(TestCase):

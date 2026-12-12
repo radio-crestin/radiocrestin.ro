@@ -89,15 +89,20 @@ def back_to(model_admin: Any, obj: Any, anchor: str = "") -> HttpResponseRedirec
     return HttpResponseRedirect(admin_url(model_admin, "change", obj.pk) + (f"#{anchor}" if anchor else ""))
 
 
-def saved_response(model_admin: Any, request: HttpRequest, obj: Any, toast: str = "") -> HttpResponse:
+def saved_response(
+    model_admin: Any, request: HttpRequest, obj: Any, toast: str = "", *, edit: bool = False
+) -> HttpResponse:
     """A dialog's form saved: containers.saved() (the container closes and the page re-renders its content), or back
-    to the record page without JavaScript. `toast` ("Payment refunded", under 30 characters) is shown only when the
-    dialog was opened away from the record's page (from a list row), where the result can't be seen: then the answer
-    is 200 with the toast out of band and nothing else swapped."""
+    to the record page without JavaScript. `edit`: an edit's dialog (a field's, Metadata's) says "Changes saved" in a
+    toast, as a drawer's or a section's save does (containers.say_saved). `toast` ("Payment refunded", under 30
+    characters) is shown only when the dialog was opened away from the record's page (from a list row), where the
+    result can't be seen: then the answer is 200 with the toast out of band and nothing else swapped."""
     from django.contrib.messages import SUCCESS  # noqa: PLC0415
     from django.contrib.messages.storage.base import Message  # noqa: PLC0415
     from django.template.loader import render_to_string  # noqa: PLC0415
 
+    if edit:
+        containers.say_saved(request)
     if not (containers.container_of(request) or is_htmx(request)):
         return back_to(model_admin, obj)
     closed = containers.saved()
@@ -312,7 +317,7 @@ def metadata(model_admin: Any, request: HttpRequest, object_id: str) -> HttpResp
                 model_admin.save_model(request, saved, form, change=True)
                 if form.changed_data:
                     model_admin.log_change(request, saved, model_admin.construct_change_message(request, form, None))
-                return saved_response(model_admin, request, saved)
+                return saved_response(model_admin, request, saved, edit=True)
         errors = [str(error) for error in form.errors.get(name, form.non_field_errors())]
     context = {
         **model_admin.admin_site.each_context(request),
@@ -359,14 +364,14 @@ def field_edit(model_admin: Any, request: HttpRequest, object_id: str, field_nam
                 model_admin.save_model(request, saved, form, change=True)
                 if form.changed_data:
                     model_admin.log_change(request, saved, model_admin.construct_change_message(request, form, None))
-                return saved_response(model_admin, request, saved)
+                return saved_response(model_admin, request, saved, edit=True)
     label = str(form.fields[name].label or name)
     context = {
         **model_admin.admin_site.each_context(request),
         "title": _("Edit %(field)s") % {"field": label[:1].lower() + label[1:]},
         "url": admin_url(model_admin, "field", obj.pk, name),
         "cancel": admin_url(model_admin, "change", obj.pk),
-        "submit": _("Update"),
+        "submit": _("Save"),  # a part of the record, saved where it is (as a section's dialog)
         "form": form,
         "opts": model_admin.model._meta,
         "original": obj,

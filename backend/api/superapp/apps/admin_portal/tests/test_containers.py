@@ -77,6 +77,18 @@ class ContractTests(SimpleTestCase):
             "This also deletes 3 permissions and 1 user.",
         )
 
+    def test_a_count_and_its_name_are_joined_as_the_language_does(self):
+        # Romanian puts "de" between 20 or more and the name ("20 de stații", "3 stații"): ngettext, by the count.
+        def romanian(singular, plural, count):
+            many = count % 100 >= 20 or count % 100 == 0
+            return "%(count)s de %(name)s" if many else singular if count == 1 else plural
+
+        with mock.patch.object(containers, "ngettext", side_effect=romanian) as said:
+            words = containers.deleted_words({"stații": 21, "fluxuri": 3}, "stații")
+        self.assertEqual(words, "This also deletes 20 de stații and 3 fluxuri.")
+        phrase = ("%(count)s %(name)s", "%(count)s %(name)s")
+        self.assertEqual([c.args for c in said.call_args_list], [(*phrase, 20), (*phrase, 3)])
+
 
 @override_settings(ROOT_URLCONF=URLS)
 class AddTests(TestCase):
@@ -227,6 +239,23 @@ class EditTests(TestCase):
         self.assertEqual(self.group.name, "Chief editors")
         self.assertTrue(LogEntry.objects.filter(object_id=str(self.group.pk), action_flag=CHANGE).exists())
 
+    def test_a_toast_says_it_saved(self):
+        # The record page's #ui-detail loads itself again on ui:saved and brings the toast out of band (ui/htmx.py),
+        # a polite status; saved as a page, it is Django's own message on the record's page instead.
+        for url, headers in ((self._edit(), DRAWER), (self._edit(_fieldset="group"), DIALOG)):
+            with self.subTest(url):
+                data = {"name": "Chief editors", **_members(1, self.group, self.member)}
+                self.assertEqual(self.client.post(url, data, headers=headers).status_code, 204)
+                detail = {"HX-Request": "true", "HX-Target": "ui-detail"}
+                region = self.client.get(_url("group", "change", self.group.pk), headers=detail).content.decode()
+                toasts = region.split('<div id="ui-toasts" hx-swap-oob="beforeend">')[1]
+                toast = r'^<div class="el-toast" data-ui-toast role="status">.*<span>Changes saved</span>'
+                self.assertRegex(toasts, toast)
+                self.assertEqual(region.count("Changes saved"), 1)
+        self.client.post(self._edit(), {"name": "Copy desk", **_members(1, self.group, self.member)})
+        page = self.client.get(_url("group", "change", self.group.pk)).content.decode()
+        self.assertNotIn("Changes saved", page)
+
     def test_an_inline_row_added_in_the_drawer_saves_with_it(self):
         other = _user("liam")
         data = {"name": "Editors", **_members(2, self.group, self.member, extra=[other])}
@@ -237,7 +266,7 @@ class EditTests(TestCase):
         url = self._edit(_fieldset="access")
         body = self.client.get(url, headers=DIALOG).content.decode()
         self.assertIn("data-ui-title>Edit access</h2>", body)
-        self.assertIn("<span>Update</span>", body)
+        self.assertIn("<span>Save</span>", body)  # a part of the record, saved in place (the whole: "Update group")
         self.assertIn('name="permissions"', body)
         self.assertNotIn('name="name"', body)
         self.assertNotIn("data-inline=", body)  # a dialog has no inlines
@@ -247,6 +276,21 @@ class EditTests(TestCase):
         self.assertEqual(list(self.group.permissions.all()), [permission])
         self.group.refresh_from_db()
         self.assertEqual(self.group.name, "Editors")
+
+    def test_a_section_keeps_only_the_prepopulated_fields_it_holds(self):
+        # A username filled from the first name: the "Name" section holds the source only, "Account" the field only;
+        # neither may name what its form doesn't have (Django's AdminForm fails on it). The whole form keeps it.
+        admin = containers_site._registry[get_user_model()]
+        filled = {"username": ("first_name",), "email": ("username",)}
+        user = _url("user", "change", self.member.pk)
+        with mock.patch.object(type(admin), "prepopulated_fields", filled):
+            for query, kept in (("?_fieldset=name", {}), ("?_fieldset=account", {"email": ("username",)}),
+                                ("?_edit=1", filled)):  # fmt: skip
+                with self.subTest(query):
+                    self.assertEqual(self.client.get(user + query, headers=DIALOG).status_code, 200)
+                    request = RequestFactory().get(user + query)
+                    request.user = get_user_model().objects.get(username="boss")
+                    self.assertEqual(admin.get_prepopulated_fields(request, self.member), kept)
 
     def test_an_unknown_section_is_not_found(self):
         self.assertEqual(self.client.get(self._edit(_fieldset="nothing"), headers=DIALOG).status_code, 404)
@@ -268,6 +312,24 @@ class EditTests(TestCase):
         self.client.force_login(_user("viewer", is_staff=True))
         self.assertEqual(self.client.get(self._edit(), headers=DRAWER).status_code, 403)
         self.assertEqual(self.client.get(_url("group", "add"), headers=DRAWER).status_code, 403)
+
+    def test_permission_first_and_a_hidden_record_answers_as_a_missing_one(self):
+        # Whoever may not gets Django's own answer before the record's inlines or form are looked at, and a record
+        # they may not see answers exactly as one that isn't there, even where the form would open as a page.
+        self.client.force_login(_user("viewer", is_staff=True))
+        admin = type(containers_site._registry[Group])
+        missing = _url("group", "change", 987654) + "?_edit=1"
+        with mock.patch.object(admin, "_ui_inlines_need_page", side_effect=AssertionError("built")), \
+                mock.patch.object(admin, "ui_edit_in_page", True):  # fmt: skip
+            for url in (self._edit(), missing, self._edit(_fieldset="group")):
+                with self.subTest(url):
+                    response = self.client.get(url, headers=DRAWER)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertFalse(response.has_header("HX-Redirect"))
+            self.assertEqual(self.client.get(_url("group", "add"), headers=DRAWER).status_code, 403)
+        modal = {"HX-Request": "true", "HX-Target": "modal-content"}  # Unfold's add dialog
+        with mock.patch.object(admin, "_ui_add_scripts", side_effect=AssertionError("built")):
+            self.assertEqual(self.client.get(_url("group", "add"), headers=modal).status_code, 403)
 
     def test_a_dialog_costs_less_than_the_record_page(self):
         from django.db import connection
@@ -333,6 +395,21 @@ class DeleteAndArchiveTests(TestCase):
         for message in ([], "", "  "):
             model_admin.log_change(request, person, message)
         self.assertFalse(AuditEvent.objects.filter(object_type="auth.user").exists())
+
+    def test_archive_and_delete_ask_permission_first(self):
+        # Archive: whoever may not change users gets 403 for a record that is there and for one that isn't; delete
+        # reads what keeps the record only for whoever may delete it.
+        person = _user("ava")
+        self.client.force_login(_user("viewer", is_staff=True))
+        for pk in (person.pk, 987654):
+            with self.subTest(pk):
+                self.assertEqual(self.client.get(_url("user", "archive", pk), headers=DIALOG).status_code, 403)
+        with mock.patch(here(".ui.containers.delete_blocked"), return_value="") as read:
+            response = self.client.post(_url("user", "delete", person.pk), {"post": "yes"}, headers=DIALOG)
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(read.called)
+        self.client.force_login(self.boss)
+        self.assertEqual(self.client.get(_url("user", "archive", 987654), headers=DIALOG).status_code, 404)
 
     def test_a_record_in_use_can_only_be_archived(self):
         person = _user("ava")
@@ -479,6 +556,81 @@ class SkeletonTests(SimpleTestCase):
         self.assertEqual(self.word(forms.CharField(widget=forms.Textarea), value="line\n" * 4), "1.83")
         self.assertEqual(self.word(forms.CharField(widget=forms.Textarea), value="line\n" * 40), "3.89")
         self.assertEqual(self.word(forms.CharField(help_text="A short help.")), "1.28")
+
+    def test_a_widget_of_a_projects_own_says_its_height(self):
+        from django import forms  # noqa: PLC0415
+        from django.contrib.admin.widgets import RelatedFieldWidgetWrapper  # noqa: PLC0415
+
+        class Boxes(forms.CheckboxSelectMultiple):  # a box and its hint a choice: 43 px each, 46 on a phone
+            @property
+            def skeleton_px(self):
+                return 43 * len(self.choices), 46 * len(self.choices)
+
+        class Number(forms.TextInput):
+            skeleton_px = 62  # the number and its box under it, the same on a phone
+
+        class Switch(forms.CheckboxInput):
+            skeleton_px = (40, 40)  # beside its label: no label line
+
+        boxes = forms.MultipleChoiceField(choices=[("a", "A"), ("b", "B"), ("c", "C")], widget=Boxes)
+        self.assertEqual(containers.field_height(boxes), (24 + 129, 24 + 138))  # its label line, then its own height
+        self.assertEqual(self.word(boxes), "2.35/2.47")
+        self.assertEqual(containers.field_height(forms.CharField(widget=Number, help_text="Shown to listeners.")),
+                         (24 + 62 + 20, 24 + 62 + 20))  # and its help  # fmt: skip
+        self.assertEqual(containers.field_height(forms.BooleanField(widget=Switch)), (40, 40))
+        site = mock.Mock(name="site")
+        wrapped = forms.ModelChoiceField(queryset=ContentType.objects.none(), widget=RelatedFieldWidgetWrapper(
+            Number(), Permission._meta.get_field("content_type").remote_field, site))  # fmt: skip
+        self.assertEqual(containers.field_height(wrapped), (86, 86))  # inside Django's related-field wrapper
+
+    def test_a_height_said_wrong_is_logged_and_the_kinds_used(self):
+        from django import forms  # noqa: PLC0415
+
+        def said(value):
+            return type("Said", (forms.TextInput,), {"skeleton_px": value})
+
+        class Broken(forms.TextInput):
+            @property
+            def skeleton_px(self):
+                raise KeyError("kind")
+
+        for wrong in ("62", -1, 2001, float("nan"), float("inf"), True, (62,), (62, 62, 62), [62, "x"], {"wide": 62}):
+            with self.subTest(wrong=wrong), self.assertLogs(containers.__name__, "WARNING") as logged:
+                self.assertEqual(containers.field_height(forms.CharField(widget=said(wrong))), (56, 56))  # a box's
+                self.assertIn("Said.skeleton_px must be px", logged.output[0])
+        with self.assertLogs(containers.__name__, "WARNING") as logged:
+            self.assertEqual(containers.field_height(forms.CharField(widget=Broken)), (56, 56))
+        self.assertIn("Broken.skeleton_px failed", logged.output[0])
+        self.assertEqual(containers.field_height(forms.CharField(widget=said([0, 1999.6]))), (24, 2024))  # in px
+        with self.assertNoLogs(containers.__name__):
+            self.assertEqual(containers.field_height(forms.CharField(widget=said(None))), (56, 56))  # says none
+
+    def test_the_markdown_editor_says_its_height(self):
+        # Its toolbar (two rows on a phone), the editor at its least height and the status bar: 363 / 393 px measured.
+        from pathlib import Path  # noqa: PLC0415
+
+        from django import forms  # noqa: PLC0415
+
+        from ..widgets import MarkdownEditorWidget  # noqa: PLC0415
+
+        self.assertEqual(containers.field_height(forms.CharField(widget=MarkdownEditorWidget())), (363, 393))
+        short = forms.CharField(widget=MarkdownEditorWidget(attrs={"rows": 4}))
+        self.assertEqual(containers.field_height(short), (24 + 49 + 112 + 55, 24 + 79 + 112 + 55))  # at least 8em
+        script = Path(__file__).resolve().parent.parent / "static/admin_portal/js/markdown_editor.js"
+        self.assertIn('minHeight: Math.max(rows * 1.4, 8) + "em"', script.read_text(encoding="utf-8"))  # as it says
+
+    def test_a_list_whose_add_form_says_a_height_wrong_still_shows(self):
+        from django import forms  # noqa: PLC0415
+
+        class Wrong(forms.TextInput):
+            skeleton_px = "tall"
+
+        admin = mock.Mock(get_fieldsets=mock.Mock(return_value=[(None, {"fields": ("name",)})]),
+                          get_form=mock.Mock(return_value=type("Form", (forms.Form,), {
+                              "name": forms.CharField(widget=Wrong)})),
+                          get_readonly_fields=mock.Mock(return_value=()))  # fmt: skip
+        with self.assertLogs(containers.__name__, "WARNING"):
+            self.assertEqual(containers.form_rows(admin, RequestFactory().get("/")), "1")  # a plain field's row
 
     def test_the_parts_of_a_form(self):
         from django import forms  # noqa: PLC0415

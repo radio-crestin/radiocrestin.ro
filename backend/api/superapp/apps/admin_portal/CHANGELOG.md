@@ -26,6 +26,8 @@ explanation that doesn't fit a commit, a pull request may also add `changelog/un
 
 | Version | Date | Pull request |
 |---|---|---|
+| [v0.20.0](changelog/v0.20.0.md) | 2026-12-12 | #26 |
+| [v0.19.0](changelog/v0.19.0.md) | 2026-12-12 | #25 |
 | [v0.18.0](changelog/v0.18.0.md) | 2026-12-12 | #24 |
 | [v0.17.0](changelog/v0.17.0.md) | 2026-12-12 | #23 |
 | [v0.16.0](changelog/v0.16.0.md) | 2026-12-12 | #22 |

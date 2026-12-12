@@ -23,6 +23,8 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
+from ...components.charts.placeholder import KINDS as PLACEHOLDERS
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
 
@@ -69,12 +71,14 @@ class Widget:
     instances); ``render(data, query)`` turns it into what the card shows (a chart object) and ``template`` draws the
     body from ``data`` / ``chart`` instead (a list's rows; its context: fragments.py ``WidgetFragment.context``). A
     "metric" widget's ``render`` returns a MetricCard: the whole card. ``empty(data)`` says when to show its
-    ``empty_text`` instead ("No new messages"; default "No data"), over a shaded chart of its kind (``placeholder``;
-    radiocrestin.ro, for upstream: upstream draws a dashed box), or the words a callable ``empty_text(data)`` gives
-    when the reason can differ (data it couldn't count, nothing counted yet):
+    ``empty_text`` instead ("No new messages"; default "No data"), or the words a callable ``empty_text(data)`` gives
+    when the reason can differ (data it couldn't count, nothing counted yet), in a pill over a shaded chart of its kind
+    (``placeholder``: components/charts/placeholder.py; default a metric's number and line, a chart's line, a list's
+    rows):
 
         register_widget("listeners", _("Listeners"), compute=listeners, empty=lambda data: not data.total,
-                        empty_text=lambda data: _("Not reported") if data.silent else _("Nobody listened yet"))
+                        empty_text=lambda data: _("Not reported") if data.silent else _("Nobody listened yet"),
+                        placeholder="bar")
     """
 
     slug: str
@@ -94,9 +98,7 @@ class Widget:
     link_label: str | Promise = ""  # default: "View more" (a list of Rows: "3 of 12 results")
     empty: Callable[[Any], bool] | None = None
     empty_text: str | Promise | Callable[[Any], str | Promise] = ""  # the empty card's words (empty_words)
-    # The shaded chart under empty_text (components/charts/placeholder.py: line, area, bar, meter, donut, metric,
-    # list); default the kind's: a metric's number and line, a chart's line, a list's rows. Added by radio-crestin.
-    placeholder: str = ""
+    placeholder: str = ""  # the shaded chart under them: line, area, bar, meter, donut, metric, list ("": the kind's)
     default: bool = False  # on the dashboard of somebody who never changed it
     filtered: bool = True  # follows the toolbar's window (else one cache entry for every window)
     per_user: bool = False  # its numbers differ per person (else per set of permissions)
@@ -104,6 +106,7 @@ class Widget:
     version: Callable[[], Any] | None = None  # changes when the data does: kept numbers are left behind at once
 
     def placeholder_kind(self) -> str:
+        """The shaded chart an empty card draws: ``placeholder``, else the kind's (a metric's, a line, a list's)."""
         return self.placeholder or {"metric": "metric", "chart": "line", "list": "list"}[self.kind]
 
     def skeleton_template(self) -> str:
@@ -128,7 +131,7 @@ class Widget:
         return self.link_label or _("View more")
 
     def empty_words(self, data: Any) -> str | Promise:
-        """The dashed box's words for this data: ``empty_text``, or what it says of the data when it is a callable
+        """The empty card's words for this data: ``empty_text``, or what it says of the data when it is a callable
         ("" for the default, "No data")."""
         return (self.empty_text(data) if callable(self.empty_text) else self.empty_text) or ""
 
@@ -172,6 +175,9 @@ def register_widget(slug: str, title: str | Promise, **options: Any) -> Widget:
     if widget.kind not in KINDS:
         msg = f"Widget {slug!r}: kind must be one of {KINDS}, not {widget.kind!r}."
         raise ValueError(msg)
+    if widget.placeholder and widget.placeholder not in PLACEHOLDERS:
+        msg = f"Widget {slug!r}: placeholder must be one of {PLACEHOLDERS}, not {widget.placeholder!r}."
+        raise ValueError(msg)
     if callable(widget.empty_text) and not _takes_one(widget.empty_text):
         msg = f"Widget {slug!r}: empty_text must be words, or a callable of the widget's data (one argument)."
         raise ValueError(msg)
@@ -179,7 +185,9 @@ def register_widget(slug: str, title: str | Promise, **options: Any) -> Widget:
     return widget
 
 
-_PARAMS: dict[str, tuple[str, ...]] = {}  # page -> its own query parameters (radio_crestin: a partner's station)
+# A page's own query parameters beside the dates (radiocrestin.ro, for upstream: a partner's home filters by one
+# of its stations; DashboardFilters.extra / extra_key, board(chips=)).
+_PARAMS: dict[str, tuple[str, ...]] = {}  # page -> its own query parameters
 
 
 def register_dashboard_params(page: str, *names: str) -> None:

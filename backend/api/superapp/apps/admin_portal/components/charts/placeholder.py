@@ -1,11 +1,12 @@
-"""What an empty chart stands in for: the shape of its kind in grey, with no data in it (a dashboard widget with
-nothing to show draws one under its empty sentence: ui/dashboard/widget.html). Added by radio-crestin, a candidate
-for upstream: a dashed "No data" box told less than a faded chart of what would be there.
+"""What an empty chart stands in for: the shape of its kind in grey, with no data in it. A dashboard widget with
+nothing to show draws one under its empty sentence (ui/dashboard/widget.html): a faded chart of what would be there
+tells more than a "No data" box.
 
     ChartPlaceholder("bar")        # line, area, bar, meter, donut, metric or list
 
-Always the same drawing (no random heights), in the theme's border tokens at low opacity, hidden from screen readers
-and the pointer: the words over it say what is missing.
+Always the same drawing (no random heights), in the theme's border greys at low opacity (never a data colour),
+hidden from screen readers and the pointer: the words over it say what is missing. SVG attributes and classes only,
+no style=, for the CSP.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ BAR_GAP: Final = 3  # of the box's 100, between bars
 
 @dataclass(frozen=True, eq=False)
 class ChartPlaceholder(Chart):
-    kind: str = "line"
+    kind: str = "line"  # one of KINDS; anything else draws a line
 
     template_name: ClassVar[str] = "components/charts/placeholder.html"
 
@@ -36,5 +37,5 @@ class ChartPlaceholder(Chart):
             {"x": round(index * (width + BAR_GAP), 2), "y": round(60 - height * 0.6, 2), "w": round(width, 2),
              "h": round(height * 0.6, 2)}
             for index, height in enumerate(BAR_HEIGHTS)
-        ]
+        ]  # fmt: skip
         return {"kind": kind, "line": LINE, "area": AREA, "bars": bars}

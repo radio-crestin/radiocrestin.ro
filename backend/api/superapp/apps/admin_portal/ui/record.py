@@ -374,14 +374,13 @@ def field_value(model_admin: Any, request: HttpRequest, obj: Any, admin_field: A
 
 EMPTY = "—"
 
-
-# A preview with no text of its own: a picture, or a player (radiocrestin.ro, for upstream: a video's <video> and its
-# sound's <audio> showed as "—").
+# A value with no text of its own that still shows something: a picture, or a player (a video's <video>, a sound's
+# <audio>), e.g. a read-only preview field.
 PREVIEW_TAGS = ("<img", "<video", "<audio")
 
 
 def _blank(value: Any) -> bool:
-    """Nothing to show: no text, and no picture or player (a preview alone is not blank)."""
+    """Nothing to show: no text (Django's "-" counts as none) and no picture or player."""
     shown = str(value)
     return strip_tags(shown).strip() in ("", "-") and not any(tag in shown for tag in PREVIEW_TAGS)
 HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
@@ -735,7 +734,7 @@ def _cell(related_admin: Any, name: Any, row: Any) -> tuple[Any, bool]:
 
 
 def _or_empty(shown: Any) -> Any:
-    """"—" for a cell with nothing in it (Django's "-" and "" alike)."""
+    """"—" for a cell with nothing in it (Django's "-" and "" alike); a picture or a player alone is something."""
     return EMPTY if _blank(shown) else shown
 
 

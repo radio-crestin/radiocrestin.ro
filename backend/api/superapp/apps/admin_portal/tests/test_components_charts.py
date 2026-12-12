@@ -14,6 +14,7 @@ from django.utils import translation
 from ..components.charts import (
     AreaChart,
     BarChart,
+    ChartPlaceholder,
     ChartSkeleton,
     DonutChart,
     Format,
@@ -215,13 +216,16 @@ class RenderTests(SimpleTestCase):
 
     def test_chosen_x_labels_show_at_every_width_with_their_own_text(self):
         hours = [f"{hour:02d}:00" for hour in range(24)]
-        chart = BarChart(categories=hours, series=[Series("A", [(hour, 1) for hour in hours])], x_ticks={0: "00", 12: "12", 23: "23"})
+        series = [Series("A", [(hour, 1) for hour in hours])]
+        chart = BarChart(categories=hours, series=series, x_ticks={0: "00", 12: "12", 23: "23"})
         labels = chart.get_context()["x_labels"]
-        self.assertEqual([(label["text"], label["middle"]) for label in labels], [("00", False), ("12", False), ("23", False)])
+        shown = [(label["text"], label["middle"]) for label in labels]
+        self.assertEqual(shown, [("00", False), ("12", False), ("23", False)])  # never hidden when narrow
         # The first and last start and end at the plot's edges, inside it.
-        self.assertEqual([(label["pct"], label["anchor"]) for label in labels], [("0", "start"), ("52.084", "middle"), ("100", "end")])
+        placed = [(label["pct"], label["anchor"]) for label in labels]
+        self.assertEqual(placed, [("0", "start"), ("52.084", "middle"), ("100", "end")])
         self.assertEqual(data_of(str(chart))["x"][12], "12:00")  # the tooltip keeps the category's name
-        self.assertEqual(len(BarChart(categories=hours, series=chart.series, x_ticks=(0, 6)).get_context()["x_labels"]), 2)
+        self.assertEqual(len(BarChart(categories=hours, series=series, x_ticks=(0, 6)).get_context()["x_labels"]), 2)
 
     def test_donut_folds_small_slices(self):
         rows = DonutChart(segments=[(str(i), 10 - i) for i in range(7)]).get_context()["rows"]
@@ -287,3 +291,26 @@ class MetricCardTests(SimpleTestCase):
         html = str(MetricCard("Refunds", 5, delta=-3, invert=True))
         self.assertIn("−3.00%", html)
         self.assertIn("is-ok", html)
+
+
+class ChartPlaceholderTests(SimpleTestCase):
+    """An empty chart's stand-in: its kind's shape in greys, the same each time, hidden, no style= (the CSP)."""
+
+    def test_every_kind_draws_its_shape_hidden_and_the_same_each_time(self):
+        shapes = {"line": "el-ph-line", "area": "el-ph-fill", "bar": "el-ph-shape", "meter": "is-meter",
+                  "donut": "el-ph-ring", "metric": "is-value", "list": "el-ph-lines"}  # fmt: skip
+        for kind, shape in shapes.items():
+            with self.subTest(kind=kind):
+                html = str(ChartPlaceholder(kind))
+                self.assertTrue(html.startswith(f'<div class="el-chart-ph is-{kind}" aria-hidden="true">'))
+                self.assertIn(shape, html)
+                self.assertEqual(html, str(ChartPlaceholder(kind)))
+                self.assertNotIn("style=", html)
+                self.assertNotRegex(html, r"chart-\d|fill-primary")  # no data colour
+        self.assertEqual(str(ChartPlaceholder("pie")), str(ChartPlaceholder("line")))
+
+    def test_its_numbers_are_not_localized(self):
+        with translation.override("ro"):
+            html = str(ChartPlaceholder("bar"))
+        self.assertEqual(html.count("<rect "), 12)
+        self.assertIn('x="8.58" y="28.8" width="5.58" height="31.2"', html)

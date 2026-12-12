@@ -48,8 +48,8 @@
   .el-record-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
   .el-record-main, .el-record-side, .el-record-rail, .el-record-activity { display: flex; flex-direction: column; gap: 48px; min-width: 0; }
   .el-record-side, .el-record-rail, .el-record-activity { gap: 40px; }
-  /* A rail with nothing to show takes no room, its note's empty slot alone included: below 1200 px it comes first, and
-     an empty one left a 40 px gap over the record (radiocrestin.ro, for upstream). */
+  /* A rail with nothing to show takes no room, the notes' empty slot alone included: below 1200 px it comes first, and
+     an empty one left a 40 px row (the grid's gap) over the record on a phone and a tablet. */
   .el-record-rail:empty, #ui-rail-note:empty, .el-record-rail:not(:has(> :not(#ui-rail-note:empty))) { display: none; }
   @media (min-width: 1200px) {
     .el-record-cols { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 48px; }
@@ -251,6 +251,9 @@
     .el-phone-bar .el-btn { height: 40px; }
     .el-phone-bar .el-btn-icon { width: 48px; }
     .el-phone-primary { flex: 1 1 auto; justify-content: center; }
+    /* None can be done now: the menu alone, the bar's width ("More actions"), a disabled action's reason inside. */
+    .el-phone-bar > .el-menu:only-child { flex: 1 1 auto; }
+    .el-phone-bar > .el-menu:only-child > .el-btn { width: 100%; justify-content: center; }
     .el-record { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
     .el-keyfacts { display: flex; flex-direction: column; gap: 0; margin: 0 -16px 24px; padding: 4px 16px; background: var(--bg-sub); }
     .el-keyfact { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-left: 0; }

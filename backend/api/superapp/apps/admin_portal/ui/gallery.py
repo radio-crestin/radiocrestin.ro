@@ -395,6 +395,14 @@ def _samples(request: HttpRequest) -> dict[str, Any]:
             _("Orders can be created, but not paid, until then."),
             Action(_("Open the payment settings"), href=here, icon="arrow", variant="primary"),
         ),
+        # One step of several: how far along, in words and a bar (a progressbar).
+        "next_step_progress": NextStep(
+            _("Check this store"),
+            _("Check what customers see, then confirm the details or change them."),
+            Action(_("Check the details"), href=here, variant="primary"),
+            progress=_("3 of 5 stores checked"),
+            percent=60,
+        ),
         "menu_items": [
             MenuItem(_("Import"), href=here, icon="upload", shortcut="I"),
             MenuItem(_("Export"), href=here, icon="download", shortcut="E"),
