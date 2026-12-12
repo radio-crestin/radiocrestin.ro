@@ -27,6 +27,7 @@ import '../widgets/player_video_surface.dart' show AudioOnlyChip;
 import 'desktop/now_playing_about.dart';
 import 'desktop/now_playing_controls.dart';
 import 'desktop/now_playing_history_dialog.dart';
+import 'desktop/now_playing_reviews_dialog.dart';
 import 'desktop/now_playing_layout.dart';
 import 'desktop/now_playing_share_menu.dart';
 import 'desktop/now_playing_sleep_menu.dart';
@@ -388,6 +389,15 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
     ).whenComplete(_refocus);
   }
 
+  /// Opens the station's reviews, with its replies, from its rating.
+  void _showReviews() {
+    final station = _station;
+    if (station == null) return;
+    _track('station_reviews');
+    showDesktopStationReviews(context, station: station)
+        .whenComplete(_refocus);
+  }
+
   /// Fetches the user's personal share link, for the share menu.
   Future<ShareLinkData?> _loadShareLink() =>
       ShareService(_audioHandler.graphqlClient).getPersonalShareLink();
@@ -563,6 +573,7 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
               onOpenLink: _openLink,
               onCopyLink: _copyLink,
               onMenuClosed: _refocus,
+              onOpenReviews: _showReviews,
             ),
           );
     if (songs == null && aboutSection == null) return null;
