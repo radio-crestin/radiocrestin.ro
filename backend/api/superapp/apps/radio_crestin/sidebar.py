@@ -96,13 +96,27 @@ SYSTEM = (
     "admin:backups_backup_changelist",
     "admin:backups_restore_changelist",
     "admin:admin_portal_auditevent_changelist",
+    # How people sign in: set up once, by superusers.
+    "admin:authentication_directoryconnection_changelist",
+    "admin:socialaccount_socialapp_changelist",
     "admin:api_docs",
 )
 
 # Shorter titles for the shared apps' pages whose Romanian would not fit the sidebar's width, by URL name.
 SHORT_TITLES = {
     "admin:authentication_directoryconnection_changelist": pgettext_lazy("sidebar", "Directory sign-in"),
-    "admin:socialaccount_socialtoken_changelist": pgettext_lazy("sidebar", "Social tokens"),
+    "admin:socialaccount_socialapp_changelist": pgettext_lazy("sidebar", "External sign-in"),
+}
+
+# The shared apps' pages that stand for more lists than their own (their section's tabs and the lists a record opens),
+# by URL name: current on those lists too.
+ALSO_CURRENT_ON = {
+    "admin:authentication_user_changelist": (
+        "authentication.user", "authentication.invite", "account.emailaddress", "mfa.authenticator",
+    ),
+    "admin:socialaccount_socialapp_changelist": (
+        "socialaccount.socialapp", "socialaccount.socialaccount", "socialaccount.socialtoken",
+    ),
 }
 
 # The partners' pages: (group, title, icon, link, who, g key or ""). The link is a list ("partners.<model>" of a
@@ -262,12 +276,13 @@ def _url_name(item: dict) -> str:
 
 def _sub_items(items: list[dict]) -> list[dict]:
     """Pages under an entry, in the order given (the builder sorts sub-items by their own order), without icons, with
-    SHORT_TITLES."""
+    SHORT_TITLES, current on ALSO_CURRENT_ON's lists."""
     return [
         {
             **{key: value for key, value in item.items() if key != "icon"},
             "title": SHORT_TITLES.get(_url_name(item), item.get("title")),
             "order": position * 10,
+            **({"active": _on_any(ALSO_CURRENT_ON[_url_name(item)])} if _url_name(item) in ALSO_CURRENT_ON else {}),
         }
         for position, item in enumerate(items)
     ]
@@ -289,9 +304,10 @@ def _take_system_pages(groups: list[dict]) -> list[dict]:
 
 def fold_shared_groups(main_settings: dict) -> None:
     """Moves the groups the shared apps append on their own (users, backups, Celery) and our Accounts pages under
-    Administration, so the sidebar starts with Radio Creștin's work: Users (the account pages, invitations, email
-    addresses and second factors, join it), then System (SYSTEM: health, background tasks, backups, audit trail, API
-    documentation, taken out of Administration's own entries too). Another app's group gets an entry of its own."""
+    Administration, so the sidebar starts with Radio Creștin's work: Users (people and their groups; a person's sign-in
+    records open from their page), then System (SYSTEM: health, background tasks, backups, audit trail, sign-in
+    providers, API documentation, taken out of Administration's own entries too). Another app's group gets an entry
+    of its own."""
     navigation = main_settings["UNFOLD"]["SIDEBAR"]["navigation"]
     folded = [group for group in navigation if not group.get(BUILDER_KEY) or group.get("key") == "accounts"]
     # By identity: comparing the dicts would read their lazy titles before the apps load.
@@ -321,6 +337,14 @@ def fold_shared_groups(main_settings: dict) -> None:
             # Its own context: the theme's "System" is a choice of appearance ("like the system").
             "title": pgettext_lazy("sidebar", "System"), "icon": "server", "items": _sub_items(system),
         }, order=(after + len(folded)) * 10)
+
+
+def drop_user_type_tabs(main_settings: dict) -> None:
+    """Users has its section's tabs (Users, Invitations) and the views Staff, Partners and Invited (admin/people.py):
+    the authentication app's "Authenticated users / Anonymous users" tabs would be a third row. That choice stays in
+    the list's filters ("User type")."""
+    tabs = main_settings.get("UNFOLD", {}).get("TABS", [])
+    tabs[:] = [tab for tab in tabs if "authentication.user" not in tab.get("models", ())]
 
 
 # ---------------------------------------------------------------------------------------------------------------------

@@ -31,6 +31,16 @@ class DailyLimitTests(SimpleTestCase):
     def send(self, subject, to=('ascultator@exemplu.test',)):
         return send_mail(subject, 'Text', None, list(to))
 
+    def test_has_room_asks_without_counting(self):
+        # A form (an invitation) asks before it sends, so it can say so instead of an email dropped in silence.
+        self.send('E-mail 0')
+        self.send('E-mail 1')
+        self.assertTrue(capped_backend.has_room())
+        self.assertTrue(capped_backend.has_room())
+        self.send('E-mail 2')
+        self.assertFalse(capped_backend.has_room())
+        self.assertEqual(cache.get(capped_backend.count_key(capped_backend.today())), 3)
+
     def test_the_limit_stops_the_rest_of_the_day_and_alerts_the_team_once(self):
         self.assertEqual([self.send(f'E-mail {index}') for index in range(3)], [1, 1, 1])
         self.assertEqual(self.send('Al patrulea'), 0)

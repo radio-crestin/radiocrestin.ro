@@ -431,7 +431,8 @@ class SharedPagesTests(TestCase):
         Invite.objects.create(user=invited, email=invited.email, token_hash='0' * 64,
                               expires_at=timezone.now() + days(days=7), created_by=self.admin)
         response = self.client.get(reverse('admin:authentication_invite_changelist'))
-        self.assertContains(response, 'Invitations</h1>', html=False)
+        # Users' section (admin/people.py): "Users" above, the invitations its current tab ("Invitații" in Romanian).
+        self.assertContains(response, 'href="/portal/authentication/invite/" aria-current="page">Invites</a>')
         self.assertContains(response, '>Pending<')
 
     def test_an_irreversible_dialog_focuses_cancel(self):

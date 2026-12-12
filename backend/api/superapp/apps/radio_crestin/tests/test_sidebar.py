@@ -72,6 +72,12 @@ class StaffSidebarTests(TestCase):
         self.assertIn('Partners › Terms', daily)
         self.assertIn('System › Platform health', administration)
         self.assertIn('System › Audit trail', administration)
+        # People and their groups; a person's sign-in records open from their page (admin/people.py), how people
+        # sign in is set up under System.
+        self.assertEqual([title for title in administration if title.startswith('Users ›')],
+                         ['Users › Users', 'Users › Groups'])
+        self.assertIn('System › Directory sign-in', administration)
+        self.assertIn('System › External sign-in', administration)
         # Settings is the top bar's gear; no partner page.
         flat = [title for _group, items in groups for title in items]
         self.assertNotIn('Settings', flat)
@@ -97,6 +103,12 @@ class StaffSidebarTests(TestCase):
         self.assertTrue(partners['active'])
         music = item(reverse('admin:radio_crestin_artists_changelist'), 'Music')
         self.assertTrue(music['active'])
+        # Users stays current on Invitations (its section's tab) and on the lists a person's page opens.
+        for name in ('authentication_invite', 'account_emailaddress', 'mfa_authenticator'):
+            users = item(reverse(f'admin:{name}_changelist'), 'Users')
+            people = next(sub for sub in users['ui_children'] if str(sub['title']) == 'Users')
+            self.assertTrue(people['active'], name)
+            self.assertTrue(users['ui_open'], name)
 
     def test_a_limited_staff_member_sees_only_what_it_may_open(self):
         user = staff_user('editor@example.com', 'view_stations', 'view_contactmessage', 'view_dailyverse')
@@ -154,8 +166,8 @@ class RomanianSidebarTests(TestCase):
         self.assertIn('Mesaje', titles)
         self.assertIn('Sistem', titles)  # not the theme's "System" ("Ca sistemul")
         self.assertIn('Configurare › Înregistrare sesiuni', titles)
-        self.assertIn('Utilizatori › Conexiune la director', titles)
-        self.assertIn('Utilizatori › Tokenuri externe', titles)
+        self.assertIn('Sistem › Conexiune la director', titles)
+        self.assertIn('Sistem › Autentificare externă', titles)
 
 
 @override_settings(CACHES=LOCMEM)

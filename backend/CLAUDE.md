@@ -171,9 +171,15 @@ class MyModelAdmin(SuperAppModelAdmin):
 - `radio_crestin/sidebar.py`, in the order of staff's day: the daily entries first (no heading) with a count of what
   waits on them, then Content (weekly), then Administration (rarely); partners have their own (`PARTNER_PAGES`). A
   new list joins the entry it belongs to (a section tab, `ui_section`, or a page under it) rather than a new entry;
-  the reachability test (`tests/test_admin_performance.py`) fails for a list nothing links to. A title must fit in
+  the reachability test (`tests/test_admin_performance.py`) fails for a list nothing links to (a section's tabs and
+  a record page's tables, `ui_related`, count as links). A title must fit in
   Romanian (about 145 px of text, ~22 letters; check in the browser): one that doesn't gets the sidebar's own wording,
   `pgettext_lazy("sidebar", ...)` (sidebar.py's `SHORT_TITLES` for the shared apps' pages).
+- Users is the one place for people (`radio_crestin/admin/people.py`, which replaces the authentication app's user and
+  invitation admins): an "Access" badge (Administrator, Staff, Partner, Producer) and the views Staff, Partners and
+  Invited; a person's page shows their invitations, email addresses, second factors and external accounts, and a
+  partner's owner. "Invite to the team" (superusers) makes a staff account without a password and mails the
+  invitation; it and "Send invitation" check the day's emails first (`capped_backend.has_room`).
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:
