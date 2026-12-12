@@ -32,7 +32,7 @@ in a second, without a database:
 - no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla.
 
 What the catalogue holds: every text of our apps and the shared apps (`superapp/`), of Unfold, import-export,
-Celery beat and results, guardian, admin-confirm and mass edit (no Romanian of their own), and of allauth (its own
+Celery beat and results, guardian and Turnstile (no Romanian of their own), and of allauth (its own
 Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
 dates); only the texts it leaves in English are added here, also those newer than its Romanian (read from its English
 catalogue). `djangojs.po` does the same for the admin's JavaScript that Django ships (the permission picker, the
