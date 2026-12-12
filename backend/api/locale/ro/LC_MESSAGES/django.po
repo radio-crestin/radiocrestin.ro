@@ -19488,6 +19488,10 @@ msgstr[0] "%(left)d din %(count)d stație așteaptă verificarea dumneavoastră:
 msgstr[1] "%(left)d din cele %(count)d stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
 msgstr[2] "%(left)d din cele %(count)d de stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
 
+#: superapp/apps/admin_portal/ui/containers.py
+msgid "Changes saved"
+msgstr "Modificări salvate"
+
 # t4 (portal-accounts): partner logins made at the invite (2026-12-12).
 msgid "Open the partner's login"
 msgstr "Deschideți contul partenerului"

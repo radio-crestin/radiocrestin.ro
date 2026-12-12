@@ -1,6 +1,7 @@
 """The station admins on the dashboard theme: the stations directory (status badges, tabs, its cost), a station's
 page (now playing, stream, playlist API, uptime, tables, actions by state), its edit form, the "Live" and
 "Station setup" lists and their record pages. Station 0 (Aripi Spre Cer in production) is one of them."""
+import json
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -15,6 +16,7 @@ from django.utils import timezone
 from superapp.apps.admin_portal.ui.containers import section_slug
 
 from ..admin import station_display as show
+from ..admin.stations import StationsAdmin
 from ..models import (
     Artists, Reviews, Songs, StationGroups, StationKind, StationMetadataFetchCategories, StationPlatformSettings,
     StationPlaylistItems, Stations, StationsMetadataFetch, StationsNowPlaying, StationsNowPlayingHistory,
@@ -191,12 +193,12 @@ class StationPageTests(StationsThemeTestCase):
         self.assertEqual(html.count('Listeners now'), 1)
         self.assertNotIn('>Now playing</h2>', html)  # the header's, not a section's
 
-    def test_each_section_edits_its_own_fields_in_the_drawer(self):
+    def test_each_section_edits_its_own_fields_in_a_dialog(self):
         html = self.client.get(change(Stations, 0)).content.decode()
         for name in ('Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Technical'):
             with self.subTest(name=name):
                 url = change(Stations, 0, f'?_fieldset={section_slug(name)}')
-                self.assertIn(f'href="{url}" data-ui-drawer', html)
+                self.assertIn(f'href="{url}" data-ui-dialog', html)
 
     def test_an_empty_contact_is_the_owners_else_a_muted_dash(self):
         owner = StationOwner.objects.create(name='Asociația Exemplu', email='a@exemplu.test',
@@ -214,10 +216,10 @@ class StationPageTests(StationsThemeTestCase):
         self.assertIn("'line-clamp-4': !more", html)
         self.assertIn('Show more', html)
 
-    def test_technical_details_are_folded(self):
+    def test_technical_details_are_shown(self):
         html = self.client.get(change(Stations, 0)).content.decode()
         technical = html[html.index('id="ui-technical"'):]
-        self.assertTrue(technical.split('>', 1)[1].lstrip().startswith('<details class="group">'))
+        self.assertNotIn('<details', technical.split('</section>', 1)[0])  # the lead: "Tehnic" expanded
         self.assertIn('aripi-spre-cer', technical)
         self.assertIn('Config version', technical)
 
@@ -317,6 +319,109 @@ class StationActionsTests(StationsThemeTestCase):
         self.client.post(url)
         self.zero.refresh_from_db()
         self.assertEqual(self.zero.playlist_api_key, '')
+
+
+DIALOG = {'HTTP_X_UI_CONTAINER': 'dialog', 'HTTP_HX_REQUEST': 'true'}
+DRAWER = {'HTTP_X_UI_CONTAINER': 'drawer', 'HTTP_HX_REQUEST': 'true'}
+
+
+class SectionDialogTests(StationsThemeTestCase):
+    """The user: "make that editing a page section to open it in a modal, not the panel from the right". A section's
+    pencil opens its fields in the theme's dialog; saving closes it and that section (and the header) load again in
+    place, with a toast; an error stays in it; without JavaScript the same address is a page."""
+
+    def listening(self, suffix=''):
+        return change(Stations, self.private.pk, f'?_fieldset={section_slug("Listening")}{suffix}')
+
+    def test_each_pencil_opens_a_dialog(self):
+        html = self.client.get(change(Stations, self.private.pk)).content.decode()
+        self.assertIn(f'href="{self.listening()}" data-ui-dialog data-ui-size="md"', html)
+        self.assertNotIn(f'href="{self.listening()}" data-ui-drawer', html)
+        self.assertIn(change(Stations, self.private.pk, '?_edit=1'), html)  # all of it: the header's "Edit station"
+
+    def test_the_dialog_holds_only_that_sections_fields(self):
+        response = self.client.get(self.listening(), **DIALOG)
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('data-ui-frame', html)
+        self.assertIn('Edit listening', html)
+        self.assertIn('>Save<', html)
+        for field in ('stream_url', 'transcode_enabled', 'audio_gain_db', 'check_uptime'):
+            self.assertIn(f'name="{field}"', html)
+        for field in ('title', 'website', 'owner', 'slug'):
+            self.assertNotIn(f'name="{field}"', html)
+
+    def test_saving_closes_it_and_the_page_shows_the_change_in_place_with_a_toast(self):
+        response = self.client.post(self.listening(), {
+            'stream_url': 'https://example.com/nou.mp3', 'transcode_enabled': 'on', 'audio_gain_db': '-3',
+            'check_uptime': 'on'}, **DIALOG)
+        self.assertEqual(response.status_code, 204)
+        self.assertIn('ui:saved', json.loads(response['HX-Trigger']))
+        # #ui-detail loads itself again on ui:saved (the sections and the header in it), no page load.
+        page = self.client.get(change(Stations, self.private.pk), HTTP_HX_REQUEST='true', HTTP_HX_TARGET='ui-detail')
+        self.assertContains(page, 'id="ui-listening"')
+        self.assertContains(page, 'https://example.com/nou.mp3')
+        self.assertContains(page, 'Changes saved')  # the toast, out of band
+        self.private.refresh_from_db()
+        self.assertEqual(self.private.stream_url, 'https://example.com/nou.mp3')
+
+    def test_an_error_stays_in_the_dialog(self):
+        response = self.client.post(self.listening(), {'stream_url': 'not an address', 'audio_gain_db': '0'},
+                                    **DIALOG)
+        self.assertEqual(response.status_code, 422)
+        self.assertContains(response, 'data-ui-frame', status_code=422)
+        self.assertContains(response, 'aria-invalid', status_code=422)
+
+    def test_without_javascript_it_is_a_page_that_goes_back_to_the_station(self):
+        self.assertEqual(self.client.get(self.listening()).status_code, 200)
+        response = self.client.post(self.listening(), {
+            'stream_url': self.private.stream_url, 'audio_gain_db': '0'})
+        self.assertRedirects(response, change(Stations, self.private.pk), fetch_redirect_response=False)
+
+    def test_platforms_and_every_section_open_in_their_dialog(self):
+        # Platforms' devices picker is Django's autocomplete: the dialog loads its scripts (data-ui-scripts).
+        for name, _options in StationsAdmin.fieldsets:
+            with self.subTest(section=str(name)):
+                response = self.client.get(change(Stations, 0, f'?_fieldset={section_slug(name)}'), **DIALOG)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'data-ui-frame')
+        platforms = self.client.get(change(Stations, 0, f'?_fieldset={section_slug("Platforms")}'), **DIALOG)
+        self.assertContains(platforms, 'data-ui-scripts=')
+        self.assertContains(platforms, 'select2')
+
+    def test_recent_activity_and_events_are_the_rails_end(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        main = html[html.index('class="el-record-main"'):html.index('class="el-record-rail"')]
+        self.assertNotIn('id="ui-activity"', main)
+        history = html[html.index('el-record-history'):]
+        self.assertIn('id="ui-activity"', history)
+        self.assertIn('id="ui-events"', history)
+
+    def test_who_may_only_view_gets_no_pencil(self):
+        from django.contrib.auth.models import Permission
+
+        viewer = get_user_model().objects.create_user(email='viewer@example.com', password='x')
+        get_user_model().objects.filter(pk=viewer.pk).update(is_staff=True, email_verified=timezone.now())
+        viewer.user_permissions.set(Permission.objects.filter(content_type__app_label='radio_crestin',
+                                                              codename='view_stations'))
+        self.client.force_login(viewer)
+        html = self.client.get(change(Stations, self.private.pk)).content.decode()
+        self.assertNotIn('_fieldset=', html)
+        self.assertNotIn('data-ui-dialog data-ui-size="md"', html)
+
+
+class AutocompleteInContainerTests(StationsThemeTestCase):
+    """The user: "all pages like …/stationsnowplaying/<id>/change/ should edit in modals". A form with Django's
+    autocomplete opens in its container (it used to open as a page): the frame lists the scripts to load."""
+
+    def test_a_now_playing_row_edits_in_its_container(self):
+        url = change(StationsNowPlaying, self.zero.latest_station_now_playing_id, '?_edit=1')
+        response = self.client.get(url, **DRAWER)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('HX-Redirect', response)
+        self.assertContains(response, 'data-ui-frame')
+        self.assertContains(response, 'admin-autocomplete')
+        self.assertContains(response, 'autocomplete.js')
 
 
 class StationFormTests(StationsThemeTestCase):

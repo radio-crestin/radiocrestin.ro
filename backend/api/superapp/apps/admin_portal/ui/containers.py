@@ -124,6 +124,25 @@ def section_slug(name: Any) -> str:
     return slugify(str(name or ""))
 
 
+def is_autocomplete(widget: Any) -> bool:
+    """Django's autocomplete (select2), also inside the "add / change related" wrapper. radiocrestin.ro, for
+    upstream (the user: "all pages like …/stationsnowplaying/<id>/change/ should edit in modals"): a container loads
+    its scripts (`scripts_of`, containers.js) and starts it, so a form with one opens in its container too."""
+    from django.contrib.admin.widgets import AutocompleteMixin, RelatedFieldWidgetWrapper  # noqa: PLC0415
+
+    inner = widget.widget if isinstance(widget, RelatedFieldWidgetWrapper) else widget
+    return isinstance(inner, AutocompleteMixin)
+
+
+def scripts_of(form: Any) -> dict[str, list[str]]:
+    """The scripts and stylesheets of a container's form, in order (its autocompletes': jQuery, select2, Django's
+    autocomplete.js), for containers.js to load once; empty when it has none."""
+    media = form.media
+    js = [media.absolute_path(path) for path in getattr(media, "_js", [])]
+    css = [media.absolute_path(path) for paths in getattr(media, "_css", {}).values() for path in paths]
+    return {"js": js, "css": css} if js else {}
+
+
 def lower_first(text: Any) -> str:
     """"Billing information" -> "billing information" in a sentence; "VAT number" stays."""
     words = str(text)
@@ -730,7 +749,7 @@ class UIContainersMixin:
 
     def _ui_scripts(self, request: HttpRequest, obj: Any = None) -> bool:
         """The form's widgets (or an inline's ordering) need scripts a swapped container doesn't run (`obj`: the
-        record being changed, None to add)."""
+        record being changed, None to add). Django's autocompletes don't: the container loads theirs (scripts_of)."""
         own_form = getattr(self, "ui_add_form", None)
         if own_form is not None and obj is None:
             return bool(getattr(own_form(request=request).media, "_js", None))
@@ -739,7 +758,8 @@ class UIContainersMixin:
             if getattr(inline, "ordering_field", None) or own_template(inline):
                 return True
             forms_.append(formset.form)
-        return any(getattr(f.widget.media, "_js", None) for form in forms_ for f in form.base_fields.values())
+        return any(getattr(f.widget.media, "_js", None) and not is_autocomplete(f.widget)
+                   for form in forms_ for f in form.base_fields.values())
 
     def render_change_form(
         self, request: HttpRequest, context: dict[str, Any], add: bool = False, change: bool = False,
@@ -774,7 +794,7 @@ class UIContainersMixin:
             submit = title
         elif section:
             title = capfirst(_("Edit %(section)s") % {"section": lower_first(sections[0].name if sections else name)})
-            submit = _("Update")
+            submit = _("Save")  # radiocrestin.ro, for upstream: a section's dialog saves ("Save" / "Cancel"), as asked
             sections = [Section(None, s.description, s.lines) for s in sections]  # the title says it
         else:
             title = capfirst(_("Edit %(name)s") % {"name": name})
@@ -804,6 +824,7 @@ class UIContainersMixin:
             "open_row": first_bad if not form.errors else "",
             "crumbs": trail,
             "cancel": _admin_url(self, "change", quote(obj.pk)) if obj is not None else _admin_url(self, "changelist"),
+            "scripts": json.dumps(scripts_of(form)) if kind else "",
         }
 
     def _ui_add_own_form(self, request: HttpRequest) -> HttpResponse:
@@ -903,6 +924,11 @@ class UIContainersMixin:
 
     def response_change(self, request: HttpRequest, obj: Any) -> HttpResponse:
         if container_of(request):
+            # radiocrestin.ro, for upstream: a toast says it saved (the record page shows the change in place: its
+            # #ui-detail loads itself again on ui:saved; detail_form.html).
+            from django.contrib import messages  # noqa: PLC0415
+
+            self.message_user(request, _("Changes saved"), messages.SUCCESS)  # type: ignore[attr-defined]
             return saved()
         if EDIT_VAR in request.GET or FIELDSET_VAR in request.GET:
             return HttpResponseRedirect(_admin_url(self, "change", quote(obj.pk)))

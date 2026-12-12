@@ -203,7 +203,10 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     ui_export_date_field = 'created_at'
 
     prepopulated_fields = {'slug': ('title',)}
-    autocomplete_fields = ['latest_station_uptime', 'latest_station_now_playing', 'visible_to_devices', 'owner']
+    # The owner is the theme's picker (no script of its own): the Owner section's pencil opens as a dialog. The rest
+    # search the server (thousands of devices; the latest rows' names read their station), so their sections, which
+    # load the autocomplete's script, open as a page.
+    autocomplete_fields = ['latest_station_uptime', 'latest_station_now_playing', 'visible_to_devices']
     readonly_fields = ['platforms_display', 'update_page_display']
 
     # The page draws its own sections (station_sections.py, stations/sections.html); these are the edit form, in the
