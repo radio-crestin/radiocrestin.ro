@@ -134,7 +134,7 @@ class ShareLinkRedirectView(View):
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Radio Crestin</title>
+  <title>Radio Creștin</title>
   <style>
     body {
       display: flex;
@@ -204,9 +204,9 @@ class ShareLinkRedirectView(View):
     </defs>
   </svg>
 </div>
-<h1>Radio Crestin</h1>
+<h1>Radio Creștin</h1>
 
-<p>Instaleaza aplicatia mobila.</p>
+<p>Instalează aplicația pe telefon.</p>
 <div class="buttons">
   <script>
     setTimeout(() => {
@@ -582,7 +582,7 @@ def api_schema_view(request):
                         "400": {
                             "description": "`email` is not an address: nothing is saved",
                             "content": {"application/json": {"example": {
-                                "error": "Adresa de e-mail nu pare corectă. Verificați-o sau lăsați câmpul gol.", "field": "email",
+                                "error": "Adresa de e-mail nu pare corectă. Verifică adresa sau lasă câmpul gol.", "field": "email",
                             }}},
                         },
                     },

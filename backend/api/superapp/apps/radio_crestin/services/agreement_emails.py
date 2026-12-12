@@ -27,7 +27,7 @@ SIGNER_COPIES_PER_DAY = 5
 FIELD_LABELS = (
     ('name', 'Nume'),
     ('website', 'Site'),
-    ('public_email', 'Email public'),
+    ('public_email', 'E-mail public'),
     ('phone', 'Telefon public'),
     ('whatsapp', 'WhatsApp'),
     ('facebook', 'Pagina de Facebook'),
@@ -42,13 +42,13 @@ FIELD_LABELS = (
     ('rights_info', 'Drepturi și licențe'),
     ('representative_name', 'Reprezentant'),
     ('representative_role', 'Funcția'),
-    ('representative_email', 'Email'),
+    ('representative_email', 'E-mail'),
     ('representative_phone', 'Telefon'),
     ('notes', 'Observații'),
     ('decline_reason', 'Motivul'),
 )
 OWNER_CONTACT_LABELS = (
-    ('public_email', 'Email public (pentru toate stațiile)'),
+    ('public_email', 'E-mail public (pentru toate stațiile)'),
     ('phone', 'Telefon public (pentru toate stațiile)'),
     ('whatsapp', 'WhatsApp (pentru toate stațiile)'),
 )
@@ -57,7 +57,7 @@ STATION_LABELS = (
     ('website', 'Site'),
     ('facebook', 'Pagina de Facebook'),
     ('stream_url', 'Adresa fluxului live'),
-    ('public_email', 'Email public al stației'),
+    ('public_email', 'E-mail public al stației'),
     ('phone', 'Telefon public al stației'),
     ('whatsapp', 'WhatsApp al stației'),
 )
@@ -68,11 +68,11 @@ NEW_STATION_LABELS = (
     ('denomination', 'Confesiune'),
     ('denomination_other', 'Confesiune (alta)'),
     ('mission', 'Misiune'),
-    ('station_email', 'Email'),
+    ('station_email', 'E-mail'),
     ('facebook_url', 'Facebook'),
     ('note', 'Observații'),
 )
-NEW_LOGO = 'trimisă; o verificăm înainte s-o afișăm în aplicații'
+NEW_LOGO = 'trimisă. O verificăm înainte de a o afișa în aplicații'
 OWNER_LABELS = {
     OwnerType.ORGANIZATION: 'Organizație',
     LEGACY_COMPANY: 'Organizație',  # an answer signed before owners were organizations or individuals
@@ -173,7 +173,7 @@ def station_sections(answer: AgreementAnswer) -> list[tuple[str, list[tuple[str,
         sections.append((row.name or str(row.station or ''), rows))
     for added in answer.new_stations or []:
         rows = [(label, added[name]) for name, label in NEW_STATION_LABELS if added.get(name)]
-        sections.append((f"Post nou: {added.get('station_name', '')}", rows))
+        sections.append((f"Stație nouă: {added.get('station_name', '')}", rows))
     return sections
 
 
@@ -232,12 +232,12 @@ def team_email(answer: AgreementAnswer) -> EmailMessage:
     for heading, rows in context['sections']:
         lines += ['', heading] + [f'{label}: {value}' for label, value in rows]
     if answer.new_stations:
-        lines += ['', 'Cere să adăugăm stații noi: le găsiți în admin, la Contact Messages („New station”).']
+        lines += ['', 'Găsiți cererile de adăugare a stațiilor în „Mesaje”, la „Stație nouă”.']
     if answer.agreement.to_review:
-        lines += ['', 'Sunt modificări de verificat: deschideți acordul în admin și apăsați „Review changes”.']
-    lines += ['', f'Deschide în admin: {admin_url(answer.agreement)}']
+        lines += ['', 'Pentru a verifica modificările, deschideți acordul și apăsați „Verifică modificările”.']
+    lines += ['', f'Deschideți acordul în panoul de administrare: {admin_url(answer.agreement)}']
     return EmailMessage(
-        subject=_one_line(f'[Radio Crestin] Acord {context["title"]}: {decision}')[:180],
+        subject=_one_line(f'[Radio Creștin] Acord {context["title"]}: {decision}')[:180],
         body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[signer] if signer else None,
     )
 

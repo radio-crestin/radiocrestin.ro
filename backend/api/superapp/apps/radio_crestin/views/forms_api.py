@@ -58,7 +58,7 @@ PAGE_STRINGS = {
     'text_placeholder': 'Scrie răspunsul aici…',
     'text_too_long': 'Răspunsul tău este prea lung',
     'closed_title': 'Acest formular este închis',
-    'closed_body': 'Nu mai acceptă răspunsuri. Îți mulțumim pentru interes!',
+    'closed_body': 'Nu mai primim răspunsuri. Îți mulțumim pentru interes!',
     'already_title': 'Ai răspuns deja',
     'already_body': 'Mulțumim! Am primit răspunsul tău mai devreme.',
     'error': 'A apărut o eroare. Încearcă din nou.',
