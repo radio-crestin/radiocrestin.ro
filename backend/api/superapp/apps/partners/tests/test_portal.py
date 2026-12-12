@@ -86,6 +86,20 @@ class OnboardingTests(PortalTestCase):
         self.assertContains(self.name_owner(owner_type='company'), 'Choose one of the options.', status_code=422)
         self.assertContains(self.name_owner(tax_id=''), 'Fill in this field.', status_code=422)
 
+    def test_the_name_and_address_read_as_the_chosen_owner_types(self):
+        organization = self.name_owner(tax_id='').content.decode()  # an error: the page comes back with the choice
+        self.assertIn('>Organization&#x27;s name</label>', organization)
+        self.assertIn('placeholder="e.g. Elim Christian Association"', organization)
+        self.assertIn('>Registered office address</label>', organization)
+        person = self.name_owner(owner_type='individual', legal_name='').content.decode()
+        self.assertIn('>Full name</label>', person)
+        self.assertIn('placeholder="e.g. Ion Popescu"', person)
+        self.assertIn('>Home address</label>', person)
+        self.assertNotIn('Organization&#x27;s name</label>', person)
+        # The page switches them as the radio changes (admin.js): every type's words, from the page itself.
+        self.assertIn('data-owner-wording="{&quot;legal_name&quot;: {&quot;id&quot;: &quot;id_legal_name&quot;', person)
+        self.assertIn('&quot;organization&quot;: [&quot;Organization&#x27;s name&quot;', person)
+
     def test_an_organization_names_its_representative_without_an_email(self):
         self.name_owner()
         page = self.client.get(reverse('admin:partners_start_representative')).content.decode()
