@@ -97,7 +97,6 @@ enum SettingDefaults {
             NightModes.nightEndDefault.flagKey,
             NightModes.nightDimDefault.flagKey,
             FireplaceSettings.shownDefault.flagKey,
-            FireplaceSettings.soundDefault.flagKey,
         ]
     }
 

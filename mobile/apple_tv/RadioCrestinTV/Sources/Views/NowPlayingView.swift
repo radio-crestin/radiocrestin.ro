@@ -262,7 +262,8 @@ struct NowPlayingView: View {
 
     /// Why nothing plays, beside a code that opens the station on the
     /// phone (`phoneURL`), where YouTube plays. The first clip holds the
-    /// focus, under "Postul următor". Back returns to the list, on the card
+    /// focus; "Următorul post" stands right of the clips' heading. Back
+    /// returns to the list, on the card
     /// this page was opened from, and the remote's channel keys move to
     /// the station before or after.
     private func unavailableLayout(
@@ -295,18 +296,17 @@ struct NowPlayingView: View {
             .padding(.top, Theme.Spacing.xl)
             .focusSection()
         }
-        // Again for each station the channel keys bring here: "Postul
-        // următor" first (the user: "make sure that the first button is
-        // focused the next station button"), else the clips, else the way
-        // back.
+        // Again for each station the channel keys bring here: the first
+        // clip (the user: "focus directly on the first video, not on the
+        // next button"), else "Următorul post", else the way back.
         .task(id: station.id) {
             try? await Task.sleep(nanoseconds: 50_000_000)
-            if nextStation != nil {
-                nextStationFocused = true
-            } else if youTubeItems.isEmpty {
-                backButtonFocused = true
-            } else {
+            if !youTubeItems.isEmpty {
                 clipsFocus += 1
+            } else if nextStation != nil {
+                nextStationFocused = true
+            } else {
+                backButtonFocused = true
             }
         }
     }
@@ -330,15 +330,20 @@ struct NowPlayingView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineSpacing(8)
                 .fixedSize(horizontal: false, vertical: true)
-            if let nextStation {
-                // Above the clips (the user: "add also a button above the
-                // playlist to continue to the next station").
-                NextStationButton(station: nextStation, action: goToNextStation)
-                    .focused($nextStationFocused)
+            // Right of the clips' heading (the user: "replace Postul
+            // următor RVE.. with just Urmatorul post > and aligned to right
+            // in that section").
+            HStack(alignment: .center) {
+                if !youTubeItems.isEmpty { PlaylistHeading(text: "Clipuri") }
+                Spacer(minLength: Theme.Spacing.lg)
+                if let nextStation {
+                    NextStationButton(station: nextStation, action: goToNextStation)
+                        .focused($nextStationFocused)
+                }
             }
             if !youTubeItems.isEmpty {
                 PlaylistItemsList(
-                    heading: "Clipuri",
+                    heading: nil,
                     stationId: station.id,
                     items: youTubeItems,
                     currentIndex: -1,
@@ -1880,32 +1885,21 @@ private struct PlayerMenu: View {
 
 /// The station after this one, named with its logo: a press tunes it in
 /// as the channel key does, on its own page.
+/// "Următorul post ›": the station after, named only for VoiceOver.
 private struct NextStationButton: View {
     let station: Station
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                StationArtwork(
-                    station: station,
-                    cornerRadius: 8,
-                    targetSize: CGSize(width: 44, height: 44)
-                )
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Postul următor")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Text(station.title)
-                        .font(.system(size: 24, weight: .semibold))
-                        .lineLimit(1)
-                }
+            HStack(spacing: 8) {
+                Text("Următorul post")
+                    .font(.system(size: 22, weight: .semibold))
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 22, weight: .bold))
-                    .padding(.leading, 4)
+                    .font(.system(size: 18, weight: .bold))
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 10)
+            .padding(.vertical, 2)
+            .padding(.horizontal, 8)
         }
         .circleButtonStyle()
         // Lighter than the page's other glass, so the way on reads first
@@ -1913,7 +1907,7 @@ private struct NextStationButton: View {
         .tint(Color.white.opacity(0.3))
         .buttonBorderShape(.capsule)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Postul următor: \(station.title)")
+        .accessibilityLabel("Următorul post: \(station.title)")
         .accessibilityAddTraits(.isButton)
     }
 }

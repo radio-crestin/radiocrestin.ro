@@ -216,49 +216,6 @@ struct FireplaceMenuRow: View {
     }
 }
 
-/// "Sunet șemineu", under the fire's row while it burns (the user: "the
-/// firecracker sound can be configured by tapping on the quick setting of
-/// semineu"): its levels in the system's own menu, the one set checked, as
-/// Settings' row; on the right, the level now.
-struct FireplaceSoundMenuRow: View {
-    @ObservedObject var settings: FireplaceSettings
-
-    var body: some View {
-        Menu {
-            ForEach(FireplaceSoundLevel.allCases) { level in
-                Button {
-                    settings.soundLevel = level
-                } label: {
-                    if settings.soundLevel == level {
-                        Label(level.label, systemImage: "checkmark")
-                    } else {
-                        Text(level.label)
-                    }
-                }
-            }
-        } label: {
-            CornerMenuRowLabel(
-                icon: Self.icon(settings.soundLevel),
-                title: "Sunet șemineu",
-                detail: settings.soundLevel.label
-            )
-        }
-        .menuStyle(.button)
-        .buttonStyle(CornerMenuRowStyle())
-        .accessibilityLabel("Sunet șemineu, \(settings.soundLevel.label)")
-    }
-
-    /// A crossed speaker while it is off, more waves as it gets louder.
-    static func icon(_ level: FireplaceSoundLevel) -> String {
-        switch level {
-        case .off: "speaker.slash"
-        case .quiet: "speaker.wave.1"
-        case .medium: "speaker.wave.2"
-        case .loud: "speaker.wave.3"
-        }
-    }
-}
-
 /// "Subtitrări", when the video has some (the user: "move the subtitles in
 /// the quick settings"): its languages and "Dezactivate" in the system's
 /// own menu, the one shown checked; on the right, the language shown. The

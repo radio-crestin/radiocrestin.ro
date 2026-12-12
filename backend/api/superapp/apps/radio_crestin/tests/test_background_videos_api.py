@@ -101,7 +101,7 @@ class BackgroundVideosOnOurCdnTests(OurBucket, TestCase):
         self.assertEqual(video['slug'], 'fireplace-embers')
         self.assertEqual(video['video_url'], f'{CDN}{FOLDER}1080p-avc.mp4')
         self.assertEqual(video['hls_url'], f'{CDN}{FOLDER}master.m3u8')
-        self.assertEqual(video['sound_url'], f'{CDN}{FOLDER}fire-crackle.m4a')
+        self.assertEqual(video['sound_url'], '')
         self.assertEqual(video['poster_url'], f'{CDN}{FOLDER}poster.jpg?w=1920&f=webp')
         self.assertEqual([quality['name'] for quality in video['qualities']],
                          ['2160p-hevc', '1080p-hevc', '1080p-avc', '720p-avc'])
@@ -119,12 +119,11 @@ class SeedBackgroundVideosTests(TestCase):
         self.assertEqual(video.slug, 'fireplace-embers')
         self.assertEqual(video.kind, 'fireplace')
         self.assertTrue(video.video_url.startswith('https://videos.pexels.com/'))
-        self.assertTrue(video.sound_url.startswith('https://cdn.freesound.org/'))
+        self.assertEqual((video.sound_url, video.sound_source_url), ('', ''))
         self.assertEqual((video.hls_url, video.qualities), ('', []))
         self.assertEqual(video.author, 'IslandHopper X')
         self.assertIn('Pexels License', video.license_note)
-        self.assertIn('Creative Commons 0', video.license_note)
-        self.assertTrue(video.poster_url and video.source_url and video.sound_source_url)
+        self.assertTrue(video.poster_url and video.source_url)
 
     def test_points_at_our_copies_under_the_bucket_root_given(self):
         seed()
@@ -135,7 +134,7 @@ class SeedBackgroundVideosTests(TestCase):
         self.assertEqual(video.video_url, base + '1080p-avc.mp4')
         self.assertEqual(video.hls_url, base + 'master.m3u8')
         self.assertEqual(video.poster_url, base + 'poster.jpg')
-        self.assertEqual(video.sound_url, base + 'fire-crackle.m4a')
+        self.assertEqual(video.sound_url, '')
         self.assertEqual(video.qualities[-1]['url'], base + '720p-avc.mp4')
         self.assertNotIn('file', video.qualities[-1])
 
@@ -186,4 +185,4 @@ class BackgroundVideoAdminTests(TestCase):
         self.assertContains(listing, 'Jar și flăcări mici')
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, '<video src="https://videos.pexels.com/')
-        self.assertContains(page, '<audio src="https://cdn.freesound.org/')
+        self.assertNotContains(page, '<audio')

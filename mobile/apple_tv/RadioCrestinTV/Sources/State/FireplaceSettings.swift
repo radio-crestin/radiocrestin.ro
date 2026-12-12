@@ -1,48 +1,8 @@
 import Combine
 import Foundation
 
-/// How loud the fireplace's crackle plays under the radio: a share of the
-/// radio's level. The crackle is mastered as loud as the stations
-/// (-16 LUFS), so "Încet" plays about 12 dB under the radio: heard across
-/// a room without clouding the music (the user: "make sure that the sound
-/// is low enough to not make the audio sound bad"). At a tenth (-18 dB)
-/// the user did not hear it at all ("i don't hear that cracking sound").
-enum FireplaceSoundLevel: String, CaseIterable, Identifiable {
-    case off, quiet, medium, loud
-
-    var id: String { rawValue }
-
-    /// The crackle's volume as a share of the radio's.
-    var share: Float {
-        switch self {
-        case .off: 0
-        case .quiet: 0.25
-        case .medium: 0.4
-        case .loud: 0.6
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .off: "Oprit"
-        case .quiet: "Încet"
-        case .medium: "Mediu"
-        case .loud: "Tare"
-        }
-    }
-
-    var explanation: String {
-        switch self {
-        case .off: "Doar imaginea focului, fără sunet."
-        case .quiet: "Trosnetul focului, încet, sub radio."
-        case .medium: "Focul se aude clar, radioul rămâne în față."
-        case .loud: "Focul se aude aproape cât radioul."
-        }
-    }
-}
-
-/// The fireplace (a looping video of a fire behind the screens, with its
-/// crackle under the radio), kept across launches.
+/// The fireplace (a looping video of a fire behind the screens, without a
+/// sound), kept across launches.
 ///
 /// A two-state button in the top right corner of the list and of the
 /// station page lights the fire or puts it out (`isOn`): shown from the
@@ -59,23 +19,12 @@ final class FireplaceSettings: ObservableObject {
     @Published private(set) var isOn = false {
         didSet { store(isOn, at: Keys.isOn) }
     }
-    /// Settings' "Sunet șemineu": the listener's choice, or else the
-    /// default from PostHog.
-    @Published var soundLevel = FireplaceSettings.soundDefault.builtIn {
-        didSet { store(soundLevel.rawValue, at: Keys.soundLevel) }
-    }
-
-    /// The fire shows (and, with the radio playing, crackles).
+    /// The fire shows.
     var burns: Bool { isAvailable && isOn }
 
-    // Each setting's default until the listener chooses: its PostHog
-    // flag's, else the app's own. Android TV reads the same flags.
-
-    /// "Buton șemineu": shown.
+    /// "Buton șemineu" until the listener chooses: PostHog's
+    /// `default-fireplace-shown`, else shown. Android TV reads the same flag.
     static let shownDefault = SettingDefault(flagKey: "default-fireplace-shown", builtIn: true)
-    /// "Sunet șemineu": "Încet".
-    static let soundDefault = SettingDefault(
-        flagKey: "default-fireplace-sound", builtIn: FireplaceSoundLevel.quiet)
 
     private let defaults: UserDefaults
     /// While the defaults are applied: they are not the listener's choices.
@@ -84,6 +33,8 @@ final class FireplaceSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        // The crackle's level, kept by versions that had one.
+        defaults.removeObject(forKey: Keys.soundLevel)
         followDefaults()
         defaultsWatch = SettingDefaults.onChange(in: defaults) { [weak self] in
             self?.followDefaults()
@@ -114,7 +65,6 @@ final class FireplaceSettings: ObservableObject {
         defer { appliesDefaults = false }
         isAvailable = Self.shownDefault.value(storedAt: Keys.isAvailable, in: defaults)
         isOn = defaults.object(forKey: Keys.isOn) as? Bool ?? false
-        soundLevel = Self.soundDefault.value(storedAt: Keys.soundLevel, in: defaults)
     }
 
     private func store(_ value: Any, at key: String) {
@@ -126,6 +76,7 @@ final class FireplaceSettings: ObservableObject {
     enum Keys {
         static let isAvailable = "tv.fireplace"
         static let isOn = "tv.fireplaceOn"
+        /// The crackle's level, gone with the crackle.
         static let soundLevel = "tv.fireplaceSound"
         static let all = [isAvailable, isOn, soundLevel]
     }

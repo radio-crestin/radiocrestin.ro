@@ -192,9 +192,10 @@ struct PlayerScreen: View {
             PlayerBackdrop(state: state, station: station, player: player,
                            gallery: gallery, versePicture: versePicture)
             credit(state)
-            if state == .videoAlone {
+            if state == .videoAlone || namesNewChannel(state) {
                 NowPlayingFlash(station: appState.currentStation, player: player,
-                                changedAt: channelChangedAt)
+                                changedAt: channelChangedAt,
+                                holds: state != .videoAlone)
             } else {
                 content(state, station: station)
             }
@@ -302,7 +303,7 @@ struct PlayerScreen: View {
                 AmbientNowPlaying(station: station, player: player,
                                   showsLyricsNotice: lyrics(of: station).showsNotice,
                                   isStationPage: state == .banner,
-                                  glass: glass)
+                                  glass: glass, shelves: shelves)
                     .layoutPriority(1)
                 // The credit's room, past the band's glass: the credit
                 // itself lies under it (`credit`).
@@ -372,6 +373,17 @@ struct PlayerScreen: View {
     }
 
     // MARK: - Video alone
+
+    /// A channel tuned in while the remote rested, its video still loading:
+    /// the band that names it stands from the press until the video has
+    /// shown for a while, one band (`NowPlayingFlash`), not the resting
+    /// screen's lines first and the band again (the user: "it's displaying
+    /// the controls kind of two times.. it should be onces").
+    private func namesNewChannel(_ state: PlayerScreenState) -> Bool {
+        guard state == .rest, player.isVideoContent, player.wantsToPlay,
+              playedVideo != currentVideo, let channelChangedAt else { return false }
+        return Date().timeIntervalSince(channelChangedAt) < NowPlayingFlash.latestNaming
+    }
 
     private struct PlayingVideo: Equatable {
         let stationId: Int?
@@ -488,6 +500,8 @@ private struct PlayerBackdrop: View {
     let versePicture: VersePicture
 
     @ObservedObject private var fire = Fireplace.shared
+    /// The video's layer has a frame to show.
+    @State private var isVideoReady = false
 
     var body: some View {
         ZStack {
@@ -498,14 +512,14 @@ private struct PlayerBackdrop: View {
                 BackgroundPicture(gallery: gallery, fallback: station)
             }
             FireplaceBackdrop(fadesIn: false)
-            if showsVideo {
-                VideoSurfaceView(player: player.avPlayer)
-                    .transition(.opacity)
+            if loadsVideo {
+                VideoSurfaceView(player: player.avPlayer) { isVideoReady = $0 }
+                    .opacity(showsVideo ? 1 : 0)
                 LinearGradient(
                     colors: [.black.opacity(0.8), .black.opacity(0.35), .black.opacity(0.9)],
                     startPoint: .top, endPoint: .bottom
                 )
-                .opacity(state == .videoAlone ? 0 : 1)
+                .opacity(showsVideo && state != .videoAlone ? 1 : 0)
             }
             if state == .verse, let url = versePicture.url {
                 ArtworkImage(urls: [url], fade: .easeInOut(duration: 1.6))
@@ -521,12 +535,26 @@ private struct PlayerBackdrop: View {
             )
             .opacity(state == .verse ? 1 : 0)
         }
+        // The picture of the hour turns into the video once its first frame
+        // is there, never into black (the user: "it's displayed the
+        // background, then change to black and then to video.. it should
+        // have a nice transition").
+        .animation(.easeInOut(duration: 0.8), value: showsVideo)
+        .onChange(of: loadsVideo) { _, loads in
+            if !loads { isVideoReady = false }
+        }
         .accessibilityHidden(true)
     }
 
-    /// A video plays behind the Banner and alone; before it shows a picture,
-    /// Rest lies on the picture of the hour.
+    /// A video's layer, hidden until it shows: it loads under the picture
+    /// while its station rests, before it plays.
+    private var loadsVideo: Bool {
+        player.isVideoContent && state != .verse
+    }
+
+    /// A video plays behind the Banner and alone, once it has a frame;
+    /// until then, and while it rests paused, the picture of the hour.
     private var showsVideo: Bool {
-        player.isVideoContent && (state == .banner || state == .videoAlone)
+        loadsVideo && isVideoReady && state != .rest
     }
 }

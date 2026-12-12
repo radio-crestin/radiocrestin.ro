@@ -8,7 +8,8 @@ import SwiftUI
 /// opens one in the YouTube app, and left or right stay on the page (it
 /// passes no station handlers).
 struct PlaylistItemsList: View {
-    var heading = "Playlist"
+    /// Nil where the page draws the heading itself (`PlaylistHeading`).
+    var heading: String? = "Playlist"
     let stationId: Int
     let items: [PlaylistItem]
     /// The item that plays; -1 for none.
@@ -51,10 +52,7 @@ struct PlaylistItemsList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text(heading)
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(Theme.textSecondary)
-                .accessibilityAddTraits(.isHeader)
+            if let heading { PlaylistHeading(text: heading) }
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: Self.rowSpacing) {
@@ -281,5 +279,17 @@ extension PlaylistItem {
     var symbolName: String {
         if isYouTube { return "play.rectangle.fill" }
         return isVideo ? "film" : "music.note"
+    }
+}
+
+/// The name over a playlist's items.
+struct PlaylistHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 22, weight: .bold))
+            .foregroundStyle(Theme.textSecondary)
+            .accessibilityAddTraits(.isHeader)
     }
 }

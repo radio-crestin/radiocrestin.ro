@@ -65,16 +65,16 @@ final class SettingDefaultsTests: XCTestCase {
         SettingDefaults.adopt([
             "default-screensaver-delay": "15min",
             "default-night-hours": "off",
-            "default-fireplace-sound": "medium",
+            "default-fireplace-shown": "off",
         ], in: defaults)
 
         XCTAssertEqual(ambient.screensaverDelay, 900)
         XCTAssertFalse(night.hasNightHours)
-        XCTAssertEqual(fireplace.soundLevel, .medium)
+        XCTAssertFalse(fireplace.isAvailable)
         XCTAssertNil(defaults.object(forKey: "tv.screensaverDelay"),
                      "a default is not the listener's choice")
         XCTAssertNil(defaults.object(forKey: "tv.hasNightHours"))
-        XCTAssertNil(defaults.object(forKey: "tv.fireplaceSound"))
+        XCTAssertNil(defaults.object(forKey: "tv.fireplace"))
 
         SettingDefaults.adopt([:], in: defaults)
         XCTAssertEqual(ambient.screensaverDelay, 300, "the flag off: the built-in again")

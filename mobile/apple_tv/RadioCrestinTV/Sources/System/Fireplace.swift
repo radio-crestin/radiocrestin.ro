@@ -4,12 +4,12 @@ import UIKit
 
 /// The fireplace: a fire's video looping, muted, behind the station list,
 /// the station page and the resting screen in place of the landscape
-/// pictures, and its crackle softly under the radio.
+/// pictures. It has no sound: its crackle under the radio was taken away
+/// (the user: "stop it's audio, remove it from the app and from the
+/// video").
 ///
 /// It follows the radio (`follow`): the fire gives way to a station that
-/// is a video. Its crackle plays while it burns, the radio playing or
-/// paused (`FireplaceMixer`). Out of the app both stop; the radio goes on
-/// alone.
+/// is a video. Out of the app it stops.
 ///
 /// One for the app (`shared`), as the screens that show it are many and
 /// far apart; it lives outside the view tree, as the app's lifecycle
@@ -31,8 +31,6 @@ final class Fireplace: ObservableObject {
     /// not show).
     @Published private(set) var showsButton = false
 
-    private let sound = LoopingSoundOutput()
-    private let mixer: FireplaceMixer
     private let videoLoop = VideoLoop()
 
     private var buttonInSettings = false
@@ -49,7 +47,6 @@ final class Fireplace: ObservableObject {
     ) {
         self.settings = settings ?? FireplaceSettings()
         self.videos = videos ?? BackgroundVideoStore()
-        mixer = FireplaceMixer(output: sound)
         watchSettings()
         watchFiles()
         watchLifecycle()
@@ -99,9 +96,6 @@ final class Fireplace: ObservableObject {
                 }
             }
             .store(in: &subscriptions)
-        settings.$soundLevel
-            .sink { [weak self] level in self?.mixer.update { $0.level = level } }
-            .store(in: &subscriptions)
     }
 
     private func watchFiles() {
@@ -117,13 +111,6 @@ final class Fireplace: ObservableObject {
             .combineLatest(videos.$videoStream) { file, stream in file ?? stream }
             .removeDuplicates()
             .sink { [weak self] video in self?.loadVideo(video) }
-            .store(in: &subscriptions)
-        videos.$soundFile
-            .removeDuplicates()
-            .sink { [weak self] file in
-                self?.sound.load(file)
-                self?.mixer.update { $0.hasSound = file != nil }
-            }
             .store(in: &subscriptions)
     }
 
@@ -160,10 +147,6 @@ final class Fireplace: ObservableObject {
             videoPlayer?.play()
         } else {
             videoPlayer?.pause()
-        }
-        mixer.update {
-            $0.fireBurns = burns
-            $0.isAppActive = isAppActive
         }
     }
 }

@@ -15,7 +15,12 @@ enum AmbientLayout {
     // picture, then the station's line, the song, large, its artist, and
     // the row the station page's buttons stand in, empty while the screen
     // rests: the lines stay in place as the buttons come and go.
-    static let labelSize: CGFloat = 24
+    /// The station's name over the song, white: seen at a glance, all the
+    /// time (it was 23 pt grey small capitals).
+    static let labelSize: CGFloat = 32
+    /// Its listeners beside it, and its row and place while the band leads
+    /// with the station (`StationAnnouncement`).
+    static let detailSize: CGFloat = 24
     static let titleSize: CGFloat = 56
     static let artistSize: CGFloat = 30
     static let labelHeight = lineHeight(labelSize, .bold)
@@ -43,6 +48,11 @@ enum AmbientLayout {
     /// the picture's height.
     static let centringRoom = ((artworkSide - textHeight) / 2).rounded()
     static let artworkGap: CGFloat = Theme.Spacing.xl
+    /// The station's logo in the corner of its song's picture, as radio
+    /// apps put it on a show's: about a third of the picture.
+    static let badgeSide: CGFloat = (artworkSide / 3).rounded()
+    static let badgeInset: CGFloat = 12
+    static let badgeCornerRadius: CGFloat = 16
     /// From the screen's left edge to the lines and the buttons.
     static let textLeading = sideInset + artworkSide + artworkGap
     /// From the top of the screen to the buttons.
@@ -211,12 +221,21 @@ struct AmbientClock: View {
 
 /// What plays, as a TV's band at the bottom (the user: "integrate in this
 /// section to the bottom.. like it's on a normal tv"): its picture, then the
-/// station's line in small capitals with who listens, the song, largest, its
-/// artist, and the room of the station page's buttons (`HomeChrome`), empty
-/// while the screen rests. The song leads, the station names where it plays
-/// (the user: "the text structure and priority is not good"); without a
-/// song, the station's name takes the song's line, said once. Every line
-/// keeps its room: nothing moves when a song comes or goes.
+/// station's name, white, with who listens, the song, largest, its artist,
+/// and the room of the station page's buttons (`HomeChrome`), empty while
+/// the screen rests. The song leads, the station names where it plays (the
+/// user: "the text structure and priority is not good"); without a song,
+/// the station's name takes the song's line too. Every line keeps its
+/// room: nothing moves when a song comes or goes.
+///
+/// The station shows all the time: its logo stands in the corner of its
+/// song's picture, and its name is the second line in size. After previous
+/// / next the band leads with the new station for a few seconds
+/// (`StationAnnouncement`): its logo is the picture, its name takes the
+/// song's line, its row and place stand over it, and the song is under it;
+/// then the song leads again, in place (the user chose "station first, then
+/// the song" to see the station playing "much easier … especially when
+/// switching channels").
 struct AmbientNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
@@ -229,11 +248,18 @@ struct AmbientNowPlaying: View {
     /// The playing screen's: the picture turns into the verse pane's logo
     /// (`PlayerScreen`).
     var glass: Namespace.ID? = nil
+    /// The home screen's rows, which name the station's place while the
+    /// band leads with it; without them, the place's line stays empty.
+    var shelves: [StationShelf] = []
+
+    @ObservedObject private var announcement = StationAnnouncement.shared
 
     var body: some View {
         HStack(alignment: .bottom, spacing: AmbientLayout.artworkGap) {
             NowPlayingArtwork(station: station, player: player,
-                              side: AmbientLayout.artworkSide, cornerRadius: 20)
+                              side: AmbientLayout.artworkSide, cornerRadius: 20,
+                              showsLogo: leadsWithStation)
+                .overlay(alignment: .bottomTrailing) { logoBadge }
                 .matchedGlass(.artwork, in: glass)
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
             VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
@@ -241,7 +267,7 @@ struct AmbientNowPlaying: View {
                     AmbientLyricsNotice()
                         .padding(.bottom, 10)
                 }
-                stationLine
+                topLine
                     .frame(height: AmbientLayout.labelHeight, alignment: .leading)
                 song
                 Color.clear
@@ -256,12 +282,17 @@ struct AmbientNowPlaying: View {
         // As wide as its row lets it: a long song name reads further
         // before it ends in "…" and slides.
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Another station shows whole in one frame; its song fades.
+        // Another station shows whole in one frame, leading with its name
+        // after previous / next; its song fades.
         .cutsOnStationChange(station.id)
     }
 
+    /// After previous / next, for a few seconds (`StationAnnouncement`).
+    private var leadsWithStation: Bool { announcement.stationId == station.id }
+
     /// The song's lines, each in its room. Another song fades in over the
-    /// last in place.
+    /// last in place, as the song does taking the lead back from the
+    /// station's name.
     private var song: some View {
         ZStack(alignment: .bottomLeading) {
             songLines(title: title, artist: artist)
@@ -294,30 +325,88 @@ struct AmbientNowPlaying: View {
         }
     }
 
-    /// The station's name in small capitals, who listens, and whether it
-    /// is paused. Also without a song, when the name stands on the song's
-    /// line too (the user: "radio micul samaritean should also display the
-    /// station name").
+    /// Over the song: the station's line; while the band leads with the
+    /// station, its row and place, the name being the line under it.
+    private var topLine: some View {
+        ZStack(alignment: .leading) {
+            if leadsWithStation {
+                placeLine
+                    .transition(.opacity)
+            } else {
+                stationLine
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// The station's name, white, who listens, and whether it is paused.
+    /// Also without a song, when the name stands on the song's line too
+    /// (the user: "radio micul samaritean should also display the station
+    /// name").
     ///
     /// One line, laid out once: `StationInfoLine` chooses among three
     /// (`ViewThatFits`), for rows narrower than the band, and choosing took
     /// 16 of a station change's 43 ms on the simulator.
     private var stationLine: some View {
         HStack(spacing: Theme.Spacing.md) {
-            Text(station.title.uppercased())
-                .font(.system(size: AmbientLayout.labelSize - 1, weight: .bold))
-                .tracking(2)
-                .foregroundStyle(Theme.textSecondary)
+            Text(station.title)
+                .font(.system(size: AmbientLayout.labelSize, weight: .bold))
+                .foregroundStyle(.white)
                 .lineLimit(1)
                 .layoutPriority(1)
             if let listeners = station.totalListeners, listeners > 0 {
-                ListenerCount(count: listeners, size: AmbientLayout.labelSize)
+                ListenerCount(count: listeners, size: AmbientLayout.detailSize)
                     .animation(.easeInOut(duration: 0.25), value: listeners)
             }
             if !isStationPage {
                 PlaybackSign(shown: .of(station, player: player), size: 18)
             }
         }
+    }
+
+    /// The station's row on the home screen and its place there, in small
+    /// capitals: "FAVORITE · 3 DIN 3".
+    @ViewBuilder
+    private var placeLine: some View {
+        if let place = shelves.place(of: station.id) {
+            Text(place.uppercased())
+                .font(.system(size: AmbientLayout.detailSize, weight: .bold))
+                .tracking(2)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    /// The station's logo in the corner of its song's picture, so the
+    /// station shows while its song's picture does. Not while the picture
+    /// is the logo itself.
+    @ViewBuilder
+    private var logoBadge: some View {
+        if showsLogoBadge {
+            let shape = RoundedRectangle(cornerRadius: AmbientLayout.badgeCornerRadius,
+                                         style: .continuous)
+            StationArtwork(
+                station: station,
+                cornerRadius: AmbientLayout.badgeCornerRadius,
+                targetSize: CGSize(width: AmbientLayout.badgeSide,
+                                   height: AmbientLayout.badgeSide),
+                showsLogo: true
+            )
+            .overlay(shape.strokeBorder(.white.opacity(0.9), lineWidth: 3))
+            .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
+            .padding(AmbientLayout.badgeInset)
+            .transition(.opacity)
+        }
+    }
+
+    /// The picture is what plays, not the station's logo: its song's, or
+    /// a playlist item's.
+    private var showsLogoBadge: Bool {
+        guard !leadsWithStation, station.thumbnailUrl != nil else { return false }
+        let picture = station.kind == .playlist
+            ? player.currentPlaylistItem?.thumbnailUrl
+            : station.songThumbnailUrl
+        return !(picture ?? "").isEmpty
     }
 
     /// Under the lines: the page's buttons' room on the station page;
@@ -353,12 +442,22 @@ struct AmbientNowPlaying: View {
 
     private var hasSong: Bool { !songTitle.isEmpty }
 
-    /// The song, or the station's name without one.
-    private var title: String { hasSong ? songTitle : station.title }
+    /// The song; the station's name without one, and while the band leads
+    /// with the station.
+    private var title: String { hasSong && !leadsWithStation ? songTitle : station.title }
 
-    /// The artist; on the station page, a playlist's line is its button.
+    /// The artist; while the band leads with the station, the song under
+    /// its name. On the station page, a playlist's line is its button.
     private var artist: String {
-        isStationPage && station.kind == .playlist ? "" : NowPlayingLines.artist(station)
+        if isStationPage && station.kind == .playlist { return "" }
+        return leadsWithStation ? playingLine : NowPlayingLines.artist(station)
+    }
+
+    /// What the station plays, under its name: "Acum: song · artist".
+    private var playingLine: String {
+        guard hasSong else { return "" }
+        let artist = NowPlayingLines.artist(station)
+        return "Acum: " + (artist.isEmpty ? songTitle : "\(songTitle) · \(artist)")
     }
 }
 

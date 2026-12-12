@@ -181,6 +181,7 @@ final class PlaybackCoordinator: ObservableObject {
             ? appState.nextStation(after: current)
             : appState.previousStation(before: current)
         guard let target else { return false }
+        StationAnnouncement.shared.announce(target.id)
         appState.selectStation(target)
         return true
     }

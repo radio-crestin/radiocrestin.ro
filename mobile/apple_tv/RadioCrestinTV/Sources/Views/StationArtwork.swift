@@ -25,6 +25,10 @@ struct StationArtwork: View {
     /// (the home hero, a card's) asks at that view's width and gets it
     /// from memory, instead of a second download at its own size.
     var requestWidth: CGFloat? = nil
+    /// The station's logo, not its song's picture: the band leading with
+    /// the station (`StationAnnouncement`), the logo's badge on the song's
+    /// picture.
+    var showsLogo = false
 
     @Environment(\.displayScale) private var displayScale
 
@@ -43,12 +47,14 @@ struct StationArtwork: View {
                 // The slot's laid-out width picks the size asked of the CDN.
                 GeometryReader { geometry in
                     ArtworkImage(
-                        urls: Self.urls(
-                            for: station,
-                            width: (requestWidth ?? geometry.size.width)
-                                * focusScale,
-                            scale: displayScale
-                        ),
+                        urls: showsLogo
+                            ? Self.standIns(for: station, scale: displayScale)
+                            : Self.urls(
+                                for: station,
+                                width: (requestWidth ?? geometry.size.width)
+                                    * focusScale,
+                                scale: displayScale
+                            ),
                         standIns: Self.standIns(for: station, scale: displayScale),
                         station: station.id
                     )

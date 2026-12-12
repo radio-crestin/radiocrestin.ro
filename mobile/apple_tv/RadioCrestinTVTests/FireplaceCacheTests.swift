@@ -300,10 +300,8 @@ final class BackgroundVideoDownloadTests: XCTestCase {
         XCTAssertEqual(store.files, .ready)
         XCTAssertEqual(store.shown?.slug, "fireplace-hearth")
         XCTAssertTrue(store.videoFile?.isFileURL == true, "played from this Apple TV")
-        XCTAssertTrue(store.soundFile?.isFileURL == true)
-        XCTAssertEqual(server.downloads, [
-            "https://cdn.example.com/hearth.mp4", "https://cdn.example.com/fire-crackle.m4a",
-        ])
+        XCTAssertEqual(server.downloads, ["https://cdn.example.com/hearth.mp4"],
+                       "its video alone: a crackle an older list still names is not downloaded")
     }
 
     func test_at_the_next_launch_the_fire_shows_at_once_from_the_cache() async throws {
@@ -314,10 +312,9 @@ final class BackgroundVideoDownloadTests: XCTestCase {
         let next = launch()
         XCTAssertEqual(next.files, .ready, "before any network")
         XCTAssertEqual(next.videoFile, first.videoFile)
-        XCTAssertEqual(next.soundFile, first.soundFile)
         await next.refresh()
         await next.prepareFiles()
-        XCTAssertEqual(server.requests.count, 2, "no new download, not even a check")
+        XCTAssertEqual(server.requests.count, 1, "no new download, not even a check")
     }
 
     func test_another_fireplace_in_the_list_downloads_while_the_old_one_plays_then_replaces_it() async throws {
@@ -325,7 +322,6 @@ final class BackgroundVideoDownloadTests: XCTestCase {
         await store.refresh()
         await store.prepareFiles()
         let oldVideo = try XCTUnwrap(store.videoFile)
-        let oldSound = try XCTUnwrap(store.soundFile)
 
         list = Array(list.dropFirst())
         await store.refresh()
@@ -335,9 +331,7 @@ final class BackgroundVideoDownloadTests: XCTestCase {
 
         XCTAssertEqual(store.shown?.slug, "fireplace-flames")
         XCTAssertEqual(store.videoFile?.lastPathComponent.hasSuffix("flames.mp4"), true)
-        XCTAssertNil(store.soundFile, "this one has no sound")
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldVideo.path), "old versions evicted")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: oldSound.path))
     }
 
     func test_another_fireplace_while_it_is_off_drops_the_old_files() async throws {
@@ -353,7 +347,7 @@ final class BackgroundVideoDownloadTests: XCTestCase {
         XCTAssertNil(next.videoFile)
         XCTAssertEqual(next.files, .idle)
         XCTAssertFalse(FileManager.default.fileExists(atPath: oldVideo.path))
-        XCTAssertEqual(server.downloads.count, 2, "nothing downloads while it is off")
+        XCTAssertEqual(server.downloads.count, 1, "nothing downloads while it is off")
     }
 
     func test_a_failed_download_leaves_the_fire_out_and_is_tried_again_later() async throws {
@@ -368,7 +362,6 @@ final class BackgroundVideoDownloadTests: XCTestCase {
         server.isDown = false
         try await waitUntil { store.files == .ready }
         XCTAssertNotNil(store.videoFile, "a later try brought the files")
-        XCTAssertNotNil(store.soundFile)
     }
 
     func test_lit_with_an_empty_list_it_fails_and_asks_for_the_list_again() async throws {
@@ -422,7 +415,7 @@ final class BackgroundVideoDownloadTests: XCTestCase {
 
         settings.toggle()
         try await waitUntil { fireplace.isShowing }
-        XCTAssertEqual(server.downloads.count, 2, "its video and sound, at the first press")
+        XCTAssertEqual(server.downloads.count, 1, "its video, at the first press")
     }
 
     func test_the_fireplace_shows_only_once_its_files_are_here() async throws {
@@ -453,9 +446,9 @@ final class BackgroundVideoDownloadTests: XCTestCase {
     }
 }
 
-/// With a stream in the answer: the fire shows from it at once, its sound
-/// comes first, then the quality this Apple TV keeps takes over and the
-/// video never touches the network again.
+/// With a stream in the answer: the fire shows from it at once, then the
+/// quality this Apple TV keeps takes over and the video never touches the
+/// network again.
 @MainActor
 final class FireplaceStreamTests: XCTestCase {
     private static let base = "https://cdn.example.com/embers/"
@@ -532,14 +525,13 @@ final class FireplaceStreamTests: XCTestCase {
         defer { watching.cancel() }
 
         let preparing = Task { await store.prepareFiles() }
-        try await waitFor { store.soundFile != nil }
+        try await waitFor { !server.requests.isEmpty }
 
         XCTAssertEqual(store.videoStream?.absoluteString, Self.master, "the fire shows at once")
         XCTAssertEqual(store.shown?.slug, "fireplace-embers", "with its videographer's credit")
         XCTAssertNil(store.videoFile)
         XCTAssertEqual(store.files, .streaming(0))
-        XCTAssertEqual(server.requests.map(\.url), [Self.sound, Self.uhd],
-                       "its sound first, crackling under the stream, then the 4K copy")
+        XCTAssertEqual(server.requests.map(\.url), [Self.uhd], "the 4K copy, and no crackle")
 
         server.release(Self.uhd)
         await preparing.value
@@ -548,7 +540,7 @@ final class FireplaceStreamTests: XCTestCase {
         XCTAssertNil(store.videoStream, "from now on the video never touches the network")
         XCTAssertEqual(store.videoFile?.lastPathComponent.hasSuffix("2160p-hevc.mp4"), true)
         XCTAssertFalse(states.contains { $0.isDownloading }, "no progress state hides the fire")
-        XCTAssertEqual(try filesInCache(), ["2160p-hevc.mp4", "fire-crackle.m4a"])
+        XCTAssertEqual(try filesInCache(), ["2160p-hevc.mp4"])
     }
 
     func test_a_later_launch_plays_its_copy_without_the_stream_or_the_network() async throws {
@@ -563,7 +555,7 @@ final class FireplaceStreamTests: XCTestCase {
         await next.prepareFiles()
 
         XCTAssertNil(next.videoStream)
-        XCTAssertEqual(server.requests.count, 2, "nothing asked again, not even a check")
+        XCTAssertEqual(server.requests.count, 1, "nothing asked again, not even a check")
     }
 
     func test_without_a_stream_in_the_answer_the_fire_waits_for_its_files_as_before() async throws {
@@ -580,8 +572,7 @@ final class FireplaceStreamTests: XCTestCase {
         XCTAssertEqual(streams.compactMap { $0 }, [], "never streamed")
         XCTAssertEqual(states.dropFirst().first, .downloading(0))
         XCTAssertEqual(store.files, .ready)
-        XCTAssertEqual(server.requests.map(\.url), [Self.base + "1080p-avc.mp4", Self.sound],
-                       "its video, then its sound, as before")
+        XCTAssertEqual(server.requests.map(\.url), [Self.base + "1080p-avc.mp4"], "its video, as before")
     }
 
     func test_a_stream_that_fails_leaves_the_fire_waiting_for_its_files() async throws {
@@ -589,18 +580,17 @@ final class FireplaceStreamTests: XCTestCase {
         let store = launch()
         await store.refresh()
         let preparing = Task { await store.prepareFiles() }
-        try await waitFor { store.soundFile != nil }
+        try await waitFor { !server.requests.isEmpty }
 
         store.streamFailed(try XCTUnwrap(store.videoStream))
 
         XCTAssertNil(store.videoStream)
-        XCTAssertNil(store.soundFile, "no crackle without its fire")
         XCTAssertNil(store.shown, "nor its credit")
         XCTAssertEqual(store.files, .downloading(0), "the progress, as without a stream")
         server.release(Self.uhd)
         await preparing.value
         XCTAssertEqual(store.files, .ready)
-        XCTAssertNotNil(store.soundFile)
+        XCTAssertNotNil(store.videoFile)
     }
 
     func test_offline_the_fire_fails_as_before_and_is_tried_again_later() async throws {
@@ -653,7 +643,7 @@ final class FireplaceStreamTests: XCTestCase {
         XCTAssertEqual(streams.compactMap { $0 }, [], "never streamed")
         XCTAssertEqual(next.videoFile?.lastPathComponent.hasSuffix("1080p-hevc.mp4"), true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: copy4K.path), "the 4K copy goes")
-        XCTAssertEqual(try filesInCache(), ["1080p-hevc.mp4", "fire-crackle.m4a"])
+        XCTAssertEqual(try filesInCache(), ["1080p-hevc.mp4"])
     }
 
     /// The app before the stream kept `video_url`: it plays until the
@@ -675,7 +665,7 @@ final class FireplaceStreamTests: XCTestCase {
         await next.prepareFiles()
 
         XCTAssertEqual(next.videoFile?.lastPathComponent.hasSuffix("2160p-hevc.mp4"), true)
-        XCTAssertEqual(try filesInCache(), ["2160p-hevc.mp4", "fire-crackle.m4a"])
+        XCTAssertEqual(try filesInCache(), ["2160p-hevc.mp4"])
     }
 
     // MARK: - The fire
@@ -850,7 +840,7 @@ final class FireplaceDownloadNamesTests: XCTestCase {
         let state = SettingsView.fireplaceState
         XCTAssertEqual(state(true, true, .downloading(0.4)), "Se descarcă · 40%")
         XCTAssertEqual(state(true, true, .failed), "Nu s-a descărcat")
-        XCTAssertNil(state(true, true, .ready), "simply burning: its sound level")
+        XCTAssertNil(state(true, true, .ready), "simply burning: Pornit")
         XCTAssertEqual(state(true, false, .idle), "Oprit", "a fresh install: shown, the fire out")
         XCTAssertEqual(state(false, true, .ready), "Ascuns")
     }
@@ -863,7 +853,7 @@ final class FireplaceDownloadNamesTests: XCTestCase {
         XCTAssertTrue(BackgroundVideoStore.FilesState.streaming(0.42).showsFire)
         XCTAssertFalse(BackgroundVideoStore.FilesState.streaming(0.42).isDownloading, "no spinner")
         XCTAssertNil(SettingsView.fireplaceState(isShown: true, isOn: true, files: .streaming(0.42)),
-                     "burning: its sound level")
+                     "burning: Pornit")
         XCTAssertEqual(
             SettingsView.streamingFooter(0.42),
             "Focul vine acum de pe internet și se păstrează pe Apple TV (42%), apoi pornește de aici, fără internet."
