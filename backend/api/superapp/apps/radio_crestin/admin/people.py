@@ -3,8 +3,8 @@
 - A person's page shows, after their details and groups, their invitations, email addresses, second factors and
   external accounts (tables that open those lists, which have left the sidebar); a partner's owner and login are the
   partners app's section (SUPERAPP_USER_SECTIONS).
-- The list tells the team from the partners: an "Access" badge (Administrator, Staff, Partner, Producer) and the
-  views Staff, Partners and Invited.
+- The list tells the team from the partners: an "Access" badge (Administrator, Staff, Partner, Producer, and an
+  invited partner or producer whose link wasn't used yet) and the views Staff, Partners and Invited.
 - "Invite to the team" (on Users and on Invitations) makes a team member's account without a password and mails
   the invitation with which they choose it; "Send invitation" on a person's page mails a new one. Both count in the
   day's emails (mail/capped_backend.py) and say so when the day's emails are used up.
@@ -44,6 +44,7 @@ from superapp.apps.authentication import invites, privileged, roles, step_up
 from superapp.apps.authentication.admin import InviteAdmin as SharedInviteAdmin
 from superapp.apps.authentication.admin import UserAdmin as SharedUserAdmin
 from superapp.apps.authentication.models import Invite
+from superapp.apps.partners.services import accounts as partner_accounts
 
 from ..mail import capped_backend
 from ..models import AgreementKind
@@ -58,8 +59,10 @@ PARTNER_GROUP = 'Parteneri'  # partners.access: given with a partner's login, ne
 
 
 def _invited():
-    """A team member's invitation still waiting."""
-    return Q(Exists(Invite.objects.pending().filter(user_id=OuterRef('pk'))))
+    """A team member's invitation still waiting, or a partner's login whose mailed link wasn't used yet (not one
+    whose request email hasn't left yet)."""
+    return (Q(Exists(Invite.objects.pending().filter(user_id=OuterRef('pk'))))
+            | (partner_accounts.invited_q() & Q(partner_account__agreement__sent_count__gt=0)))
 
 
 ACCESS_VIEWS = (
@@ -75,22 +78,34 @@ INVITATION_VIEWS = (
     QuickFilter('used', pgettext_lazy('invitations', 'Used'), q=Q(used_at__isnull=False)),
 )
 
-ACCESS_TONES = {'admin': 'warning', 'staff': 'info', 'partner': 'success', 'producer': 'success', 'none': ''}
+ACCESS_TONES = {'admin': 'warning', 'staff': 'info', 'partner': 'success', 'producer': 'success',
+                'partner_invited': '', 'producer_invited': '', 'partner_new': '', 'producer_new': '', 'none': ''}
 
 
 def access(user) -> tuple[str, str]:
     """What the account may open in the admin, as (key, words): a superuser, the team, a partner (a station
-    owner's login) or a producer (a music producer's), or nothing (a listener's or a closed account)."""
+    owner's login) or a producer (a music producer's), or nothing (a listener's or a closed account). Every agreement
+    with an address has its login, inactive until its mailed link is used (partners/services/accounts.py): before
+    the request email leaves it is "not invited yet", then "invited", as the owner's page says."""
     if user.is_superuser:
         return 'admin', _('Administrator')
     account = _partner_account(user)
     if account is not None:
-        if account.agreement.kind == AgreementKind.PRODUCER:
-            return 'producer', _('Producer')
-        return 'partner', _('Partner')
+        kind = 'producer' if account.agreement.kind == AgreementKind.PRODUCER else 'partner'
+        if not partner_accounts.is_invited(user):
+            return kind, PARTNER_WORDS[kind]
+        state = f'{kind}_invited' if account.agreement.sent_count else f'{kind}_new'
+        return state, PARTNER_WORDS[state]
     if user.is_staff:
         return 'staff', _('Staff')
     return 'none', _('No access')
+
+
+PARTNER_WORDS = {
+    'partner': _('Partner'), 'producer': _('Producer'),
+    'partner_invited': _('Invited partner'), 'producer_invited': _('Invited producer'),
+    'partner_new': _('Partner, not invited yet'), 'producer_new': _('Producer, not invited yet'),
+}
 
 
 def _partner_account(user):
@@ -194,10 +209,10 @@ class PeopleUserAdmin(SharedUserAdmin):
     def get_ui_detail_badges(self, request, obj):
         key, words = access(obj)
         badges = [(ACCESS_TONES[key] or 'neutral', words)]
-        if not obj.is_active:
-            badges.append(('bad', _('Inactive')))
-        elif invites.pending_invite(obj) is not None:
+        if key.endswith('_invited') or invites.pending_invite(obj) is not None:
             badges.append(('warn', _('Invitation pending')))
+        elif not obj.is_active and not key.endswith('_new'):
+            badges.append(('bad', _('Inactive')))
         return badges
 
     # Sending an invitation from a person's page ---------------------------------------------------

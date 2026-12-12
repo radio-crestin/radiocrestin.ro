@@ -19705,6 +19705,14 @@ msgid "Invitation pending"
 msgstr "Invitație în așteptare"
 
 #: superapp/apps/radio_crestin/admin/people.py
+msgid "Invited partner"
+msgstr "Partener invitat"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Invited producer"
+msgstr "Producător invitat"
+
+#: superapp/apps/radio_crestin/admin/people.py
 msgid "No invitation for inactive accounts, accounts without an email address or directory accounts."
 msgstr "Nu se trimit invitații conturilor inactive, celor fără adresă de e-mail sau conturilor din director."
 
@@ -19747,3 +19755,11 @@ msgstr "Autentificare externă"
 msgctxt "invitations"
 msgid "Used"
 msgstr "Folosite"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Partner, not invited yet"
+msgstr "Partener, neinvitat încă"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Producer, not invited yet"
+msgstr "Producător, neinvitat încă"

@@ -176,10 +176,11 @@ class MyModelAdmin(SuperAppModelAdmin):
   Romanian (about 145 px of text, ~22 letters; check in the browser): one that doesn't gets the sidebar's own wording,
   `pgettext_lazy("sidebar", ...)` (sidebar.py's `SHORT_TITLES` for the shared apps' pages).
 - Users is the one place for people (`radio_crestin/admin/people.py`, which replaces the authentication app's user and
-  invitation admins): an "Access" badge (Administrator, Staff, Partner, Producer) and the views Staff, Partners and
-  Invited; a person's page shows their invitations, email addresses, second factors and external accounts, and a
-  partner's owner. "Invite to the team" (superusers) makes a staff account without a password and mails the
-  invitation; it and "Send invitation" check the day's emails first (`capped_backend.has_room`).
+  invitation admins): an "Access" badge (Administrator, Staff, Partner or Producer, and a partner's login not invited
+  yet or invited, as the owner's page says) and the views Staff, Partners and Invited; a person's page shows their
+  invitations, email addresses, second factors and external accounts, a partner's its owner (the partners app's
+  section, `SUPERAPP_USER_SECTIONS`). "Invite to the team" (superusers) makes a staff account without a password
+  and mails the invitation; it and "Send invitation" check the day's emails first (`capped_backend.has_room`).
 
 ### SuperApp Configuration
 Each app configures itself in `settings.py`:

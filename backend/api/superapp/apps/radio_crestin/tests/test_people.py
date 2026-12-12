@@ -207,6 +207,15 @@ class PersonPageTests(PeopleTestCase):
         page = self.client.get(user_page(producer))
         self.assertEqual(page.context['ui_page'].badges[0][1], 'Producer')
 
+    def test_an_invited_partner_waits_for_its_link_rather_than_looking_closed(self):
+        def badges(user):
+            return [str(words) for _tone, words in self.client.get(user_page(user)).context['ui_page'].badges]
+
+        self.assertEqual(badges(partner('nou@exemplu.test', login='invited')),
+                         ['Invited partner', 'Invitation pending'])
+        # Its login exists from the agreement on, before any email: as the owner's page says, not invited yet.
+        self.assertEqual(badges(partner('nou2@exemplu.test', login='new')), ['Partner, not invited yet'])
+
 
 class PeopleListTests(PeopleTestCase):
     def rows(self, view=''):
@@ -217,19 +226,24 @@ class PeopleListTests(PeopleTestCase):
         staff('echipa@exemplu.test')
         partner('radio@exemplu.test')
         partner('producator@exemplu.test', AgreementKind.PRODUCER)
+        partner('nou@exemplu.test', login='invited')
         User.objects.create_user(email='cont@exemplu.test', password='x')
         page = self.client.get(USERS)
-        for words in ('Administrator', 'Staff', 'Partner', 'Producer', 'No access'):
+        for words in ('Administrator', 'Staff', 'Partner', 'Producer', 'Invited partner', 'No access'):
             self.assertContains(page, words)
 
     def test_the_views_staff_partners_and_invited(self):
         staff('echipa@exemplu.test')
         partner('radio@exemplu.test')
+        partner('radio-nou@exemplu.test', login='invited')
+        partner('radio-neinvitat@exemplu.test', login='new')
         invited = staff('invitat@exemplu.test')
         self.client.post(reverse('admin:authentication_user_send_invitation', args=(invited.pk,)))
         self.assertEqual(self.rows('staff'), ['admin@exemplu.test', 'echipa@exemplu.test', 'invitat@exemplu.test'])
-        self.assertEqual(self.rows('partners'), ['radio@exemplu.test'])
-        self.assertEqual(self.rows('invited'), ['invitat@exemplu.test'])
+        self.assertEqual(self.rows('partners'),
+                         ['radio-neinvitat@exemplu.test', 'radio-nou@exemplu.test', 'radio@exemplu.test'])
+        # A team member's invitation and a partner's unused link alike.
+        self.assertEqual(self.rows('invited'), ['invitat@exemplu.test', 'radio-nou@exemplu.test'])
 
     def test_users_and_invitations_are_one_section(self):
         page = self.client.get(USERS)
