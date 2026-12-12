@@ -12,6 +12,11 @@ enum StationSort: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The order until the listener picks one: PostHog's
+    /// `default-station-sort`, the phone's flag, else "Pentru tine". Its
+    /// `rating` variant, an order the Apple TV lacks, leaves "Pentru tine".
+    static let flagDefault = SettingDefault(flagKey: "default-station-sort", builtIn: StationSort.recommended)
+
     var label: String {
         switch self {
         case .recommended: return "Pentru tine"

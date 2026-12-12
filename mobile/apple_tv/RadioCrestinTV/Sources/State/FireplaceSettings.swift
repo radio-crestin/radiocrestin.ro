@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// How loud the fireplace's crackle plays under the radio: a share of the
@@ -49,32 +50,44 @@ enum FireplaceSoundLevel: String, CaseIterable, Identifiable {
 /// șemineu" hides it, and the fire with it.
 @MainActor
 final class FireplaceSettings: ObservableObject {
-    /// Settings' "Buton șemineu": the corner button shows. On by default.
-    @Published private(set) var isAvailable: Bool {
-        didSet { defaults.set(isAvailable, forKey: Keys.isAvailable) }
+    /// Settings' "Buton șemineu": the corner button shows. The listener's
+    /// choice, or else the default from PostHog.
+    @Published private(set) var isAvailable = FireplaceSettings.shownDefault.builtIn {
+        didSet { store(isAvailable, at: Keys.isAvailable) }
     }
     /// The corner button: the fire burns. Out until it is pressed.
-    @Published private(set) var isOn: Bool {
-        didSet { defaults.set(isOn, forKey: Keys.isOn) }
+    @Published private(set) var isOn = false {
+        didSet { store(isOn, at: Keys.isOn) }
     }
-    /// Settings' "Sunet șemineu".
-    @Published var soundLevel: FireplaceSoundLevel {
-        didSet { defaults.set(soundLevel.rawValue, forKey: Keys.soundLevel) }
+    /// Settings' "Sunet șemineu": the listener's choice, or else the
+    /// default from PostHog.
+    @Published var soundLevel = FireplaceSettings.soundDefault.builtIn {
+        didSet { store(soundLevel.rawValue, at: Keys.soundLevel) }
     }
 
     /// The fire shows (and, with the radio playing, crackles).
     var burns: Bool { isAvailable && isOn }
 
-    static let defaultSoundLevel: FireplaceSoundLevel = .quiet
+    // Each setting's default until the listener chooses: its PostHog
+    // flag's, else the app's own. Android TV reads the same flags.
+
+    /// "Buton șemineu": shown.
+    static let shownDefault = SettingDefault(flagKey: "default-fireplace-shown", builtIn: true)
+    /// "Sunet șemineu": "Încet".
+    static let soundDefault = SettingDefault(
+        flagKey: "default-fireplace-sound", builtIn: FireplaceSoundLevel.quiet)
 
     private let defaults: UserDefaults
+    /// While the defaults are applied: they are not the listener's choices.
+    private var appliesDefaults = false
+    private var defaultsWatch: AnyCancellable?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        isAvailable = defaults.object(forKey: Keys.isAvailable) as? Bool ?? true
-        isOn = defaults.object(forKey: Keys.isOn) as? Bool ?? false
-        soundLevel = defaults.string(forKey: Keys.soundLevel)
-            .flatMap(FireplaceSoundLevel.init(rawValue:)) ?? Self.defaultSoundLevel
+        followDefaults()
+        defaultsWatch = SettingDefaults.onChange(in: defaults) { [weak self] in
+            self?.followDefaults()
+        }
     }
 
     /// Settings' "Buton șemineu": shown or hidden. The fire stays as the
@@ -88,11 +101,25 @@ final class FireplaceSettings: ObservableObject {
         isOn.toggle()
     }
 
-    /// Settings' "Valori implicite".
+    /// Settings' "Valori implicite": the choices go, the defaults come, and
+    /// the fire is out.
     func resetToDefaults() {
-        isAvailable = true
-        isOn = false
-        soundLevel = Self.defaultSoundLevel
+        Keys.all.forEach(defaults.removeObject(forKey:))
+        followDefaults()
+    }
+
+    /// The listener's choices, and the defaults where they made none.
+    private func followDefaults() {
+        appliesDefaults = true
+        defer { appliesDefaults = false }
+        isAvailable = Self.shownDefault.value(storedAt: Keys.isAvailable, in: defaults)
+        isOn = defaults.object(forKey: Keys.isOn) as? Bool ?? false
+        soundLevel = Self.soundDefault.value(storedAt: Keys.soundLevel, in: defaults)
+    }
+
+    private func store(_ value: Any, at key: String) {
+        guard !appliesDefaults else { return }
+        defaults.set(value, forKey: key)
     }
 
     /// Also cleared by `SettingsDefaults.reset`.

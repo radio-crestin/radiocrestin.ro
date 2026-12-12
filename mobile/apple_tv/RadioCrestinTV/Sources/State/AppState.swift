@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 
@@ -75,10 +76,11 @@ final class AppState: ObservableObject {
 
     /// How the home screen lays out its rows and which categories it shows
     /// (Settings' "Aranjare" and "Categorii"), applied after
-    /// `stationFilter` in `homeShelves`.
+    /// `stationFilter` in `homeShelves`: the listener's, or else the
+    /// defaults from PostHog.
     @Published var homeDisplay = HomeDisplay() {
         didSet {
-            guard homeDisplay != oldValue else { return }
+            guard homeDisplay != oldValue, !appliesDefaults else { return }
             HomeDisplayStore(defaults: defaults).save(homeDisplay)
         }
     }
@@ -113,18 +115,26 @@ final class AppState: ObservableObject {
     @Published private(set) var favorites = FavoriteList()
     @Published private(set) var recentSlugs: [String] = []
     @Published private(set) var playCounts: [String: Int] = [:]
-    @Published var sortOption: StationSort = .recommended {
+    /// The listener's order, or else the default from PostHog.
+    @Published var sortOption = StationSort.flagDefault.builtIn {
         didSet {
-            defaults.set(sortOption.rawValue, forKey: Keys.sort)
+            if !appliesDefaults { defaults.set(sortOption.rawValue, forKey: Keys.sort) }
             refreshOrder(of: .all)
         }
     }
 
-    /// How far behind live radio plays ("Încărcare în avans"). The player
+    /// How far behind live radio plays ("Încărcare în avans"): the
+    /// listener's choice, or else the default from PostHog. The player
     /// follows it through `PlaybackCoordinator`.
     @Published var seekMode: SeekMode = .default {
-        didSet { defaults.set(seekMode.rawValue, forKey: Keys.seekMode) }
+        didSet {
+            if !appliesDefaults { defaults.set(seekMode.rawValue, forKey: Keys.seekMode) }
+        }
     }
+
+    /// While the defaults are applied: they are not the listener's choices.
+    private var appliesDefaults = false
+    private var defaultsWatch: AnyCancellable?
 
     @Published var currentStation: Station? {
         didSet { HeardSongCategories.shared.update(from: currentStation) }
@@ -376,15 +386,9 @@ final class AppState: ObservableObject {
         )
         self.recentSlugs = defaults.stringArray(forKey: Keys.recents) ?? []
         self.stationFilter = StationFilterStore(defaults: defaults).load()
-        self.homeDisplay = HomeDisplayStore(defaults: defaults).load()
-        if let saved = defaults.string(forKey: Keys.sort),
-           let opt = StationSort(rawValue: saved) {
-            self.sortOption = opt
-        }
-        if let saved = defaults.string(forKey: Keys.seekMode),
-           let mode = SeekMode(rawValue: saved) {
-            self.seekMode = mode
-        }
+        // Not by assignment: here it goes through `didSet`, which would
+        // store the defaults as the listener's choices.
+        followDefaults()
         if let raw = defaults.dictionary(forKey: Keys.playCounts) as? [String: Int] {
             self.playCounts = raw
         }
@@ -406,10 +410,33 @@ final class AppState: ObservableObject {
             stations = withPrivate(catalog.stations)
             firstCatalogShown()
         }
+        defaultsWatch = SettingDefaults.onChange(in: defaults) { [weak self] in
+            self?.followDefaults()
+        }
     }
 
     deinit {
         periodicTask?.cancel()
+    }
+
+    /// Settings' "Valori implicite": "Încărcare în avans" goes back to its
+    /// default; the favorites, the stations shown, the layout and the
+    /// categories stay.
+    func resetToDefaults() {
+        defaults.removeObject(forKey: Keys.seekMode)
+        followDefaults()
+    }
+
+    /// The defaults from PostHog where the listener chose nothing: how far
+    /// behind live radio plays, the order, the layout and the categories.
+    private func followDefaults() {
+        appliesDefaults = true
+        defer { appliesDefaults = false }
+        let seekMode = SeekMode.flagDefault.value(storedAt: Keys.seekMode, in: defaults)
+        if seekMode != self.seekMode { self.seekMode = seekMode }
+        let sortOption = StationSort.flagDefault.value(storedAt: Keys.sort, in: defaults)
+        if sortOption != self.sortOption { self.sortOption = sortOption }
+        homeDisplay = HomeDisplayStore(defaults: defaults).load()
     }
 
     // MARK: - Public API — every refresh path funnels through enqueueSync.

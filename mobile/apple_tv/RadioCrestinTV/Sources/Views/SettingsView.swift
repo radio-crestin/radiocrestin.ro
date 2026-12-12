@@ -673,7 +673,7 @@ struct SettingsView: View {
 
     private func resetToDefaults() {
         SettingsDefaults.reset()
-        seekMode = .default
+        catalog.resetToDefaults()
         ambient.resetToDefaults()
         nightModes.resetToDefaults()
         fireplace.resetToDefaults()

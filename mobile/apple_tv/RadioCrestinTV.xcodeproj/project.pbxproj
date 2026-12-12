@@ -193,9 +193,11 @@
 		E9E6886398A183233DBF3392 /* BackgroundGalleryBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBCAA226CBDC6BC1D3ACD3D5 /* BackgroundGalleryBatchTests.swift */; };
 		EB6047E2F017AC1ADAE48BFF /* SongBoundariesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5F2F226AA4859BEDB53B30 /* SongBoundariesTests.swift */; };
 		EB80B1E81CD2DB5E910F6F29 /* RemoteScrubbing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A79671FD753FEAA4550E6EFB /* RemoteScrubbing.swift */; };
+		ECFC259DDC1D9F591EFB63BB /* SettingDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB294BF0FA931B49694D402 /* SettingDefaults.swift */; };
 		EE9D180EA8866A0E8098D647 /* SubtitleMemoryStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DF22B323DF7834F685ADE3A /* SubtitleMemoryStreamTests.swift */; };
 		EEC6178D3C1941E769CAF395 /* AmbientLyrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B732E52B120D0CA9911CC30 /* AmbientLyrics.swift */; };
 		F27E849D313FE49ECC17B3EE /* HlsHoldProxyURLs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5153E9A5E2DA7D0D2E9DAB3F /* HlsHoldProxyURLs.swift */; };
+		F3C801AB8C2F1CB93DCC4217 /* SettingDefaultsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCAD3B8D11E4B9406C40A360 /* SettingDefaultsTests.swift */; };
 		F4AE32A2765899C0B6ECED79 /* NightModesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11FE222B6F1F8812B9C5AF33 /* NightModesTests.swift */; };
 		F53E4C362D495659736D1F9D /* PlayerItemObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B3801C40F4D66AABFD070D9 /* PlayerItemObserver.swift */; };
 		F5C8A2BC2716BD9D87F00E1E /* SubtitleMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F115454E6642D56426C868B /* SubtitleMemory.swift */; };
@@ -286,6 +288,7 @@
 		2AD560E7E6D6C8284CA44870 /* HlsHoldProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HlsHoldProxy.swift; sourceTree = "<group>"; };
 		2B0936A6AE22F15E63C9A0D1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2B34184BDA723FD353CCD253 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		2EB294BF0FA931B49694D402 /* SettingDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingDefaults.swift; sourceTree = "<group>"; };
 		2EB3B73FCCB9195DEBF667DA /* PlaybackCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackCoordinator.swift; sourceTree = "<group>"; };
 		3144AF7A28BC24E9CFB93D93 /* RecentSongsList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentSongsList.swift; sourceTree = "<group>"; };
 		3253254D306D06CDBD492627 /* bundled-catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "bundled-catalog.json"; sourceTree = "<group>"; };
@@ -406,6 +409,7 @@
 		C9D2628C7F33A9A1C03F2F07 /* AudioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayer.swift; sourceTree = "<group>"; };
 		CBCAA226CBDC6BC1D3ACD3D5 /* BackgroundGalleryBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundGalleryBatchTests.swift; sourceTree = "<group>"; };
 		CC4A7E03F25C3EDE274E2B29 /* StationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationCard.swift; sourceTree = "<group>"; };
+		CCAD3B8D11E4B9406C40A360 /* SettingDefaultsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingDefaultsTests.swift; sourceTree = "<group>"; };
 		CCB5CC991B4DCE703B60E937 /* HomeShelves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeShelves.swift; sourceTree = "<group>"; };
 		D06AC35FC0BC0BC0A3CE80C2 /* StationPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationPickerSheet.swift; sourceTree = "<group>"; };
 		D0D350179A8EBC728D131F6C /* DailyVerse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyVerse.swift; sourceTree = "<group>"; };
@@ -502,6 +506,7 @@
 				CCB5CC991B4DCE703B60E937 /* HomeShelves.swift */,
 				3C78DB4E243EC6AF96490E2A /* LyricsFixture.swift */,
 				11472B56D8A81388C5421BEF /* RestingLyrics.swift */,
+				2EB294BF0FA931B49694D402 /* SettingDefaults.swift */,
 				285FE865EC46EDDBAB99DD57 /* SolarClock.swift */,
 				269B67C8908EFAF83BE1CE01 /* SongHistory.swift */,
 				5DC28BF67F648189020EA8E8 /* SongHistoryPaging.swift */,
@@ -596,6 +601,7 @@
 				182CB428C93AA8D21B49862C /* ReviewServiceTests.swift */,
 				349DC7ACCFD3F3E54F706FBB /* ReviewStub.swift */,
 				4706E6E3BE1D98549E70B42B /* SeekModeTests.swift */,
+				CCAD3B8D11E4B9406C40A360 /* SettingDefaultsTests.swift */,
 				EEAF86C588473ED1F60834F4 /* SheetAddressTests.swift */,
 				9ED3D56710F07410C2A94EDD /* SolarClockTests.swift */,
 				BE5F2F226AA4859BEDB53B30 /* SongBoundariesTests.swift */,
@@ -968,6 +974,7 @@
 				4E882EE44EBC593BCEB1F272 /* RootView.swift in Sources */,
 				A1CFF739AE9D10B2B6E782FC /* RunLoopFrame.swift in Sources */,
 				DB037DDEAAAF8B54420015D6 /* SeekMode.swift in Sources */,
+				ECFC259DDC1D9F591EFB63BB /* SettingDefaults.swift in Sources */,
 				A123D8FDDF2FB37C3BE73157 /* SettingsView.swift in Sources */,
 				9B76A5E266B049A8A7F7EF4D /* ShareSheet.swift in Sources */,
 				3AA0D444003F67F3EA3903C9 /* SolarClock.swift in Sources */,
@@ -1066,6 +1073,7 @@
 				CE20ECC06818BB390BC982F6 /* ReviewServiceTests.swift in Sources */,
 				77EA46B8737A44733A31B410 /* ReviewStub.swift in Sources */,
 				A1F0CCA3568869B4E5A88619 /* SeekModeTests.swift in Sources */,
+				F3C801AB8C2F1CB93DCC4217 /* SettingDefaultsTests.swift in Sources */,
 				65BA2518DA42D4F2E0B12DFE /* SheetAddressTests.swift in Sources */,
 				9EEC49CB6A4A25B223523C7E /* SolarClockTests.swift in Sources */,
 				EB6047E2F017AC1ADAE48BFF /* SongBoundariesTests.swift in Sources */,

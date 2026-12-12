@@ -18,6 +18,10 @@ enum SeekMode: String, CaseIterable, Identifiable {
     /// and the listener barely notices a 2-minute delay on radio.
     static let `default` = SeekMode.twoMinutes
 
+    /// The default until the listener chooses: PostHog's
+    /// `default-seek-mode`, the phone's flag, else `default`.
+    static let flagDefault = SettingDefault(flagKey: "default-seek-mode", builtIn: SeekMode.default)
+
     var id: String { rawValue }
 
     /// How far behind live playback starts, in seconds. Live starts at the
