@@ -542,7 +542,7 @@ class ProducerTests(TestCase):
         self.assertIn('catalogue', body['values'])
         self.assertNotIn('stream_url', body['values'])
         self.assertEqual([c['text'] for c in body['consents']], [c.ro for c in PRODUCER.consents])
-        self.assertTrue(body['terms']['url'].endswith('/termeni-producatori/'))
+        self.assertTrue(body['terms']['url'].endswith('/termeni-producatori/2026-12-09/'))  # the text it accepted
 
     def test_it_must_say_where_the_songs_are_and_tick_its_own_confirmations(self):
         errors = self.client.post(url(self.agreement.code), produce(catalogue='', consents=['terms'])).json()['errors']
