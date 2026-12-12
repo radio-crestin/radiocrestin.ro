@@ -250,13 +250,7 @@ struct AmbientNowPlaying: View {
                 .matchedGlass(.artwork, in: glass)
                 .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
             VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
-                if showsLyricsNotice {
-                    AmbientLyricsNotice()
-                        .padding(.bottom, 10)
-                }
-                topLine
-                    .frame(height: AmbientLayout.labelHeight, alignment: .leading)
-                song
+                lines
                 Color.clear
                     .frame(height: roomUnder - AmbientLayout.lineGap)
             }
@@ -276,6 +270,23 @@ struct AmbientNowPlaying: View {
 
     /// After previous / next, for a few seconds (`StationAnnouncement`).
     private var leadsWithStation: Bool { announcement.stationId == station.id }
+
+    /// The station's line and the song's, moving as one as the screen
+    /// moves (`geometryGroup`): SwiftUI moves each line on its own, and a
+    /// song fading in while the band rose stood where the band would end,
+    /// the last where it was, over the other lines for a moment.
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: AmbientLayout.lineGap) {
+            if showsLyricsNotice {
+                AmbientLyricsNotice()
+                    .padding(.bottom, 10)
+            }
+            topLine
+                .frame(height: AmbientLayout.labelHeight, alignment: .leading)
+            song
+        }
+        .geometryGroup()
+    }
 
     /// The song's lines, each in its room. Another song fades in over the
     /// last in place, as the song does taking the lead back from the
