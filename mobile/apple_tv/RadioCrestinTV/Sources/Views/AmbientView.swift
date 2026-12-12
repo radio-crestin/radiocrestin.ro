@@ -32,18 +32,13 @@ enum AmbientLayout {
     static let controlsGap: CGFloat = 28
     /// The buttons' row: the play button's height.
     static let controlsHeight: CGFloat = 88
-    /// A playlist item's scrubber (`VodProgressBar`): its dot's box, then
-    /// the times under it; over the buttons.
-    static let scrubberHeight: CGFloat = 36 + 4 + 22
-    static let scrubberGap: CGFloat = 16
 
-    /// Under the lines, the buttons' room: a playlist's has its scrubber's.
-    static func controlsRoom(hasScrubber: Bool) -> CGFloat {
-        controlsGap + controlsHeight + (hasScrubber ? scrubberGap + scrubberHeight : 0)
-    }
+    /// Under the lines, the buttons' room, a playlist's too: its item's
+    /// progress stands in the artist's line (`VodProgressBar.isInline`).
+    static let controlsRoom = controlsGap + controlsHeight
 
     /// The picture: as tall as the lines and the buttons' room.
-    static let artworkSide = textHeight + controlsRoom(hasScrubber: false)
+    static let artworkSide = textHeight + controlsRoom
     /// Under the lines without the buttons: they stand in the middle of
     /// the picture's height.
     static let centringRoom = ((artworkSide - textHeight) / 2).rounded()
@@ -57,12 +52,8 @@ enum AmbientLayout {
     static let textLeading = sideInset + artworkSide + artworkGap
     /// From the top of the screen to the buttons.
     static let controlsTop = screenHeight - bottomInset - controlsHeight
-    /// From the top of the screen to a playlist item's scrubber.
-    static let scrubberTop = controlsTop - scrubberGap - scrubberHeight
     /// From the top of the screen to the artist's line.
-    static func artistTop(hasScrubber: Bool) -> CGFloat {
-        screenHeight - bottomInset - controlsRoom(hasScrubber: hasScrubber) - artistHeight
-    }
+    static let artistTop = screenHeight - bottomInset - controlsRoom - artistHeight
 
     private static func lineHeight(_ size: CGFloat, _ weight: UIFont.Weight) -> CGFloat {
         UIFont.systemFont(ofSize: size, weight: weight).lineHeight.rounded(.up)
@@ -105,10 +96,7 @@ struct AmbientView: View {
                     AmbientClock()
                 }
                 // The lyrics over the room above the band, out of the
-                // layout: however tall, they never push the band (a
-                // playlist's, with its scrubber's room, pushed the whole
-                // screen 54 pt past its edge, and the page's buttons off
-                // their row).
+                // layout: however tall, they never push the band.
                 Spacer(minLength: 0)
                     .overlay(alignment: .bottomLeading) { bandLyrics.block }
                 HStack(alignment: .bottom) {
@@ -242,8 +230,7 @@ struct AmbientNowPlaying: View {
     /// "Melodia are versuri" over the lines (`AmbientLyricsNotice`).
     var showsLyricsNotice = false
     /// Under the station page's controls: no "În pauză" (its play button
-    /// says it), and a playlist's line is the page's button, which opens
-    /// its items.
+    /// says it), and a playlist item's progress in the artist's line.
     var isStationPage = false
     /// The playing screen's: the picture turns into the verse pane's logo
     /// (`PlayerScreen`).
@@ -414,9 +401,7 @@ struct AmbientNowPlaying: View {
     /// height (the user: "when the controls are hidden, move the displayed
     /// metadata … aligned with the station thumbnail, like in the middle").
     private var roomUnder: CGFloat {
-        isStationPage
-            ? AmbientLayout.controlsRoom(hasScrubber: station.kind == .playlist)
-            : AmbientLayout.centringRoom
+        isStationPage ? AmbientLayout.controlsRoom : AmbientLayout.centringRoom
     }
 
     /// Without an artist, the two lines left stand lower, centred: beside
@@ -432,10 +417,20 @@ struct AmbientNowPlaying: View {
         return (room / 2).rounded()
     }
 
-    /// No artist's line: a playlist's on the station page is its items'
-    /// button, which stands there.
+    /// No artist's line: on the station page a playlist item's progress
+    /// stands there (`HomeChrome`).
     private var hasNoArtist: Bool {
-        artist.isEmpty && !(isStationPage && station.kind == .playlist)
+        artist.isEmpty && !showsItemProgress
+    }
+
+    /// The station page's band shows a playlist item's progress in the
+    /// artist's line.
+    private var showsItemProgress: Bool {
+        isStationPage && HomeHeroText.hasScrubber(
+            station,
+            isCurrent: player.currentStation?.id == station.id,
+            playsItem: player.currentPlaylistItem != nil
+        )
     }
 
     private var songTitle: String { NowPlayingLines.song(station, player: player) }
@@ -447,9 +442,10 @@ struct AmbientNowPlaying: View {
     private var title: String { hasSong && !leadsWithStation ? songTitle : station.title }
 
     /// The artist; while the band leads with the station, the song under
-    /// its name. On the station page, a playlist's line is its button.
+    /// its name. On the station page, a playlist item's progress stands
+    /// in its place.
     private var artist: String {
-        if isStationPage && station.kind == .playlist { return "" }
+        if showsItemProgress { return "" }
         return leadsWithStation ? playingLine : NowPlayingLines.artist(station)
     }
 

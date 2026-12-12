@@ -1160,6 +1160,10 @@ struct VodProgressBar: View {
     /// The remote moves the head: its time rides under it, as in Apple's
     /// player, instead of standing at the start of the bar.
     var isScrubbing = false
+    /// The times beside the bar, on its line, not under it: the station
+    /// page's band keeps a radio's height. The time on the left follows
+    /// the head while the remote moves it.
+    var isInline = false
 
     private static let dotSide: CGFloat = 36
     private static let glowSide: CGFloat = 84
@@ -1172,22 +1176,41 @@ struct VodProgressBar: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.22))
-                        .frame(height: Self.trackHeight)
-                    Capsule()
-                        .fill(Theme.primary)
-                        .frame(width: max(6, geo.size.width * fraction),
-                               height: Self.trackHeight)
-                    focusDot
-                        .offset(x: geo.size.width * fraction - Self.glowSide / 2)
-                }
-                .frame(height: geo.size.height)
+        if isInline { inline } else { stacked }
+    }
+
+    private var inline: some View {
+        HStack(spacing: 18) {
+            Text(PlaybackTime.format(position))
+            track
+            Text(duration > 0 ? PlaybackTime.format(duration) : "–:––")
+        }
+        .font(.system(size: 22, weight: .medium))
+        .foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
+        .monospacedDigit()
+        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isFocused)
+    }
+
+    private var track: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.22))
+                    .frame(height: Self.trackHeight)
+                Capsule()
+                    .fill(Theme.primary)
+                    .frame(width: max(6, geo.size.width * fraction), height: Self.trackHeight)
+                focusDot
+                    .offset(x: geo.size.width * fraction - Self.glowSide / 2)
             }
-            // The dot's box: nothing under the track moves when it shows.
-            .frame(height: Self.dotSide)
+            .frame(height: geo.size.height)
+        }
+        // The dot's box: nothing around the track moves when it shows.
+        .frame(height: Self.dotSide)
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            track
             HStack {
                 Text(PlaybackTime.format(position))
                     .opacity(isScrubbing ? 0 : 1)
@@ -1260,6 +1283,9 @@ enum SeekJump {
 struct VodScrubber: View {
     let position: Double
     let duration: Double
+    /// On one line, as tall as the station page's artist line
+    /// (`VodProgressBar.isInline`).
+    var isInline = false
     /// Where the clip goes once the remote lets go of the head.
     let onSeek: (Double) -> Void
     let onPress: () -> Void
@@ -1280,7 +1306,8 @@ struct VodScrubber: View {
             position: scrub.target ?? position,
             duration: duration,
             isFocused: isFocused,
-            isScrubbing: scrub.isScrubbing
+            isScrubbing: scrub.isScrubbing,
+            isInline: isInline
         )
         .focusable()
         .focused($isFocused)

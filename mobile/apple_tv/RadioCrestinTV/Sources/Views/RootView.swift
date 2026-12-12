@@ -43,6 +43,8 @@ struct RootView: View {
     @State private var restSoon = 0
     /// Changed when a card tunes a station in: the player takes the focus.
     @State private var playFocus: UUID?
+    /// Changed when a card opened a playlist: its items show at once.
+    @State private var listRequest: UUID?
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -213,6 +215,7 @@ struct RootView: View {
                 focusRequest: focusRequest,
                 refocus: homeRefocus,
                 playFocus: playFocus,
+                listRequest: listRequest,
                 player: playback.player,
                 songRatings: songRatings,
                 nightModes: nightModes,
@@ -302,21 +305,28 @@ struct RootView: View {
             wantsToPlay: playback.wantsToPlay,
             showsVideo: playback.player.isVideoContent
         ) {
-        case .tuneIn: settleOnPlayer()
+        case .tuneIn: settleOnPlayer(station)
         case .resume:
             playback.resume()
-            settleOnPlayer()
-        case .watch: restNow += 1
+            settleOnPlayer(station)
+        case .watch:
+            if station.kind == .playlist { settleOnPlayer(station) } else { restNow += 1 }
         case .openPlayer: present(from: shelf, station)
         }
     }
 
     /// After a tune-in from a card: the station page opens, play in focus;
     /// with nothing pressed for a few seconds, the screen rests (the video
-    /// alone, or the radio's resting screen).
-    private func settleOnPlayer() {
+    /// alone, or the radio's resting screen). A playlist's items show at
+    /// once, to pick one (the user: "when there is a playlist, open it
+    /// directly … that should be the default behaviour").
+    private func settleOnPlayer(_ station: Station) {
         playFocus = UUID()
-        restSoon += 1
+        if station.kind == .playlist {
+            listRequest = UUID()
+        } else {
+            restSoon += 1
+        }
     }
 
     /// A `radiocrestin://<slug>` link, from the Top Shelf: the app opens,
@@ -346,7 +356,9 @@ struct RootView: View {
         }
         // Opened from the Apple TV's home screen to listen or watch: the
         // playing screen at once (the video alone, or the radio's), once
-        // the press above has settled the focus on the player.
+        // the press above has settled the focus on the player. A
+        // playlist's items show instead, to pick one.
+        guard linked.station.kind != .playlist else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(400))
             restNow += 1
@@ -646,6 +658,8 @@ private struct HomeScreensaver: View {
     let onWake: () -> Void
     let onOpenClips: (Station) -> Void
 
+    @ObservedObject private var screen = PlayerScreenModel.shared
+
     var body: some View {
         let rest = HomeRest.plan(isPlaying: player.wantsToPlay, isPaused: player.isPaused,
                                  screensaverDelay: ambient.screensaverDelay,
@@ -653,7 +667,7 @@ private struct HomeScreensaver: View {
                                  hasClips: clipsStation != nil)
         IdleOverlay(
             delay: rest.delay,
-            isEnabled: isEnabled,
+            isEnabled: isEnabled && !screen.showsList,
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
             restsSoonOnPlayer: rest.soonOnPlayer,

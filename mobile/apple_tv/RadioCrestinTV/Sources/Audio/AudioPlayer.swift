@@ -94,7 +94,7 @@ final class AudioPlayer: ObservableObject {
     private let reportError: ErrorReporter
 
     private let player = AVPlayer()
-    private var currentStation: Station?
+    private(set) var currentStation: Station?
 
     /// Observes the current item (live attempt or playlist entry). Replaced,
     /// and the old one cancelled, whenever the item changes.

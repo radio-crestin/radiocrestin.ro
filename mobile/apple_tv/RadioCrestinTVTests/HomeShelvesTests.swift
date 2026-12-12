@@ -543,13 +543,9 @@ final class HomeControlRestoreTests: XCTestCase {
     private func restored(
         _ last: HomeControl?,
         hasButtons: Bool = true,
-        hasScrubber: Bool = false,
-        hasPlaylist: Bool = false
+        hasScrubber: Bool = false
     ) -> HomeControl {
-        HomeControl.restored(
-            last, hasButtons: hasButtons,
-            hasScrubber: hasScrubber, hasPlaylist: hasPlaylist
-        )
+        HomeControl.restored(last, hasButtons: hasButtons, hasScrubber: hasScrubber)
     }
 
     func test_the_control_that_held_the_focus_takes_it_back() {
@@ -565,13 +561,11 @@ final class HomeControlRestoreTests: XCTestCase {
             XCTAssertEqual(restored(row), .settings)
         }
         XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
-        XCTAssertEqual(restored(.playlist, hasPlaylist: true), .playlist)
     }
 
     /// The playlist's item ended.
     func test_a_control_gone_meanwhile_leaves_the_focus_to_play() {
         XCTAssertEqual(restored(.scrubber, hasScrubber: false), .play)
-        XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
     }
 
     /// "move the subtitles in the quick settings": a row of the menu,
@@ -860,19 +854,21 @@ final class BandLayoutTests: XCTestCase {
     }
 
     func test_the_lines_end_where_the_buttons_room_begins() {
-        let artistBottom = AmbientLayout.artistTop(hasScrubber: false) + AmbientLayout.artistHeight
+        let artistBottom = AmbientLayout.artistTop + AmbientLayout.artistHeight
         XCTAssertEqual(artistBottom + AmbientLayout.controlsGap, HomeLayout.heroControlsTop)
     }
 
-    func test_a_playlists_scrubber_stands_between_its_line_and_its_buttons() {
-        let lineBottom = HomeLayout.heroSubtitleTop + AmbientLayout.artistHeight
-        XCTAssertLessThanOrEqual(lineBottom, HomeLayout.scrubberTop)
-        XCTAssertLessThan(HomeLayout.scrubberTop + HomeLayout.scrubberHeight, HomeLayout.heroControlsTop)
+    /// The user: "make sure that the media control height is the same
+    /// like the others": a playlist item's progress takes the artist's line.
+    func test_a_playlists_scrubber_stands_in_the_artists_line() {
+        XCTAssertEqual(HomeLayout.heroSubtitleTop, AmbientLayout.artistTop)
+        XCTAssertEqual(HomeLayout.heroSubtitleTop + AmbientLayout.artistHeight + AmbientLayout.controlsGap,
+                       HomeLayout.heroControlsTop)
     }
 
     func test_the_picture_is_as_tall_as_a_radios_lines_and_buttons() {
         XCTAssertEqual(AmbientLayout.artworkSide,
-                       bottom - AmbientLayout.artistTop(hasScrubber: false)
+                       bottom - AmbientLayout.artistTop
                        + AmbientLayout.textHeight - AmbientLayout.artistHeight, accuracy: 0.5)
     }
 }
@@ -983,7 +979,6 @@ final class HomeRestTests: XCTestCase {
         XCTAssertFalse(rest.soonOnPlayer)
         XCTAssertEqual(plan(clips: true, screensaver: 0).delay, 60, "the screensaver off: after the verse's delay")
     }
-
 
     func test_playing_rests_after_the_screensaver_delay_and_soon_on_the_player() {
         let rest = plan(playing: true)

@@ -107,6 +107,10 @@ final class PlayerScreenModel: ObservableObject {
     @Published private(set) var isUp = false
     /// Nothing has played for the verse's delay.
     @Published private(set) var showsVerse = false
+    /// A playlist's items show over the page, open by default: the screen
+    /// does not rest under them, where a rest nobody sees took the next
+    /// press.
+    @Published private(set) var showsList = false
     /// What the screen shows (`PlayerScreen`).
     private(set) var shown: PlayerScreenState = .banner
     /// What it showed when a press woke it.
@@ -114,6 +118,10 @@ final class PlayerScreenModel: ObservableObject {
 
     func pageShown(_ shown: Bool) {
         if isPageShown != shown { isPageShown = shown }
+    }
+
+    func listShown(_ shown: Bool) {
+        if showsList != shown { showsList = shown }
     }
 
     func showing(_ state: PlayerScreenState) {
