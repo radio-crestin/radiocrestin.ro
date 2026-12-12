@@ -34,8 +34,10 @@
 ## Partner links and station platforms
 - Station owners and music producers update their details in the partner portal, on the admin's address
   (`https://admin.radiocrestin.ro/parteneri/`, backend app `partners`; [`backend/docs/partner-portal.md`](../backend/docs/partner-portal.md)).
-  The links mailed before it, `/actualizare-radio/<slug>/<code>/` and `/actualizare-producator/<slug>/<code>/` (or
-  `?cod=<code>`), still work: the Worker answers them (`assets.run_worker_first`, `pages/actualizare-*/[...path].astro`)
+  The request email shows a station's `/<slug>/actualizare-date` and links `/<slug>/actualizare-date/<code>/`
+  (`pages/[station_slug]/actualizare-date/[...code].astro`); the links mailed before it, `/actualizare-radio/<slug>/<code>/`
+  and `/actualizare-producator/<slug>/<code>/` (or `?cod=<code>`), still work. The Worker answers them all
+  (`assets.run_worker_first`, `pages/actualizare-*/[...path].astro`)
   with a 302 to the portal's access page for the code, `private, no-store`, `noindex`, `no-referrer`
   (`utils/partnerPortal.ts`; no code: the portal's sign-in). `PUBLIC_PARTNER_PORTAL_URL` (build time) points them at a
   local backend.
