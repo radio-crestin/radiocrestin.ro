@@ -8,6 +8,8 @@ extension HlsHoldProxy {
         /// The relayed headers, Content-Length included when due.
         let headers: [HeaderField]
         let body: Data
+        /// The origin's maintenance answer (`MaintenanceNotice`).
+        var isMaintenance = false
     }
 
     /// One upstream request of an `Exchange`, through URLSession.
@@ -214,7 +216,9 @@ extension HlsHoldProxy {
             return UpstreamResponse(
                 status: status,
                 headers: headers,
-                body: method == "HEAD" ? Data() : bytes
+                body: method == "HEAD" ? Data() : bytes,
+                isMaintenance: !(200..<300).contains(status)
+                    && MaintenanceNotice(response: response, body: body) != nil
             )
         }
 

@@ -100,6 +100,15 @@ final class AppState: ObservableObject {
     /// `loadErrorMessage(for:)`). Shown only while there is no catalog.
     @Published private(set) var loadError: String?
 
+    /// What the API said the last time it answered with its maintenance
+    /// notice (`MaintenanceNotice`); nil once it answers normally again.
+    /// Meanwhile the screens show the notice, the stations play from the
+    /// catalog saved last on their own streams (`PlaybackCoordinator`
+    /// leaves HLS out), and nothing that needs the API shows: the screens
+    /// get every station `withoutLiveData`. The syncs keep asking, a
+    /// minute apart, and the first normal answer brings it all back.
+    @Published private(set) var maintenance: MaintenanceNotice?
+
     @Published private(set) var favorites = FavoriteList()
     @Published private(set) var recentSlugs: [String] = []
     @Published private(set) var playCounts: [String: Int] = [:]
@@ -479,7 +488,8 @@ final class AppState: ObservableObject {
                 wakes += 1
                 guard Self.isPeriodicSyncDue(
                     afterWakes: wakes,
-                    playingDirectStream: self.isPlayingDirectStream
+                    playingDirectStream: self.isPlayingDirectStream,
+                    underMaintenance: self.maintenance != nil
                 ) else { continue }
                 wakes = 0
                 await self.enqueueSync(.periodic)
@@ -488,12 +498,15 @@ final class AppState: ObservableObject {
     }
 
     /// Whether the periodic loop syncs after `wakes` wakes of
-    /// `directStreamInterval` since its last sync.
+    /// `directStreamInterval` since its last sync. Under maintenance no
+    /// song shows, so a direct stream's quicker cadence has nothing to
+    /// follow: the loop only checks, once a minute, whether it is over.
     static func isPeriodicSyncDue(
         afterWakes wakes: Int,
-        playingDirectStream: Bool
+        playingDirectStream: Bool,
+        underMaintenance: Bool = false
     ) -> Bool {
-        playingDirectStream
+        (playingDirectStream && !underMaintenance)
             || Double(wakes) * directStreamInterval >= periodicInterval
     }
 
@@ -589,12 +602,13 @@ final class AppState: ObservableObject {
             await catalogCache.save(fresh)
         } catch {
             loadError = Self.loadErrorMessage(for: error)
-            Analytics.captureError(error, context: "full_refresh")
+            apiFailed(error, context: "full_refresh")
             // With stations on screen (the catalog the last launch saved)
             // the app stays usable, so it keeps trying in the background:
             // the catalog and the songs come back by themselves with the
-            // API.
-            if !stations.isEmpty {
+            // API. So it does under maintenance with none: the stations
+            // come back by themselves when it ends.
+            if !stations.isEmpty || maintenance != nil {
                 startPeriodicLoop()
             }
         }
@@ -605,6 +619,9 @@ final class AppState: ObservableObject {
     /// from API", "The request timed out."); analytics still gets the
     /// error itself.
     static func loadErrorMessage(for error: Error) -> String {
+        if let notice = APIError.maintenanceNotice(of: error) {
+            return notice.text
+        }
         if let urlError = error as? URLError,
            offlineErrorCodes.contains(urlError.code) {
             return "Apple TV nu se poate conecta la internet. "
@@ -668,6 +685,7 @@ final class AppState: ObservableObject {
                 changesFromTimestamp: changesFrom
             )
         } catch {
+            apiFailed(error, context: nil)
             // The song the audio just reached is still unknown (the API out
             // of reach at the change): the safety net of the next periodic
             // tick asks for the audio's moment again. A direct stream that
@@ -695,9 +713,39 @@ final class AppState: ObservableObject {
     }
 
     /// The API answered a sync: a history it left unanswered may be asked
-    /// for again as the station beside it is tuned in to.
+    /// for again as the station beside it is tuned in to, and a
+    /// maintenance is over.
     private func apiAnswered() {
         failedSongHistory.subtract(unansweredSongHistory)
+        setMaintenance(nil)
+    }
+
+    /// A sync failed with `error`: its maintenance answer starts (or
+    /// keeps) the maintenance; any other failure, an outage the app rides
+    /// out as before, goes to analytics under `context`. A maintenance
+    /// answer does not: every Apple TV would report it each minute.
+    private func apiFailed(_ error: Error, context: String?) {
+        if let notice = APIError.maintenanceNotice(of: error) {
+            setMaintenance(notice)
+        } else if let context {
+            Analytics.captureError(error, context: context)
+        }
+    }
+
+    /// Starts, updates or ends the maintenance. The current station is
+    /// shown again as the screens get it, without or with its live data.
+    private func setMaintenance(_ notice: MaintenanceNotice?) {
+        guard maintenance != notice else { return }
+        logSync(notice == nil ? "maintenance over" : "API under maintenance")
+        maintenance = notice
+        refreshCurrentStation()
+    }
+
+    /// `station` as the screens show it: without its live data under
+    /// maintenance (`Station.withoutLiveData`), as it is otherwise. The
+    /// list itself keeps that data, so the rows keep their ranking.
+    func presented(_ station: Station) -> Station {
+        maintenance == nil ? station : station.withoutLiveData
     }
 
     /// 60s safety-net diff: refreshes the visible station list at the live
@@ -760,7 +808,7 @@ final class AppState: ObservableObject {
             applyMerge(live: live, offset: offset)
             loadMissingSongHistory()
         } catch {
-            Analytics.captureError(error, context: "periodic_sync")
+            apiFailed(error, context: "periodic_sync")
         }
     }
 
@@ -857,7 +905,7 @@ final class AppState: ObservableObject {
         guard let current = currentStation,
               let updated = stations.first(where: { $0.id == current.id })
         else { return }
-        currentStation = updated
+        currentStation = presented(updated)
     }
 
     /// Adds the song the playing station shows to its history — never a
@@ -1122,9 +1170,10 @@ final class AppState: ObservableObject {
     }
 
     /// Whether `station` starts on radio HLS, which the engine plays
-    /// behind live.
+    /// behind live; under maintenance it starts on another stream.
     private func startsOnHls(_ station: Station) -> Bool {
-        station.kind == .radio && station.primaryStreamIsHls
+        station.kind == .radio
+            && station.liveStreams(skippingHls: maintenance != nil).first?.isHls == true
     }
 
     /// How far behind live HLS audio is assumed to be until its playhead
@@ -1209,7 +1258,10 @@ final class AppState: ObservableObject {
     /// - Parameter browsingOrder: ids of the row the station was opened
     ///   from, as shown; previous / next walk it. Nil when stepping
     ///   (Now Playing, remote commands) keeps the current one.
-    func selectStation(_ station: Station, browsingOrder: [Int]? = nil) {
+    func selectStation(_ picked: Station, browsingOrder: [Int]? = nil) {
+        // The list's own copy: the screens hand over the one they show,
+        // which under maintenance has none of its live data.
+        let station = stations.first { $0.id == picked.id } ?? picked
         let previous = currentStation
         if let browsingOrder {
             self.browsingOrder = browsingOrder
@@ -1229,12 +1281,12 @@ final class AppState: ObservableObject {
             // changed since. The refresh at the tune-in reset it, and
             // when that failed the first fetch here missed the song.
             lastOffsetFetchTimestamp = 0
-            tunedInPlay = station.songStartDate.map { (station.id, $0) }
+            tunedInPlay = presented(station).songStartDate.map { (station.id, $0) }
             let tunedIn = merged(
                 station, live: nil, offset: nil,
                 clock: tuneInClock(for: station)
             )
-            currentStation = tunedIn
+            currentStation = presented(tunedIn)
             // The list holds the station as Now Playing shows it, as every
             // merge leaves it: a merge whose song the card's copy already
             // had changed nothing, and Now Playing kept no song, then the
@@ -1322,14 +1374,23 @@ final class AppState: ObservableObject {
     /// at the next tune-in.
     func loadSongHistoryIfNeeded(for slug: String) async {
         guard !slug.isEmpty,
-              !songHistory.hasCurrentHistory(for: slug),
-              songHistoryRequests.insert(slug).inserted
+              !songHistory.hasCurrentHistory(for: slug)
         else { return }
+        // Under maintenance no history shows, and the API would only say
+        // so again: it is fetched once the maintenance ends, as one the
+        // API left unanswered.
+        guard maintenance == nil else {
+            failedSongHistory.insert(slug)
+            unansweredSongHistory.insert(slug)
+            return
+        }
+        guard songHistoryRequests.insert(slug).inserted else { return }
         defer { songHistoryRequests.remove(slug) }
         let history: [SongHistoryItem]
         do {
             history = try await repository.fetchSongHistory(stationSlug: slug)
         } catch {
+            apiFailed(error, context: nil)
             failedSongHistory.insert(slug)
             if Self.isAnsweredWithoutHistory(error) {
                 unansweredSongHistory.remove(slug)
@@ -1496,8 +1557,10 @@ final class AppState: ObservableObject {
     /// A list as its row shows it: in its fixed order, with every
     /// station's current values (song, listeners, uptime).
     func displayedStations(in list: StationList) -> [Station] {
-        guard let order = listOrders[list] else { return ranked(list) }
-        return order.arrange(members(of: list))
+        guard let order = listOrders[list] else {
+            return ranked(list).map(presented)
+        }
+        return order.arrange(members(of: list)).map(presented)
     }
 
     /// The home screen's rows, each in its fixed order (see
@@ -1524,7 +1587,7 @@ final class AppState: ObservableObject {
     func homeHero(in shelves: [StationShelf]) -> HomeHeroStation? {
         HomeHeroStation.pick(
             current: currentStation,
-            heardLast: lastPlayedStation,
+            heardLast: lastPlayedStation.map(presented),
             shelves: shelves
         )
     }

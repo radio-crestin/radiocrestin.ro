@@ -265,6 +265,7 @@ final class HlsHoldProxy: @unchecked Sendable {
     private var sessionEstablished = false
     private var sessionRequested = false
     private var sessionAnswered = false
+    private var sessionSaidMaintenance = false
 
     private var upstream: URLSession?
     private var upstreamGeneration = 0
@@ -349,6 +350,7 @@ final class HlsHoldProxy: @unchecked Sendable {
             sessionEstablished = false
             sessionRequested = false
             sessionAnswered = false
+            sessionSaidMaintenance = false
             for exchange in Array(exchanges.values)
             where exchange.isHeld && exchange.target.session != currentSession {
                 exchange.cancel(.released)
@@ -363,6 +365,14 @@ final class HlsHoldProxy: @unchecked Sendable {
     /// proxy's own sake.
     func originAnswered(session: Int) -> Bool {
         onQueue { session == currentSession && sessionAnswered }
+    }
+
+    /// Whether the origin answered a request of `session`, the current
+    /// one, with its maintenance notice (`MaintenanceNotice`): its "not
+    /// found" says nothing about the stream, whose other playlists get the
+    /// same answer.
+    func originSaidMaintenance(session: Int) -> Bool {
+        onQueue { session == currentSession && sessionSaidMaintenance }
     }
 
     /// Whether a request of `session`, the current one, went upstream to
@@ -481,6 +491,10 @@ final class HlsHoldProxy: @unchecked Sendable {
 
     func markAnswered(session: Int) {
         if session == currentSession { sessionAnswered = true }
+    }
+
+    func markMaintenance(session: Int) {
+        if session == currentSession { sessionSaidMaintenance = true }
     }
 
     func exchangeFinished(_ exchange: Exchange) {
