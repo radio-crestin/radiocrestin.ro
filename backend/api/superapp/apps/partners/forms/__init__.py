@@ -254,7 +254,7 @@ class OwnershipForm(OwnerForm):
 # The portal's pages ----------------------------------------------------------------------------------------
 
 class StationForm(RulesForm):
-    specs = rc.STATION_FIELDS
+    specs = rc.PORTAL_STATION_FIELDS
     required = rc.STATION_REQUIRED
     name = text(_("Station's name"), placeholder=_('e.g. Radio Elim'))
     # The logo editor; cleans to a square PNG, None (unchanged) or False (the logo waiting for review dropped).
@@ -269,23 +269,38 @@ class StationForm(RulesForm):
                         placeholder=_('e.g. contact@radio-exemplu.ro'))
     phone = text(_('Phone'), kind='phone', placeholder=_('e.g. 0264 123 456'))
     whatsapp = WhatsAppField(label=_('WhatsApp'), phone_field='phone')
+    description = text(_('Description'), textarea=True,
+                       placeholder=_('A few words about the station: what it broadcasts, who it is for.'))
+    description_action_title = text(_("Button text"), placeholder=_('e.g. Donate'))
+    description_link = text(_("Button link"), kind='url', placeholder=_('e.g. radio-exemplu.ro/doneaza'))
+    rss_feed = text(_('RSS feed'), kind='url', placeholder=_('e.g. radio-exemplu.ro/feed'))
+
+    def clean(self):
+        cleaned = super().clean()
+        # A button needs somewhere to go (the apps name it by its link when it has no text).
+        if cleaned.get('description_action_title') and not cleaned.get('description_link') \
+                and 'description_link' in self.fields and not self.has_error('description_link'):
+            self.add_error('description_link', _("Add the link the button opens."))
+        return cleaned
 
 
-# The station page's sections a partner changes on their own (views/stations.py StationSectionPage): the fields of
-# each, as its rows show them (radio_crestin/admin/station_sections.py: "Public details", "Listening"); and the name,
-# alone, from its row in the station's review (views/station_review.py: the page's header shows it, no section).
+# The station page's sections a partner changes on their own (views/stations.py StationSectionPage), every field of
+# StationForm in one of them (the user, 2026-12-12: no whole form; each section shows all it holds, its pencil changes
+# it): the fields of each, as its rows show them (radio_crestin/admin/station_sections.py partner_public_details,
+# partner_listening).
 STATION_SECTIONS = {
-    'public': ('logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp'),
+    'public': ('name', 'logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp', 'description',
+               'description_action_title', 'description_link', 'rss_feed'),
     'listening': ('stream_url',),
-    'name': ('name',),
 }
 
 
-# station_fields.html's lines (names side by side in a tuple), and the contacts' label and note over the public email,
-# in rows of a plain field (admin_portal containers.skeleton's words).
+# station_fields.html's lines (names side by side in a tuple), the contacts' label and note over the public email,
+# and the description's lines after them, in rows of a plain field (admin_portal containers.skeleton's words).
 STATION_LINES = ('name', 'logo', 'stream_url', ('website', 'facebook'))
 STATION_CONTACT_LINES = ('public_email', ('phone', 'whatsapp'))
 CONTACTS_NOTE = '1.28'
+STATION_DESCRIPTION_LINES = ('description', ('description_action_title', 'description_link'), 'rss_feed')
 
 
 def form_skeleton(form, lines=None) -> str:
@@ -297,7 +312,9 @@ def form_skeleton(form, lines=None) -> str:
 def station_skeleton(form) -> str:
     """station_fields.html's skeleton, for the fields `form` has (a section's: only_fields)."""
     contacts = form_skeleton(form, STATION_CONTACT_LINES)
-    return ' '.join(part for part in (form_skeleton(form, STATION_LINES), contacts and CONTACTS_NOTE, contacts) if part)
+    parts = (form_skeleton(form, STATION_LINES), contacts and CONTACTS_NOTE, contacts,
+             form_skeleton(form, STATION_DESCRIPTION_LINES))
+    return ' '.join(part for part in parts if part)
 
 
 def only_fields(form: RulesForm, names) -> RulesForm:

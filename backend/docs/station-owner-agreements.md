@@ -111,6 +111,8 @@ Retired with the website's update page: [retired-website-update-page.md](retired
 
 - **Accept**: the owner's legal details and representative go into the owner record at once (they are never
   shown). The public details, the owner's public contacts and each station's, wait for an admin's review
-  ("Review changes" on the owner). Each new station becomes a "New station" contact message linked to the
+  ("Review changes" on the owner). The partner portal also sends a station's description, its button's text and
+  link and its RSS feed (`agreements.STATION_DESCRIPTION_FIELDS`, `AgreementAnswerStation` since 2026-12-12; the
+  website's page never did): reviewed the same way, and, as the site, an empty one changes nothing. Each new station becomes a "New station" contact message linked to the
   owner, which an admin turns into a station.
 - **Decline**: every station of the owner is removed from every app and the website (`Stations.platforms`).

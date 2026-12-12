@@ -61,9 +61,10 @@ def _unreviewed(agreement: Agreement) -> bool:
 
 
 def station_values(agreement: Agreement, station: Stations) -> dict:
-    """A station's details as the portal shows them: waiting for review, else the station's."""
+    """A station's details as the portal shows them (its description, button and RSS feed too): waiting for review,
+    else the station's."""
     rows = rc.answered_rows(agreement) if _unreviewed(agreement) else {}
-    return rc.station_values(station, rows, owner_contacts(agreement))
+    return rc.portal_station_values(station, rows, owner_contacts(agreement))
 
 
 def pending_removal(agreement: Agreement, station: Stations) -> bool:

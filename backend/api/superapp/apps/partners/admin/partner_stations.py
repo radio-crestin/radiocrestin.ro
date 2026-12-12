@@ -4,20 +4,19 @@
 A row opens the station's page (the user: "you will open the station from …/partnerstation/<id>/change/ and in the
 table the station needs a review"), its review open while the station waits for it (`?review=1`, ReviewFirst;
 views/station_review.py); its columns, tabs and filters are PartnerStationList's. On the page, the review comes first,
-right under the header (its progress across the owner's stations; get_ui_next_step). The page's "Change
-details" opens the edit form in the right drawer (`<change url>?_edit=1`, data-ui-drawer); saving closes it. The
-form's widgets (logo, stream check, WhatsApp) need their script on the page before Alpine starts and the stream
-check's wider policy, so the list and the record page carry both. The old `<id>/details/` address opens the list
-with the drawer open. The page's right column holds the station's numbers (`<id>/stats/`, views/station_stats.py,
+right under the header (its progress across the owner's stations; get_ui_next_step). Its details change section
+by section, each section's pencil opening that section's fields in a dialog (the user, 2026-12-12: no "Change
+details" and no whole form; every field the partner changes is in a section: forms.STATION_SECTIONS). The forms'
+widgets (logo, stream check, WhatsApp) need their script on the page before Alpine starts and the stream check's wider
+policy, so the list and the record page carry both. The old addresses of the whole form (`<id>/details/`,
+`?_edit=1`) open the station's page (a form posted there still saves). The page's right column holds the station's numbers (`<id>/stats/`, views/station_stats.py,
 loaded after the page; on a phone they come under the header); they hold its listeners now, so the strip under the
 header keeps the song playing."""
-from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.template.loader import render_to_string
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
-from django.utils.http import urlencode
 from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.timezone import localtime
@@ -25,8 +24,8 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui import containers
-from superapp.apps.admin_portal.ui.containers import DRAWER_VAR, EDIT_VAR
-from superapp.apps.admin_portal.ui.pages import Action, DetailCard, DetailRow, NextStep
+from superapp.apps.admin_portal.ui.containers import EDIT_VAR
+from superapp.apps.admin_portal.ui.pages import Action, DetailCard, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
 from superapp.apps.radio_crestin.services import agreement_artwork
@@ -39,7 +38,7 @@ from ..models import PartnerStation
 from ..partner_admin import PartnerModelAdmin
 from ..services import answers, station_reviews, station_summary
 from ..views.pages import terms_banner
-from ..views.station_review import REVIEW_VAR, SKELETON_ROWS, StationReviewPage, review_url
+from ..views.station_review import REVIEW_VAR, StationReviewPage, review_skeleton, review_url
 from ..views.station_stats import station_stats, stats_url
 from ..views.stations import (
     StationEditPage, StationLogoPage, StationRemovePage, StationSectionPage, can_ask_to_remove,
@@ -88,7 +87,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
 
     @property
     def media(self):
-        return super().media + WIDGET_MEDIA + forms.Media(css={'all': ['partners/station_review.css']})
+        return super().media + WIDGET_MEDIA
 
     def get_changelist(self, request, **kwargs):
         return type('PartnerStationChangeList', (ReviewFirst, super().get_changelist(request, **kwargs)), {})
@@ -97,8 +96,9 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return allow_stream_checks(super().changelist_view(request, extra_context))
 
     def change_view(self, request, object_id, form_url='', extra_context=None):
-        if EDIT_VAR in request.GET:
-            return self.edit_view(request, object_id)
+        if EDIT_VAR in request.GET:  # the whole form's old drawer address
+            return self.edit_view(request, object_id) if request.method == 'POST' else redirect(
+                reverse('admin:partners_partnerstation_change', args=(object_id,)))
         return allow_stream_checks(super().change_view(request, object_id, form_url, extra_context))
 
     def edit_view(self, request, object_id):
@@ -116,13 +116,12 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return station_stats(request, station, station_summary.period_days(request.GET.get(self.PERIOD)))
 
     def old_details_link(self, request, object_id):
-        """Before 2026-12-11 the form was a page of its own: its address opens the list with the drawer open (a form
-        posted from that page still saves). Another partner's station is a 404, as everywhere."""
+        """Before 2026-12-11 the form was a page of its own: its address opens the station's page (a form posted from
+        that page still saves). Another partner's station is a 404, as everywhere."""
         if request.method == 'POST':
             return self.edit_view(request, object_id)
         station = get_object_or_404(self.get_queryset(request), pk=object_id)
-        changelist = reverse('admin:partners_partnerstation_changelist')
-        return redirect(f'{changelist}?{urlencode({DRAWER_VAR: edit_url(station.pk)})}')
+        return redirect('admin:partners_partnerstation_change', station.pk)
 
     # The list ---------------------------------------------------------------------------------------------------
 
@@ -167,9 +166,6 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
 
     # The record page --------------------------------------------------------------------------------------------
 
-    def partner_edit_url(self, request, obj):
-        return edit_url(obj.pk)  # the drawer, as "Change details"
-
     def partner_section_url(self, request, obj, key):
         """"Public details" and "Listening": their pencils open only their fields, in a dialog."""
         if key not in STATION_SECTIONS:
@@ -177,8 +173,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return reverse('admin:partners_partnerstation_section', args=(obj.pk, key))
 
     def partner_section_rows(self, request, obj, key):
-        form = StationForm()
-        return station_skeleton(only_fields(form, STATION_SECTIONS[key]) if key in STATION_SECTIONS else form)
+        return station_skeleton(only_fields(StationForm(), STATION_SECTIONS[key])) if key in STATION_SECTIONS else ''
 
     def partner_reviews_url(self, request, obj):
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
@@ -209,7 +204,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return badges
 
     def get_ui_detail_facts(self, request, obj):
-        return [DetailRow(_('Website'), obj.website, href=obj.website)] if obj.website else []
+        """None under the name: the site is in "Public details" (the user, 2026-12-12)."""
+        return []
 
     def get_ui_next_step(self, request, obj):
         agreement = self._agreement(obj)
@@ -227,7 +223,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     def review_step(self, request, obj):
         """"Check this station": the review's dialog, open at once from `?review=1`; with several stations, how many
         the owner checked ("2 of 5 stations checked")."""
-        attrs = containers.opens('dialog', 'md', rows=SKELETON_ROWS)
+        attrs = containers.opens('dialog', 'md', rows=review_skeleton())
         if request.GET.get(REVIEW_VAR):
             attrs['data-ui-open-now'] = REVIEW_VAR
         review = Action(_('Check the details'), href=review_url(obj.pk), icon='checklist', variant='primary',
@@ -241,8 +237,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
                         progress=progress, percent=100 * checked / total if several else None)
 
     def get_object_actions(self, request, obj):
-        actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer',
-                                attrs={'data-ui-rows': self.partner_section_rows(request, obj, '')})]
+        """Only "Request removal": the details change from each section's pencil."""
+        actions = []
         if can_ask_to_remove(self._agreement(obj), obj):
             actions.append(ObjectAction(_("Request removal"), reverse('admin:partners_partnerstation_remove',
                                                                     args=(obj.pk,)), kind='danger',
@@ -258,7 +254,3 @@ class ReviewFirst:
         url = super().url_for_result(result)
         return url if getattr(result, 'guided', True) else f'{url}?{REVIEW_VAR}=1'
 
-
-def edit_url(station_id) -> str:
-    """The station's edit form: in the drawer from a link with data-ui-drawer, a page without JavaScript."""
-    return f"{reverse('admin:partners_partnerstation_change', args=(station_id,))}?{EDIT_VAR}=1"

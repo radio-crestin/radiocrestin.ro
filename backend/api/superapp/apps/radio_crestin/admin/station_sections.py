@@ -490,6 +490,30 @@ def stream_check(station):
     return Row(_("Stream check"), pill(show.UPTIME_LABELS[key], STREAM_WORDS[key]), hint=hint)
 
 
+def partner_public_details(station):
+    """A partner's "Public details": every field its pencil changes (partners forms.STATION_SECTIONS['public']), as
+    listeners see them, "—" for none; the description last, folded."""
+    owner = station.owner
+    rows = [Row(_("Station's name"), station.title), Row(_("Website"), external(station.website))]
+    for label, own, owners in ((_("Email"), station.email, getattr(owner, 'public_email', '')),
+                               (_("Public phone"), station.phone, getattr(owner, 'phone', '')),
+                               (_("WhatsApp"), station.whatsapp, getattr(owner, 'whatsapp', ''))):
+        value, hint = with_owners(own, owners, _("From your public contacts: the station has none of its own"))
+        rows.append(Row(label, value, hint=hint, copy=value or ''))
+    page = station.facebook_page_id
+    link, text = station.description_link, station.description_action_title
+    logo = station.thumbnail_url or (station.thumbnail.url if station.thumbnail else '')
+    rows += [
+        Row(_("Facebook page"), external(f'https://www.facebook.com/{page}', page) if page else None),
+        Row(_("Description button"), external(link, text or link) if link else text or None),
+        Row(_("RSS feed"), external(station.rss_feed)),
+        Row(_("Logo"), external(logo, _("View the logo")) if logo else None),
+    ]
+    if not station.description:
+        rows.append(Row(_("Description"), None))
+    return Section('public', PUBLIC_DETAILS, rows, description=station.description or '')
+
+
 def partner_listening(station, player_base, edit=''):
     rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url), stream_check(station)]
     if station.transcode_enabled:
@@ -511,23 +535,20 @@ def partner_statistics(stats_url):
 
 class PartnerStationPage:
     """A partner's station record page in sections (for partners.PartnerStationAdmin, before its PartnerModelAdmin):
-    the header strip (listeners, the song playing), then Public details, Listening, Reviews and Statistics. Their
-    pencils open that section's fields in a dialog (`partner_section_url(request, obj, key)`), else the whole form
-    in the drawer (`partner_edit_url`); the rail keeps the notes only. The admin gives `partner_reviews_url` and
-    `partner_stats_url` too."""
+    the header strip (listeners, the song playing), then Public details, Listening, Reviews and Statistics. Each
+    section shows every field it holds and its pencil opens only them, in a dialog (`partner_section_url(request,
+    obj, key)`; no whole form, the user 2026-12-12); the rail keeps the notes only. The admin gives
+    `partner_reviews_url` and `partner_stats_url` too."""
 
     change_form_before_template = SECTIONS_TEMPLATE
     player_base = 'https://live.radiocrestin.ro'
-
-    def partner_edit_url(self, request, obj):
-        return ''
 
     def partner_section_url(self, request, obj, key):
         """One section's fields ('public', 'listening') as a dialog's form; '' while the admin has none."""
         return ''
 
     def partner_section_rows(self, request, obj, key):
-        """That dialog's form's skeleton while it loads ('' key: the whole form's; admin_portal containers.skeleton)."""
+        """That dialog's form's skeleton while it loads (admin_portal containers.skeleton)."""
         return ''
 
     def partner_reviews_url(self, request, obj):
@@ -544,13 +565,10 @@ class PartnerStationPage:
 
     def ui_record_context(self, request, obj, context):
         found = super().ui_record_context(request, obj, context)
-        whole = self.partner_edit_url(request, obj)
-        public = public_details(self, request, obj, edit=whole, partner=True)
-        listening = partner_listening(obj, self.player_base, edit=whole)
+        public, listening = partner_public_details(obj), partner_listening(obj, self.player_base)
         for section in (public, listening):
-            own = self.partner_section_url(request, obj, section.key)
-            section.edit, section.edit_container = (own, 'dialog') if own else (whole, 'drawer')
-            section.edit_rows = self.partner_section_rows(request, obj, section.key if own else '')
+            section.edit = self.partner_section_url(request, obj, section.key)
+            section.edit_rows = self.partner_section_rows(request, obj, section.key)
         found.update(title=tab_title(self), ui_station_sections=[
             public, listening,
             partner_reviews(obj, self.partner_reviews_url(request, obj)),

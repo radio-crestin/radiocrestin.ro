@@ -1,15 +1,16 @@
 """A station's review (views/station_review.py; the lead, 2026-12-12): first on the station's page while the station
-waits, with the progress across the owner's stations; a dialog with every detail the owner answers for and the way
-to change each; „Datele sunt corecte” records it as before; `?review=1` (My stations' rows, Home's card) opens it at
-once."""
+waits, with the progress across the owner's stations; a dialog with every detail the owner answers for as an input
+("all the fields should be directly editable"); „Confirm datele” saves what changed and records the review in one
+step, or only confirms; `?review=1` (My stations' rows, Home's card) opens it at once."""
 from unittest.mock import patch
 
 from django.urls import reverse
 
-from superapp.apps.radio_crestin.models import Stations
+from superapp.apps.radio_crestin.models import AgreementAnswer, Stations
+from superapp.apps.radio_crestin.services import agreement_changes
 
 from ..models import StationReview, StationReviewKind
-from ..services import station_reviews
+from ..services import answers, station_reviews
 from .helpers import PortalTestCase, station_agreement
 from .test_portal import DIALOG, EMAILS
 
@@ -22,21 +23,25 @@ def review(station_id) -> str:
     return reverse('admin:partners_partnerstation_confirm', args=(station_id,))
 
 
-def section(station_id, key) -> str:
-    return reverse('admin:partners_partnerstation_section', args=(station_id, key))
-
-
 class StationReviewDialogTests(PortalTestCase):
     def setUp(self):
         super().setUp()
-        with patch(EMAILS):
-            self.onboard(station_agreement('radio-unu', 'radio-doi', 'radio-trei'))
-        self.unu, self.doi, self.trei = (self.agreement.owner.stations.get(slug=slug)
-                                         for slug in ('radio-unu', 'radio-doi', 'radio-trei'))
-        Stations.objects.filter(pk=self.doi.pk).update(
-            description='Un post de radio creștin.', description_link='https://exemplu.test/dona',
+        agreement = station_agreement('radio-unu', 'radio-doi', 'radio-trei')
+        Stations.objects.filter(slug='radio-doi').update(
+            description='Un post de radio creștin.\r\nDe 20 de ani.', description_link='https://exemplu.test/dona',
             description_action_title='Donează', rss_feed='https://exemplu.test/feed', facebook_page_id='radiodoi',
             phone='0264 123 456')
+        with patch(EMAILS):
+            self.onboard(agreement)
+        self.unu, self.doi, self.trei = (self.agreement.owner.stations.get(slug=slug)
+                                         for slug in ('radio-unu', 'radio-doi', 'radio-trei'))
+
+    def standing(self, station) -> dict:
+        """The review's fields as they come filled in."""
+        return answers.station_values(self.agreement, station)
+
+    def answers_count(self) -> int:
+        return AgreementAnswer.objects.filter(agreement=self.agreement).count()
 
     def test_the_review_comes_first_on_the_page_with_the_progress_across_the_stations(self):
         html = self.client.get(page(self.doi.pk)).content.decode()
@@ -47,7 +52,7 @@ class StationReviewDialogTests(PortalTestCase):
         self.assertIn('0 of 3 stations checked', html)
         self.assertIn(f'href="{review(self.doi.pk)}"', html)
         self.assertNotIn('data-ui-open-now', html)
-        self.client.post(review(self.unu.pk))
+        self.client.post(review(self.unu.pk), self.standing(self.unu))
         self.assertContains(self.client.get(page(self.doi.pk)), '1 of 3 stations checked')
         # A station reviewed: none of it.
         self.assertNotContains(self.client.get(page(self.unu.pk)), 'Check this station')
@@ -58,63 +63,89 @@ class StationReviewDialogTests(PortalTestCase):
         station = self.agreement.owner.stations.get()
         html = self.client.get(page(station.pk)).content.decode()
         self.assertIn('Check this station', html)
-        self.assertNotIn('stations checked', html)
         self.assertNotIn('station checked', html)
+        self.assertNotIn('stations checked', html)
 
-    def test_the_dialog_shows_every_detail_and_the_way_to_change_it(self):
+    def test_the_dialog_has_every_field_filled_in(self):
         response = self.client.get(review(self.doi.pk), **DIALOG)
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         self.assertIn('data-ui-frame', html)
-        for label in ("Station&#x27;s name", "Station&#x27;s logo", 'Website', 'Email', 'Public phone', 'WhatsApp',
-                      'Facebook page', 'Description', 'Description button', 'RSS feed', 'Stream URL'):
-            self.assertIn(f'<dt>{label}</dt>', html)
-        for value in ('Radio Doi', 'https://exemplu.test', 'radio@exemplu.test', '0264 123 456',
-                      'https://www.facebook.com/radiodoi', 'Un post de radio creștin.', 'Donează',
-                      'https://exemplu.test/feed', self.doi.stream_url):
-            self.assertIn(value, html)
-        # Each changes in its section's dialog, the name alone; what we set, by email.
-        for key in ('name', 'public', 'listening'):
-            self.assertIn(f'href="{section(self.doi.pk, key)}" data-ui-dialog', html)
-        self.assertIn('href="mailto:contact@radiocrestin.ro?subject=Changes%20for%20Radio%20Doi"', html)
-        # „Modific datele”: the whole form, in the drawer; „Datele sunt corecte” posts here.
-        self.assertIn(f'href="{page(self.doi.pk)}?_edit=1" data-ui-drawer', html)
-        self.assertIn('I’ll change the details', html)
+        for name, value in (('name', 'Radio Doi'), ('website', 'https://exemplu.test'),
+                            ('facebook', 'https://www.facebook.com/radiodoi'), ('phone', '0264 123 456'),
+                            ('description_action_title', 'Donează'), ('description_link', 'https://exemplu.test/dona'),
+                            ('rss_feed', 'https://exemplu.test/feed'), ('stream_url', self.doi.stream_url)):
+            with self.subTest(name):
+                self.assertRegex(html, rf'name="{name}"[^>]*value="{value}"')
+        self.assertIn('Un post de radio creștin.', html)  # its text area
+        for widget in ('Change the logo', 'Same number as the phone', 'name="public_email"', 'name="whatsapp"'):
+            self.assertIn(widget, html)
         self.assertIn(f'hx-post="{review(self.doi.pk)}"', html)
-        self.assertIn('The details are correct', html)
+        self.assertIn('enctype="multipart/form-data"', html)
+        self.assertIn('I confirm the details', html)
+        self.assertNotIn('_edit=1', html)
 
-    def test_the_details_are_correct_records_the_review_and_loads_the_page_again(self):
-        response = self.client.post(review(self.doi.pk), **DIALOG)
+    def test_nothing_changed_confirms_the_review_without_an_answer(self):
+        before = self.answers_count()
+        with patch(EMAILS) as emails:
+            response = self.client.post(review(self.doi.pk), self.standing(self.doi), **DIALOG)
         self.assertEqual((response.status_code, response['HX-Redirect']), (204, page(self.doi.pk)))
         recorded = StationReview.objects.get(station=self.doi)
         self.assertEqual((recorded.kind, recorded.agreement, recorded.email, recorded.ip),
                          (StationReviewKind.CONFIRMED, self.agreement, 'radio@exemplu.test', '127.0.0.1'))
+        self.assertEqual(self.answers_count(), before)
+        emails.assert_not_called()
         self.assertNotIn(self.doi, station_reviews.pending(self.agreement.owner))
-        self.client.post(review(self.doi.pk), **DIALOG)  # once is enough
+        self.assertContains(self.client.get(page(self.doi.pk)), 'Thank you for checking the details for Radio Doi.')
+        self.client.post(review(self.doi.pk), self.standing(self.doi), **DIALOG)  # once is enough
         self.assertEqual(StationReview.objects.filter(station=self.doi).count(), 1)
+
+    def test_what_changed_is_saved_for_staffs_review_and_the_station_is_reviewed(self):
+        values = {**self.standing(self.doi), 'name': 'Radio Doi FM', 'description': 'Muzică și cuvânt.',
+                  'description_action_title': 'Sprijină-ne', 'rss_feed': 'exemplu.test/podcast'}
+        with patch(EMAILS) as emails, self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(review(self.doi.pk), values, **DIALOG)
+        self.assertEqual(response.status_code, 204)
+        emails.assert_called_once()
+        self.assertEqual(StationReview.objects.get(station=self.doi).kind, StationReviewKind.SAVED)
+        self.agreement.refresh_from_db()
+        self.assertTrue(self.agreement.to_review)
+        answer = self.agreement.latest_answer
+        row = answer.stations.get(station=self.doi)
+        self.assertEqual((row.name, row.description, row.description_action_title, row.rss_feed),
+                         ('Radio Doi FM', 'Muzică și cuvânt.', 'Sprijină-ne', 'https://exemplu.test/podcast'))
+        keys = {change.key for change in agreement_changes.changes(answer)}
+        self.assertEqual(keys, {f'{self.doi.pk}:{name}' for name in
+                                ('name', 'description', 'description_action_title', 'rss_feed')})
+        self.doi.refresh_from_db()
+        self.assertEqual(self.doi.title, 'Radio Doi')  # unchanged until staff apply it
+        agreement_changes.apply(answer, keys, None)
+        self.doi.refresh_from_db()
+        self.assertEqual((self.doi.title, self.doi.description, self.doi.description_action_title, self.doi.rss_feed),
+                         ('Radio Doi FM', 'Muzică și cuvânt.', 'Sprijină-ne', 'https://exemplu.test/podcast'))
+
+    def test_its_problems_stay_in_the_dialog(self):
+        values = {**self.standing(self.doi), 'name': '', 'description_link': '', 'phone': 'abc'}
+        response = self.client.post(review(self.doi.pk), values, **DIALOG)
+        self.assertEqual(response.status_code, 422)
+        self.assertContains(response, 'data-ui-frame', status_code=422)
+        self.assertContains(response, 'Fill in this field.', status_code=422)
+        self.assertContains(response, 'Check the phone number', status_code=422)
+        self.assertContains(response, 'Add the link the button opens.', status_code=422)
+        self.assertFalse(StationReview.objects.filter(station=self.doi).exists())
 
     def test_without_javascript_the_review_is_a_page(self):
         response = self.client.get(review(self.doi.pk))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '<dt>Stream URL</dt>', html=False)
-        self.assertContains(response, f'action="{review(self.doi.pk)}"')
-        self.assertRedirects(self.client.post(review(self.doi.pk)), page(self.doi.pk), fetch_redirect_response=False)
+        self.assertContains(response, 'name="description"')
+        self.assertContains(response, 'I confirm the details')
+        self.assertRedirects(self.client.post(review(self.doi.pk), self.standing(self.doi)), page(self.doi.pk),
+                             fetch_redirect_response=False)
 
     def test_another_partners_station_is_not_found(self):
         other = station_agreement('radio-altul', email='altul@exemplu.test').owner.stations.get()
         self.assertEqual(self.client.get(review(other.pk), **DIALOG).status_code, 404)
-
-    def test_the_name_changes_alone_and_that_reviews_the_station(self):
-        response = self.client.get(section(self.doi.pk, 'name'), **DIALOG)
-        self.assertContains(response, 'name="name"')
-        self.assertNotContains(response, 'name="website"')
-        with patch(EMAILS):
-            response = self.client.post(section(self.doi.pk, 'name'), {'name': 'Radio Doi FM'}, **DIALOG)
-        self.assertEqual(response.status_code, 204)
-        self.agreement.refresh_from_db()
-        answered = self.agreement.latest_answer.stations.get(station_id=self.doi.pk)
-        self.assertEqual((answered.name, answered.website), ('Radio Doi FM', 'https://exemplu.test'))
-        self.assertEqual(StationReview.objects.get(station=self.doi).kind, StationReviewKind.SAVED)
+        self.assertEqual(self.client.post(review(other.pk), self.standing(self.doi), **DIALOG).status_code, 404)
 
 
 class StationReviewAtOnceTests(PortalTestCase):
@@ -126,15 +157,18 @@ class StationReviewAtOnceTests(PortalTestCase):
             self.onboard(station_agreement('radio-unu', 'radio-doi'))
         self.unu, self.doi = (self.agreement.owner.stations.get(slug=slug) for slug in ('radio-unu', 'radio-doi'))
 
+    def confirm(self, station):
+        self.client.post(review(station.pk), answers.station_values(self.agreement, station))
+
     def test_review_1_opens_the_review_while_the_station_waits(self):
         self.assertContains(self.client.get(f'{page(self.doi.pk)}?review=1'), 'data-ui-open-now="review"')
-        self.client.post(review(self.doi.pk))
+        self.confirm(self.doi)
         html = self.client.get(f'{page(self.doi.pk)}?review=1').content.decode()
         self.assertNotIn('data-ui-open-now', html)
         self.assertNotIn('Check this station', html)
 
     def test_my_stations_rows_open_the_review_of_a_station_that_waits(self):
-        self.client.post(review(self.unu.pk))
+        self.confirm(self.unu)
         html = self.client.get(reverse('admin:partners_partnerstation_changelist')).content.decode()
         self.assertIn(f'href="{page(self.doi.pk)}?review=1"', html)
         self.assertIn(f'href="{page(self.unu.pk)}"', html)

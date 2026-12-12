@@ -230,7 +230,8 @@ def extend_superapp_settings(main_settings):
   its stations.
 - The agreements' API (`views/agreements_api.py`, the website's old page) still answers this release, deprecated:
   it sends back only public details, never the owner's legal details or the representative's.
-- An answer never changes a station by itself. Changes to a station's name, site, contacts, Facebook page or logo,
+- An answer never changes a station by itself. Changes to a station's name, site, contacts, Facebook page, logo,
+  description, its button or RSS feed (the last three from the partner portal only),
   or to the owner's public contacts, flag the agreement "Changes to review"; "Review changes" applies the ticked
   ones (`services/agreement_changes.py`; a station's stream address, required, is only shown: changed by hand). The
   owner's legal details and representative go into the owner at once. A station to add becomes a "New station"

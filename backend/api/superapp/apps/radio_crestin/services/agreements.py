@@ -74,6 +74,15 @@ STATION_FIELDS = {
     'whatsapp': (40, 'phone'),
 }
 STATION_REQUIRED = ('name', 'stream_url')
+# What only the partner portal asks of a station (the website's page never did): its description, the description's
+# button and its RSS feed. Empty, an answer leaves them as they are (agreement_changes).
+STATION_DESCRIPTION_FIELDS = {
+    'description': (2000, 'multiline'),
+    'description_action_title': (100, 'text'),
+    'description_link': (200, 'url'),
+    'rss_feed': (200, 'url'),
+}
+PORTAL_STATION_FIELDS = {**STATION_FIELDS, **STATION_DESCRIPTION_FIELDS}
 # The owner's public contacts, for the listeners of all its stations (`owner-<name>`).
 OWNER_CONTACT_FIELDS = {'public_email': (254, 'email'), 'phone': (40, 'phone'), 'whatsapp': (40, 'phone')}
 # No representative's email any more (the user, 2026-12-11); the old page may still send one: kept in the answer.
@@ -219,6 +228,15 @@ def _station_values(station: Stations, rows: dict, owner_contacts: dict | None =
         own = station_owners.own_contact(station, name)
         values[name] = '' if owner_contacts and own == owner_contacts.get(name) else own
     return values
+
+
+def portal_station_values(station: Stations, rows: dict, owner_contacts: dict | None = None) -> dict:
+    """The partner portal's: a station's starting values with its description, its button and its RSS feed (from
+    its part of the last answer, else the station's: an answer before 2026-12-12 has none)."""
+    row = rows.get(station.pk)
+    described = {name: (getattr(row, name) if row is not None else '') or (getattr(station, name) or '')
+                 for name in STATION_DESCRIPTION_FIELDS}
+    return {**_station_values(station, rows, owner_contacts), **described}
 
 
 # For the partner portal (superapp/apps/partners), which builds its answers from what stands.

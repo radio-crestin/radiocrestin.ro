@@ -1,5 +1,4 @@
 import json
-from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -13,7 +12,7 @@ from superapp.apps.radio_crestin.models import (
 from superapp.apps.radio_crestin.services import agreement_changes, agreements as rc
 
 from ..models import StationReview, StationReviewKind, TermsDecision, TermsDecisionMethod
-from ..services import station_reviews
+from ..services import answers, station_reviews
 from .helpers import ORGANIZATION, PortalTestCase, first_version, make_station, producer_agreement, station_agreement
 
 EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.delay'
@@ -233,7 +232,9 @@ class StationReviewTests(PortalTestCase):
                 'public_email': '', 'phone': '', 'whatsapp': '', **overrides}
 
     def confirm(self, station):
-        return self.client.post(reverse('admin:partners_partnerstation_confirm', args=(station.pk,)))
+        """Its review sent back unchanged: the details are confirmed."""
+        return self.client.post(reverse('admin:partners_partnerstation_confirm', args=(station.pk,)),
+                                answers.station_values(self.agreement, station))
 
     def pending(self):
         return {station.slug for station in station_reviews.pending(self.agreement.owner)}
@@ -364,7 +365,13 @@ DETAILS = 'admin:partners_partnerstation_details'  # the old page; a form posted
 
 
 def edit(station_id) -> str:
-    """The station's edit form: the drawer's address (a page without JavaScript)."""
+    """The station's whole form: its review (views/station_review.py; a page without JavaScript). The drawer of
+    2026-12-11 is gone (the user, 2026-12-12: each section's pencil changes it)."""
+    return reverse('admin:partners_partnerstation_confirm', args=(station_id,))
+
+
+def old_edit(station_id) -> str:
+    """The whole form's old drawer address (2026-12-11)."""
     return f"{reverse('admin:partners_partnerstation_change', args=(station_id,))}?_edit=1"
 
 
@@ -394,7 +401,7 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertContains(page, self.record(self.kids))
         self.assertContains(page, reverse('admin:partners_new_station'))
         record = self.client.get(self.record(self.kids))
-        self.assertContains(record, edit(self.kids.pk))
+        self.assertContains(record, reverse('admin:partners_partnerstation_section', args=(self.kids.pk, 'public')))
         self.assertContains(record, reverse('admin:partners_partnerstation_remove', args=(self.kids.pk,)))
         self.assertContains(record, 'In the apps' if self.kids.platforms else 'Not shown yet')
 
@@ -529,16 +536,17 @@ class StationOwnerPortalTests(PortalTestCase):
                 self.assertIn('el-input', html)
                 self.assertNotIn('el-input-lg', html)
 
-    def test_a_station_opens_its_page_and_edits_in_the_drawer(self):
-        # The user: "you will open the station from …/partnerstation/<id>/change/": a row opens the station's page,
-        # whose "Change details" opens the edit form in the right drawer.
+    def test_a_station_opens_its_page_with_no_whole_form(self):
+        # The user: "you will open the station from …/partnerstation/<id>/change/": a row opens the station's page;
+        # "remove the button modifica datele": each section's pencil changes its fields.
         page = self.client.get(reverse('admin:partners_partnerstation_changelist'))
         self.assertContains(page, reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
         self.assertNotContains(page, 'data-row-link data-ui-drawer')
         record = self.client.get(reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
         html = record.content.decode()
-        change = html[html.index(f'href="{edit(self.kids.pk)}"'.replace('&', '&amp;')):][:200]
-        self.assertIn('data-ui-drawer', change)  # "Change details"; the sections' pencils open their own dialogs
+        self.assertNotIn('Change details', html)
+        self.assertNotIn('_edit=1', html)
+        self.assertNotIn('data-ui-shortcut="e"', html)
         # The widgets' script is on the list before Alpine starts (a full load, never a boosted swap), with the
         # stream check's policy.
         from django.urls import resolve
@@ -548,53 +556,41 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertFalse(is_boost_safe(resolve(reverse('admin:partners_partnerstation_changelist'))))
         self.assertContains(page, 'radio_crestin/widgets/widgets.js')
         self.assertIn('blob:', page['Content-Security-Policy'])
-        # In the drawer: the frame, the station's fields at the admin's size, posting back into it.
-        drawer = self.client.get(edit(self.kids.pk), **DRAWER)
-        self.assertContains(drawer, 'data-ui-frame')
-        self.assertContains(drawer, 'Radio Exemplu Kids')
-        self.assertContains(drawer, 'hx-post="' + edit(self.kids.pk).replace('&', '&amp;') + '"')
-        self.assertNotContains(drawer, '<html')
-        self.assertNotContains(drawer, 'el-input-lg')
-        self.assertIn('blob:', drawer['Content-Security-Policy'])
+        # Its review, in the dialog: the frame, the station's fields at the admin's size, posting back into it.
+        dialog = self.client.get(edit(self.kids.pk), **DIALOG)
+        self.assertContains(dialog, 'data-ui-frame')
+        self.assertContains(dialog, 'Radio Exemplu Kids')
+        self.assertContains(dialog, 'hx-post="' + edit(self.kids.pk) + '"')
+        self.assertNotContains(dialog, '<html')
+        self.assertNotContains(dialog, 'el-input-lg')
+        self.assertIn('blob:', dialog['Content-Security-Policy'])
 
-    def test_saving_in_the_drawer_closes_it_and_an_invalid_form_stays(self):
+    def test_saving_in_the_review_loads_the_page_again_and_an_invalid_form_stays(self):
         invalid = self.client.post(edit(self.kids.pk), self.station_form(name='', stream_url=self.kids.stream_url),
-                                   **DRAWER)
+                                   **DIALOG)
         self.assertEqual(invalid.status_code, 422)
         self.assertContains(invalid, 'data-ui-frame', status_code=422)
         with patch(EMAILS):
             saved = self.client.post(edit(self.kids.pk), self.station_form(name='Kids FM',
-                                                                           stream_url=self.kids.stream_url), **DRAWER)
-        self.assertEqual(saved.status_code, 204)  # over the record page: it shows the change
-        self.assertIn('ui:saved', saved['HX-Trigger'])
-        # Over the list: the drawer closes, only the rows load again, and the toast says what happens next.
-        list_url = 'http://testserver' + reverse('admin:partners_partnerstation_changelist')
-        with patch(EMAILS):
-            saved = self.client.post(edit(self.kids.pk), self.station_form(name='Kids FM 2',
-                                                                           stream_url=self.kids.stream_url),
-                                     HTTP_HX_CURRENT_URL=list_url, HTTP_HX_REQUEST='true', **DRAWER)
-        self.assertEqual(json.loads(saved['HX-Trigger']), {'ui:saved': {'refresh': ['ui-results']}})
-        self.assertContains(saved, 'We’ll review them before publishing them')
-        rows = self.client.get(reverse('admin:partners_partnerstation_changelist'), HTTP_HX_REQUEST='true',
-                               HTTP_HX_TARGET='ui-results')
-        self.assertContains(rows, 'Radio Exemplu Kids')
+                                                                           stream_url=self.kids.stream_url), **DIALOG)
+        self.assertEqual((saved.status_code, saved['HX-Redirect']), (204, self.record(self.kids)))
         self.agreement.refresh_from_db()
-        self.assertEqual(self.agreement.latest_answer.stations.get(station=self.kids).name, 'Kids FM 2')
+        self.assertEqual(self.agreement.latest_answer.stations.get(station=self.kids).name, 'Kids FM')
+        self.assertContains(self.client.get(self.record(self.kids)), 'We’ll review them before publishing them')
 
-    def test_the_old_details_address_opens_the_list_with_the_drawer(self):
-        with patch(EMAILS):  # a form posted from the old page still saves
+    def test_the_whole_forms_old_addresses_open_the_station_page(self):
+        with patch(EMAILS):  # a form posted from the old page, or the old drawer, still saves
             self.client.post(reverse(DETAILS, args=(self.kids.pk,)),
                              self.station_form(name='Kids Vechi', stream_url=self.kids.stream_url))
+            self.client.post(old_edit(self.station.pk), self.station_form(name='Exemplu Vechi'))
         self.agreement.refresh_from_db()
-        self.assertEqual(self.agreement.latest_answer.stations.get(station=self.kids).name, 'Kids Vechi')
+        rows = {row.station_id: row.name for row in self.agreement.latest_answer.stations.all()}
+        self.assertEqual((rows[self.kids.pk], rows[self.station.pk]), ('Kids Vechi', 'Exemplu Vechi'))
         self.assertEqual(self.client.get(reverse(DETAILS, args=(make_station('radio-strain').pk,))).status_code, 404)
-        response = self.client.get(reverse(DETAILS, args=(self.kids.pk,)))
-        self.assertEqual(urlsplit(response['Location']).path, reverse('admin:partners_partnerstation_changelist'))
-        self.assertEqual(parse_qs(urlsplit(response['Location']).query)['drawer'], [edit(self.kids.pk)])
-        # The record page's "Change details" opens the same drawer.
-        record = self.client.get(self.record(self.kids))
-        self.assertContains(record, edit(self.kids.pk))
-        self.assertContains(record, 'radio_crestin/widgets/widgets.js')
+        for url in (reverse(DETAILS, args=(self.kids.pk,)), old_edit(self.kids.pk)):
+            with self.subTest(url):
+                self.assertRedirects(self.client.get(url), self.record(self.kids), fetch_redirect_response=False)
+        self.assertContains(self.client.get(self.record(self.kids)), 'radio_crestin/widgets/widgets.js')
 
     def test_another_partners_station_is_a_404_in_the_drawer_too(self):
         other = make_station('radio-altul', 'Radio Altul')
@@ -781,17 +777,19 @@ class StationSectionDialogTests(PortalTestCase):
     def test_each_dialog_asks_only_its_fields(self):
         public = self.client.get(self.url('public'), **self.DIALOG).content.decode()
         self.assertIn('data-ui-frame', public)
-        for name in ('website', 'facebook', 'public_email', 'phone', 'whatsapp', 'logo'):
+        # Every field the page's "Public details" shows (the user, 2026-12-12: no whole form any more).
+        for name in ('name', 'website', 'facebook', 'public_email', 'phone', 'whatsapp', 'logo', 'description',
+                     'description_action_title', 'description_link', 'rss_feed'):
             self.assertIn(f'name="{name}"', public)
-        for name in ('stream_url', 'name'):
-            self.assertNotIn(f'name="{name}"', public)
+        self.assertNotIn('name="stream_url"', public)
         listening = self.client.get(self.url('listening'), **self.DIALOG).content.decode()
         self.assertIn('name="stream_url"', listening)
         self.assertNotIn('name="website"', listening)
 
     def test_saving_a_section_keeps_the_other_fields_and_reviews_the_station(self):
         with patch(EMAILS):
-            response = self.client.post(self.url('public'), {'website': 'https://nou.exemplu.test',
+            response = self.client.post(self.url('public'), {'name': self.station.title,
+                                                             'website': 'https://nou.exemplu.test',
                                                              'facebook': '', 'public_email': '', 'phone': '',
                                                              'whatsapp': ''}, **self.DIALOG)
         self.assertEqual(response.status_code, 204)

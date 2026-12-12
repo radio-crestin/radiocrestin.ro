@@ -143,8 +143,7 @@ class ScopingTests(PartnerAdminTestCase):
         pages = [
             self.client.get(reverse('admin:partners_partnerstation_changelist')),
             self.client.get(reverse('admin:partners_partnerstation_change', args=(own.pk,))),
-            self.client.get(reverse('admin:partners_partnerstation_change', args=(own.pk,)) + '?_edit=1',
-                            HTTP_X_UI_CONTAINER='drawer', HTTP_HX_REQUEST='true'),
+            self.client.get(reverse('admin:partners_partnerstation_confirm', args=(own.pk,)), **dialog),
             *(self.client.get(reverse('admin:partners_partnerstation_section', args=(own.pk, key)), **dialog)
               for key in ('public', 'listening')),
         ]
