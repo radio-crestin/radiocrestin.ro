@@ -78,13 +78,10 @@ def extend_superapp_settings(main_settings):
 
 # The pages of the shared apps that they don't put in the sidebar themselves (show_all_applications is off):
 # (title, icon, model, the permission that shows it).
+# A person's sign-in records (invitations, email addresses, second factors, external accounts) open from their page in
+# Users instead (admin/people.py); the sign-in providers go to System (sidebar.py's SYSTEM).
 ACCOUNT_PAGES = [
-    (_("Invitations"), "key", "authentication.invite", "authentication.view_invite"),
-    (_("Email addresses"), "mail", "account.emailaddress", "account.view_emailaddress"),
-    (_("Second factors"), "phonelink_lock", "mfa.authenticator", "mfa.view_authenticator"),
-    (_("Social accounts"), "usercircle", "socialaccount.socialaccount", "socialaccount.view_socialaccount"),
     (_("Social applications"), "apps", "socialaccount.socialapp", "socialaccount.view_socialapp"),
-    (_("Social tokens"), "key", "socialaccount.socialtoken", "socialaccount.view_socialtoken"),
 ]
 
 

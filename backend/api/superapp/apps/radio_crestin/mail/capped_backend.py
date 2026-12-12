@@ -68,6 +68,15 @@ def take(count: int, day: str, account: bool = True) -> bool:
         return True
 
 
+def has_room(count: int = 1) -> bool:
+    """Whether `count` more account emails may leave today, without counting them: a form says so before it
+    tries (an invitation), instead of an email dropped after the page said it was sent."""
+    try:
+        return (cache.get(count_key(today())) or 0) + count <= limit()
+    except Exception:  # no cache: the email goes out (take() fails open too)
+        return True
+
+
 class CappedEmailBackend(BaseEmailBackend):
     """Wraps CAPPED_EMAIL_BACKEND (the real one)."""
 

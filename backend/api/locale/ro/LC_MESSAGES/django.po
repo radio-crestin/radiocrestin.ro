@@ -18047,8 +18047,8 @@ msgstr "Conexiune la director"
 
 #: superapp/apps/radio_crestin/sidebar.py
 msgctxt "sidebar"
-msgid "Social tokens"
-msgstr "Tokenuri externe"
+msgid "External sign-in"
+msgstr "Autentificare externă"
 
 #: superapp/apps/radio_crestin/sidebar.py
 msgctxt "sidebar"
@@ -19696,3 +19696,106 @@ msgstr[2] "Încă %(count)s de recenzii de la acest ascultător"
 
 msgid "The listener also gets it by email if they left an address (you never see it)."
 msgstr "Ascultătorul îl primește și pe e-mail, dacă și-a lăsat adresa (nu o vedeți)."
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgctxt "people"
+msgid "Invited"
+msgstr "Invitați"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "No access"
+msgstr "Fără acces"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "What they may do in the admin. You can change it later on their page."
+msgstr "Ce poate face persoana în administrare. Se poate schimba oricând pe pagina ei."
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "{} already has an account: open it and use \"Send invitation\" there."
+msgstr "{} are deja un cont: deschideți-l și folosiți acolo „Trimite invitația”."
+
+#: superapp/apps/radio_crestin/admin/people.py
+#, python-format
+msgid "Today's emails are used up (%(limit)d a day): the invitation can't leave before midnight."
+msgstr "E-mailurile de azi s-au terminat (%(limit)d pe zi): invitația nu poate pleca înainte de miezul nopții."
+
+#: superapp/apps/radio_crestin/admin/people.py
+#, python-format
+msgid "The invitation email could not be sent (%(error)s); no account was made."
+msgstr "E-mailul cu invitația nu a putut fi trimis (%(error)s); contul nu a fost creat."
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "External accounts"
+msgstr "Conturi externe"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Access"
+msgstr "Acces"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Invite to the team"
+msgstr "Invită în echipă"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Invitation pending"
+msgstr "Invitație în așteptare"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Invited partner"
+msgstr "Partener invitat"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Invited producer"
+msgstr "Producător invitat"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "No invitation for inactive accounts, accounts without an email address or directory accounts."
+msgstr "Nu se trimit invitații conturilor inactive, celor fără adresă de e-mail sau conturilor din director."
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Send the invitation again"
+msgstr "Retrimite invitația"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Send invitation"
+msgstr "Trimite invitația"
+
+#: superapp/apps/radio_crestin/admin/people.py
+#, python-format
+msgid "An email with a link to choose their password, valid %(days)s days."
+msgstr "Un e-mail cu un link prin care persoana își alege parola, valabil %(days)s zile."
+
+#: superapp/apps/radio_crestin/admin/people.py
+#, python-format
+msgid "The invitation email could not be sent (%(error)s)."
+msgstr "E-mailul cu invitația nu a putut fi trimis (%(error)s)."
+
+#: superapp/apps/radio_crestin/admin/people.py
+#, python-format
+msgid "Invitation sent to %(email)s."
+msgstr "Invitație trimisă la %(email)s."
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "They get an email with a link to choose their password; then their account opens the admin."
+msgstr "Persoana primește un e-mail cu un link prin care își alege parola; apoi poate intra în administrare."
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Invitations sent from \"Invite to the team\" or from a person's page show here."
+msgstr "Aici apar invitațiile trimise din „Invită în echipă” sau de pe pagina unei persoane."
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "External sign-in"
+msgstr "Autentificare externă"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgctxt "invitations"
+msgid "Used"
+msgstr "Folosite"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Partner, not invited yet"
+msgstr "Partener, neinvitat încă"
+
+#: superapp/apps/radio_crestin/admin/people.py
+msgid "Producer, not invited yet"
+msgstr "Producător, neinvitat încă"
