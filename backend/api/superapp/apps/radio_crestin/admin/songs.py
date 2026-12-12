@@ -1,7 +1,8 @@
 """The song catalogue: every song the stations sent (the catalogue is rebuilt from their metadata), each with its
 artist and cover. Staff fix names, artists and covers: the list opens on the newest songs, with views for the ones
 missing a cover or an artist and for the most played this week; a song's page shows its cover, where and when it was
-played, its reviews and whether its cover is a station's placeholder."""
+played, its reviews and whether its cover is a station's placeholder, and its lyrics (from each source), the spellings
+stations sent, its recording and whether it plays on demand."""
 from datetime import timedelta
 
 from django.contrib import admin
@@ -10,7 +11,7 @@ from django.db.models.functions import Coalesce
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
 
@@ -19,8 +20,11 @@ from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.pages import DetailCard, DetailRow, QuickFilter
 from superapp.apps.admin_portal.ui.record import DetailSection, TableModule, TableRow, related_link, time_html
 
-from ..models import SongThumbnailChecks, Songs, StationsNowPlaying, StationsNowPlayingHistory
-from ..services import AutocompleteService
+from ..models import (
+    LyricsSource, SongThumbnailChecks, Songs, SongVariantSource, StationsNowPlaying, StationsNowPlayingHistory,
+)
+from ..services import AutocompleteService, song_lyrics_versions, song_recordings, song_variants
+from .on_demand_actions import OnDemandActionsMixin
 from .picture_cells import picture, picture_name
 
 PLAYS_DAYS = 7
@@ -29,8 +33,18 @@ RECENT_PLAYS = 5
 # History rows read to find the last five plays: listener-count changes repeat a play's row.
 RECENT_ROWS_READ = 60
 SOURCE_LABELS = {True: '', False: 'info'}
-# The music catalogue, one section in the sidebar ("Music"): its lists as tabs.
-MUSIC_SECTION = (_('Music'), ('radio_crestin.songs', 'radio_crestin.artists', 'radio_crestin.songthumbnailchecks'))
+# The music catalogue, one section in the sidebar ("Music"): its lists as tabs; the spellings stations sent too.
+MUSIC_SECTION = (_('Music'), ('radio_crestin.songs', 'radio_crestin.artists', 'radio_crestin.songthumbnailchecks',
+                              'radio_crestin.songvariant'))
+# Lyrics, a page under Music: listeners' reports, the songs still without, the lyrics worker's recordings and the
+# words its AI describes songs with.
+LYRICS_SECTION = (_('Lyrics'), ('radio_crestin.lyricsreport', 'radio_crestin.songwithoutlyrics',
+                                'radio_crestin.songrecording', 'radio_crestin.songterm'))
+
+
+def _excerpt(version, length=120):
+    text = (version.lyrics or version.synced_lyrics).strip()
+    return text[:length] + ('…' if len(text) > length else '')
 
 
 def without_cover_q():
@@ -82,15 +96,41 @@ def recent_plays_module(model_admin, request, history, more, *, with_song=False)
 
 
 @admin.register(Songs, site=superapp_admin_site)
-class SongsAdmin(SuperAppModelAdmin):
-    list_display = ['song_cell', 'artist_link', 'source_badge', 'created_at']
-    list_filter = ['dirty_metadata', 'created_at', 'updated_at', 'artist']
+class SongsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
+    list_display = ['song_cell', 'artist_link', 'source_badge', 'has_lyrics', 'duration_seconds', 'created_at']
+    default_hidden_columns = ('duration_seconds',)
+    list_filter = ['not_a_song', 'dirty_metadata', 'has_lyrics', 'lyrics_source', 'lyrics_not_needed', 'categories',
+                   'on_demand', 'on_demand_available', 'created_at', 'updated_at', 'artist']
     search_fields = ['name', 'artist__name']
-    autocomplete_fields = ['artist']
-    readonly_fields = ['cover_preview', 'thumbnail_url', 'created_at', 'updated_at']
+    autocomplete_fields = ['artist', 'categories']
+    readonly_fields = ['cover_preview', 'thumbnail_url', 'created_at', 'updated_at',
+                       'lyrics_source', 'lyrics_checked_at', 'lyrics_versions_table', 'on_demand_available',
+                       'recording_link', 'variants_table', 'resurse_crestine_link']
     fieldsets = (
-        (_('Song'), {'fields': ('name', 'artist', 'dirty_metadata')}),
+        (_('Song'), {'fields': ('name', 'artist', 'categories', 'dirty_metadata')}),
         (_('Cover'), {'fields': ('cover_preview', 'thumbnail', 'thumbnail_url')}),
+        (_("Lyrics"), {
+            'description': _("Shown in the apps from a button on the player. Synced lyrics follow the song line "
+                             "by line; with only plain lyrics, listeners scroll through them. Lyrics typed here "
+                             "are kept; without them the song shows the best source below."),
+            'fields': ('lyrics', 'synced_lyrics', 'not_a_song', 'lyrics_not_needed', 'lyrics_source',
+                       'lyrics_checked_at', 'lyrics_versions_table', 'resurse_crestine_link'),
+        }),
+        (_("Audio and links"), {
+            'description': _("The song as its makers publish it: their audio file and where it is listened to. "
+                             "The YouTube link here goes to the apps instead of the recording the worker found."),
+            'fields': ('audio', 'duration_seconds', 'youtube_url', 'spotify_url', 'apple_music_url'),
+        }),
+        (_("How stations write it"), {
+            'description': _("Every spelling stations sent that is this song, with what was sent and the station "
+                             "that sent it first. A new spelling with the same words finds this song."),
+            'fields': ('variants_table',),
+        }),
+        (_("Recording and music on demand"), {
+            'description': _("Available on demand when the song, its artist or its YouTube channel approves "
+                             "and none of them refuses."),
+            'fields': ('recording_link', 'on_demand', 'on_demand_available'),
+        }),
         # The rail's Details shows them.
         (_('Timestamps'), {'fields': ('created_at', 'updated_at'), 'classes': ('ui-form-only', 'collapse')}),
     )
@@ -107,6 +147,7 @@ class SongsAdmin(SuperAppModelAdmin):
         ('reviews', {'columns': ('stars_display', 'message_preview', 'station', 'created_at'), 'add': False}),
     )
     ui_create_description = _('A song with its artist and cover')
+    actions = [*OnDemandActionsMixin.on_demand_actions, 'transcribe_lyrics_again']
 
     # Optimization for large datasets
     list_per_page = 25
@@ -172,6 +213,73 @@ class SongsAdmin(SuperAppModelAdmin):
     def cover_preview(self, obj):
         return picture(obj.thumbnail_url, obj.name, square=True) if obj and obj.thumbnail_url else ''
     cover_preview.ui_wide = True
+
+    def songs_of(self, queryset):
+        return queryset
+
+    def save_model(self, request, obj, form, change):
+        """Lyrics edited here are ours: no source ever replaces them (cleared, the song shows the best source's again).
+        A song renamed here keeps its old spelling: stations still sending it find the song."""
+        before = Songs.objects.filter(pk=obj.pk).select_related('artist').first() if change else None
+        edited = {'lyrics', 'synced_lyrics'} & set(form.changed_data)
+        if edited:
+            obj.lyrics_source = LyricsSource.MANUAL if (obj.lyrics.strip() or obj.synced_lyrics.strip()) else ''
+            obj.synced_lyrics_on_recording = False
+            obj.lyrics_sections = []        # named on other lines
+        super().save_model(request, obj, form, change)
+        if edited and not obj.lyrics_source:
+            song_lyrics_versions.choose(obj)
+        sent = song_variants.Sent(source=SongVariantSource.EDITOR)
+        if before is not None:
+            song_variants.remember(obj, before.name, before.artist.name if before.artist else None, sent)
+        song_variants.remember(obj, obj.name, obj.artist.name if obj.artist else None, sent)
+
+    @admin.display(description=_("Spellings"))
+    def variants_table(self, obj):
+        variants = obj.variants.select_related('station').order_by('created_at')[:50]
+        if not variants:
+            return '-'
+        rows = ((variant.created_at.strftime('%Y-%m-%d %H:%M'), variant.station.title if variant.station else '-',
+                 variant.get_source_display(), variant.raw_title or '-', variant.raw_name or variant.name,
+                 variant.raw_artist or variant.artist_name or '-') for variant in variants)
+        return format_html(
+            '<table><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr>{}</table>',
+            _("First seen"), _("Station"), _("Found by"), _("Raw title"), _("Title as sent"), _("Artist as sent"),
+            format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', rows))
+
+    @admin.display(description=_("Lyrics from each source (the song shows the best)"))
+    def lyrics_versions_table(self, obj):
+        versions = list(obj.lyrics_versions.all()) if obj.pk else []
+        if not versions:
+            return _("None yet")
+        rows = format_html_join('', '<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>', (
+            (version.get_source_display(), _excerpt(version),
+             _("timed on the recording") if version.synced_to_recording else '-',
+             {True: _("matches what is sung"), False: _("not what is sung"), None: '-'}[version.matches_audio],
+             ', '.join(f"{part['kind']} {part['first']}-{part['last']}" for part in version.sections) or '-')
+            for version in versions))
+        return format_html('<table>{}</table>', rows)
+
+    @admin.display(description=_("Resurse Creștine page"))
+    def resurse_crestine_link(self, obj):
+        if not obj.resurse_crestine_url:
+            return _("Not found there")
+        return format_html('<a class="el-link" href="{}" target="_blank" rel="noopener">{}</a>',
+                           obj.resurse_crestine_url, obj.resurse_crestine_url)
+
+    @admin.display(description=_("Recording"))
+    def recording_link(self, obj):
+        recording = getattr(obj, 'recording', None) if obj.pk else None
+        if recording is None:
+            return _("Not processed by the lyrics worker yet")
+        url = reverse('admin:radio_crestin_songrecording_change', args=[recording.pk])
+        return format_html('<a class="el-link" href="{}">{}</a>', url,
+                           recording.youtube_title or recording.get_status_display())
+
+    @admin.action(description=_("Transcribe the lyrics again (lyrics worker)"), permissions=['change'])
+    def transcribe_lyrics_again(self, request, queryset):
+        count = song_recordings.reprocess(queryset)
+        self.message_user(request, _("%d songs will be transcribed again.") % count)
 
     def get_search_results(self, request, queryset, search_term):
         """The trigram search (AutocompleteService), best matches first unless a column is sorted."""

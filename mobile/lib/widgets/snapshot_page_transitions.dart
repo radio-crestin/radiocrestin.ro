@@ -80,7 +80,7 @@ final _slideUncovered =
     Tween<Offset>(begin: const Offset(-0.25, 0), end: Offset.zero)
         .chain(CurveTween(curve: _curve));
 
-/// The framework's FadeForwards transition with [_SnapshotFadeTransition]
+/// The framework's FadeForwards transition with [SnapshotFadeTransition]
 /// in place of `FadeTransition`.
 ///
 /// Each slide sits outside its fade, so the image doesn't change while it
@@ -106,7 +106,7 @@ class _FadeForwardsTransition extends StatelessWidget {
       animation: animation,
       forwardBuilder: (context, animation, child) => SlideTransition(
         position: _slideIn.animate(animation),
-        child: _SnapshotFadeTransition(
+        child: SnapshotFadeTransition(
           opacity: _fadeIn.animate(animation),
           allowSnapshotting: allowSnapshotting,
           child: child!,
@@ -116,7 +116,7 @@ class _FadeForwardsTransition extends StatelessWidget {
         ignoring: animation.status == AnimationStatus.forward,
         child: SlideTransition(
           position: _slideOut.animate(animation),
-          child: _SnapshotFadeTransition(
+          child: SnapshotFadeTransition(
             opacity: _fadeOut.animate(animation),
             allowSnapshotting: allowSnapshotting,
             child: child!,
@@ -153,7 +153,7 @@ class _CoveredTransition extends StatelessWidget {
       animation: ReverseAnimation(secondaryAnimation),
       forwardBuilder: (context, animation, child) => SlideTransition(
         position: _slideUncovered.animate(animation),
-        child: _SnapshotFadeTransition(
+        child: SnapshotFadeTransition(
           opacity: _fadeIn.animate(animation),
           allowSnapshotting: allowSnapshotting,
           child: child!,
@@ -161,7 +161,7 @@ class _CoveredTransition extends StatelessWidget {
       ),
       reverseBuilder: (context, animation, child) => SlideTransition(
         position: _slideCovered.animate(animation),
-        child: _SnapshotFadeTransition(
+        child: SnapshotFadeTransition(
           opacity: _fadeOut.animate(animation),
           allowSnapshotting: allowSnapshotting,
           child: child!,
@@ -180,9 +180,11 @@ class _CoveredTransition extends StatelessWidget {
 }
 
 /// A `FadeTransition` that, while [opacity] runs, fades an image of [child]
-/// taken when the fade starts instead of [child] itself.
-class _SnapshotFadeTransition extends StatefulWidget {
-  const _SnapshotFadeTransition({
+/// taken when the fade starts instead of [child] itself: for a large area,
+/// where a live opacity layer costs a low-end GPU too much.
+class SnapshotFadeTransition extends StatefulWidget {
+  const SnapshotFadeTransition({
+    super.key,
     required this.opacity,
     required this.allowSnapshotting,
     required this.child,
@@ -193,11 +195,11 @@ class _SnapshotFadeTransition extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_SnapshotFadeTransition> createState() =>
+  State<SnapshotFadeTransition> createState() =>
       _SnapshotFadeTransitionState();
 }
 
-class _SnapshotFadeTransitionState extends State<_SnapshotFadeTransition> {
+class _SnapshotFadeTransitionState extends State<SnapshotFadeTransition> {
   final _controller = SnapshotController();
   late final _FadePainter _painter;
 
@@ -210,7 +212,7 @@ class _SnapshotFadeTransitionState extends State<_SnapshotFadeTransition> {
   }
 
   @override
-  void didUpdateWidget(_SnapshotFadeTransition oldWidget) {
+  void didUpdateWidget(SnapshotFadeTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.opacity != widget.opacity) {
       _stopListening(oldWidget.opacity);

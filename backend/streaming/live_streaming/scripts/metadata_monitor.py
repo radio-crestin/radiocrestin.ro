@@ -3,7 +3,9 @@ Song metadata monitor — detects song changes via ICY metadata + silence detect
 
 Runs FFmpeg with the source stream to extract:
 1. ICY metadata (StreamTitle) — authoritative song info from the radio station
-2. Silence detection — catches gaps between songs as backup
+2. Silence detection — logs each silence of the source and how long it
+   lasted; index.json carries the one in progress (`silent_since`), so
+   health_server can report dead air (a source sending silence)
 
 Writes song history to a 15-minute file tree:
   /data/metadata/index.json              → current song + aggregated info
@@ -83,7 +85,11 @@ RESTORE_MAX_GAP = 120
 # `-progress` output is `key=value` lines (out_time_us=..., progress=...).
 _PROGRESS_LINE = re.compile(r"^[a-z][a-z0-9_]*=")
 _MEDIA_TIME = re.compile(r"^out_time_(?:us|ms)=(\d+)$")
-_SILENCE = re.compile(r"silencedetect.*silence_start:\s*([\d.]+)")
+# silencedetect reports a silence once the source has stayed below -40 dB
+# for this long, and again when it sounds (or ends) with its length.
+SILENCE_MIN_SECONDS = 1.5
+_SILENCE_START = re.compile(r"silencedetect.*silence_start:")
+_SILENCE_END = re.compile(r"silencedetect.*silence_duration:\s*([\d.]+)")
 
 # Current song state
 _current_song = {
@@ -92,11 +98,16 @@ _current_song = {
     "raw": "",
     "started_at": 0,
     "started_at_iso": "",
+    # When its StreamTitle was read, before the delay offset: audio_signature sends it, and
+    # Django measures the station's ICY delay against the song's audio (services/audio_sync.py).
+    "detected_at": None,
 }
 _song_history: list[dict] = []
 _lock = threading.Lock()
 # When the stream last delivered media (or a title); see READER_STALL_TIMEOUT.
 _reader_alive_at = 0.0
+# Wall-clock start of the silence the source is in; None while it sounds.
+_silent_since: float | None = None
 _current_proc: subprocess.Popen | None = None
 # The out-of-range offset last logged, so a clamp is logged once per value.
 _clamp_logged_offset: float | None = None
@@ -270,7 +281,8 @@ def _restore_state() -> None:
                 outage_ended = _end_current_song(
                     max(alive_at, _current_song["started_at"]))
                 _current_song.update(title="", artist="", raw="",
-                                     started_at=0, started_at_iso="")
+                                     started_at=0, started_at_iso="",
+                                     detected_at=None)
     if outage_ended:
         _archive_song(outage_ended)
     carried = restored and not outage_ended
@@ -284,7 +296,8 @@ def _save_index():
     """Write index.json with current song and recent history.
 
     `monitor_alive_at` lets health_server tell a stalled monitor from a
-    station that simply did not change songs.
+    station that simply did not change songs; `silent_since` lets it tell a
+    pause from dead air.
     """
     with _lock:
         now = time.time()
@@ -296,6 +309,7 @@ def _save_index():
                 "%Y-%m-%dT%H:%M:%S+0000"
             ),
             "monitor_alive_at": _reader_alive_at,
+            "silent_since": _silent_since,
         }
     try:
         _write_json_atomic(INDEX_PATH, data, indent=1)
@@ -303,7 +317,7 @@ def _save_index():
         print(f"metadata: index write error: {e}", flush=True)
 
 
-def _on_song_change(raw_title: str, epoch: float):
+def _on_song_change(raw_title: str, epoch: float, detected_at: float | None = None):
     """Handle a song change event.
 
     The previous song ends and the new one becomes current in one step
@@ -322,6 +336,7 @@ def _on_song_change(raw_title: str, epoch: float):
         "raw": raw_title,
         "started_at": epoch,
         "started_at_iso": iso,
+        "detected_at": detected_at,
     }
 
     with _lock:
@@ -345,16 +360,21 @@ def _on_title(raw_title: str, detected_at: float) -> None:
     started_at = song_started_at(detected_at, _load_delay_offset())
     if current:
         started_at = max(started_at, current_start + MIN_SONG_SECONDS)
-    _on_song_change(raw_title, started_at)
+    _on_song_change(raw_title, started_at, detected_at)
 
 
-def _on_silence(epoch: float, duration: float):
-    """Handle silence detection (possible song boundary)."""
-    # Only log — ICY metadata is the primary song change signal
-    print(
-        f"metadata: silence at {epoch:.0f} ({duration:.1f}s)",
-        flush=True,
-    )
+def _on_silence_start(detected_at: float) -> None:
+    """The source went quiet SILENCE_MIN_SECONDS ago: a pause, or dead air.
+    Not a song boundary: ICY metadata is the song change signal."""
+    global _silent_since
+    _silent_since = detected_at - SILENCE_MIN_SECONDS
+    print(f"metadata: silence started at {_silent_since:.0f}", flush=True)
+
+
+def _on_silence_end(duration: float) -> None:
+    global _silent_since
+    _silent_since = None
+    print(f"metadata: silence ended after {duration:.1f}s", flush=True)
 
 
 def _decode_line(raw: bytes) -> str:
@@ -394,8 +414,10 @@ def _monitor_ffmpeg_output(proc):
             _on_title(title, time.time())
             continue
 
-        if _SILENCE.search(line):
-            _on_silence(time.time(), 0)
+        if _SILENCE_START.search(line):
+            _on_silence_start(time.time())
+        elif (end := _SILENCE_END.search(line)):
+            _on_silence_end(float(end.group(1)))
 
 
 def _ffmpeg_command() -> list[str]:
@@ -418,7 +440,7 @@ def _ffmpeg_command() -> list[str]:
         "-reconnect_delay_max", "30",
         "-i", STREAM_URL,
         # Silence detection filter (low CPU)
-        "-af", "silencedetect=noise=-40dB:d=1.5",
+        "-af", f"silencedetect=noise=-40dB:d={SILENCE_MIN_SECONDS}",
         # Null output — we only care about stderr metadata
         "-f", "null", "-",
     ]
@@ -443,9 +465,12 @@ def _run_ffmpeg_once(cmd) -> int:
     The child is stopped and reaped on every exit path, so a parse error
     can never leave an orphan behind (it used to: one leaked per retry).
     """
-    global _current_proc
+    global _current_proc, _silent_since
     # A new process gets the full stall timeout to connect.
     _mark_alive()
+    # Its silencedetect starts afresh: a silence the last reader was in
+    # ends with it, and is reported again once the new reader hears it.
+    _silent_since = None
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     _current_proc = proc
     try:

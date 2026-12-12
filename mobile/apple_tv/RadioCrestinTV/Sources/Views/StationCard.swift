@@ -15,8 +15,6 @@ struct StationCard: View {
     let station: Station
     let playback: Playback
     let isFavorite: Bool
-    /// Off in "Favorite", where the heart would mark every card.
-    var showsFavoriteBadge = true
     /// While the card is being moved along "Favorite" (see
     /// `FavoriteMove`): the sides it can still go to, each marked by an
     /// arrow on the artwork. Nil for any other card.
@@ -89,6 +87,7 @@ struct StationCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
                 // Under the lift, so the shadow rides it too.
                 .modifier(CardShadow())
+                .modifier(FocusGrowth())
                 .hoverEffect(.highlight)
                 StationCardCaption(
                     title: station.title,
@@ -99,8 +98,7 @@ struct StationCard: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
-        // The value says "favorit" in "Favorite" too, where the heart is
-        // not drawn.
+        // The value says "favorit", as the heart shows it.
         .accessibilityValue(Self.accessibilityState(
             playback: playback,
             isFavorite: isFavorite,
@@ -115,7 +113,8 @@ struct StationCard: View {
         )
     }
 
-    private var showsHeart: Bool { isFavorite && showsFavoriteBadge }
+    /// In "Favorite" too: the listener asked to see it on every favorite.
+    private var showsHeart: Bool { isFavorite }
 
     /// The card's height at `width`: the square artwork, then the caption.
     /// A row gives its scroller this height up front. Left to measure its
@@ -517,5 +516,19 @@ private struct StationCardCaption: View {
         return caption.nameHeight
             + lineGap
             + caption.subtitleFont.lineHeight.rounded(.up)
+    }
+}
+
+/// Grows the focused card's artwork a little more than the system's lift
+/// (`HomeLayout.tileFocusGrowth`), in the system's own motion: the
+/// highlight's light and tilt still ride on top.
+private struct FocusGrowth: ViewModifier {
+    /// The card's button: the modifier sits in its label.
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isFocused ? HomeLayout.tileFocusGrowth : 1)
+            .animation(.easeOut(duration: 0.2), value: isFocused)
     }
 }

@@ -78,14 +78,36 @@ final class StationRepository {
     /// populated instantly on entry instead of growing as new songs
     /// trickle in via the metadata poll.
     func fetchSongHistory(stationSlug: String) async throws -> [SongHistoryItem] {
+        try await fetchSongHistory(stationSlug: stationSlug, query: [
+            URLQueryItem(name: "timestamp", value: "\(roundedTimestamp())")
+        ])
+    }
+
+    /// Fetches the songs that started on one station between `from` and
+    /// `to` (at most 24 hours), newest first: the older hours "Melodii
+    /// recente" adds as the listener moves down. A range that ended over
+    /// 60 s ago is final and cached by the CDN, so callers ask for whole
+    /// hours (`SongHistoryPaging`).
+    func fetchSongHistory(
+        stationSlug: String,
+        from: Date,
+        to: Date
+    ) async throws -> [SongHistoryItem] {
+        try await fetchSongHistory(stationSlug: stationSlug, query: [
+            URLQueryItem(name: "from_timestamp", value: "\(Int(from.timeIntervalSince1970))"),
+            URLQueryItem(name: "to_timestamp", value: "\(Int(to.timeIntervalSince1970))"),
+        ])
+    }
+
+    private func fetchSongHistory(
+        stationSlug: String,
+        query: [URLQueryItem]
+    ) async throws -> [SongHistoryItem] {
         guard !stationSlug.isEmpty else { return [] }
         guard var components = URLComponents(string: "\(API.base)/stations-metadata-history") else {
             throw APIError.invalidURL
         }
-        components.queryItems = [
-            URLQueryItem(name: "station_slug", value: stationSlug),
-            URLQueryItem(name: "timestamp", value: "\(roundedTimestamp())")
-        ]
+        components.queryItems = [URLQueryItem(name: "station_slug", value: stationSlug)] + query
         guard let url = components.url else { throw APIError.invalidURL }
         let envelope = try await client.get(url, as: HistoryEnvelope.self)
         // The API returns oldest-first; the UI wants newest-first.
@@ -94,9 +116,9 @@ final class StationRepository {
 
     // MARK: - Live playlist sync
 
-    /// Fetches the current playlist for one station. Polled every 5s while
-    /// a playlist station's player screen is open so server-side edits
-    /// (items added / removed / reordered) reach the player quickly.
+    /// Fetches the current playlist for one station. Polled at the
+    /// cadence `PlaylistRefresh` sets so server-side edits (items added /
+    /// removed / reordered) reach the player and the station's page.
     ///
     /// Returns nil when the response contains no entry for the station
     /// (treat as "no data" and keep the current list); returns an empty
@@ -211,6 +233,9 @@ struct NowPlayingMetadata: Decodable {
     let timestamp: String?
     let listeners: Int?
     let song: Song?
+    /// See `NowPlaying.recordingStartedAt` and `recordingRate`.
+    var recording_started_at: String?
+    var recording_rate: Double?
 }
 
 // MARK: - Song history wire types

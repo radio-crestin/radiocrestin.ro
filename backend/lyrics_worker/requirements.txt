@@ -1,0 +1,7 @@
+# The worker's packages: no models (OpenRouter transcribes, over HTTP).
+ytmusicapi>=1.12
+yt-dlp[default]>=2026.12.6
+bgutil-ytdlp-pot-provider>=2.0
+anthropic>=2.18
+google-genai>=3.8
+requests>=2.32

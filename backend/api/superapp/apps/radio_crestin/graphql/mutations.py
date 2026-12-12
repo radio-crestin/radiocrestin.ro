@@ -230,7 +230,8 @@ class Mutation:
 
             # Resolve station_id from station_slug if needed
             station_id = input.station_id
-            if not station_id and input.station_slug:
+            # Station 0 (Aripi Spre Cer) is a station too.
+            if station_id is None and input.station_slug:
                 station = Stations.objects.filter(slug=input.station_slug, disabled=False).first()
                 if not station:
                     return SubmitReviewResponse(
@@ -240,7 +241,7 @@ class Mutation:
                     )
                 station_id = station.id
 
-            if not station_id:
+            if station_id is None:
                 return SubmitReviewResponse(
                     success=False,
                     message="Either station_id or station_slug is required",
@@ -317,7 +318,8 @@ class Mutation:
                 return DeleteReviewResponse(success=False, message=RATE_LIMITED_MESSAGE)
 
             station_id = input.station_id
-            if not station_id and input.station_slug:
+            # Station 0 (Aripi Spre Cer) is a station too.
+            if station_id is None and input.station_slug:
                 station = Stations.objects.filter(slug=input.station_slug, disabled=False).first()
                 if not station:
                     return DeleteReviewResponse(
@@ -326,7 +328,7 @@ class Mutation:
                     )
                 station_id = station.id
 
-            if not station_id:
+            if station_id is None:
                 return DeleteReviewResponse(
                     success=False,
                     message="Either station_id or station_slug is required"

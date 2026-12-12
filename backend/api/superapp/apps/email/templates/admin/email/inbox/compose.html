@@ -1,0 +1,78 @@
+{% extends "admin/email/inbox/base.html" %}
+{% load i18n static %}
+
+{% block content %}
+<div class="mail">
+    {% include "admin/email/inbox/rail.html" %}
+
+    <section class="mail-main">
+        <form method="post" enctype="multipart/form-data" class="mail-composer" data-mail-composer>
+            {% csrf_token %}
+            <header class="mail-composer-head">
+                <h1>{{ title }}</h1>
+                {% if parent %}<span class="mail-composer-context">{{ parent.subject }}</span>{% endif %}
+                <a class="mail-icon-button" href="{{ list_url }}" title="{% trans 'Close' %}" aria-label="{% trans 'Close' %}"><span class="material-symbols-outlined" aria-hidden="true">close</span></a>
+            </header>
+
+            {% if form.non_field_errors %}<div class="mail-notice is-error">{{ form.non_field_errors }}</div>{% endif %}
+
+            <label class="mail-line"{% if not many_mailboxes %} hidden{% endif %}>
+                <span class="mail-line-label">{{ form.mailbox.label }}</span>{{ form.mailbox }}
+            </label>
+            <div class="mail-line">
+                <label class="mail-line-label" for="{{ form.to.id_for_label }}">{{ form.to.label }}</label>{{ form.to }}
+                <span class="mail-line-extra">
+                    <button type="button" class="mail-text-button" data-mail-reveal="cc"{% if form.cc.value %} hidden{% endif %}>{{ form.cc.label }}</button>
+                    <button type="button" class="mail-text-button" data-mail-reveal="bcc"{% if form.bcc.value %} hidden{% endif %}>{{ form.bcc.label }}</button>
+                </span>
+            </div>
+            {% for error in form.to.errors %}<p class="mail-field-error">{{ error }}</p>{% endfor %}
+            <div class="mail-line" data-mail-row="cc"{% if not form.cc.value and not form.cc.errors %} hidden{% endif %}>
+                <label class="mail-line-label" for="{{ form.cc.id_for_label }}">{{ form.cc.label }}</label>{{ form.cc }}
+            </div>
+            {% for error in form.cc.errors %}<p class="mail-field-error">{{ error }}</p>{% endfor %}
+            <div class="mail-line" data-mail-row="bcc"{% if not form.bcc.value and not form.bcc.errors %} hidden{% endif %}>
+                <label class="mail-line-label" for="{{ form.bcc.id_for_label }}">{{ form.bcc.label }}</label>{{ form.bcc }}
+            </div>
+            {% for error in form.bcc.errors %}<p class="mail-field-error">{{ error }}</p>{% endfor %}
+            <div class="mail-line">
+                <label class="mail-line-label" for="{{ form.subject.id_for_label }}">{{ form.subject.label }}</label>{{ form.subject }}
+            </div>
+
+            <div class="mail-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="{% trans 'Message' %}"
+                 data-mail-editor data-input="{{ form.body.id_for_label }}">{{ editor_html }}</div>
+            {{ form.body }}{{ form.kind }}
+            {% for error in form.body.errors %}<p class="mail-field-error">{{ error }}</p>{% endfor %}
+
+            <ul class="mail-files mail-composer-files" data-mail-chosen>
+                {% for file in attachments %}
+                    <li class="mail-file is-chip">
+                        <span class="material-symbols-outlined mail-file-icon" aria-hidden="true">{% if file.image_type %}image{% else %}description{% endif %}</span>
+                        <a class="mail-file-name" href="{% url 'admin:email_attachment' file.pk %}">{{ file.filename }}</a>
+                        <span class="mail-file-size">{{ file.size|filesizeformat }}</span>
+                        <label class="mail-file-remove" title="{% trans 'Remove' %}"><input type="checkbox" name="remove_attachment" value="{{ file.pk }}"><span class="material-symbols-outlined" aria-hidden="true">close</span><span class="mail-visually-hidden">{% trans "Remove" %} {{ file.filename }}</span></label>
+                    </li>
+                {% endfor %}
+            </ul>
+            {% for error in form.files.errors %}<p class="mail-field-error">{{ error }}</p>{% endfor %}
+
+            <footer class="mail-composer-bar">
+                <button class="mail-send" name="action" value="send">{% trans "Send" %}</button>
+                <div class="mail-format" role="toolbar" aria-label="{% trans 'Formatting' %}">
+                    <button type="button" class="mail-icon-button" data-mail-command="bold" title="{% trans 'Bold' %} (Ctrl+B)" aria-label="{% trans 'Bold' %}"><span class="material-symbols-outlined" aria-hidden="true">format_bold</span></button>
+                    <button type="button" class="mail-icon-button" data-mail-command="italic" title="{% trans 'Italic' %} (Ctrl+I)" aria-label="{% trans 'Italic' %}"><span class="material-symbols-outlined" aria-hidden="true">format_italic</span></button>
+                    <label class="mail-icon-button" title="{{ form.files.label }}">
+                        <span class="material-symbols-outlined" aria-hidden="true">attach_file</span>
+                        <span class="mail-visually-hidden">{{ form.files.label }}</span>
+                        {{ form.files }}
+                    </label>
+                </div>
+                <span class="mail-composer-spacer"></span>
+                <button class="mail-text-button" name="action" value="save">{% trans "Save draft" %}</button>
+                <button class="mail-icon-button" name="action" value="discard" formnovalidate title="{% trans 'Discard' %}" aria-label="{% trans 'Discard' %}"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+            </footer>
+        </form>
+    </section>
+</div>
+<script src="{% static 'email/composer.js' %}" defer></script>
+{% endblock %}

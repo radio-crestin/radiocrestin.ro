@@ -9,10 +9,11 @@ struct ShareSheet: View {
     var heading = "Distribuie postul"
     /// The line under the title: the station's name. None for a page.
     var stationTitle: String?
+    /// The song heard, shared with the station: its name and artist lead.
+    var song: StationShare.Song?
     let url: URL
     let onDismiss: () -> Void
 
-    @FocusState private var closeFocused: Bool
 
     var body: some View {
         ZStack {
@@ -21,7 +22,9 @@ struct ShareSheet: View {
                 Text(heading)
                     .font(.system(size: 40, weight: .heavy))
                     .foregroundStyle(Theme.textPrimary)
-                if let stationTitle {
+                if let song {
+                    songLines(song)
+                } else if let stationTitle {
                     Text(stationTitle)
                         .font(.system(size: 26))
                         .foregroundStyle(Theme.textSecondary)
@@ -31,34 +34,17 @@ struct ShareSheet: View {
                     .frame(width: 360, height: 360)
                     .padding(Theme.Spacing.lg)
                     .background(.white, in: RoundedRectangle(cornerRadius: 24))
-                    .accessibilityLabel("Cod QR pentru \(stationTitle ?? heading)")
-
-                Text(url.absoluteString)
-                    .font(.system(size: 22, design: .monospaced))
-                    .foregroundStyle(Theme.textTertiary)
-                    // A URL is no label: the accessibility audit flags it
-                    // as not human-readable. It is the line's value, read
-                    // without its scheme.
-                    .accessibilityLabel("Adresa paginii")
+                    .accessibilityLabel("Cod QR pentru \(subject)")
+                    // The link isn't written on screen: VoiceOver reads it
+                    // with the code, without its scheme.
                     .accessibilityValue(Self.spokenAddress(of: url))
 
                 Text("Scanează codul cu telefonul pentru a deschide linkul")
                     .font(.system(size: 22))
                     .foregroundStyle(Theme.textSecondary)
 
-                Button(action: onDismiss) {
-                    // The default `.card` button label has very little
-                    // internal padding around a short string, so the
-                    // focused capsule looked cramped. A larger label
-                    // also reads better at 10ft viewing distance.
-                    Text("Închide")
-                        .font(.system(size: 26, weight: .semibold))
-                        .padding(.horizontal, Theme.Spacing.xl)
-                        .padding(.vertical, Theme.Spacing.sm)
-                }
-                .buttonStyle(.card)
-                .focused($closeFocused)
-                .padding(.top, Theme.Spacing.md)
+                DoneButton(isOnlyControl: true, action: onDismiss)
+                    .padding(.top, Theme.Spacing.md)
             }
             .padding(Theme.Spacing.xxl)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 28))
@@ -68,21 +54,39 @@ struct ShareSheet: View {
             .compositingGroup()
             .shadow(radius: 40)
         }
-        // Autofocus the dismiss control — the QR is the entire payload,
-        // so the only thing the user needs to do is close the sheet.
-        // `.defaultFocus` alone wasn't reliable here because Now Playing
-        // inserts the sheet conditionally via an overlay; focus stayed
-        // on whatever control opened it. An explicit `.task` set on
-        // `closeFocused` reliably transfers focus and makes
-        // `onExitCommand` (which is scope-relative) actually fire when
-        // the user presses Menu / ESC. Settings presents it in a
-        // full-screen cover, where the button is the only focusable view.
+        // The ✕ takes the focus itself (`isOnlyControl`), which makes
+        // `onExitCommand` (scope-relative) fire on Menu.
         .focusSection()
-        .task {
-            try? await Task.sleep(nanoseconds: 50_000_000)
-            closeFocused = true
-        }
         .onExitCommand(perform: onDismiss)
+    }
+
+    /// The song, its artist and the station it plays on.
+    private func songLines(_ song: StationShare.Song) -> some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            Text(song.title)
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+            Text(Self.songByline(artist: song.artist, station: stationTitle))
+                .font(.system(size: 24))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: 720)
+    }
+
+    /// What the code opens, for VoiceOver.
+    private var subject: String {
+        guard let song else { return stationTitle ?? heading }
+        return [song.title, stationTitle.map { "pe \($0)" }]
+            .compactMap { $0 }
+            .joined(separator: " ")
+    }
+
+    /// "Artist · Station", either alone when the other is missing.
+    static func songByline(artist: String, station: String?) -> String {
+        [artist, station ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// `url` as VoiceOver reads it: without "https://", which it would
@@ -92,5 +96,30 @@ struct ShareSheet: View {
         guard let scheme = url.scheme, address.hasPrefix(scheme + "://")
         else { return address }
         return String(address.dropFirst(scheme.count + 3))
+    }
+}
+
+/// The share sheet of a station: the song heard when it opened, or the
+/// station alone. It keeps the link it opened with, so the code does not
+/// change under the phone's camera when the next song starts.
+struct StationShareSheet: View {
+    @State private var share: StationShare?
+    let onDismiss: () -> Void
+
+    init(station: Station, onDismiss: @escaping () -> Void) {
+        _share = State(initialValue: StationShare(station: station))
+        self.onDismiss = onDismiss
+    }
+
+    var body: some View {
+        if let share {
+            ShareSheet(
+                heading: share.song == nil ? "Distribuie postul" : "Distribuie melodia",
+                stationTitle: share.stationTitle,
+                song: share.song,
+                url: share.url,
+                onDismiss: onDismiss
+            )
+        }
     }
 }

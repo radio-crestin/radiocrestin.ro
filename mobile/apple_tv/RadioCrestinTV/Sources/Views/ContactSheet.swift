@@ -53,14 +53,8 @@ struct ContactSheet: View {
                     .frame(maxWidth: 540, alignment: .leading)
                 }
 
-                Button(action: onDismiss) {
-                    Text("Închide")
-                        .font(.system(size: 26, weight: .semibold))
-                        .padding(.horizontal, Theme.Spacing.xl)
-                        .padding(.vertical, Theme.Spacing.sm)
-                }
-                .buttonStyle(.card)
-                .padding(.top, Theme.Spacing.md)
+                DoneButton(isOnlyControl: true, action: onDismiss)
+                    .padding(.top, Theme.Spacing.md)
             }
             .padding(Theme.Spacing.xxl)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: 28))

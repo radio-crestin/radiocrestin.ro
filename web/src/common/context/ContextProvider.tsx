@@ -54,9 +54,9 @@ const ContextProvider = ({
 
   useEffect(() => {
     const handlePopState = () => {
-      // Paths are pushed with a trailing slash (/station-slug/), so strip
-      // slashes on both ends before matching against station slugs.
-      const slug = window.location.pathname.replace(/^\/+|\/+$/g, "");
+      // The station is the first path segment: its page (/station-slug/)
+      // and the pages under it (/station-slug/melodie/123/) select it.
+      const slug = window.location.pathname.split("/").find(Boolean) ?? "";
       if (!slug) {
         // Back/forward landed on the homepage entry — deselect so the
         // homepage UI renders again.

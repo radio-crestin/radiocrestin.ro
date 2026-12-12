@@ -21,6 +21,8 @@ query GetStations {
     station_type
     hls_dvr_stream_url
     platforms
+    audio_gain_db
+    playlist_refresh_seconds
     playlist_items {
       id
       order
@@ -45,10 +47,14 @@ query GetStations {
     now_playing {
       id
       timestamp
+      recording_started_at
+      recording_rate
       song {
         id
         name
         thumbnail_url
+        has_lyrics
+        categories
         artist {
           id
           name

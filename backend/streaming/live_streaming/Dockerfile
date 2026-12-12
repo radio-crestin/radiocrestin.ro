@@ -29,7 +29,8 @@ RUN wget -qO /tmp/ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERS
     mkdir /tmp/ffmpeg && tar xJf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg --strip-components=1
 
 # Every decoder, demuxer, parser, protocol and filter (whatever a station sends,
-# HLS input included); only the encoders and muxers the pods use; lavfi as an
+# HLS input included); only the encoders and muxers the pods use (pcm_s16le, listed as s16le: raw PCM
+# for scripts/audio_signature.py); lavfi as an
 # input for ffmpeg/check.sh. TLS from Alpine's OpenSSL, linked dynamically so
 # its fixes arrive with the base image; libfdk_aac linked in.
 RUN cd /tmp/ffmpeg && \
@@ -40,14 +41,18 @@ RUN cd /tmp/ffmpeg && \
         --disable-autodetect --enable-zlib --enable-openssl \
         --enable-nonfree --enable-libfdk-aac \
         --disable-encoders --enable-encoder=libfdk_aac,pcm_s16le,wrapped_avframe \
-        --disable-muxers --enable-muxer=hls,mpegts,null \
+        --disable-muxers --enable-muxer=hls,mpegts,null,pcm_s16le \
         --disable-devices --enable-indev=lavfi && \
     make -j"$(nproc)" && make install
 
 FROM mirror.gcr.io/library/alpine:3.25
 
-RUN apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext \
-    libssl3 libcrypto3 zlib
+# Alpine's fixes reach its package repository before the base image: on 2026-12-08
+# alpine:3.21 still had busybox 1.37.0-r14 (CVE-2026-140044, fixed in r15).
+# chromaprint-libs: the pods' audio signatures (scripts/chromaprint_stream.py).
+RUN apk upgrade --no-cache \
+ && apk add --no-cache bash nginx nginx-mod-http-brotli nginx-mod-http-zstd python3 py3-pip gettext \
+    libssl3 libcrypto3 zlib chromaprint-libs
 
 COPY --from=ffmpeg /usr/local/bin/ffmpeg /usr/local/bin/ffmpeg
 COPY ffmpeg/check.sh /tmp/ffmpeg-check.sh

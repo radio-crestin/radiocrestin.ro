@@ -327,6 +327,137 @@ final class SongClockTests: XCTestCase {
         XCTAssertEqual(appState.currentStation?.songTitle, "M")
     }
 
+    // MARK: - The cards follow the buffer (the listening timeline)
+
+    /// Two minutes behind live, a tune-in to a station is heard in the song
+    /// it played 2 minutes ago: its card shows that song, not the live one
+    /// the listener would hear only later.
+    func test_a_station_not_playing_shows_the_song_a_tune_in_plays() async throws {
+        let appState = makeAppState()
+        try StubAPIProtocol.serve([eldad(song: "M", startedAgo: 60)])
+        try StubAPIProtocol.serveMetadata([live(song: "M", startedAgo: 60)])
+        try StubAPIProtocol.servePastMetadata(
+            [live(song: "L", startedAgo: 400)],
+            until: Date().addingTimeInterval(-100)
+        )
+
+        await appState.loadStations()
+
+        XCTAssertEqual(appState.stations.first?.songTitle, "L")
+    }
+
+    /// The listening rows are up to a minute old: a live song that started
+    /// before the moment a tune-in is heard at shows at once.
+    func test_a_live_song_a_tune_in_has_reached_shows_on_the_card() async throws {
+        let appState = makeAppState()
+        try StubAPIProtocol.serve([eldad(song: "M", startedAgo: 200)])
+        try StubAPIProtocol.serveMetadata([live(song: "M", startedAgo: 200)])
+        try StubAPIProtocol.servePastMetadata(
+            [live(song: "L", startedAgo: 400)],
+            until: Date().addingTimeInterval(-100)
+        )
+
+        await appState.loadStations()
+
+        XCTAssertEqual(appState.stations.first?.songTitle, "M")
+    }
+
+    /// The tune-in starts with the song the card shows, the one heard.
+    func test_a_tune_in_starts_with_the_song_heard_behind_live() async throws {
+        let appState = makeAppState()
+        try StubAPIProtocol.serve([eldad(song: "M", startedAgo: 60)])
+        try StubAPIProtocol.serveMetadata([live(song: "M", startedAgo: 60)])
+        try StubAPIProtocol.servePastMetadata(
+            [live(song: "L", startedAgo: 400)],
+            until: Date().addingTimeInterval(-100)
+        )
+        await appState.loadStations()
+
+        appState.selectStation(try XCTUnwrap(appState.stations.first))
+
+        XCTAssertEqual(appState.currentStation?.songTitle, "L")
+    }
+
+    /// A station heard live (a direct stream) shows its live song.
+    func test_a_direct_stream_station_shows_its_live_song() async throws {
+        let appState = makeAppState()
+        var station = eldad(song: "M", startedAgo: 60)
+        station = Station(
+            id: station.id, slug: station.slug, title: station.title,
+            order: 0, thumbnailUrl: nil, totalListeners: 10,
+            stationStreams: [
+                StationStream(order: 0, type: "MP3",
+                              streamUrl: "https://x/eldad.mp3"),
+            ],
+            uptime: station.uptime, nowPlaying: station.nowPlaying,
+            reviewsStats: nil, stationType: nil, playlistItems: nil,
+            hlsDvrStreamUrl: nil
+        )
+        try StubAPIProtocol.serve([station])
+        try StubAPIProtocol.serveMetadata([live(song: "M", startedAgo: 60)])
+        try StubAPIProtocol.servePastMetadata(
+            [live(song: "L", startedAgo: 400)],
+            until: Date().addingTimeInterval(-100)
+        )
+
+        await appState.loadStations()
+
+        XCTAssertEqual(appState.stations.first?.songTitle, "M")
+    }
+
+    /// A live diff names a station only in the minute or two after its
+    /// song changed, before a listener two minutes behind gets there. The
+    /// title still moves on when the audio reaches the song, with no fetch
+    /// at the audio's moment (reported on Radio Vocea Creștinilor: the
+    /// title stayed on "Esti Domnul Meu").
+    func test_two_minutes_behind_the_live_song_shows_once_the_audio_reaches_it() async throws {
+        try await assertLiveSongShowsOnceReached(
+            mode: .twoMinutes, startedAgo: 60, lagBefore: 135, lagAfter: 30
+        )
+    }
+
+    func test_five_minutes_behind_the_live_song_shows_once_the_audio_reaches_it() async throws {
+        try await assertLiveSongShowsOnceReached(
+            mode: .fiveMinutes, startedAgo: 200, lagBefore: 315, lagAfter: 150
+        )
+    }
+
+    /// In `mode`, a live song that started `startedAgo` seconds ago comes
+    /// in one diff while the audio, `lagBefore` behind live, is still in the
+    /// song before; the next diffs leave the station out, with no fetch at
+    /// the audio's moment, and the audio gets to `lagAfter` behind live,
+    /// past the song's start.
+    private func assertLiveSongShowsOnceReached(
+        mode: SeekMode,
+        startedAgo: TimeInterval,
+        lagBefore: TimeInterval,
+        lagAfter: TimeInterval,
+        line: UInt = #line
+    ) async throws {
+        let appState = makeAppState(mode)
+        try StubAPIProtocol.serve([eldad(song: "L", startedAgo: 900)])
+        await appState.loadStations()
+        let before = StubAPIProtocol.requestedURLs.count
+        appState.selectStation(try XCTUnwrap(appState.stations.first))
+        let refreshed = await tuneInRefreshed(appState, after: before)
+        XCTAssertTrue(refreshed, line: line)
+
+        play(try XCTUnwrap(appState.currentStation), in: appState,
+             heardLag: lagBefore)
+        try StubAPIProtocol.serveMetadata([
+            live(song: "M", startedAgo: startedAgo),
+        ])
+        await appState.enqueueSync(.periodic)
+        XCTAssertEqual(appState.currentStation?.songTitle, "L", line: line)
+
+        try StubAPIProtocol.serveMetadata([])
+        play(try XCTUnwrap(appState.currentStation), in: appState,
+             heardLag: lagAfter)
+        await appState.enqueueSync(.periodic)
+
+        XCTAssertEqual(appState.currentStation?.songTitle, "M", line: line)
+    }
+
     /// Two minutes behind live, a song that started a minute ago, after
     /// the tune-in, is still ahead of the listener: no song, rather than
     /// one that flips back.
@@ -611,7 +742,7 @@ final class SongClockTests: XCTestCase {
         StubAPIProtocol.answer(after: 0.3)
         let before = StubAPIProtocol.requestedURLs.count
         let inFlight = Task { await appState.enqueueSync(.appResumed) }
-        let isSyncing = await eventually { appState.isLoading }
+        let isSyncing = await eventually { appState.isSyncing }
         XCTAssertTrue(isSyncing)
 
         await appState.enqueueSync(.stationPlayed)
@@ -684,6 +815,45 @@ final class SongClockTests: XCTestCase {
 
         XCTAssertEqual(appState.currentStation?.id, 2)
         XCTAssertEqual(appState.currentStation?.songTitle, "L")
+    }
+
+    /// The fetch at the audio's moment is a diff from the last one, which
+    /// names only the stations whose song changed since. That cursor was
+    /// the station before's: with the refresh at the tune-in failed (the
+    /// only thing that reset it), the next station's first fetch was a diff
+    /// from the other one's moment and left it out, its song not shown.
+    func test_a_tune_ins_first_audio_fetch_is_not_a_diff_from_the_station_before() async throws {
+        let appState = makeAppState()
+        try StubAPIProtocol.serve([
+            eldad(song: "A", startedAgo: 600),
+            radio(id: 2, slug: "b", song: "L", startedAgo: 600),
+        ])
+        await appState.loadStations()
+        let first = try XCTUnwrap(appState.stations.first { $0.id == stationId })
+        let next = try XCTUnwrap(appState.stations.first { $0.id == 2 })
+        var before = StubAPIProtocol.requestedURLs.count
+        appState.selectStation(first)
+        var refreshed = await tuneInRefreshed(appState, after: before)
+        XCTAssertTrue(refreshed)
+        let moment = roundedTimestamp(at: Date().addingTimeInterval(-120))
+        appState.followsHlsAudioProvider = { true }
+        appState.hlsPlaybackTimestampProvider = { moment }
+        await appState.refreshMetadataNow()
+
+        StubAPIProtocol.setUnreachable("/api/v1/stations")
+        before = StubAPIProtocol.requestedURLs.count
+        appState.selectStation(next)
+        refreshed = await tuneInRefreshed(appState, after: before)
+        XCTAssertTrue(refreshed)
+        appState.hlsPlaybackTimestampProvider = { moment + 20 }
+        let asked = StubAPIProtocol.requestedURLs.count
+        await appState.refreshMetadataNow()
+
+        let fetch = StubAPIProtocol.requestedURLs.dropFirst(asked).first {
+            query("timestamp", of: $0) == "\(moment + 20)"
+        }
+        XCTAssertNotNil(fetch)
+        XCTAssertNil(query("changes_from_timestamp", of: fetch))
     }
 
     /// Review, round 8: a resume still connecting counted the times on

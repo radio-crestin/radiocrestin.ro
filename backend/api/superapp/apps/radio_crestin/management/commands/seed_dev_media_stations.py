@@ -8,6 +8,11 @@ Idempotent: re-running updates station fields and replaces playlist items
 and streams in place.
 """
 
+import re
+import urllib.request
+from pathlib import Path
+
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -32,6 +37,59 @@ MUX_HLS_VOD = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
 # Always-on public LIVE HLS (Red Bull TV) with plain TS segments, H.264+AAC
 # — decodes fast in libmpv, unlike fMP4/SCTE-35 demo streams.
 RED_BULL_TV_LIVE_HLS = 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8'
+
+
+def unsplash(photo_id):
+    """A square picture of the background-pictures list, sized for artwork.
+
+    The CDN's image proxy fetches only allow-listed hosts, and Unsplash is not
+    one: the seed stores these pictures in the public storage (`SeedPictures`).
+    """
+    return f'https://images.unsplash.com/photo-{photo_id}?w=600&h=600&fit=crop&q=80&fm=jpg'
+
+
+UNSPLASH_PHOTO_ID = re.compile(r'^https://images\.unsplash\.com/photo-([\w-]+)\?')
+
+
+class SeedPictures:
+    """Copies the seed's Unsplash pictures into the public storage.
+
+    The apps load artwork through the CDN, which refuses Unsplash; the public
+    storage is one of its sources. A picture already stored is reused, so a
+    re-run uploads nothing. Prod pods cannot reach Unsplash: there, pass
+    `--pictures-dir` with the files `photo-<id>.jpg` downloaded beforehand.
+    """
+
+    def __init__(self, folder, warn):
+        self.folder = Path(folder) if folder else None
+        self.warn = warn
+
+    def attach(self, obj, url):
+        match = UNSPLASH_PHOTO_ID.match(url or '')
+        if not match:
+            return
+        photo_id = match.group(1)
+        field = obj.thumbnail
+        name = f'{field.field.upload_to}dev-seed-{photo_id}.jpg'
+        if not field.storage.exists(name):
+            content = self._read(photo_id, url)
+            if content is None:
+                return
+            name = field.storage.save(name, ContentFile(content))
+        field.name = name
+        obj.save()
+
+    def _read(self, photo_id, url):
+        try:
+            if self.folder:
+                return (self.folder / f'photo-{photo_id}.jpg').read_bytes()
+            with urllib.request.urlopen(url, timeout=15) as response:
+                return response.read()
+        except OSError as error:
+            self.warn(f'Picture {photo_id} not stored: {error}')
+            return None
+
+
 # Apple's HLS samples with subtitle renditions (WebVTT), to check that the
 # apps show the stream's subtitles: English, and many languages.
 APPLE_BIPBOP_SUBTITLES_HLS = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8'
@@ -78,6 +136,7 @@ def _bcev_live_playlist_items():
 SEED_STATIONS = [
     {
         'slug': 'test-media-mix-dev',
+        'thumbnail_url': unsplash('1444044205806-38f3ed106c10'),
         'title': 'Test: Media Mix (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9001,
@@ -94,21 +153,21 @@ SEED_STATIONS = [
                 'type': PlaylistItemType.YOUTUBE_PLAYLIST,
                 'url': YOUTUBE_PLAYLIST_URL,
                 'title': 'YouTube IFrame API Docs Demo Playlist',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1476362555312-ab9e108a0b7e'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': BIG_BUCK_BUNNY_MP4,
                 'title': 'Big Buck Bunny (720p MP4, 10s)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1510554310709-f60fc3cf34e6'),
                 'duration_seconds': 10,
             },
             {
                 'type': PlaylistItemType.AUDIO,
                 'url': SOUNDHELIX_MP3,
                 'title': 'SoundHelix Song 1 (MP3)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1596124006538-6d7594009d37'),
                 'duration_seconds': 372,
             },
         ],
@@ -116,6 +175,7 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-video-hls-mp4-dev',
+        'thumbnail_url': unsplash('1475767239063-103c472f2c63'),
         'title': 'Test: Video HLS+MP4 (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9002,
@@ -125,14 +185,14 @@ SEED_STATIONS = [
                 'type': PlaylistItemType.VIDEO,
                 'url': MUX_HLS_VOD,
                 'title': 'Big Buck Bunny (HLS VOD, mux test stream)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1512923927402-a9867a68180e'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': SINTEL_TRAILER_MP4,
                 'title': 'Sintel Trailer (MP4)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1446104838475-bc6508184f08'),
                 'duration_seconds': 52,
             },
         ],
@@ -140,6 +200,7 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-subtitles-dev',
+        'thumbnail_url': unsplash('1552152370-fb05b25ff17d'),
         'title': 'Test: Subtitrări HLS (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9005,
@@ -149,21 +210,21 @@ SEED_STATIONS = [
                 'type': PlaylistItemType.VIDEO,
                 'url': APPLE_BIPBOP_SUBTITLES_HLS,
                 'title': 'Bipbop (subtitrări în engleză, fMP4)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1603661798607-3268d6a5def0'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': APPLE_MULTILANGUAGE_SUBTITLES_HLS,
                 'title': 'Apple sample (subtitrări în mai multe limbi)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1562448610-af579836b14d'),
                 'duration_seconds': None,
             },
             {
                 'type': PlaylistItemType.VIDEO,
                 'url': APPLE_BIPBOP_SUBTITLES_TS_HLS,
                 'title': 'Bipbop (subtitrări în engleză, TS)',
-                'thumbnail_url': None,
+                'thumbnail_url': unsplash('1657626625832-2c0851cdaa9b'),
                 'duration_seconds': None,
             },
         ],
@@ -171,6 +232,7 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-tv-dev',
+        'thumbnail_url': unsplash('1534568292380-49954e6859e8'),
         'title': 'Test: TV HLS (Dev)',
         'station_type': StationKind.TV,
         'station_order': 9003,
@@ -186,11 +248,15 @@ SEED_STATIONS = [
     },
     {
         'slug': 'test-bcev-live-dev',
+        'thumbnail_url': unsplash('1448518340475-e3c680e9b4be'),
         'title': 'Test: BCEV Live (Dev)',
         'station_type': StationKind.PLAYLIST,
         'station_order': 9004,
         'stream_url': 'https://www.radiocrestin.ro',
         'playlist_items': _bcev_live_playlist_items(),
+        # Its clips change while a service runs: the apps fetch them again
+        # every minute.
+        'playlist_refresh_seconds': 60,
         'streams': [],
     },
 ]
@@ -212,6 +278,11 @@ class Command(BaseCommand):
             metavar='ANONYMOUS_ID',
             help='Device id (AppUsers.anonymous_id) to allowlist. Repeat for multiple devices.',
         )
+        parser.add_argument(
+            '--pictures-dir',
+            help='Folder with the Unsplash pictures as photo-<id>.jpg, where '
+                 'Unsplash cannot be reached (prod pods). Default: download them.',
+        )
 
     def handle(self, *args, **options):
         device_ids = [d.strip() for d in options['device_ids'] if d and d.strip()]
@@ -220,6 +291,10 @@ class Command(BaseCommand):
             return
 
         users = [self._upsert_app_user(device_id) for device_id in device_ids]
+        self.pictures = SeedPictures(
+            options.get('pictures_dir'),
+            warn=lambda text: self.stderr.write(self.style.WARNING(text)),
+        )
 
         for spec in SEED_STATIONS:
             station, created = self._upsert_station(spec)
@@ -262,6 +337,8 @@ class Command(BaseCommand):
             'station_type': spec['station_type'],
             'station_order': spec['station_order'],
             'stream_url': spec['stream_url'],
+            'thumbnail_url': spec['thumbnail_url'],
+            'playlist_refresh_seconds': spec.get('playlist_refresh_seconds'),
             'is_public': False,
             'disabled': False,
             # Keep uptime probes and transcoding pods away from test stations
@@ -277,13 +354,14 @@ class Command(BaseCommand):
             for name, value in fields.items():
                 setattr(station, name, value)
             station.save()
+        self.pictures.attach(station, spec['thumbnail_url'])
         return station, created
 
     def _replace_playlist_items(self, station, item_specs):
         """Delete and recreate the station's playlist items in order."""
         station.playlist_items.all().delete()
         for index, item in enumerate(item_specs, start=1):
-            StationPlaylistItems.objects.create(
+            playlist_item = StationPlaylistItems.objects.create(
                 station=station,
                 type=item['type'],
                 url=item['url'],
@@ -293,6 +371,7 @@ class Command(BaseCommand):
                 playlist_item_order=index,
                 enabled=True,
             )
+            self.pictures.attach(playlist_item, item['thumbnail_url'])
         return len(item_specs)
 
     def _replace_streams(self, station, stream_specs):

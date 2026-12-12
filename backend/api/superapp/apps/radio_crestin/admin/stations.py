@@ -225,13 +225,13 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     # search the server (thousands of devices; the latest rows' names read their station), so their sections, which
     # load the autocomplete's script, open as a page.
     autocomplete_fields = ['latest_station_uptime', 'latest_station_now_playing', 'visible_to_devices']
-    readonly_fields = ['platforms_display', 'update_page_display']
+    readonly_fields = ['platforms_display', 'update_page_display', 'id3_metadata_delay_offset_measured_at']
 
     # The page draws its own sections (station_sections.py, stations/sections.html); these are the edit form, in the
     # same sections, each one's pencil opening its fields in the drawer (`?_fieldset=`).
     FORM_ONLY = ('ui-form-only',)
     fieldsets = (
-        (sections.STATION, {'fields': ('title', 'station_type'), 'classes': FORM_ONLY}),
+        (sections.STATION, {'fields': ('title', 'station_type', 'playlist_refresh_seconds'), 'classes': FORM_ONLY}),
         (sections.LISTENING, {
             'fields': ('stream_url', 'transcode_enabled', 'audio_gain_db', 'check_uptime'),
             'classes': FORM_ONLY,
@@ -244,7 +244,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         }),
         (sections.OWNER, {'fields': ('owner', 'update_page_display'), 'classes': FORM_ONLY}),
         (sections.METADATA, {
-            'fields': ('metadata_timestamp_source', 'metadata_scrape_interval', 'id3_metadata_delay_offset'),
+            'fields': ('metadata_timestamp_source', 'metadata_scrape_interval', 'id3_metadata_delay_offset',
+                       'id3_metadata_delay_offset_auto', 'id3_metadata_delay_offset_measured_at'),
             'description': _("When a new song is detected and how its time is corrected."),
             'classes': FORM_ONLY,
         }),

@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import {
+  parseSongLink,
+  parseSongPath,
+  songFromPageData,
+  songFromResponse,
+  songPageData,
+  songPath,
+  songQueryUrl,
+  songShareTitle,
+  stationTitleFromPageTitle,
+  youtubeSearchUrl,
+  type SharedSong,
+} from "./songShare";
+import { stationTitle } from "./seo";
+import { appLink, platformOf } from "./appLink";
+
+const song: SharedSong = { id: 12345, name: "Chiar dacă munții", artist: "Diana Scridon", artworkUrl: "https://cdn/x.webp" };
+
+describe("parseSongPath", () => {
+  it("reads the station and the song, with or without the trailing slash", () => {
+    expect(parseSongPath("/radio-gosen/melodie/12345/")).toEqual({ stationSlug: "radio-gosen", songId: 12345 });
+    expect(parseSongPath("/radio-gosen/melodie/12345")).toEqual({ stationSlug: "radio-gosen", songId: 12345 });
+  });
+
+  it("takes no other path", () => {
+    for (const path of [
+      "/radio-gosen/",
+      "/radio-gosen/melodie/",
+      "/radio-gosen/melodie/0/",
+      "/radio-gosen/melodie/12a/",
+      "/radio-gosen/melodie/1/extra/",
+      "/radio-gosen/recent-songs/",
+      "/a%20b/melodie/1/",
+    ]) {
+      expect(parseSongPath(path)).toBeNull();
+    }
+  });
+
+  it("is the inverse of songPath", () => {
+    const link = { stationSlug: "rve-timisoara", songId: 7 };
+    expect(parseSongPath(songPath(link))).toEqual(link);
+  });
+});
+
+describe("parseSongLink", () => {
+  it("also takes ?song= on the station's own page", () => {
+    expect(parseSongLink("/radio-gosen/", "?song=42&ref=share")).toEqual({ stationSlug: "radio-gosen", songId: 42 });
+    expect(parseSongLink("/radio-gosen/", "?ref=share")).toBeNull();
+    expect(parseSongLink("/", "?song=42")).toBeNull();
+    expect(parseSongLink("/radio-gosen/reviews/", "?song=42")).toBeNull();
+  });
+});
+
+describe("youtubeSearchUrl", () => {
+  it("searches for title and artist, like the apps", () => {
+    expect(youtubeSearchUrl("Chiar dacă munții", "Diana Scridon")).toBe(
+      "https://www.youtube.com/results?search_query=Chiar%20dac%C4%83%20mun%C8%9Bii%20Diana%20Scridon",
+    );
+    expect(youtubeSearchUrl("Aleluia", "")).toBe("https://www.youtube.com/results?search_query=Aleluia");
+  });
+});
+
+describe("songShareTitle", () => {
+  it("names the song, its artist and the station", () => {
+    expect(songShareTitle(song, "Radio Gosen")).toBe("Chiar dacă munții – Diana Scridon pe Radio Gosen");
+    expect(songShareTitle({ ...song, artist: "" }, "Radio Gosen")).toBe("Chiar dacă munții pe Radio Gosen");
+    expect(songShareTitle(song, "")).toBe("Chiar dacă munții – Diana Scridon");
+  });
+});
+
+describe("stationTitleFromPageTitle", () => {
+  it("reads back the station's name from its page title", () => {
+    expect(stationTitleFromPageTitle(stationTitle("Radio Gosen"))).toBe("Radio Gosen");
+    expect(stationTitleFromPageTitle("Întrebări frecvente | Radio Creștin")).toBe("");
+  });
+});
+
+describe("song data", () => {
+  it("reads a songs_by_pk answer, the artist's picture standing in for missing artwork", () => {
+    const body = {
+      data: {
+        songs_by_pk: { id: 5, name: " Aleluia ", thumbnail_url: null, artist: { name: "Grup", thumbnail_url: "https://a.webp" } },
+      },
+    };
+    expect(songFromResponse(body)).toEqual({ id: 5, name: "Aleluia", artist: "Grup", artworkUrl: "https://a.webp" });
+  });
+
+  it("has no song for an unknown id or a nameless song", () => {
+    expect(songFromResponse({ data: { songs_by_pk: null } })).toBeNull();
+    expect(songFromResponse({ data: { songs_by_pk: { id: 5, name: "" } } })).toBeNull();
+    expect(songFromResponse({ errors: [{ message: "x" }] })).toBeNull();
+  });
+
+  it("round-trips the Worker's page data, which cannot close its script element", () => {
+    const tricky = { ...song, name: "</script><b>" };
+    const json = songPageData(tricky);
+    expect(json).not.toContain("</script>");
+    expect(songFromPageData(json, tricky.id)).toEqual(tricky);
+    expect(songFromPageData(json, 999)).toBeNull();
+    expect(songFromPageData("{", 1)).toBeNull();
+  });
+
+  it("asks the API for one song by id", () => {
+    expect(decodeURIComponent(songQueryUrl(12))).toContain("songs_by_pk(id: 12)");
+  });
+});
+
+describe("appLink", () => {
+  it("opens the app on the station, with the store as the fallback", () => {
+    const android = appLink("radio-gosen", "android");
+    expect(android.href).toMatch(/^intent:\/\/radio-gosen#Intent;scheme=radiocrestin;package=com\.radiocrestin\.radio_crestin;/);
+    expect(android.href).toContain("S.browser_fallback_url=https%3A%2F%2Fplay.google.com");
+    expect(android.storeFallback).toBeNull();
+
+    const ios = appLink("radio-gosen", "ios");
+    expect(ios.href).toBe("radiocrestin://radio-gosen");
+    expect(ios.storeFallback).toContain("apps.apple.com");
+
+    expect(appLink("radio-gosen", "other").href).toBe("/descarca-aplicatia-radio-crestin/");
+  });
+
+  it("tells the phones apart, iPadOS included", () => {
+    expect(platformOf("Mozilla/5.0 (Linux; Android 14)")).toBe("android");
+    expect(platformOf("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe("ios");
+    expect(platformOf("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe("ios");
+    expect(platformOf("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0)).toBe("other");
+  });
+});

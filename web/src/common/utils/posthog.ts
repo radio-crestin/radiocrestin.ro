@@ -380,3 +380,10 @@ export const trackAnnouncement = (
 export const trackContactSubmitted = (kind: string, source: string) => {
   withPostHog((ph) => ph.capture("contact_submitted", { kind, source }));
 };
+
+export type SharedSongAction = "shown" | "play_station" | "open_app" | "youtube" | "dismissed";
+
+/** A song shared from the apps (`/<slug>/melodie/<id>/`): seen, and what the visitor did with it. */
+export const trackSharedSong = (action: SharedSongAction, songId: number, stationSlug: string) => {
+  withPostHog((ph) => ph.capture("shared_song", { action, song_id: songId, station_slug: stationSlug }));
+};

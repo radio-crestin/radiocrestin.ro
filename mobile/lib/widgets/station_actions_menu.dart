@@ -16,9 +16,8 @@ import 'menu_back_guard.dart';
 /// the menu is about, and a touch on the row only closes the menu. BACK
 /// closes it too, rather than leaving the app.
 ///
-/// Hiding asks [confirmHide] while the menu closes, then calls [onHide].
-/// The row stays sunk meanwhile, under the alert asking to confirm it,
-/// and as it plays out; it rises again if the listener declines.
+/// Hiding calls [onHide] as the menu closes; the row stays sunk as it
+/// plays out.
 /// Screen readers reach every action as a custom action on the row.
 ///
 /// With [drag], the row can also move to another place in its list: held,
@@ -30,7 +29,6 @@ class StationActionsMenu extends StatefulWidget {
     required this.isFavorite,
     required this.onToggleFavorite,
     required this.onShare,
-    required this.confirmHide,
     required this.onHide,
     required this.child,
     this.drag,
@@ -44,11 +42,8 @@ class StationActionsMenu extends StatefulWidget {
   final VoidCallback onToggleFavorite;
   final VoidCallback onShare;
 
-  /// Asks the listener to confirm, where hiding the station needs it (a
-  /// favorite); resolves to whether to go on.
-  final Future<bool> Function() confirmHide;
-
-  /// Hides the station, once the listener confirmed it.
+  /// Hides the station. A favorite needs no confirmation: it stays a
+  /// favorite, and comes back to the Favorite list when shown again.
   final VoidCallback onHide;
 
   /// The station row.
@@ -95,11 +90,8 @@ class _StationActionsMenuState extends State<StationActionsMenu> {
 
   AnimationStatus _menuStatus = AnimationStatus.dismissed;
 
-  /// Whether hiding the station waits for the listener to confirm it.
-  bool _confirmingHide = false;
-
-  /// Whether the listener confirmed hiding the station, which is now on its
-  /// way out of the list.
+  /// Whether the listener hid the station, which is now on its way out of
+  /// the list.
   bool _hiding = false;
 
   /// Where the finger holding the row held it, while it still does.
@@ -110,7 +102,7 @@ class _StationActionsMenuState extends State<StationActionsMenu> {
 
   bool get _menuOpen => _menuStatus.isForwardOrCompleted;
 
-  bool get _sunk => _menuOpen || _confirmingHide || _hiding;
+  bool get _sunk => _menuOpen || _hiding;
 
   bool get _cupertino => switch (Theme.of(context).platform) {
         TargetPlatform.iOS || TargetPlatform.macOS => true,
@@ -200,18 +192,12 @@ class _StationActionsMenuState extends State<StationActionsMenu> {
 
   /// Hides the station without waiting for the menu: its spring settles
   /// well after it looks closed, and the row plays out long after that.
-  Future<void> _hide() async {
-    if (_hiding || _confirmingHide) return;
+  void _hide() {
+    if (_hiding) return;
     // Kept sunk in the frame the menu starts closing, so it doesn't rise.
-    setState(() => _confirmingHide = true);
+    setState(() => _hiding = true);
     if (_menuOpen) _menuController.close();
-    final confirmed = await widget.confirmHide();
-    if (!mounted) return;
-    setState(() {
-      _confirmingHide = false;
-      _hiding = confirmed;
-    });
-    if (confirmed) widget.onHide();
+    widget.onHide();
   }
 
   List<Widget> _cupertinoItems() => [

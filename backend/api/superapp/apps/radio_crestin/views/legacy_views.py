@@ -6,6 +6,7 @@ from django.views import View
 from django.shortcuts import redirect, render
 import json
 import logging
+import re
 
 from ..models import Songs, Artists
 from ..services import AutocompleteService
@@ -103,6 +104,10 @@ def api_autocomplete(request):
         return JsonResponse({'error': str(e)}, status=400)
 
 
+
+
+# A song heard on a station, as the apps share it: `<station-slug>/melodie/<song-id>`.
+SONG_PATH = re.compile(r'[\w-]+/melodie/\d+/?')
 
 
 class ShareLinkRedirectView(View):
@@ -295,6 +300,12 @@ class ShareLinkRedirectView(View):
         else:
             target_url = f"{base_url}?ref={ref}"
         
+        # A song shared from the apps (`<slug>/melodie/<id>`) opens its page on the
+        # website on every device: the page plays the station, opens the app and
+        # finds the song on YouTube, which the stores would lose.
+        if SONG_PATH.fullmatch(station_slug):
+            return redirect(target_url)
+
         # Handle different device types
         if device_type in ['desktop', 'unknown']:
             return redirect(target_url)

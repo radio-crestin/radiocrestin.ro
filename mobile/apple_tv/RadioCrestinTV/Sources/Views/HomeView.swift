@@ -8,37 +8,83 @@ enum HomeLayout {
     /// ignores the safe area, so the rows scroll to the screen's edges.
     static let margin: CGFloat = 80
 
-    // The hero. Its lines and buttons stood closer at first (480 pt in
-    // all): they read as one block of text, tight over the first row.
-    static let heroHeight: CGFloat = 540
+    // The station page: the station that plays, full screen.
+    /// The station page's height: the screen.
+    static let heroHeight: CGFloat = 1080
     /// From the top of the screen to the brand mark's line.
-    static let topBarTop: CGFloat = 44
-    /// From the top of the screen to the hero's artwork: as far under
-    /// the brand's line as its bottom is over the first row's title.
-    static let heroContentTop: CGFloat = 188
-    static let heroArtworkSide: CGFloat = 300
-    static let heroGap: CGFloat = 44
+    static let topBarTop: CGFloat = 70
+    /// From the top of the screen to the station page's artwork: in the
+    /// middle of the room between the corner's buttons and the screen's
+    /// lower edge.
+    static let heroContentTop: CGFloat = {
+        let top = topBarTop + cornerButtonSide
+        return ((top + heroHeight) / 2 - heroArtworkSide / 2).rounded()
+    }()
+    /// As large as on the player it replaced.
+    static let heroArtworkSide: CGFloat = 440
+    static let heroGap: CGFloat = 72
+    /// The artwork, the lines and the buttons stand as one group in the
+    /// middle of the screen's width.
+    static let heroLeading: CGFloat =
+        ((screenWidth - heroArtworkSide - heroGap - heroLinesWidth) / 2).rounded()
     /// From the screen's left edge to the hero's lines and buttons.
-    static let heroTextLeading: CGFloat = margin + heroArtworkSide + heroGap
-    /// From the top of the screen to the hero's buttons, under its lines.
-    /// Their bottom in line with the artwork's.
-    static let heroControlsTop: CGFloat = heroContentTop + heroArtworkSide
-        - CircleControl.side
-    /// From the top of the screen to the strip that hands focus between
-    /// the hero's buttons and the rows (see `HomeChrome`): under the
-    /// buttons, in the line of their names.
-    static let bridgeTop: CGFloat = heroControlsTop + CircleControl.side + 12
-    static let bridgeHeight: CGFloat = 24
+    static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
+    /// The player's lines: a long title slides within them.
+    static let heroLinesWidth: CGFloat = 820
+    // The lines and the buttons, one group in the middle of the artwork's
+    // height, with the room of a playlist item's scrubber between them
+    // for every station: from one station to the next, nothing moves (the
+    // user: "when i press next, there is no layout shift keep the station
+    // name, listeners, song title and so on the same"). A radio leaves
+    // that room empty. The same golden spacing around each piece.
+    static let goldenRatio: CGFloat = 1.618
+    /// The scrubber's height (`VodProgressBar`): its dot's box, then the
+    /// times under it.
+    static let scrubberHeight: CGFloat = 36 + 4 + 22
+    private static var groupRoom: CGFloat {
+        heroArtworkSide - HomeHero.linesHeight - scrubberHeight - heroPlaySide
+    }
+    /// From the artwork's top to the station's line.
+    static let heroLinesInset: CGFloat =
+        (groupRoom / (2 + 2 / goldenRatio)).rounded()
+    private static let groupGap: CGFloat = (heroLinesInset / goldenRatio).rounded()
+    /// From the top of the screen to a playlist item's scrubber.
+    static let scrubberTop: CGFloat =
+        heroContentTop + heroLinesInset + HomeHero.linesHeight + groupGap
+    /// From the top of the screen to the hero's buttons.
+    static let heroControlsTop: CGFloat = scrubberTop + scrubberHeight + groupGap
+    /// From the top of the screen to the line under the title: a
+    /// playlist's, which opens its items (`HomeChrome`).
+    static let heroSubtitleTop: CGFloat =
+        heroContentTop + heroLinesInset
+            + HomeHero.statusHeight + HomeHero.titleGap + HomeHero.titleHeight + 6
+
+    /// The play button, larger than the buttons beside it. A little
+    /// smaller than Now Playing's, in the measure of the station page's
+    /// lines (the user: "make the main buttons a bit smaller").
+    static let heroPlaySide: CGFloat = 88
+    static let heroButtonSide: CGFloat = 68
+    /// The song's like and dislike, after playback.
+    static let heroSmallSide: CGFloat = 56
+    static let heroGroupGap: CGFloat = 40
+    /// The buttons in the top right corner.
+    static let cornerButtonSide: CGFloat = 64
 
     // The rows.
-    /// A station's artwork: seven and a half fit, so the cut one tells
-    /// the row goes on.
-    static let tileSide: CGFloat = 208
-    static let tileSpacing: CGFloat = 40
+    /// A station's artwork: six and a half fit, Apple TV's grid for square
+    /// artwork, so the cut one tells the row goes on.
+    static let tileSide: CGFloat = 230
+    static let tileSpacing: CGFloat = 48
     /// How much the system enlarges the focused artwork
     /// (`.hoverEffect(.highlight)`): 208 pt came to 246 pt on the tvOS 27
     /// simulator.
-    static let tileLift: CGFloat = 1.18
+    static let systemTileLift: CGFloat = 1.18
+    /// How much more the focused artwork grows, under the system's lift
+    /// (`FocusGrowth`): from across the room the system's alone was hard
+    /// to tell from its neighbours.
+    static let tileFocusGrowth: CGFloat = 1.08
+    /// How much the focused artwork is enlarged in all: 208 pt to 265 pt.
+    static let tileLift: CGFloat = systemTileLift * tileFocusGrowth
     /// How far the lift pushes the artwork's lower edge down.
     static let tileLiftOverhang: CGFloat = tileSide * (tileLift - 1) / 2
     /// The width a card's picture is asked of the CDN at. The hero asks
@@ -47,16 +93,36 @@ enum HomeLayout {
     /// A row's title, one line.
     static let titleHeight: CGFloat = 37
     /// Between a row's title and its stations: the focused artwork's
-    /// lift takes 19 pt of it.
-    static let titleGap: CGFloat = 26
+    /// lift takes 28 pt of it.
+    static let titleGap: CGFloat = 35
     static let rowTopInset: CGFloat = 20
     /// Under a row's cards: the focused card's caption moves down into
-    /// it with the lifted artwork (19 pt).
-    static let rowBottomInset: CGFloat = 50
+    /// it with the lifted artwork (28 pt).
+    static let rowBottomInset: CGFloat = 60
 
-    /// From the top of the page to the first row's cards.
-    static var cardsTop: CGFloat {
-        heroHeight + rowTopInset + titleHeight + titleGap
+    /// From the top of the screen to the first row: under the brand and
+    /// the corner's buttons, with the room a selected button's name takes.
+    static let listTop: CGFloat = 196
+
+    /// What plays, over the first row (`NowPlayingRow`): its picture, and
+    /// the room around it inside its focus platter.
+    static let nowPlayingSide: CGFloat = 120
+    static let nowPlayingInset: CGFloat = 16
+    /// The room it takes over the rows, the gap under it included.
+    static let nowPlayingRoom: CGFloat = nowPlayingSide + 2 * nowPlayingInset + 36
+
+    /// From the top of the screen to the first row: under what plays,
+    /// when something does.
+    static func listTop(showsNowPlaying: Bool) -> CGFloat {
+        listTop + (showsNowPlaying ? nowPlayingRoom : 0)
+    }
+
+    /// From the top of the page to the first row's cards: where every row
+    /// in focus stands (see `scrollerHeight`).
+    static var cardsTop: CGFloat { cardsTop(showsNowPlaying: false) }
+
+    static func cardsTop(showsNowPlaying: Bool) -> CGFloat {
+        listTop(showsNowPlaying: showsNowPlaying) + rowTopInset + titleHeight + titleGap
     }
 
     /// The height of the page's scroller, which is not the screen.
@@ -84,19 +150,19 @@ enum HomeLayout {
 
     /// From the top of the screen to the scroller: its middle two thirds
     /// lie on the first row's cards when the page stands at its top.
-    static var scrollerTop: CGFloat {
-        cardsTop - scrollerEdge
+    static var scrollerTop: CGFloat { scrollerTop(showsNowPlaying: false) }
+
+    static func scrollerTop(showsNowPlaying: Bool) -> CGFloat {
+        cardsTop(showsNowPlaying: showsNowPlaying) - scrollerEdge
     }
 
     /// Under the last row: what lets the page scroll until that row
     /// stands where the others do, and no further.
     static var pageBottomInset: CGFloat {
-        scrollerEdge - rowBottomInset
+        // And some more, so the last line shows whole.
+        scrollerEdge - rowBottomInset + 80
     }
 
-    /// The room a row of `count` cards leaves after its last card, from
-    /// where the next card would stand to the screen's right edge. Zero
-    /// for a row that goes on past the edge.
     /// How many whole cards stand side by side on the screen: a line
     /// of the grid at the end of the page.
     static var cardsPerLine: Int {
@@ -104,6 +170,9 @@ enum HomeLayout {
         return Int(room / (tileSide + tileSpacing))
     }
 
+    /// The room a row of `count` cards leaves after its last card, from
+    /// where the next card would stand to the screen's right edge. Zero
+    /// for a row that goes on past the edge.
     static func roomAfter(cards count: Int) -> CGFloat {
         let nextCard = margin + CGFloat(count) * (tileSide + tileSpacing)
         return max(screenWidth - nextCard, 0)
@@ -124,43 +193,56 @@ enum HomeCommand {
     /// The hero's previous / next button: the station `by` places from
     /// the one it shows plays.
     case skip(from: Station, by: Int)
-    /// The hero's last button: Now Playing opens on the station.
+    /// Opens the full-screen player: a video or TV station.
     case openPlayer(Station)
+    /// The resting screen at once: the corner's screensaver button, or
+    /// Back while a station plays (see `HomeBack`).
+    case restNow
 }
 
-/// The home screen, one page that scrolls: at its top the station that
-/// plays shown large (`HomeHero`, `HomeHeroStation`), and under it the
-/// stations in rows that scroll sideways: the favorites, then one row
-/// per category. The stations without a category close the page in a
-/// grid (see `HomeShelves.lines`).
+/// The home screen: the list of all the stations, in rows that scroll
+/// sideways (the favorites, "Pentru tine", then one row per category; the
+/// stations without one close the page in a grid, see
+/// `HomeShelves.lines`), and over it, once a station is picked, the
+/// station page: the station that plays, large, with its buttons
+/// (`PlayingStationHero`, `HomeChrome`), and no rows.
 ///
-/// The hero goes up with the page. It stood still at first, with the
-/// rows passing under it: that left room for one whole row, and read as
-/// a block in the way. Past the first row the rows have the screen: the
-/// one in focus, the one before it and the start of the next.
+/// Back on the station page goes back to the list, the focus on the card
+/// the station was picked from, the list scrolled as it was: the list
+/// stays under the page, out of the focus's reach, instead of being
+/// built again. The user asked for it ("when selecting one then open the
+/// station page without the bottom list, then when pressing back go again
+/// to the list and use the same focus as before"). It replaced one screen
+/// where the rows rested under the player.
 ///
 /// The system does the scrolling: the scroller is sized so that where
 /// tvOS puts the focused card is the place it should stand in (see
-/// `HomeLayout.scrollerHeight`). Scrolling there from code, on top of the
-/// system's own scrolling, fought it: the row stopped 75 pt short
-/// whenever a row came in above it.
-///
-/// That leaves the top of the page over the scroller's upper edge, where
-/// tvOS gives focus to nothing: Settings was out of reach there. What
-/// takes focus at the top (Settings, the hero's buttons) is drawn over
-/// the page instead, by `HomeChrome`, while the page stands at its top.
+/// `HomeLayout.scrollerHeight`). That leaves the top of the page over the
+/// scroller's upper edge, where tvOS gives focus to nothing: the list's
+/// buttons (`HomeListHeader`) are drawn over the page instead.
 struct HomeView: View {
     @ObservedObject var appState: AppState
 
     /// Moves focus to one card, e.g. the card Now Playing was opened from
     /// once it closes.
     let focusRequest: CardFocusRequest?
-    /// Changed when the screensaver ends with nothing playing: the card
-    /// that held focus before takes it back. Left to itself, the focus
-    /// went to the card nearest the middle of the screen.
+    /// Changed when the screensaver ends: the card or the button that held
+    /// the focus before takes it back, the page scrolled as it was.
     var refocus: UUID? = nil
+    /// Changed when a card tuned a station in, or Back woke the playing
+    /// screen: the station page opens, its play button in focus.
+    var playFocus: UUID? = nil
 
-    /// A card was pressed, or one of the hero's buttons.
+    /// The current station's audio, for a playlist's items.
+    let player: AudioPlayer
+    let songRatings: SongRatings
+    let nightModes: NightModes
+    /// "Versuri pe ecranul de redare", for the lyrics button.
+    let ambient: AmbientSettings
+    /// The landscape pictures behind the screen.
+    let gallery: BackgroundGallery
+
+    /// A card was pressed, or one of the station page's buttons.
     let onCommand: (HomeCommand) -> Void
     let onOpenSettings: () -> Void
 
@@ -172,12 +254,9 @@ struct HomeView: View {
     /// crosses the first row's lower edge.
     @State private var top = HomeTop()
 
-    /// Kept, not observed: it changes at every frame of a scroll.
-    @State private var scroll = HomeScroll()
-
     /// The latest request to move focus: `focusRequest`, or the screen's
     /// own (the first card under a row that emptied under the focus, the
-    /// card focus comes back to from the hero's buttons).
+    /// card focus comes back to from the station page).
     @State private var cardFocus: CardFocusRequest?
 
     /// The favorite being moved along its row, if any (`FavoriteMove`).
@@ -185,43 +264,213 @@ struct HomeView: View {
     @State private var favoriteMove: FavoriteMove?
 
     @Namespace private var focusScope
+    /// The station page shows, over the list.
+    @State private var showsStationPage = false
+    /// What plays, over the rows, opened it: Back gives it the focus
+    /// back, not a card.
+    @State private var openedFromHeader = false
+    /// Play takes the focus: the station page opened.
+    @State private var chromePlayFocus: UUID?
+    /// What plays, over the rows, holds the focus.
+    @FocusState private var nowPlayingFocused: Bool
+    /// What last held the focus over the rows: it takes it back.
+    @State private var topHeldNowPlaying = true
+    /// The list's buttons take the focus: Up from the first row, or the
+    /// screensaver ended over them.
+    @State private var headerFocus: UUID?
 
     var body: some View {
         let shelves = appState.homeShelves
         let first = shelves.first { !$0.stations.isEmpty }
         ZStack(alignment: .top) {
-            page(shelves, firstShelf: first?.id)
-            HomeChrome(
-                appState: appState,
-                focus: focus,
-                top: top,
-                shelves: shelves,
-                isLocked: favoriteMove != nil,
-                onOpenSettings: onOpenSettings,
-                onCommand: onCommand,
-                onLeave: { focusCard(in: first) }
-            )
-            .modifier(MovesWithPage(scroll: scroll))
-            HomeTopFade(top: top)
+            // Not drawn again under the page (see `UpdatedWhileShown`).
+            UpdatedWhileShown(isShown: !showsStationPage) {
+                list(shelves, first: first)
+            }
+            .equatable()
+            .opacity(showsStationPage ? 0 : 1)
+            // Out of the focus's reach under the page; it keeps its
+            // scroll and its cards' focus memory.
+            .disabled(showsStationPage)
+            stationPage(shelves)
+                .opacity(showsStationPage ? 1 : 0)
+                .allowsHitTesting(showsStationPage)
         }
-        .background(HomeBackdrop())
+        .animation(.easeInOut(duration: Self.pageFade), value: showsStationPage)
+        .background {
+            ZStack {
+                HomeBackdrop()
+                PictureBackdrop(gallery: gallery)
+                // As dark as the picture's dim (0.62) leaves a bright
+                // landscape: the fire itself is dark.
+                FireplaceBackdrop(dim: 0.45)
+                VideoBackdrop(player: player)
+                    .opacity(showsStationPage ? 1 : 0)
+                PlayerShade()
+            }
+        }
         .ignoresSafeArea()
         .focusScope(focusScope)
-        .modifier(BackToTop(top: top) { backToTop(first) })
+        .modifier(BackCommand(
+            top: top,
+            isStationPage: showsStationPage,
+            toList: closeStationPage,
+            toTop: { backToTop(first) }
+        ))
+        .onChange(of: playFocus) { _, _ in openStationPage() }
         .onChange(of: first?.id, initial: true) { _, id in
             top.firstRow(is: id)
         }
         .onChange(of: focusRequest) { _, request in
             cardFocus = request
         }
-        .onChange(of: refocus) { _, _ in focusLastCard() }
+        .onChange(of: refocus) { _, _ in
+            guard !showsStationPage else { return }
+            if focus.isOnCard {
+                focusLastCard()
+            } else {
+                focusListTop(preferringNowPlaying: topHeldNowPlaying)
+            }
+        }
     }
 
-    // MARK: - The page
+    /// The station page's fade, in and out.
+    private static let pageFade: Double = 0.35
+
+    // MARK: - The station page
+
+    private func stationPage(_ shelves: [StationShelf]) -> some View {
+        ZStack(alignment: .top) {
+            PlayingStationHero(appState: appState, player: player, shelves: shelves)
+                .frame(height: HomeLayout.heroHeight, alignment: .top)
+            HomeChrome(
+                appState: appState,
+                focus: focus,
+                shelves: shelves,
+                isActive: showsStationPage,
+                isLocked: favoriteMove != nil,
+                player: player,
+                songRatings: songRatings,
+                nightModes: nightModes,
+                ambient: ambient,
+                onOpenSettings: onOpenSettings,
+                onCommand: onCommand,
+                onBack: closeStationPage,
+                refocus: showsStationPage ? refocus : nil,
+                playFocus: chromePlayFocus,
+                focusScope: focusScope
+            )
+        }
+    }
+
+    /// The station page opens over the list, play in focus. The card that
+    /// held the focus is remembered (`HomeFocus.lastCard`).
+    private func openStationPage() {
+        guard appState.homeHero(in: appState.homeShelves) != nil else { return }
+        if !showsStationPage { openedFromHeader = !focus.isOnCard }
+        showsStationPage = true
+        chromePlayFocus = UUID()
+    }
+
+    /// Back on the station page: the list, the focus back on the card it
+    /// had, or the first row's first.
+    private func closeStationPage() {
+        showsStationPage = false
+        PlayerFocus.shared.set(false)
+        Task { @MainActor in
+            // Focusable first: the list is enabled again.
+            try? await Task.sleep(for: .milliseconds(60))
+            if openedFromHeader {
+                focusListTop()
+                return
+            }
+            let shelves = appState.homeShelves
+            let shelf = focus.lastShelf.flatMap { id in shelves.first { $0.id == id } }
+            focusCard(in: shelf ?? shelves.first { !$0.stations.isEmpty })
+        }
+    }
+
+    // MARK: - The list
+
+    private func list(_ shelves: [StationShelf], first: StationShelf?) -> some View {
+        let playing = appState.homeHero(in: shelves)?.station
+        let isActive = !showsStationPage && favoriteMove == nil
+        return ZStack(alignment: .top) {
+            page(shelves, firstShelf: first?.id, showsNowPlaying: playing != nil)
+            if let playing {
+                nowPlaying(playing, isActive: isActive)
+            }
+            HomeListHeader(
+                top: top,
+                isActive: isActive,
+                focusRequest: headerFocus,
+                onOpenSettings: onOpenSettings,
+                onFocus: {
+                    topHeldNowPlaying = false
+                    listTopTookFocus()
+                },
+                onDown: { if playing != nil { nowPlayingFocused = true } }
+            )
+            HomeTopFade(top: top)
+        }
+        .animation(.easeInOut(duration: 0.35), value: playing?.id)
+    }
+
+    /// What plays, over the rows (`NowPlayingOverlay`).
+    private func nowPlaying(_ station: Station, isActive: Bool) -> some View {
+        NowPlayingOverlay(
+            top: top,
+            station: station,
+            player: player,
+            isActive: isActive,
+            isFocused: $nowPlayingFocused,
+            action: { pressNowPlaying(station) },
+            onUp: { headerFocus = UUID() },
+            onDown: { focusCard(in: appState.homeShelves.first { !$0.stations.isEmpty }) }
+        )
+        .onChange(of: nowPlayingFocused) { _, focused in
+            guard focused else { return }
+            topHeldNowPlaying = true
+            listTopTookFocus()
+        }
+    }
+
+    /// A press on what plays: its page, the station playing. Shown but
+    /// not playing (paused, or the one heard last before the app opened),
+    /// it plays as a press on its card does, in that card's row (the user:
+    /// "when i get back and i press on it, it's not starting that exact
+    /// station").
+    private func pressNowPlaying(_ station: Station) {
+        let plays = appState.currentStation?.id == station.id && player.wantsToPlay
+        guard !plays, let shelf = appState.linkedStation(slug: station.slug)?.shelf
+            ?? appState.homeShelves.first(where: { $0.stations.contains { $0.id == station.id } })
+        else {
+            openStationPage()
+            return
+        }
+        onCommand(.press(station, in: shelf))
+    }
+
+    private func listTopTookFocus() {
+        focus.controlsTookFocus()
+        top.controlsTookFocus()
+        PlayerFocus.shared.set(false)
+    }
+
+    /// Up from the first row, Back from the page opened over the rows:
+    /// what plays, or the list's buttons when nothing does.
+    private func focusListTop(preferringNowPlaying: Bool = true) {
+        if preferringNowPlaying, appState.homeHero(in: appState.homeShelves) != nil {
+            nowPlayingFocused = true
+        } else {
+            headerFocus = UUID()
+        }
+    }
 
     private func page(
         _ shelves: [StationShelf],
-        firstShelf: StationShelf.ID?
+        firstShelf: StationShelf.ID?,
+        showsNowPlaying: Bool
     ) -> some View {
         ScrollView(.vertical) {
             // Not lazy, so every row has its height from the start and a
@@ -229,11 +478,15 @@ struct HomeView: View {
             // moves it by exactly that. Each row still builds only the
             // cards on screen.
             VStack(alignment: .leading, spacing: 0) {
-                PlayingStationHero(appState: appState, shelves: shelves)
-                    .frame(height: HomeLayout.heroHeight)
-                ForEach(HomeShelves.lines(
-                    of: shelves, perLine: HomeLayout.cardsPerLine
-                )) { line in
+                // The brand's and the list's buttons' room, and what plays.
+                // Where it stands tells how far the page scrolled: what
+                // plays, drawn over the page, goes up with it (`HomeTop`).
+                Color.clear.frame(height: HomeLayout.listTop(showsNowPlaying: showsNowPlaying))
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { minY in
+                        top.pageMoved(by: -minY - HomeLayout.scrollerTop(showsNowPlaying: showsNowPlaying))
+                    }
+                let lines = HomeShelves.lines(of: shelves, perLine: HomeLayout.cardsPerLine)
+                ForEach(lines) { line in
                     let shelf = line.shelf
                     StationShelfRow(
                         shelf: line.shown,
@@ -242,8 +495,8 @@ struct HomeView: View {
                         move: $favoriteMove,
                         focusRequest: cardFocus,
                         focusScope: focusScope,
-                        holdsDefaultFocus: shelf.id == firstShelf
-                            && line.isFirst,
+                        holdsDefaultFocus: shelf.id == firstShelf && line.isFirst
+                            && !showsNowPlaying,
                         // The row whole, not the line: previous / next
                         // walk every station of a grid.
                         onSelect: { onCommand(.press($0, in: shelf)) },
@@ -251,20 +504,26 @@ struct HomeView: View {
                             focus.cardTookFocus(stationId: $0.id, in: shelf.id)
                             top.cardTookFocus(in: shelf.id)
                         },
-                        onEmptied: { focusFirstCard(under: shelf, in: shelves) }
+                        onEmptied: { focusFirstCard(under: shelf, in: shelves) },
+                        // Up from the first row with stations (Favorite
+                        // can be empty): the list's buttons.
+                        onUp: shelf.id == firstShelf && line.isFirst
+                            ? { focusListTop() } : nil
                     )
+                }
+                if appState.homeDisplay.showsNoFavorites(in: shelves) {
+                    NoFavoritesNote()
                 }
             }
             // The page starts at the screen's top, above the scroller.
-            .padding(.top, -HomeLayout.scrollerTop)
+            .padding(.top, -HomeLayout.scrollerTop(showsNowPlaying: showsNowPlaying))
             .padding(.bottom, HomeLayout.pageBottomInset)
         }
         .frame(height: HomeLayout.scrollerHeight)
         // The page shows over the whole screen (see
         // `HomeLayout.scrollerHeight`).
         .scrollClipDisabled()
-        .modifier(ReportsScroll(scroll: scroll))
-        .padding(.top, HomeLayout.scrollerTop)
+        .padding(.top, HomeLayout.scrollerTop(showsNowPlaying: showsNowPlaying))
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
@@ -289,15 +548,12 @@ struct HomeView: View {
         cardFocus = CardFocusRequest(shelf: target.id, stationId: station.id)
     }
 
-    /// Back to the card that held focus last, once the screensaver's own
-    /// focus target has gone.
+    /// Back to the card that held focus last, while the screensaver's own
+    /// focus target still covers the screen (see `IdleOverlay`): the focus
+    /// goes straight there, and the page stays where it was.
     private func focusLastCard() {
-        guard focus.isOnCard, let shelf = focus.lastShelf else { return }
-        let target = appState.homeShelves.first { $0.id == shelf }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
-            focusCard(in: target)
-        }
+        guard let shelf = focus.lastShelf else { return }
+        focusCard(in: appState.homeShelves.first { $0.id == shelf })
     }
 
     /// Gives focus to a card of `shelf`: the one that held it last there,
@@ -313,8 +569,7 @@ struct HomeView: View {
     }
 
     /// Menu, from a row under the first one: back to the top of the
-    /// page, where Settings and the hero are, as in Apple's apps. A
-    /// second Menu leaves the app.
+    /// list, as in Apple's apps. A second Menu leaves the app.
     private func backToTop(_ first: StationShelf?) {
         focusCard(in: first)
         Task {
@@ -327,85 +582,43 @@ struct HomeView: View {
     }
 }
 
-/// Tells `HomeScroll` where the page stands, at every frame of a scroll.
-///
-/// tvOS 18 and later. A `GeometryReader` in the page, the way before
-/// `onScrollGeometryChange`, is not told of the scrolling the focus
-/// does: it reported the page at its top and nothing after.
-private struct ReportsScroll: ViewModifier {
-    let scroll: HomeScroll
-
-    func body(content: Content) -> some View {
-        if #available(tvOS 18.0, *) {
-            content.onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y
-            } action: { _, offset in
-                scroll.pageMoved(to: -offset)
-            }
-        } else {
-            content
-        }
-    }
-}
-
-/// How far the page has scrolled, frame by frame.
-@MainActor
-final class HomeScroll: ObservableObject {
-    /// Where the top of the page stands on the screen: 0 with the page at
-    /// its top, less once it has scrolled up.
-    @Published private(set) var pageTop: CGFloat = 0
-
-    /// Whether the scrolling is reported (see `ReportsScroll`). Where it
-    /// is not, what is drawn over the page fades out when the page
-    /// scrolls, in its place.
-    static var isReported: Bool {
-        if #available(tvOS 18.0, *) { true } else { false }
-    }
-
-    func pageMoved(to pageTop: CGFloat) {
-        if self.pageTop != pageTop {
-            self.pageTop = pageTop
-        }
-    }
-}
-
-/// Moves what is drawn over the page (`HomeChrome`) with the page, so it
-/// leaves the screen with the hero it belongs to. It stayed where it was
-/// at first and faded out, while the hero under it went up: the buttons
-/// read as stuck to the screen.
-///
-/// A modifier of its own: it alone follows the scroll, so a frame of it
-/// moves the buttons and builds nothing again.
-struct MovesWithPage: ViewModifier {
-    @ObservedObject var scroll: HomeScroll
-
-    func body(content: Content) -> some View {
-        content
-            .offset(y: scroll.pageTop)
-            .opacity(Self.opacity(pageTop: scroll.pageTop))
-    }
-
-    /// Gone by the time the page is a row up: a row is a little shorter
-    /// than the way to the buttons' lower edge, which showed as a sliver
-    /// along the screen's top.
-    static func opacity(pageTop: CGFloat) -> CGFloat {
-        let gone = -HomeLayout.heroControlsTop
-        let fading: CGFloat = 80
-        return min(max((pageTop - gone) / fading, 0), 1)
-    }
-}
-
-/// Menu goes back to the top of the page while a row under the first one
-/// holds focus, and is the system's otherwise (it leaves the app).
+/// What Back does on the home screen (see `HomeBack`).
 ///
 /// A modifier of its own: it alone follows `HomeTop`, so crossing the
 /// first row's edge does not redraw the rows.
-private struct BackToTop: ViewModifier {
+private struct BackCommand: ViewModifier {
     @ObservedObject var top: HomeTop
-    let action: () -> Void
+    let isStationPage: Bool
+    let toList: () -> Void
+    let toTop: () -> Void
 
     func body(content: Content) -> some View {
-        content.onExitCommand(perform: top.isPastFirstRow ? action : nil)
+        content.onExitCommand(perform: handler)
+    }
+
+    /// Nil leaves Back to the system, which leaves the app.
+    private var handler: (() -> Void)? {
+        switch HomeBack.action(isStationPage: isStationPage, isPastFirstRow: top.isPastFirstRow) {
+        case .toList: toList
+        case .toTop: toTop
+        case .leave: nil
+        }
+    }
+}
+
+/// What Back does on the home screen: from the station page, the list;
+/// on the list, as in Apple's apps, from a row under the first one back
+/// to the top, and at the top out of the app. On the playing screen
+/// (the screensaver) Back wakes the station page (`RootView`).
+enum HomeBack: Equatable {
+    case toList
+    case toTop
+    /// The system's: out of the app.
+    case leave
+
+    static func action(isStationPage: Bool, isPastFirstRow: Bool) -> HomeBack {
+        if isStationPage { return .toList }
+        return isPastFirstRow ? .toTop : .leave
     }
 }
 
@@ -434,11 +647,60 @@ private struct HomeTopFade: View {
     }
 }
 
+/// What plays, over the rows: drawn over the page like the list's
+/// buttons, as tvOS gives focus to nothing over the scroller's upper
+/// edge. It fades out with the page's top, out of the focus's reach.
+private struct NowPlayingOverlay: View {
+    @ObservedObject var top: HomeTop
+    let station: Station
+    let player: AudioPlayer
+    let isActive: Bool
+    var isFocused: FocusState<Bool>.Binding
+    let action: () -> Void
+    /// Up: the corner's buttons, which tvOS does not find on its own
+    /// (they stand far to the right, over the page).
+    let onUp: () -> Void
+    /// Down: the first row's card that held the focus last, or its first,
+    /// not the one tvOS finds under the wide button.
+    let onDown: () -> Void
+
+    /// Clear at the page's top, gone once it has risen to the brand's line.
+    static func opacity(scrolled: CGFloat) -> Double {
+        let rise = HomeLayout.listTop - HomeLayout.topBarTop
+        return Double(min(1, max(0, (rise - scrolled) / rise)))
+    }
+
+    var body: some View {
+        let takesFocus = isActive && !top.isPastFirstRow
+        NowPlayingRow(station: station, player: player, action: action)
+            .disabled(!takesFocus)
+            .focused(isFocused)
+            .onMoveCommand { direction in
+                switch direction {
+                case .up: onUp()
+                case .down: onDown()
+                default: break
+                }
+            }
+            // Its edge on the rows' first cards.
+            .padding(.leading, HomeLayout.margin)
+            .padding(.top, HomeLayout.listTop)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // Part of the list (the user: "make sure that the current
+            // playing on homescreen is part of the list and it's scrolled
+            // up when i go and focus on items"): it goes up with the page,
+            // fading out as it reaches the brand's line.
+            .offset(y: -top.scrolled)
+            .opacity(Self.opacity(scrolled: top.scrolled))
+            .accessibilityHidden(!takesFocus)
+            .transition(.opacity)
+    }
+}
+
 /// Where the home screen's focus is, or was last among the cards.
 @MainActor
 final class HomeFocus: ObservableObject {
-    /// Whether a card has taken focus yet. Until one has, the top's
-    /// buttons stay out of the focus's reach (see `HomeChrome`).
+    /// Whether a card has taken focus yet.
     @Published private(set) var hasReachedCard = false
 
     /// The card that held focus last in each row: where focus goes back
@@ -447,11 +709,13 @@ final class HomeFocus: ObservableObject {
     /// The row of the card that held focus last.
     private(set) var lastShelf: StationShelf.ID?
 
-    /// False while Settings or one of the hero's buttons holds focus.
-    private(set) var isOnCard = true
+    /// False while a button (the list's or the station page's) holds the
+    /// focus. Published on the change only.
+    @Published private(set) var isOnCard = true
 
     func cardTookFocus(stationId: Int, in shelf: StationShelf.ID) {
-        isOnCard = true
+        if !isOnCard { isOnCard = true }
+        PlayerFocus.shared.set(false)
         lastCard[shelf] = stationId
         lastShelf = shelf
         // Published once: a move from card to card redraws nothing.
@@ -461,7 +725,7 @@ final class HomeFocus: ObservableObject {
     }
 
     func controlsTookFocus() {
-        isOnCard = false
+        if isOnCard { isOnCard = false }
     }
 }
 
@@ -480,6 +744,16 @@ final class HomeTop: ObservableObject {
 
     /// How the top's own controls come and go.
     static let change: Animation = .easeInOut(duration: 0.2)
+
+    /// How far the page has scrolled from its top, for what plays, which
+    /// goes up with it as if it were the list's first item. Published by
+    /// the half point: a scroll sends it at every frame.
+    @Published private(set) var scrolled: CGFloat = 0
+
+    func pageMoved(by offset: CGFloat) {
+        let offset = max(0, offset)
+        if abs(offset - scrolled) >= 0.5 { scrolled = offset }
+    }
 
     func cardTookFocus(in shelf: StationShelf.ID) {
         focusedShelf = shelf
@@ -518,6 +792,7 @@ final class HomeTop: ObservableObject {
 /// not the rows.
 private struct PlayingStationHero: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var player: AudioPlayer
     let shelves: [StationShelf]
 
     /// The station has been connecting for long enough to say so (see
@@ -543,16 +818,18 @@ private struct PlayingStationHero: View {
                     isConnecting: connecting.isOn && saysConnecting,
                     wasHeardLast: hero.reason == .heardLast,
                     isFavorite: appState.isFavorite(station),
-                    categories: HomeShelves.categoryNames(
-                        of: station.id, in: shelves
-                    )
+                    itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
+                    showsVideo: isCurrent && player.isVideoContent,
+                    subtitleIsButton: station.kind == .playlist
                 )
             } else {
                 Color.clear
             }
         }
-        // Another station fades in over the last one (see `HomeHero`).
-        .animation(Self.stationChange, value: hero?.station.id)
+        // Another station's lines replace the last one's at once, in the
+        // same places (see `HomeHero`); its picture fades in over the
+        // last one's, from memory (`prefetchNeighbours`).
+        .task(id: hero?.station.id) { await prefetchNeighbours(of: hero?.station) }
         .task(id: connecting) {
             saysConnecting = false
             guard connecting.isOn else { return }
@@ -578,5 +855,123 @@ private struct PlayingStationHero: View {
     private static let connectingGrace: Duration = .seconds(3)
 
     /// The app's content-change fade.
-    private static let stationChange: Animation = .easeInOut(duration: 0.25)
+    @Environment(\.displayScale) private var displayScale
+
+    /// The pictures of the stations before and after, as this page asks
+    /// for them: previous / next shows the new station's on the first
+    /// frame (the user: "optimize to have low latency, make sure that you
+    /// display it very fast").
+    private func prefetchNeighbours(of station: Station?) async {
+        guard let station else { return }
+        let neighbours = [
+            appState.nextStation(after: station),
+            appState.previousStation(before: station),
+        ].compactMap { $0 }
+        let requests = neighbours.map {
+            StationArtwork.urls(for: $0, width: HomeLayout.tilePictureWidth, scale: displayScale)
+        }
+        await withTaskGroup(of: Void.self) { group in
+            for urls in requests {
+                group.addTask { @MainActor in _ = await ArtworkLoader.shared.image(for: urls) }
+            }
+        }
+    }
+}
+
+/// Content that SwiftUI leaves as it is while it does not show: the list
+/// under the station page. It is drawn again, with what changed meanwhile,
+/// as it shows again.
+///
+/// Every change of the app's state (the station, connecting, playing, a
+/// metadata merge) built all the rows again under the page, about 15 ms a
+/// time and six times per change of station: the frame that showed the
+/// next station waited for it (measured on the tvOS 26.5 simulator, Release
+/// build). The list stays in place, so it keeps its scroll and its cards'
+/// focus memory.
+private struct UpdatedWhileShown<Content: View>: View, Equatable {
+    let isShown: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        !lhs.isShown && !rhs.isShown
+    }
+}
+
+/// The video of the station that plays, a TV or a playlist's video, behind
+/// the whole screen, darkened under the player's lines and the rows.
+private struct VideoBackdrop: View {
+    @ObservedObject var player: AudioPlayer
+
+    var body: some View {
+        ZStack {
+            if player.isVideoContent {
+                VideoSurfaceView(player: player.avPlayer)
+                LinearGradient(
+                    colors: [.black.opacity(0.8), .black.opacity(0.35), .black.opacity(0.9)],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.6), value: player.isVideoContent)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The landscape picture of the hour behind the whole screen, darkened so
+/// the grey captions keep their contrast, as behind the player before.
+private struct PictureBackdrop: View {
+    @ObservedObject var gallery: BackgroundGallery
+
+    var body: some View {
+        if gallery.current != nil {
+            BackgroundPicture(gallery: gallery, fallback: nil)
+                .overlay(Color.black.opacity(0.62))
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Darker behind the player and the corner, whatever shows behind them:
+/// a bright picture or video left the song and the buttons hard to read.
+private struct PlayerShade: View {
+    var body: some View {
+        ZStack {
+            RadialGradient(
+                colors: [.black.opacity(0.45), .clear],
+                center: UnitPoint(x: 0.5, y: 0.4),
+                startRadius: 0, endRadius: 900
+            )
+            LinearGradient(
+                colors: [.black.opacity(0.35), .clear],
+                startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)
+            )
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// What the home screen says when Settings' "Categorii" shows only
+/// "Favorite" and there is none yet: how to add one.
+private struct NoFavoritesNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Niciun post la Favorite")
+                .font(.system(size: 34, weight: .bold))
+                .foregroundStyle(Theme.textPrimary)
+            Text("Pe pagina postului care cântă apasă „Adaugă la favorite”, sau alege „Toate” la Setări → Categorii, ține apăsat pe un post și adaugă-l la favorite.")
+                .font(.system(size: 26))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: 1100, alignment: .leading)
+        .padding(.horizontal, HomeLayout.margin)
+        .padding(.top, Theme.Spacing.lg)
+        .accessibilityElement(children: .combine)
+    }
 }

@@ -138,11 +138,12 @@ class StationsMetadataPerformanceTests(TestCase):
             self.assertIn('slug', station)
             self.assertIn('uptime', station)
             self.assertIn('now_playing', station)
-        # 4 queries, all independent of station count: the station list, the
+        # 5 queries, all independent of station count: the station list, the
         # LATERAL pick of each station's latest history row, hydrating those
-        # rows with song/artist, and the batched listener counts. An N+1 would
-        # scale with the 10 stations above and blow past this.
-        self.assertLessEqual(len(ctx), 4, f"Expected <=4 queries, got {len(ctx)}")
+        # rows with song/artist, their songs' categories, and the batched
+        # listener counts. An N+1 would scale with the 10 stations above and
+        # blow past this.
+        self.assertLessEqual(len(ctx), 5, f"Expected <=5 queries, got {len(ctx)}")
 
     def test_stations_metadata_with_changes(self):
         """GET /api/v1/stations-metadata with changes_from_timestamp returns only changed stations."""
@@ -162,7 +163,7 @@ class StationsMetadataPerformanceTests(TestCase):
             self.assertIn('now_playing', station)
         # One more than the timestamp-only path: the changed-station ids are
         # looked up first. Still constant in the number of stations.
-        self.assertLessEqual(len(ctx), 5, f"Expected <=5 queries, got {len(ctx)}")
+        self.assertLessEqual(len(ctx), 6, f"Expected <=6 queries, got {len(ctx)}")
 
     def test_stations_metadata_no_changes(self):
         """changes_from_timestamp far in the future should return empty list."""
@@ -263,7 +264,9 @@ class StationsMetadataPerformanceTests(TestCase):
                 self.assertIn('artist', entry['song'])
         for i, q in enumerate(ctx.captured_queries):
             print(f"  Query {i+1}: {q['sql'][:200]}")
-        self.assertLessEqual(len(ctx), 3, f"Expected <=3 queries, got {len(ctx)}")
+        # The station, its history rows, their songs' categories, and the song
+        # playing when the range begins.
+        self.assertLessEqual(len(ctx), 4, f"Expected <=4 queries, got {len(ctx)}")
 
     def test_metadata_history_defaults_without_timestamps(self):
         """GET /api/v1/stations-metadata-history without timestamps uses defaults (last 1h)."""

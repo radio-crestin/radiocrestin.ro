@@ -13,7 +13,8 @@ enum RemoteCommand {
     /// the next station.
     case next
     case previous
-    /// Skips an on-demand item by these seconds (negative: back).
+    /// Skips an on-demand item by these seconds (negative: back); on a
+    /// live station, the station after (before).
     case skip(TimeInterval)
     /// Moves an on-demand item to this position (the system's scrubber).
     case seek(to: TimeInterval)
@@ -82,9 +83,11 @@ struct NowPlayingSnapshot: Equatable {
             artist = nil
             album = station.title
         } else if song.isEmpty {
+            // As in the app: the station's name as the song, and the
+            // station's line under it.
             title = station.title
             artist = nil
-            album = nil
+            album = station.title
         } else {
             title = song
             artist = station.songArtist.isEmpty ? nil : station.songArtist
@@ -112,15 +115,18 @@ struct NowPlayingSnapshot: Equatable {
 /// app from the Home screen.
 ///
 /// A playlist's on-demand item shows its progress and takes skips of 10 s
-/// and the scrubber; next and previous move among its items. A radio
-/// song takes the like and the dislike. Rate, repeat and shuffle stay
-/// off.
+/// and the scrubber; next and previous move among its items. On a live
+/// station the skips change the station, as fast-forward and rewind do
+/// on Android TV. A radio song takes the like and the dislike. Rate,
+/// repeat and shuffle stay off.
 @MainActor
 final class NowPlayingCenter {
     private weak var handler: RemoteCommandHandling?
     private weak var player: AudioPlayer?
     private var subscription: AnyCancellable?
     private var positionWatch: AnyCancellable?
+    /// The video's subtitles, offered beside it (`subtitlesChanged`).
+    private var subtitlesWatch: AnyCancellable?
     /// The likes and dislikes, for the system's feedback commands.
     private var songRatings: SongRatings?
 
@@ -144,12 +150,7 @@ final class NowPlayingCenter {
     private var artwork: MPMediaItemArtwork?
 
     private var onDemandCommands: [MPRemoteCommand] {
-        let center = MPRemoteCommandCenter.shared()
-        return [
-            center.skipForwardCommand,
-            center.skipBackwardCommand,
-            center.changePlaybackPositionCommand,
-        ]
+        [MPRemoteCommandCenter.shared().changePlaybackPositionCommand]
     }
 
     private var playbackCommands: [MPRemoteCommand] {
@@ -161,6 +162,8 @@ final class NowPlayingCenter {
             center.stopCommand,
             center.nextTrackCommand,
             center.previousTrackCommand,
+            center.skipForwardCommand,
+            center.skipBackwardCommand,
         ]
     }
 
@@ -185,11 +188,16 @@ final class NowPlayingCenter {
         )
         .map { NowPlayingSnapshot(station: $0, state: $1, item: $2, duration: $3) }
         .removeDuplicates()
-        .sink { [weak self] snapshot in self?.show(snapshot) }
+        .sink { [weak self] snapshot in self?.showAfterFrame(snapshot) }
         // A seek, from the screen or the system, moves the position away
         // from where the system counts it: it is told again.
         positionWatch = player.$vodPosition
             .sink { [weak self] position in self?.positionMoved(to: position) }
+        // Published before they change: read once they have.
+        subtitlesWatch = player.subtitles.$options.map { _ in () }
+            .merge(with: player.subtitles.$selected.map { _ in () })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.subtitlesChanged() }
     }
 
     /// The like and dislike marks follow the song's rating.
@@ -201,6 +209,25 @@ final class NowPlayingCenter {
     }
 
     // MARK: - Now Playing info
+
+    /// The snapshot waiting for the frame being built, if any.
+    private var pendingSnapshot: NowPlayingSnapshot??
+
+    /// Shows `snapshot` once the frame being built is drawn: a change of
+    /// station publishes two or three snapshots in the press (the station,
+    /// then connecting), and each set the remote commands and the Now
+    /// Playing info before the frame that showed the new station. The last
+    /// one wins.
+    private func showAfterFrame(_ snapshot: NowPlayingSnapshot?) {
+        let isScheduled = pendingSnapshot != nil
+        pendingSnapshot = .some(snapshot)
+        guard !isScheduled else { return }
+        RunLoopFrame.afterCommit { [weak self] in
+            guard let self, let snapshot = pendingSnapshot else { return }
+            pendingSnapshot = nil
+            show(snapshot)
+        }
+    }
 
     private func show(_ snapshot: NowPlayingSnapshot?) {
         shown = snapshot
@@ -236,6 +263,11 @@ final class NowPlayingCenter {
         if let artwork {
             info[MPMediaItemPropertyArtwork] = artwork
         }
+        if snapshot.isVideo, let subtitles = player?.subtitles,
+           let group = subtitles.nowPlayingGroup {
+            info[MPNowPlayingInfoPropertyAvailableLanguageOptions] = [group]
+            info[MPNowPlayingInfoPropertyCurrentLanguageOptions] = subtitles.nowPlayingSelection
+        }
         if snapshot.isOnDemand, let player {
             let position = player.vodPosition
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
@@ -247,6 +279,17 @@ final class NowPlayingCenter {
             publishedPosition = nil
         }
         return info
+    }
+
+    /// The video's subtitles came or changed: the system offers them (the
+    /// iPhone's remote shows its subtitles button), and the one shown.
+    private func subtitlesChanged() {
+        let hasSubtitles = player?.subtitles.nowPlayingGroup != nil
+        let center = MPRemoteCommandCenter.shared()
+        center.enableLanguageOptionCommand.isEnabled = hasSubtitles
+        center.disableLanguageOptionCommand.isEnabled = hasSubtitles
+        guard let shown else { return }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info(for: shown)
     }
 
     /// Tells the system the position again when it is more than 1.5 s
@@ -338,6 +381,23 @@ final class NowPlayingCenter {
             }
         }
         center.changePlaybackPositionCommand.isEnabled = false
+        // The subtitles, from the iPhone's remote: on in a language, or off.
+        for (command, enabled) in [
+            (center.enableLanguageOptionCommand, true),
+            (center.disableLanguageOptionCommand, false),
+        ] {
+            command.addTarget { [weak self] event in
+                guard let event = event as? MPChangeLanguageOptionCommandEvent
+                else { return .commandFailed }
+                let option = event.languageOption
+                return MainActor.assumeIsolated {
+                    guard let subtitles = self?.player?.subtitles
+                    else { return .noActionableNowPlayingItem }
+                    return subtitles.apply(option, enabled: enabled) ? .success : .commandFailed
+                }
+            }
+            command.isEnabled = false
+        }
         let unsupported: [MPRemoteCommand] = [
             center.seekForwardCommand,
             center.seekBackwardCommand,

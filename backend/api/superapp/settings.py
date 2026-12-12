@@ -372,7 +372,8 @@ ACCOUNT_LOGIN_BY_CODE_ENABLED = False
 SOCIALACCOUNT_PROVIDERS = {}
 # A second factor (passkey or authenticator app) is each account's choice (/accounts/2fa/), not required of staff.
 SUPERAPP_SECOND_FACTOR_REQUIRED = False
-# The authentication app's adapter, plus the partner portal's sign-in redirect and Romanian account emails.
+# The authentication app's adapter, plus the partner portal's sign-in redirect and Romanian account emails; its
+# account mail goes out private through the email app's mailboxes (partners/adapters.py).
 ACCOUNT_ADAPTER = "superapp.apps.partners.adapters.PartnerAccountAdapter"
 ACCOUNT_USER_DISPLAY = "superapp.apps.partners.adapters.user_display"
 
@@ -401,7 +402,10 @@ SUPERAPP_BODY_LIMITS = {
         (r"/api/v1/contact/", 32 * MB + 64 * 1024),  # contact_api.MAX_BODY_BYTES, attachments included
         (r"/api/v1/agreements/[^/]+/", 30 * MB + 64 * 1024),  # agreements_api.MAX_UPLOAD_BODY_BYTES (new logos)
         (r"/api/v1/station-playlist/update", 2 * MB),  # up to 500 items (playlist_update_api.MAX_ITEMS)
+        # The lyrics worker's uploads with local storage (S3 gets them directly): lyrics_worker_api.MAX_LOCAL_UPLOAD_BYTES
+        (r"/api/v1/lyrics-worker/files/[^/]+/", 200 * MB),
         (r"/api/v1/.*", 1 * MB),  # every other JSON endpoint (events, form answers, reviews, pod health)
+        (r"/email/webhooks/telnyx/", 256 * 1024),  # Telnyx's inbound mail (telnyx_webhook.MAX_BODY_BYTES)
     ],
     # Every request reaches Django from the proxy's address (Cloudflare, then Traefik), so shares "per client
     # address" would hold all clients to one; Cloudflare buffers request bodies before they reach us.

@@ -1,7 +1,7 @@
 """Emails the team about a new contact message: plain text, Reply-To the sender.
 
-Sent only when CONTACT_NOTIFY_EMAILS (comma separated) is set and Django can send
-mail (RESEND_API_KEY configures it). The admin's address is CONTACT_ADMIN_BASE_URL.
+Sent only when CONTACT_NOTIFY_EMAILS (comma separated) is set, from the email app's default mailbox.
+The admin's address is CONTACT_ADMIN_BASE_URL.
 """
 import os
 
@@ -30,8 +30,8 @@ def _one_line(text: str) -> str:
     return ' '.join(text.split())
 
 
-def build_email(message: ContactMessage) -> EmailMessage:
-    subject = _one_line(f'[Radio Crestin] {message.get_kind_display()}: {message.subject or message.email}')[:180]
+def summary(message: ContactMessage) -> str:
+    """The message as plain text: who sent it, what they wrote and answered, the admin's link."""
     source = f'{message.source or "web"} {message.platform} {message.app_version}'.rstrip()
     lines = [
         _('%(kind)s from %(name)s <%(email)s>') % {
@@ -47,7 +47,12 @@ def build_email(message: ContactMessage) -> EmailMessage:
     if image_count:
         lines += ['', _('Images: %(count)d') % {'count': image_count}]
     lines += ['', _('Open in the admin: %(url)s') % {'url': admin_url(message)}]
-    return EmailMessage(subject=subject, body='\n'.join(lines), to=recipients(), reply_to=[message.email])
+    return '\n'.join(lines)
+
+
+def build_email(message: ContactMessage) -> EmailMessage:
+    subject = _one_line(f'[Radio Crestin] {message.get_kind_display()}: {message.subject or message.email}')[:180]
+    return EmailMessage(subject=subject, body=summary(message), to=recipients(), reply_to=[message.email])
 
 
 def send(message: ContactMessage) -> bool:

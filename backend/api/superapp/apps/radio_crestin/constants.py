@@ -27,6 +27,7 @@ STATION_FIELDS_BLOCK = '''    __typename
     phone
     whatsapp
     station_type
+    playlist_refresh_seconds
     platforms
     station_streams {
       __typename
@@ -62,11 +63,16 @@ STATION_FIELDS_BLOCK = '''    __typename
       __typename
       id
       timestamp
+      recording_started_at
+      recording_rate
       song {
         __typename
         id
         name
         thumbnail_url
+        has_lyrics
+        youtube_url
+        categories
         artist {
           __typename
           id
@@ -134,6 +140,7 @@ query GetStationPlaylist($station_slugs: [String!]) @cached(ttl: 0) {
     id
     slug
     station_type
+    playlist_refresh_seconds
     thumbnail_url
     playlist_items {
       id

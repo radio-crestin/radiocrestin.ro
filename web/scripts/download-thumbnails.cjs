@@ -60,18 +60,18 @@ async function loadStations() {
   return stations;
 }
 
-// The API serves cdn.radiocrestin.ro proxy URLs pre-shrunk to w=250 — too
-// small for the 2x file, and already lossy-compressed. Prefer the original
-// upload (the proxy's `url` param, publicly readable), then the proxy bumped
-// to the 2x size (its signature only covers `url`, not `w`), then the URL
-// as-is.
+// The API serves cdn.radiocrestin.ro URLs pre-shrunk to w=250 — too small
+// for the 2x file, and already lossy-compressed. Prefer the original: a file
+// of our bucket, served by its path, at full size and quality 100; or the
+// signed proxy's `url` param (publicly readable). Then the URL bumped to the
+// 2x size (the CDN never signs `w`), then the URL as-is.
 function sourceCandidates(thumbUrl) {
   try {
     const parsed = new URL(thumbUrl);
-    const origin = parsed.searchParams.get("url");
-    if (!origin) return [thumbUrl];
+    if (parsed.hostname !== "cdn.radiocrestin.ro") return [thumbUrl];
     const bumped = new URL(thumbUrl);
     bumped.searchParams.set("w", String(THUMB_SIZE_2X));
+    const origin = parsed.searchParams.get("url") || `${parsed.origin}${parsed.pathname}?q=100`;
     return [origin, bumped.toString(), thumbUrl];
   } catch {
     return [thumbUrl];

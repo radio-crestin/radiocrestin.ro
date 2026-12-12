@@ -26,7 +26,7 @@ need -demuxers mp3 aac ogg flac matroska,webm mov,mp4,m4a,3gp,3g2,mj2 hls mpegts
 need -protocols http https tls tcp crypto file pipe
 # start_ffmpeg's output; metadata_monitor.py's -f null (PCM audio, wrapped video).
 need -encoders libfdk_aac pcm_s16le wrapped_avframe
-need -muxers hls mpegts null
+need -muxers hls mpegts null s16le
 # AUDIO_GAIN_DB (audio_gain.sh), metadata_monitor.py's silence detection, resampling.
 need -filters volume alimiter silencedetect aresample aformat
 
@@ -46,6 +46,12 @@ probe=$(ffmpeg -hide_banner -i "$out/check-0.ts" -f null - 2>&1)
 echo "$probe" | grep -q "Audio: aac (HE-AAC)" || {
     echo "ffmpeg did not encode HE-AAC:" >&2
     echo "$probe" >&2
+    exit 1
+}
+# scripts/audio_signature.py decodes a segment to 16-bit mono PCM through a pipe.
+pcm=$(ffmpeg -nostdin -loglevel error -i "$out/check-0.ts" -ac 1 -ar 11025 -f s16le pipe:1 | wc -c)
+[ "$pcm" -gt 100000 ] || {
+    echo "ffmpeg did not decode a segment to s16le PCM (got $pcm bytes)" >&2
     exit 1
 }
 echo "ffmpeg check passed: $(ffmpeg -hide_banner -version | head -1)"

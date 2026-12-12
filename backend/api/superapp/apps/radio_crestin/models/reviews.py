@@ -41,6 +41,13 @@ class Reviews(models.Model):
         null=True,
         help_text=_("Optional song being reviewed. If set, allows a separate review per song.")
     )
+    # A song review whose song was deleted keeps what was reviewed, until a song of that name is back.
+    song_title = models.CharField(
+        _("Song title reviewed"), max_length=500, blank=True, default='', db_default='',
+        help_text=_("The reviewed song's title, kept when its song was deleted (the catalogue was rebuilt on "
+                    "December 9, 2026); the review joins the song of that name when it is played again."),
+    )
+    song_artist = models.CharField(_("Song artist reviewed"), max_length=500, blank=True, default='', db_default='')
 
     ip_address = models.GenericIPAddressField(
         _("IP Address"),
@@ -102,7 +109,7 @@ class Reviews(models.Model):
             models.UniqueConstraint(
                 fields=['station', 'ip_address'],
                 name='unique_review_station_ip_no_song',
-                condition=models.Q(song__isnull=True)
+                condition=models.Q(song__isnull=True, song_title='')
             ),
             models.UniqueConstraint(
                 fields=['station', 'ip_address', 'song'],

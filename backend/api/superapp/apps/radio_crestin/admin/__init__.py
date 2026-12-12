@@ -1,4 +1,5 @@
 from .background_images import BackgroundImageAdmin
+from .background_videos import BackgroundVideoAdmin
 from .daily_verses import DailyVerseAdmin
 from .app_users import AppUsersAdmin
 from .announcement_categories import AnnouncementCategoryAdmin
@@ -7,6 +8,7 @@ from .announcements import AnnouncementAdmin
 from .forms import FormAdmin, FormSubmissionAdmin
 from .artists import ArtistsAdmin
 from .contact_messages import ContactMessageAdmin
+from .content_categories import ContentCategoryAdmin
 from .agreements import AgreementAdmin, AgreementAnswerAdmin
 from .station_owners import StationOwnerAdmin
 from .people import PeopleInviteAdmin, PeopleUserAdmin
@@ -17,6 +19,12 @@ from .reviews import ReviewsAdmin
 from .session_recording import SessionRecordingConfigAdmin, SessionRecordingOverrideAdmin
 from .share_links import ShareLinkAdmin, ShareLinkVisitAdmin
 from .songs import SongsAdmin
+from .song_recordings import SongRecordingAdmin
+from .song_terms import SongTermAdmin
+from .song_variants import SongVariantAdmin
+from .youtube_channels import YoutubeChannelAdmin
+from .song_without_lyrics import SongsWithoutLyricsAdmin
+from .lyrics_reports import LyricsReportAdmin
 from .song_thumbnail_checks import SongThumbnailChecksAdmin
 from .station_groups import StationGroupsAdmin
 from .station_playlist_items import StationPlaylistItemsAdmin
@@ -40,6 +48,7 @@ __all__ = [
     'FormSubmissionAdmin',
     'ArtistsAdmin',
     'ContactMessageAdmin',
+    'ContentCategoryAdmin',
     'AgreementAdmin',
     'AgreementAnswerAdmin',
     'StationPlatformSettingsAdmin',
@@ -51,6 +60,12 @@ __all__ = [
     'ShareLinkAdmin',
     'ShareLinkVisitAdmin',
     'SongsAdmin',
+    'SongRecordingAdmin',
+    'SongTermAdmin',
+    'SongVariantAdmin',
+    'YoutubeChannelAdmin',
+    'SongsWithoutLyricsAdmin',
+    'LyricsReportAdmin',
     'SongThumbnailChecksAdmin',
     'StationGroupsAdmin',
     'StationPlaylistItemsAdmin',

@@ -4,6 +4,8 @@ import Foundation
 struct StationShelf: Identifiable, Equatable {
     enum ID: Hashable {
         case favorites
+        /// Every station in the phone's "Pentru tine" order.
+        case forYou
         /// A category, by its id in the catalog.
         case group(Int)
         /// The stations no category row holds.
@@ -13,12 +15,23 @@ struct StationShelf: Identifiable, Equatable {
     let id: ID
     let title: String
     let stations: [Station]
+    /// The category's slug, for a category row.
+    var groupSlug: String? = nil
+    /// Settings' "Aranjare" set to "Grilă" (see `HomeDisplay`).
+    var showsAsGrid = false
 
     /// Whether the stations stand in a grid, line under line, with no
     /// scrolling sideways: the stations without a category, at the end
-    /// of the page. A row among the categories at first, it read as one
-    /// more category; a grid closes the page with all of them in sight.
-    var isGrid: Bool { id == .others }
+    /// of the page, and every category in the "Grilă" layout. A row among
+    /// the categories at first, the stations without one read as one more
+    /// category; a grid closes the page with all of them in sight.
+    var isGrid: Bool { showsAsGrid || id == .others }
+
+    /// The id Settings keeps for a hidden category: the category's slug,
+    /// which stays the same across catalog reloads.
+    var categoryKey: String {
+        groupSlug.map { "group-\($0)" } ?? id.categoryKey
+    }
 }
 
 /// One line of cards on the home screen: a row that scrolls sideways, or
@@ -40,7 +53,10 @@ struct ShelfLine: Identifiable, Equatable {
 
     /// The line as a row of its own, for the view that draws it.
     var shown: StationShelf {
-        StationShelf(id: shelf.id, title: shelf.title, stations: stations)
+        StationShelf(
+            id: shelf.id, title: shelf.title, stations: stations,
+            groupSlug: shelf.groupSlug, showsAsGrid: shelf.showsAsGrid
+        )
     }
 }
 
@@ -73,15 +89,16 @@ enum HomeShelves {
     /// they stay in the other rows, so none is lost.
     static let exclusiveGroupSlugs: Set<String> = ["popular"]
 
-    /// How many of a station's categories the hero names.
-    static let categoriesNamed = 2
-
-    /// The rows, top to bottom: the favorites, the categories
-    /// (`firstGroupSlugs` first), then the stations without a category.
+    /// The rows, top to bottom: the favorites, "Pentru tine", the
+    /// categories (`firstGroupSlugs` first), then the stations without a
+    /// category.
     ///
-    /// A row of every station ("Pentru tine") stood second at first. The
-    /// categories show the same stations, so it went, and the stations
-    /// that only it held have the last row.
+    /// "Pentru tine" holds every station in the phone's order of that
+    /// name (`StationSort.recommended`): the station of the day, the ones
+    /// played most, then the rest by listeners and reviews. Like the
+    /// phone's list it keeps the favorites, after the stations it pins.
+    /// Its stations are not taken out of the categories, so the stations
+    /// without one still have the last row.
     ///
     /// "Favorite" is always there, first, even without stations: the
     /// screen gives an empty row no room, and keeps it mounted so the
@@ -97,11 +114,13 @@ enum HomeShelves {
     ///
     /// - Parameters:
     ///   - all: every station, in the order chosen in Settings. Every
-    ///     row keeps that order, so a station holds the same place
-    ///     relative to the others in each.
+    ///     category row keeps that order, so a station holds the same
+    ///     place relative to the others in each.
+    ///   - forYou: every station in the "Pentru tine" order.
     static func build(
         all: [Station],
         favorites: [Station],
+        forYou: [Station] = [],
         groups: [StationGroup]
     ) -> [StationShelf] {
         let categories = categories(of: groups, among: all)
@@ -110,6 +129,13 @@ enum HomeShelves {
                 id: .favorites, title: "Favorite", stations: favorites
             ),
         ]
+        if !forYou.isEmpty {
+            shelves.append(StationShelf(
+                id: .forYou,
+                title: StationSort.recommended.label,
+                stations: forYou
+            ))
+        }
         shelves += categories
 
         let filed = categories.reduce(into: Set<Int>()) { ids, shelf in
@@ -155,19 +181,6 @@ enum HomeShelves {
                 )
             }
         }
-    }
-
-    /// The titles of the first category rows that hold the station, for
-    /// the hero's line under the song ("General · Muzica").
-    static func categoryNames(
-        of stationId: Int,
-        in shelves: [StationShelf]
-    ) -> [String] {
-        let holding = shelves.filter { shelf in
-            guard case .group = shelf.id else { return false }
-            return shelf.stations.contains { $0.id == stationId }
-        }
-        return holding.prefix(categoriesNamed).map(\.title)
     }
 
     /// The categories as rows, as the phone's filter sheet offers them
@@ -234,7 +247,8 @@ enum HomeShelves {
                 id: .group(entry.group.id),
                 title: entry.group.name,
                 stations: stations.filter { entry.ids.contains($0.id) }
-                    + stations.filter { guests.contains($0.id) }
+                    + stations.filter { guests.contains($0.id) },
+                groupSlug: entry.group.slug
             )
         }
     }

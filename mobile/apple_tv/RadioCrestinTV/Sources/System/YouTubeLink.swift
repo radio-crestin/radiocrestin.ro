@@ -34,7 +34,13 @@ enum YouTubeLink {
     /// app is not installed, or it took none of the forms.
     @MainActor
     static func open(_ item: PlaylistItem) async -> Bool {
-        for url in appURLs(for: item) {
+        await open(appURLs(for: item))
+    }
+
+    /// Opens the first of `urls` the YouTube app takes.
+    @MainActor
+    static func open(_ urls: [URL]) async -> Bool {
+        for url in urls {
             if await UIApplication.shared.open(url) { return true }
         }
         return false

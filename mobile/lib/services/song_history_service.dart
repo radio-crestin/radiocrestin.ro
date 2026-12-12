@@ -14,6 +14,14 @@ class SongHistoryItem {
   final int? songId;
   final String? songName;
   final String? songThumbnailUrl;
+
+  /// Whether the song has lyrics (`/songs/<id>/lyrics/`); null when the
+  /// API doesn't say.
+  final bool? songHasLyrics;
+
+  /// The song's moods' slugs (`categories`); null when the API doesn't
+  /// say.
+  final List<String>? songCategories;
   final int? artistId;
   final String? artistName;
   final String? artistThumbnailUrl;
@@ -24,6 +32,8 @@ class SongHistoryItem {
     this.songId,
     this.songName,
     this.songThumbnailUrl,
+    this.songHasLyrics,
+    this.songCategories,
     this.artistId,
     this.artistName,
     this.artistThumbnailUrl,
@@ -38,6 +48,9 @@ class SongHistoryItem {
       songId: song?['id'] as int?,
       songName: song?['name'] as String?,
       songThumbnailUrl: song?['thumbnail_url'] as String?,
+      songHasLyrics: song?['has_lyrics'] as bool?,
+      songCategories:
+          (song?['categories'] as List?)?.whereType<String>().toList(),
       artistId: artist?['id'] as int?,
       artistName: artist?['name'] as String?,
       artistThumbnailUrl: artist?['thumbnail_url'] as String?,
@@ -70,6 +83,8 @@ class SongHistoryItem {
                 'id': songId,
                 'name': songName,
                 'thumbnail_url': songThumbnailUrl,
+                'has_lyrics': songHasLyrics,
+                'categories': songCategories,
                 'artist': artistId == null || artistName == null
                     ? null
                     : {

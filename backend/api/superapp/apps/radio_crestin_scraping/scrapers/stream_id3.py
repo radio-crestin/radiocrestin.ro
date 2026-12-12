@@ -161,10 +161,12 @@ class StreamId3Scraper(BaseScraper):
         if 'format' in probe_data and 'tags' in probe_data['format']:
             format_tags = probe_data['format']['tags']
             
-            # Common ICY/streaming metadata fields
+            # Common ICY/streaming metadata fields. icy-name is the station's
+            # name, never a song: Radio Ekklesia's stream sends no StreamTitle,
+            # and its name stood in for the song (kept as 'icy-name' below).
             for key, value in format_tags.items():
                 key_lower = key.lower()
-                if key_lower in ['title', 'icy-name', 'streamtitle']:
+                if key_lower in ['title', 'streamtitle']:
                     metadata['title'] = value
                 elif key_lower in ['artist', 'icy-artist']:
                     metadata['artist'] = value

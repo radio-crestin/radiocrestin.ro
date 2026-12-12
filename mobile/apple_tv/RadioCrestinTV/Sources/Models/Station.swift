@@ -28,7 +28,8 @@ struct Station: Codable, Identifiable, Hashable {
 
     /// Ordered, enabled playlist entries for `station_type == "playlist"`.
     /// Optional and defensively decoded — radio/TV stations omit it.
-    let playlistItems: [PlaylistItem]?
+    /// Replaced by the live playlist sync (`AppState.playlistFetched`).
+    var playlistItems: [PlaylistItem]?
 
     /// DVR (timeshift) variant of the live HLS stream — a 1-hour sliding
     /// window that carries the same `EXT-X-PROGRAM-DATE-TIME` + `DATERANGE`
@@ -41,6 +42,17 @@ struct Station: Codable, Identifiable, Hashable {
     /// can wire up live rewind without another model migration.
     let hlsDvrStreamUrl: String?
 
+    /// The station's loudness gain in dB (`audio_gain_db`, to about -16
+    /// LUFS), which the app applies to the streams that do not carry it
+    /// already (`StationGain`). Nil before the API sent it.
+    var audioGainDb: Double? = nil
+
+    /// How often a playlist station's items are fetched again while it
+    /// plays or its page is open (`playlist_refresh_seconds`, set in the
+    /// admin). Nil: only while its page is open, every 5 s, as before the
+    /// field existed (`PlaylistRefresh`).
+    var playlistRefreshSeconds: Int? = nil
+
     enum CodingKeys: String, CodingKey {
         case id, slug, title, order, platforms
         case thumbnailUrl = "thumbnail_url"
@@ -52,6 +64,8 @@ struct Station: Codable, Identifiable, Hashable {
         case stationType = "station_type"
         case playlistItems = "playlist_items"
         case hlsDvrStreamUrl = "hls_dvr_stream_url"
+        case audioGainDb = "audio_gain_db"
+        case playlistRefreshSeconds = "playlist_refresh_seconds"
     }
 
     /// Whether the station is currently reachable. A **missing** `uptime`
@@ -130,13 +144,19 @@ struct Station: Codable, Identifiable, Hashable {
 
     var songTitle: String { nowPlaying?.song?.name ?? "" }
     var songArtist: String { nowPlaying?.song?.artist?.name ?? "" }
+    /// The id of the shown song, 0 when unknown.
+    var songId: Int { nowPlaying?.song?.id ?? 0 }
+    /// Whether the shown song (on the audio's clock, the one heard) has
+    /// lyrics to open.
+    var songHasLyrics: Bool { nowPlaying?.song?.hasLyrics ?? false }
+    var songCategories: [String] { nowPlaying?.song?.categories ?? [] }
     var songThumbnailUrl: String? {
         nowPlaying?.song?.thumbnailUrl ?? nowPlaying?.song?.artist?.thumbnailUrl
     }
 
     /// Secondary line shown under the station title on its card. Radio
-    /// stations surface the current song and fall back to an empty string
-    /// when nothing is playing (the card then shows only the title).
+    /// stations surface the current song, and without one their own name
+    /// again, as the player does: every card says the same two things.
     /// Playlist and TV stations never carry a `now_playing` song, so
     /// rather than render an empty line they get a typed descriptor: a
     /// playlist summary (playable-item count, or a plain label when there's
@@ -144,7 +164,7 @@ struct Station: Codable, Identifiable, Hashable {
     var cardSubtitle: String {
         switch kind {
         case .radio:
-            return songTitle
+            return songTitle.isEmpty ? title : songTitle
         case .tv:
             return "Transmisiune live"
         case .playlist:
@@ -195,7 +215,9 @@ struct Station: Codable, Identifiable, Hashable {
             copy.nowPlaying = NowPlaying(
                 id: nowPlaying?.id ?? 0,
                 timestamp: np.timestamp,
-                song: np.song
+                song: np.song,
+                recordingStartedAt: np.recording_started_at,
+                recordingRate: np.recording_rate
             )
             copy.totalListeners = liveListeners ?? np.listeners ?? totalListeners
         }
@@ -288,6 +310,20 @@ struct NowPlaying: Codable, Hashable {
     let id: Int
     let timestamp: String?
     let song: Song?
+    /// When the song's recording, as the lyrics worker found it on YouTube,
+    /// started on the station's audio: measured by matching the station's
+    /// sound to the recording, a little after the song starts. Synced
+    /// lyrics timed on that recording count from it (`LyricsTiming`).
+    var recordingStartedAt: String?
+    /// Seconds of that recording the station plays each second (1.008 when
+    /// our copy runs 0.8% slow), measured a little later; nil means 1.
+    var recordingRate: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case id, timestamp, song
+        case recordingStartedAt = "recording_started_at"
+        case recordingRate = "recording_rate"
+    }
 }
 
 struct Song: Codable, Hashable {
@@ -295,10 +331,18 @@ struct Song: Codable, Hashable {
     let name: String
     let thumbnailUrl: String?
     let artist: Artist?
+    /// Whether the API has words for it (`/songs/<id>/lyrics/`), which
+    /// the player's lyrics button opens. Absent before the API sent it.
+    var hasLyrics: Bool = false
+    /// Its moods' slugs ("craciun", "linistit"): the background pictures
+    /// sharing one show more often while it is heard. Empty before the
+    /// API sent them.
+    var categories: [String] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, name, artist
+        case id, name, artist, categories
         case thumbnailUrl = "thumbnail_url"
+        case hasLyrics = "has_lyrics"
     }
 }
 
@@ -316,7 +360,13 @@ extension Song {
             thumbnailUrl: try container.decodeIfPresent(
                 String.self, forKey: .thumbnailUrl
             ),
-            artist: try container.decodeIfPresent(Artist.self, forKey: .artist)
+            artist: try container.decodeIfPresent(Artist.self, forKey: .artist),
+            hasLyrics: try container.decodeIfPresent(
+                Bool.self, forKey: .hasLyrics
+            ) ?? false,
+            categories: try container.decodeIfPresent(
+                [String].self, forKey: .categories
+            ) ?? []
         )
     }
 

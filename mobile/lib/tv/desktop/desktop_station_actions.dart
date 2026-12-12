@@ -6,10 +6,8 @@ import 'package:flutter/services.dart';
 import '../../appAudioHandler.dart';
 import '../../services/analytics_service.dart';
 import '../../services/share_service.dart';
-import '../../theme.dart';
 import '../../types/Station.dart';
 import '../../widgets/copied_toast.dart';
-import '../../widgets/hide_station_dialog.dart';
 import '../../widgets/share_handler.dart';
 import '../tv_theme.dart';
 
@@ -109,37 +107,30 @@ class DesktopStationActions {
     );
   }
 
-  /// Hides [station] from every list, once the listener confirmed it for a
-  /// favorite, and says so with a way to undo it.
+  /// Hides [station] from every list, and says so with a way to undo it.
+  /// A favorite stays one, out of sight until it is shown again.
   Future<void> hide(BuildContext context, Station station) async {
-    final wasFavorite = isFavorite(station);
-    if (wasFavorite && !await confirmDesktopHide(context, station)) return;
     AnalyticsService.instance.capture('button_clicked', {
       'button_name': 'station_hide',
       'station_slug': station.slug,
       'station_id': station.id,
-      'was_favorite': wasFavorite,
+      'was_favorite': isFavorite(station),
       'source': 'desktop_menu',
     });
-    final favoriteIndex = audioHandler.hideStation(station);
-    if (!context.mounted) return;
+    audioHandler.hideStation(station);
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(_hiddenSnackBar(
-        station,
-        favoriteIndex,
-        close: messenger.hideCurrentSnackBar,
-      ));
+      ..showSnackBar(
+          _hiddenSnackBar(station, close: messenger.hideCurrentSnackBar));
   }
 
   /// "Stație ascunsă", with "Anulează" and "Ok". It goes by itself after
   /// [hiddenNoticeDuration]: the buttons sit in its content, as a snack
   /// bar's own action would keep it until clicked.
   SnackBar _hiddenSnackBar(
-    Station station,
-    int? favoriteIndex, {
+    Station station, {
     required VoidCallback close,
   }) =>
       SnackBar(
@@ -172,10 +163,7 @@ class DesktopStationActions {
                   'station_slug': station.slug,
                   'station_id': station.id,
                 });
-                unawaited(audioHandler.unhideStation(
-                  station,
-                  favoriteIndex: favoriteIndex,
-                ));
+                unawaited(audioHandler.unhideStation(station));
               },
               child: const Text(undoLabel),
             ),
@@ -205,8 +193,9 @@ class DesktopStationActions {
   /// counts the friends who open it, else the plain one.
   static String stationLink(Station station, ShareLinkData? data) {
     final String slug = station.slug;
-    if (data == null) return 'https://www.radiocrestin.ro/$slug';
-    return data.generateShareUrl(stationSlug: slug, songId: station.songId);
+    final songId = station.shareableSongId;
+    if (data == null) return stationPageUrl(slug, songId: songId);
+    return data.generateShareUrl(stationSlug: slug, songId: songId);
   }
 
   /// The listener's personal link: the one fetched before, at once, while
@@ -225,67 +214,4 @@ class DesktopStationActions {
 
   Future<ShareLinkData?> _fetchShareLink() =>
       ShareService(audioHandler.graphqlClient).getPersonalShareLink();
-}
-
-/// Asks before hiding [station], a favorite: hiding it also takes it out of
-/// the favorites. Resolves to whether the listener confirmed.
-Future<bool> confirmDesktopHide(BuildContext context, Station station) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    barrierColor: Colors.black54,
-    builder: (_) => _HideFavoriteDialog(station: station),
-  );
-  return confirmed ?? false;
-}
-
-/// The phone's question before hiding a favorite, worded for a computer:
-/// no car to mention. "Anulează", the safe choice, has the focus.
-class _HideFavoriteDialog extends StatelessWidget {
-  const _HideFavoriteDialog({required this.station});
-
-  final Station station;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: DesktopTokens.raisedSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: DesktopTokens.hairline),
-      ),
-      title: Text(
-        HideFavoriteWording.title(station),
-        style: TvTypography.title.copyWith(fontWeight: FontWeight.w700),
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Text(
-          HideFavoriteWording.message(),
-          style: const TextStyle(
-            fontSize: 14,
-            height: 1.45,
-            color: TvColors.textSecondary,
-          ),
-        ),
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actions: [
-        TextButton(
-          autofocus: true,
-          onPressed: () => Navigator.pop(context, false),
-          style: TextButton.styleFrom(foregroundColor: TvColors.textPrimary),
-          child: const Text(HideFavoriteWording.cancelLabel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.error,
-            foregroundColor: Colors.white,
-          ),
-          child: const Text(HideFavoriteWording.hideLabel),
-        ),
-      ],
-    );
-  }
 }

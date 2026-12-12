@@ -1,5 +1,15 @@
 from .artists import Artists
-from .songs import Songs
+from .content_categories import ContentCategory
+from .songs import Songs, LyricsSource
+from .on_demand import OnDemand
+from .youtube_channels import YoutubeChannel
+from .song_recordings import RecordingStatus, SongRecording, YoutubeKind
+from .song_terms import SongTerm, SongTermKind
+from .song_variants import SongVariant, SongVariantSource
+from .song_fingerprint_bucket import SongFingerprintBucket
+from .song_lyrics_versions import SongLyricsVersion
+from .song_without_lyrics import SongWithoutLyrics
+from .lyrics_reports import LyricsReport, LyricsReportReason
 from .song_thumbnail_checks import SongThumbnailChecks
 from .station_groups import StationGroups
 from .station_metadata_fetch_categories import StationMetadataFetchCategories
@@ -31,7 +41,8 @@ from .station_outages import StationOutage
 from .station_song_days import StationSongDay
 from .forms import Form, FormKind, FormQuestion, QuestionType
 from .form_submissions import FormSubmission
-from .background_images import BackgroundImage, TimeOfDay
+from .background_images import BackgroundImage, Season, TimeOfDay
+from .background_videos import BackgroundVideo, BackgroundVideoKind
 from .daily_verses import DailyVerse
 from .contact_messages import CLOSED_STATUSES, ContactImageRole, ContactKind, ContactMessage, ContactMessageImage, ContactStatus
 from .station_owners import (
@@ -41,7 +52,23 @@ from .agreements import Agreement, AgreementAnswer, AgreementAnswerStation, Agre
 
 __all__ = [
     'Artists',
+    'ContentCategory',
     'Songs',
+    'LyricsSource',
+    'OnDemand',
+    'YoutubeChannel',
+    'RecordingStatus',
+    'SongRecording',
+    'SongTerm',
+    'SongTermKind',
+    'SongVariant',
+    'SongVariantSource',
+    'SongFingerprintBucket',
+    'YoutubeKind',
+    'SongLyricsVersion',
+    'SongWithoutLyrics',
+    'LyricsReport',
+    'LyricsReportReason',
     'SongThumbnailChecks',
     'StationGroups',
     'StationMetadataFetchCategories',
@@ -95,7 +122,10 @@ __all__ = [
     'CLOSED_STATUSES',
     'ContactKind',
     'BackgroundImage',
+    'Season',
     'TimeOfDay',
+    'BackgroundVideo',
+    'BackgroundVideoKind',
     'DailyVerse',
     'ContactMessage',
     'ContactMessageImage',

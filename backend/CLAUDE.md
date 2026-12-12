@@ -64,6 +64,7 @@ make collectstatic            # Collect static files
 # What CI runs (.github/workflows/ci.yml); no services needed, Django falls back to SQLite
 cd api && SECRET_KEY=dev python manage.py check && SECRET_KEY=dev python -m pytest -q tests
 cd streaming && python -m pytest -q tests --ignore=tests/test_hls_stream.py --ignore=tests/test_segment_serving.py
+cd lyrics_worker && python -m pytest -q tests   # needs requests
 # The two ignored files test a running stream: make dev-stream-test (from backend/)
 ```
 
@@ -93,7 +94,17 @@ api/superapp/apps/
 ### Folders
 - `api/`: the Django project (`superapp/apps/*`); its Docker build context
 - `streaming/`: stream controller, live-streaming image, station listing; with unit tests in `streaming/tests`
+- `image_proxy/`: cdn.radiocrestin.ro, which resizes images (Node + sharp); `npm test` inside it
+- `lyrics_worker/`: the worker that finds songs on YouTube, gathers, checks, transcribes and times their
+  lyrics (through OpenRouter: no GPU) and fingerprints their recordings for live sync; its own image, run apart
+  ([lyrics_worker/README.md](lyrics_worker/README.md))
 - `station-thumbnails/`: original station artwork
+
+### Images
+Every image the apps show is a file of our public bucket, served by the CDN by its path
+(`utils/cdn_proxy.py`, `image_proxy/README.md`). A thumbnail from another site (a song cover, a playlist
+item's picture) is copied into the bucket, compressed, within seconds of being named
+(`services/thumbnail_copies.py`); never hand clients a remote image URL.
 
 ### File Organization (paths inside `api/`)
 - **Admins**: `superapp/apps/<app_name>/admin/<model_name_slug>.py`

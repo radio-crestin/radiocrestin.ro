@@ -8,6 +8,7 @@ from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
 from ..models import PlaylistItemType, StationKind, StationPlaylistItems, Stations
+from ..services.thumbnail_copies import copy_thumbnail_later
 
 MAX_ITEMS = 500
 MAX_URL_LENGTH = 2048
@@ -102,6 +103,9 @@ class StationPlaylistUpdateView(View):
                 )
                 for index, item in enumerate(items, start=1)
             ])
+            # bulk_create sends no post_save (signals/station_playlist_items.py).
+            for thumbnail_url in {item['thumbnail_url'] for item in items}:
+                copy_thumbnail_later(thumbnail_url)
 
         # Newest-first, exactly as the GET endpoint serves clients
         fresh_items = station.playlist_items.filter(

@@ -1,8 +1,9 @@
-"""The TV apps' verse of the day: give a verse a date to show it that day; disable one to skip it. The list shows
+"""The TV apps' verse of the day: give a verse a date to show it that day; disable one to skip it. The dated verses
+are the WhatsApp groups' (resursecrestine.ro), fetched every night at 01:00; the newest come first. The list shows
 what is coming (dated from today on), the verses without a date and the disabled ones; date and on/off stay
 editable in the list."""
 from django.contrib import admin
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
@@ -22,16 +23,20 @@ def upcoming_q():
 
 @admin.register(DailyVerse, site=superapp_admin_site)
 class DailyVerseAdmin(SuperAppModelAdmin):
-    list_display = ['verse_cell', 'text_preview', 'date', 'enabled', 'updated_at']
+    list_display = ['verse_cell', 'text_preview', 'translation', 'date', 'enabled', 'updated_at']
+    default_hidden_columns = ('updated_at',)
     ui_primary_column = 'text_preview'  # the verse's text takes the width, not its reference
     list_editable = ['date', 'enabled']
-    list_filter = ['enabled', ('date', admin.EmptyFieldListFilter)]
+    list_filter = ['enabled', ('date', admin.EmptyFieldListFilter), 'translation']
     search_fields = ['reference', 'text']
-    readonly_fields = ['large_preview', 'created_at', 'updated_at']
+    ordering = [F('date').desc(nulls_last=True), 'id']  # the newest dated verses first
+    readonly_fields = ['large_preview', 'image_copy_url', 'created_at', 'updated_at']
     fieldsets = (
         (_('Verse'), {'fields': ('reference', 'text', 'translation')}),
+        (_('Where in the Bible'), {'fields': ('book', 'chapter', 'verse_start', 'verse_end'), 'classes': ('collapse',)}),
         (_('When'), {'fields': ('date', 'enabled')}),
-        (_('Picture'), {'fields': ('image_url', 'large_preview')}),
+        (_('Picture'), {'fields': ('image_url', 'image_copy_url', 'large_preview')}),
+        (_('Source'), {'fields': ('source_url',)}),
         (_('Timestamps'), {'fields': ('created_at', 'updated_at'), 'classes': ('ui-form-only', 'collapse')}),
     )
     ui_quick_filters = (

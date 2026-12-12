@@ -1,5 +1,5 @@
 name: flutter_airplay
-description: iOS AirPlay audio route picker. Wraps native AVRoutePickerView to show available AirPlay, Bluetooth, and speaker devices.
+description: iOS AirPlay route picker and route state, and the phone's video player (AVPlayer), which plays on an AirPlay device by itself.
 version: 1.0.0
 
 homepage: https://github.com/niclas-niclas/radio-crestin-mobile-app

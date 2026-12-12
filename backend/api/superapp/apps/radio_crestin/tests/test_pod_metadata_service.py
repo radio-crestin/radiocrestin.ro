@@ -76,10 +76,10 @@ class PodReportCleaningTests(TestCase):
 
     def test_report_returns_what_was_stored(self):
         started = timezone.now() - timedelta(seconds=4)
-        result = report('garbage-station', '  Real   Song ', started=started)
+        result = report('garbage-station', '  Real   Song ', started=started, artist='Elim')
         song = Songs.objects.get(id=result['song_id'])
         self.assertEqual(result['song_title'], 'Real Song')
-        self.assertEqual(result['song_artist'], 'Artist')
+        self.assertEqual(result['song_artist'], 'Elim')
         self.assertEqual(result['song_artist_id'], song.artist_id)
         self.assertEqual(result['history_timestamp'], started)
 
@@ -107,13 +107,13 @@ class ReportMutationTests(TestCase):
     def test_response_names_the_song_as_the_api_serves_it(self):
         started = whole_seconds_ago(30)
         result = self._report(
-            song_title='Real Song', song_artist='Artist',
+            song_title='Real Song', song_artist='Elim',
             thumbnail_url='https://img.example.com/song.jpg',
             scraper_timestamp=started.isoformat())
 
         self.assertTrue(result['success'])
         self.assertEqual(result['song_title'], 'Real Song')
-        self.assertEqual(result['song_artist'], 'Artist')
+        self.assertEqual(result['song_artist'], 'Elim')
         self.assertTrue(result['song_thumbnail_url'].startswith(CDN_BASE_URL))
         self.assertEqual(result['thumbnail_url'],
                          'https://img.example.com/song.jpg')

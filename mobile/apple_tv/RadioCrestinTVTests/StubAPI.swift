@@ -4,13 +4,20 @@ import Foundation
 /// Answers the app's REST calls without the network: `/stations` with the
 /// catalog a test serves, `/stations-metadata` with the payload it serves
 /// (none by default), the private-station endpoint with an empty list,
-/// the song history it serves (404 by default), anything else with 404.
+/// the song history and the playlist it serves (404 by default), anything
+/// else with 404.
 /// Notes every URL asked for.
 final class StubAPIProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var stationsBody = Data()
     private static var metadataBody = emptyMetadata
+    /// The payload for `/stations-metadata` asked about a moment at or
+    /// before `until` (Unix seconds), when a test serves one.
+    private static var pastMetadata: (until: Int, body: Data)?
     private static var historyBody: Data?
+    /// The history of a range, by its `from_timestamp` (Unix seconds).
+    private static var historyRanges: [Int: Data] = [:]
+    private static var playlistBody: Data?
     private static var requests: [URL] = []
     private static var latency: TimeInterval = 0
     private static var unreachablePaths: Set<String> = []
@@ -54,6 +61,21 @@ final class StubAPIProtocol: URLProtocol {
         lock.withLock { metadataBody = body }
     }
 
+    /// Serves `/stations-metadata` asked about a moment at or before
+    /// `until` (its `timestamp`, Unix seconds) with `entries`: the songs
+    /// that played then. Later moments get the `serveMetadata` payload.
+    static func servePastMetadata(
+        _ entries: [[String: Any]],
+        until: Date
+    ) throws {
+        let body = try JSONSerialization.data(
+            withJSONObject: ["data": ["stations_metadata": entries]]
+        )
+        lock.withLock {
+            pastMetadata = (Int(until.timeIntervalSince1970), body)
+        }
+    }
+
     /// Serves `/stations-metadata-history` with `entries`, oldest first as
     /// the API sends them, each with `timestamp` and `song`.
     static func serveHistory(_ entries: [[String: Any]]) throws {
@@ -61,6 +83,36 @@ final class StubAPIProtocol: URLProtocol {
             "data": ["stations_metadata_history": ["history": entries]],
         ])
         lock.withLock { historyBody = body }
+    }
+
+    /// Serves `/stations-metadata-history` asked for the range starting at
+    /// `from` (its `from_timestamp`) with `entries`, shaped as for
+    /// `serveHistory`. Other ranges get the `serveHistory` payload.
+    static func serveHistory(_ entries: [[String: Any]], from: Date) throws {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "data": ["stations_metadata_history": ["history": entries]],
+        ])
+        lock.withLock {
+            historyRanges[Int(from.timeIntervalSince1970)] = body
+        }
+    }
+
+    /// Serves `/station-playlist` (404 by default): `items` as the
+    /// playlist of the station `slug`.
+    static func servePlaylist(
+        _ items: [PlaylistItem],
+        id: Int,
+        slug: String
+    ) throws {
+        let entries = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(items)
+        )
+        let body = try JSONSerialization.data(withJSONObject: [
+            "data": ["stations": [
+                ["id": id, "slug": slug, "playlist_items": entries],
+            ]],
+        ])
+        lock.withLock { playlistBody = body }
     }
 
     /// Answers every request `seconds` late, so a test can act while a
@@ -90,7 +142,10 @@ final class StubAPIProtocol: URLProtocol {
         lock.withLock {
             stationsBody = Data()
             metadataBody = emptyMetadata
+            pastMetadata = nil
             historyBody = nil
+            historyRanges = [:]
+            playlistBody = nil
             requests = []
             latency = 0
             unreachablePaths = []
@@ -131,7 +186,7 @@ final class StubAPIProtocol: URLProtocol {
             )
             return
         }
-        let (status, body) = Self.response(for: url.path)
+        let (status, body) = Self.response(for: url)
         let response = HTTPURLResponse(
             url: url, statusCode: status, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
@@ -145,17 +200,31 @@ final class StubAPIProtocol: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    private static func response(for path: String) -> (Int, Data) {
-        switch path {
+    private static func response(for url: URL) -> (Int, Data) {
+        switch url.path {
         case "/api/v1/stations":
             return (200, lock.withLock { stationsBody })
         case "/api/v1/stations-metadata":
-            return (200, lock.withLock { metadataBody })
+            let moment = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "timestamp" }?.value
+                .flatMap { Int($0) }
+            return (200, lock.withLock {
+                if let past = pastMetadata, let moment, moment <= past.until {
+                    return past.body
+                }
+                return metadataBody
+            })
         case "/api/v1/private-stations":
             return (200, Data(#"{"data":{"stations":[]}}"#.utf8))
+        case "/api/v1/station-playlist":
+            return lock.withLock { playlistBody }
+                .map { (200, $0) } ?? (404, Data("{}".utf8))
         case "/api/v1/stations-metadata-history":
-            return lock.withLock { historyBody }.map { (200, $0) }
-                ?? (404, Data("{}".utf8))
+            let from = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "from_timestamp" }?.value
+                .flatMap { Int($0) }
+            return lock.withLock { from.flatMap { historyRanges[$0] } ?? historyBody }
+                .map { (200, $0) } ?? (404, Data("{}".utf8))
         default:
             return (404, Data("{}".utf8))
         }

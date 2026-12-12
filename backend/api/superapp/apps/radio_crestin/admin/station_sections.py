@@ -237,6 +237,9 @@ def listening(model_admin, request, station, streaming_base, player_base, playli
         if uptime.raw_data:  # the whole check here: its list and page are no longer staff's way in
             rows.append(Row(_("Check report"), folded_json(uptime.raw_data, _("What the check found"))))
     if station.station_type == StationKind.PLAYLIST:
+        refresh = station.playlist_refresh_seconds
+        rows.append(Row(_("Apps refresh it every"), seconds(refresh) if refresh else None,
+                        hint='' if refresh else _("The apps' default: only while its page is open.")))
         rows += playlist_rows(station, playlist_api, curl)
     return Section('listening', LISTENING, rows, edit=pencil(model_admin, request, station, LISTENING))
 
@@ -298,6 +301,18 @@ def owner(model_admin, request, station, can_view_agreements, update_page):
     return Section('owner', OWNER, rows, edit=edit)
 
 
+def title_offset_hint(station):
+    """Who sets the title offset: the station's audio (services/station_metadata_delay.py, and when it last did) or a
+    person."""
+    sign = _("Positive: titles arrive late; negative: early.")
+    if not station.id3_metadata_delay_offset_auto:
+        return format_html('{} {}', sign, _("Set by hand."))
+    measured = station.id3_metadata_delay_offset_measured_at
+    if measured is None:
+        return format_html('{} {}', sign, _("Set from the audio once a song's recording is heard."))
+    return format_html('{} {} {}', sign, _("Set from the audio:"), time_html(measured))
+
+
 def metadata(model_admin, request, station):
     """How songs are detected, then the latest report: when, its state, what sent it, the title as received, its error
     and everything it sent (folded). The song, its listeners and when it started are the header's; the songs before
@@ -306,7 +321,7 @@ def metadata(model_admin, request, station):
     if station.metadata_timestamp_source == MetadataTimestampSource.SCRAPER:
         rows.append(Row(_("Scraped every"), seconds(station.metadata_scrape_interval)))
     rows.append(Row(_("Title offset"), seconds(station.id3_metadata_delay_offset),
-                    hint=_("Positive: titles arrive late; negative: early.")))
+                    hint=title_offset_hint(station)))
     now_playing = now_playing_of(station)
     if now_playing is None:
         rows.append(Row(_("Last report"), None, hint=_("The scraper or stream reports what’s playing.")))

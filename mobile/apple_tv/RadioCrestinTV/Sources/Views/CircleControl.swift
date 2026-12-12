@@ -28,6 +28,9 @@ struct CircleControl: View {
     /// Its diameter: `side`, larger for a main play button, smaller for
     /// secondary ones.
     var size: CGFloat = CircleControl.side
+    /// A spinner in place of the symbol: the play button while the audio
+    /// connects.
+    var isLoading: Bool = false
     var onFocusChange: ((_ label: String, _ isFocused: Bool) -> Void)? = nil
     let action: () -> Void
 
@@ -41,10 +44,17 @@ struct CircleControl: View {
     var body: some View {
         styled(
             Button(action: action) {
-                Image(systemName: systemPause ? "pause.fill" : icon)
-                    .font(.system(size: size * 0.375, weight: .bold))
-                    .foregroundStyle(symbolColor)
-                    .frame(width: size * 0.65, height: size * 0.65)
+                ZStack {
+                    Image(systemName: systemPause ? "pause.fill" : icon)
+                        .font(.system(size: size * 0.375, weight: .bold))
+                        .foregroundStyle(symbolColor)
+                        .opacity(isLoading ? 0 : 1)
+                    ProgressView()
+                        .tint(symbolColor)
+                        .opacity(isLoading ? 1 : 0)
+                }
+                .frame(width: size * 0.65, height: size * 0.65)
+                .animation(.easeInOut(duration: 0.15), value: isLoading)
             }
         )
         .buttonBorderShape(.circle)
@@ -78,11 +88,7 @@ struct CircleControl: View {
     /// The brand's pink play button; the system's gray for the others.
     @ViewBuilder
     private func styled(_ button: some View) -> some View {
-        if isPrimary {
-            button.buttonStyle(.borderedProminent).tint(Theme.primary)
-        } else {
-            button.buttonStyle(.bordered)
-        }
+        button.circleButtonStyle(isPrimary: isPrimary)
     }
 
     /// A pink symbol (the favorite, a liked song) stays pink; the others
@@ -92,5 +98,24 @@ struct CircleControl: View {
         if isPrimary { return AnyShapeStyle(isFocused ? Theme.primary : .white) }
         if tint != Theme.textPrimary { return AnyShapeStyle(tint) }
         return AnyShapeStyle(.primary)
+    }
+}
+
+extension View {
+    /// Apple TV's own round button: Liquid Glass from tvOS 26 (the play
+    /// button's tinted pink), the system's bordered button before.
+    @ViewBuilder
+    func circleButtonStyle(isPrimary: Bool = false) -> some View {
+        if #available(tvOS 26.0, *) {
+            if isPrimary {
+                buttonStyle(.glassProminent).tint(Theme.primary)
+            } else {
+                buttonStyle(.glass)
+            }
+        } else if isPrimary {
+            buttonStyle(.borderedProminent).tint(Theme.primary)
+        } else {
+            buttonStyle(.bordered)
+        }
     }
 }

@@ -12,18 +12,34 @@ import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:radio_crestin/appAudioHandler.dart';
 import 'package:radio_crestin/app_launch_options.dart';
+import 'package:radio_crestin/components/FullAudioPlayer.dart';
 import 'package:radio_crestin/components/MiniAudioPlayer.dart';
 import 'package:radio_crestin/main.dart';
 import 'package:radio_crestin/pages/HomePage.dart';
 import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/cast_service.dart';
 import 'package:radio_crestin/services/network_service.dart';
+import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playback_preferences.dart';
+import 'package:radio_crestin/services/station_filter.dart';
+import 'package:radio_crestin/services/video_playback_service.dart';
+import 'package:radio_crestin/tv/home/tv_main_screen.dart';
+import 'package:radio_crestin/tv/home/tv_station_tile.dart';
+import 'package:radio_crestin/tv/player/tv_player_pane.dart';
+import 'package:radio_crestin/tv/tv_platform.dart';
+import 'package:radio_crestin/tv/widgets/tv_focusable.dart';
+import 'package:radio_crestin/widgets/playlist_player_section.dart';
+import 'package:radio_crestin/widgets/video_overlay_controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sliding_up_panel2/sliding_up_panel2.dart';
 
+import 'fake_cast_service.dart';
 import 'fake_radio_server.dart';
 import 'network_conditions.dart';
+import 'start_timing.dart';
 import 'station_catalog.dart';
+import 'ui_stalls.dart';
 
 /// The app under test, launched once per run against [server] and driven
 /// like a listener would, through its screens.
@@ -51,6 +67,10 @@ class RadioApp {
 
   AppAudioHandler get audio => GetIt.instance<AppAudioHandler>();
   NetworkService get network => GetIt.instance<NetworkService>();
+
+  /// The Chromecast and its receiver (phones only; registered after the
+  /// first frame).
+  FakeCastService get cast => GetIt.instance<CastService>() as FakeCastService;
 
   /// Launches the app on a fresh install, or puts the running one back on
   /// its home screen.
@@ -142,10 +162,106 @@ class RadioApp {
   }
 
   Future<void> _waitForStationList() => waitFor(
-        () => find.byKey(_rowKey(Stations.alpha)).evaluate().isNotEmpty,
+        () => TvPlatform.isAndroidTV
+            ? _tvShowsStations
+            : find.byKey(_rowKey(Stations.alpha)).evaluate().isNotEmpty,
         reason: 'the station list to show',
         timeout: const Duration(seconds: 30),
       );
+
+  /// Android TV: its one screen, with the server's stations in its rows.
+  bool get _tvShowsStations =>
+      find.byType(TvMainScreen).evaluate().isNotEmpty &&
+      find
+          .byWidgetPredicate((widget) =>
+              widget is TvStationTile &&
+              widget.station.slug == Stations.alpha.slug)
+          .evaluate()
+          .isNotEmpty;
+
+  // ── Android TV: the remote ────────────────────────────────────────────
+
+  /// Presses [key] on the remote, as a short press: down, then up.
+  Future<void> pressRemote(LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key, platform: 'android');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  /// Holds [key] for [duration], with Android's key repeats while it is
+  /// down, then lets it go.
+  Future<void> holdRemote(LogicalKeyboardKey key, Duration duration) async {
+    await tester.sendKeyDownEvent(key, platform: 'android');
+    final end = DateTime.now().add(duration);
+    while (DateTime.now().isBefore(end)) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.sendKeyRepeatEvent(key, platform: 'android');
+    }
+    await tester.sendKeyUpEvent(key, platform: 'android');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  /// The widget of type [T] around the control in focus, if any.
+  T? focusedIn<T extends Widget>() =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<T>();
+
+  /// Presses [key] until [condition] holds, as a listener moves the focus
+  /// until it reaches what they look for.
+  Future<void> pressRemoteUntil(
+    LogicalKeyboardKey key,
+    bool Function() condition, {
+    required String reason,
+    int presses = 20,
+  }) async {
+    for (var n = 0; n < presses && !condition(); n++) {
+      await pressRemote(key);
+    }
+    if (!condition()) fail('$reason after $presses presses; ${describe()}');
+  }
+
+  /// What TalkBack reads for the Android TV control in focus: a menu's
+  /// row, a sheet's song, "Gata".
+  String? get focusedLabel => focusedIn<TvFocusable>()?.semanticLabel;
+
+  /// The station card in focus on Android TV, if any.
+  String? get focusedCardSlug => focusedIn<TvStationTile>()?.station.slug;
+
+  /// Moves along a row with [arrow] until its end, or [station]'s card.
+  Future<void> _moveToRowEnd(
+      LogicalKeyboardKey arrow, FakeStation station) async {
+    String? before;
+    while (focusedCardSlug != station.slug && focusedCardSlug != before) {
+      before = focusedCardSlug;
+      await pressRemote(arrow);
+    }
+  }
+
+  /// Android TV: brings the focus down to the rows, onto [station]'s card,
+  /// and presses it, as the listener does with the remote.
+  Future<DateTime> pressCard(FakeStation station) async {
+    // A station's page over the list: Back goes to the list.
+    for (var n = 0; n < 2 && focusedIn<TvPlayerPane>() != null; n++) {
+      await tester.binding.handlePopRoute();
+      await pumpFor(const Duration(milliseconds: 500));
+    }
+    await pressRemoteUntil(
+        LogicalKeyboardKey.arrowDown, () => focusedCardSlug != null,
+        reason: 'the focus to reach the rows', presses: 3);
+    // Each row from its start to its end, then down to the next one.
+    for (var row = 0; row < 12 && focusedCardSlug != station.slug; row++) {
+      await _moveToRowEnd(LogicalKeyboardKey.arrowLeft, station);
+      await _moveToRowEnd(LogicalKeyboardKey.arrowRight, station);
+      if (focusedCardSlug != station.slug) {
+        await pressRemote(LogicalKeyboardKey.arrowDown);
+      }
+    }
+    if (focusedCardSlug != station.slug) {
+      fail("the focus didn't reach ${station.title}'s card; ${describe()}");
+    }
+    final pressedAt = DateTime.now();
+    await pressRemote(LogicalKeyboardKey.select);
+    return pressedAt;
+  }
 
   Future<void> _launch(Future<void> Function()? beforeLaunch) async {
     await _wipeAppData();
@@ -161,6 +277,7 @@ class RadioApp {
       reportsAnalytics: false,
       registersForPush: false,
       promptsForUpdates: false,
+      castService: FakeCastService.new,
     ));
     // The app chains its error handlers onto the test's: an error it
     // filters as benign passes, any other still fails the test.
@@ -196,7 +313,14 @@ class RadioApp {
   /// Back to silence, a healthy network and default settings, after a test.
   Future<void> reset() async {
     server.reset();
+    if (GetIt.instance.isRegistered<CastService>() && cast.isCasting.value) {
+      await cast.disconnect();
+    }
     await audio.stop();
+    // Every station listed again ("Stații afișate": "Toate", nothing picked).
+    await audio.stationDataService.setStationFilter(const StationFilter());
+    // Rows and every category ("Aranjare", "Categorii").
+    await audio.stationDataService.setHomeDisplay(const HomeDisplay());
     PlaybackPreferences.changePreferDirectStreams(false);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(PlaybackPreferences.preferDirectStreamsKey);
@@ -285,6 +409,28 @@ class RadioApp {
     await pumpFor(const Duration(milliseconds: 600));
   }
 
+  /// The slugs of every row of the station list, Favorite's included, from
+  /// its top to its end.
+  Future<Set<String>> listedStationSlugs() async {
+    final slugs = <String>{};
+    void collect() {
+      for (final row in _anyRow.evaluate()) {
+        final key = (row.widget.key! as ValueKey<String>).value;
+        slugs.add(key.substring('station-'.length));
+      }
+    }
+
+    final position = await scrollToTop();
+    collect();
+    for (var step = 0; step < 40; step++) {
+      if (position.pixels >= position.maxScrollExtent) break;
+      await _dragList(up: false);
+      collect();
+    }
+    await scrollToTop();
+    return slugs;
+  }
+
   /// Scrolls the station list a third of the screen further down, or with
   /// [up] back up.
   Future<void> scrollStations({bool up = false}) => _dragList(up: up);
@@ -313,13 +459,48 @@ class RadioApp {
     await tester.pump();
   }
 
-  /// Opens the full player from the mini player.
+  /// Opens the full player from the mini player, with a tap on the
+  /// station's name (shown twice without a song: its line names it too).
   Future<void> openFullPlayer() async {
-    await tester.tap(find.descendant(
-      of: _miniPlayer,
-      matching: find.text(audio.currentStation.value!.title),
-    ));
+    await tester.tap(find
+        .descendant(
+          of: _miniPlayer,
+          matching: find.text(audio.currentStation.value!.title),
+        )
+        .first);
     await pumpFor(const Duration(seconds: 1));
+  }
+
+  PanelController get _fullPlayerPanel => tester
+      .widget<FullAudioPlayer>(find.byType(FullAudioPlayer))
+      .slidingUpPanelController;
+
+  /// Waits for the full player to be open: a video opens it on its own,
+  /// a radio from the mini player.
+  Future<void> showFullPlayer() async {
+    await pumpFor(const Duration(seconds: 1));
+    if (!_fullPlayerPanel.isPanelOpen) await openFullPlayer();
+    await waitFor(() => _fullPlayerPanel.isPanelOpen,
+        reason: 'the full player to open');
+  }
+
+  /// Closes the full player, back to the station list, as a swipe down
+  /// does.
+  Future<void> closeFullPlayer() async {
+    // Its future ends with the slide, which moves only as frames are
+    // pumped: awaited alone, it never ends.
+    unawaited(_fullPlayerPanel.close());
+    await waitFor(() => _fullPlayerPanel.isPanelClosed,
+        reason: 'the full player to close');
+  }
+
+  /// Opens a playlist's items from "listă" in the full player, where a
+  /// listener picks another one.
+  Future<void> showPlaylistItems() async {
+    await showFullPlayer();
+    await tapText('listă');
+    await waitFor(() => find.byType(PlaylistItemsSheet).evaluate().isNotEmpty,
+        reason: "the playlist's items to open");
   }
 
   /// Taps the button with [tooltip].
@@ -585,10 +766,12 @@ class RadioApp {
   bool findsKey(String key) =>
       find.byKey(ValueKey(key)).hitTestable().evaluate().isNotEmpty;
 
-  /// Taps the widget keyed [key].
-  Future<void> tapKey(String key) async {
+  /// Taps the widget keyed [key]; answers when.
+  Future<DateTime> tapKey(String key) async {
+    final at = DateTime.now();
     await tester.tap(find.byKey(ValueKey(key)).hitTestable().first);
     await pumpFor(const Duration(seconds: 1));
+    return at;
   }
 
   /// Whether [text] is on the screen where a listener could tap it.
@@ -607,6 +790,76 @@ class RadioApp {
   }
 
   bool showsPosition(String position) => announcementPosition == position;
+
+  // ── Video ──────────────────────────────────────────────────────────────
+
+  VideoPlaybackService get video => audio.videoService;
+
+  /// Expects the video whose URL has [urlPart] to start within [within] of
+  /// the tap [tap] makes (it answers when): its first frame, then its
+  /// picture and sound moving, in the player on the screen. Answers how
+  /// long each took.
+  ///
+  /// Timed from the player's own events, which it listens to from before
+  /// the tap, not from the 200 ms ticks [waitFor] draws at.
+  Future<VideoStart> expectVideoStarts(
+    String urlPart, {
+    required Future<DateTime> Function() tap,
+    Duration within = const Duration(seconds: 20),
+  }) async {
+    DateTime? openedAt;
+    DateTime? frameAt;
+    DateTime? movingAt;
+    Duration? movingFrom;
+    void check() {
+      if (!(video.url?.contains(urlPart) ?? false)) return;
+      final now = DateTime.now();
+      openedAt ??= now;
+      if (frameAt == null && video.hasRenderedFrame) frameAt = now;
+      // Before its first frame, the position can still be the media
+      // before's, playing on until the new one loads.
+      if (frameAt == null || movingAt != null) return;
+      if (!video.isPlaying || video.isBuffering) return;
+      final position = video.position;
+      if (movingFrom == null || position < movingFrom!) {
+        movingFrom = position;
+      }
+      if (position - movingFrom! >= const Duration(milliseconds: 300)) {
+        movingAt = now;
+      }
+    }
+
+    final subscriptions = [
+      video.hasFrameStream.listen((_) => check()),
+      video.positionStream.listen((_) => check()),
+      video.playingStream.listen((_) => check()),
+    ];
+    final stalls = UiStallMeter.start();
+    final since = await tap();
+    try {
+      await waitFor(() {
+        check();
+        return frameAt != null && movingAt != null;
+      }, reason: 'the video $urlPart to show and move', timeout: within);
+    } finally {
+      stalls.stop();
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+    }
+    expect(find.byType(VideoPlayerStage), findsWidgets,
+        reason: 'the full player shows the picture');
+    expect(audio.playbackState.value.playing, isTrue,
+        reason: 'the lock screen and notification show it playing');
+    final start = VideoStart(
+        opened: openedAt!.difference(since),
+        firstFrame: frameAt!.difference(since),
+        moving: movingAt!.difference(since),
+        longestUiStall: stalls.longest);
+    // ignore: avoid_print
+    print('VIDEO START $urlPart on ${Platform.operatingSystem}: $start');
+    return start;
+  }
 
   // ── What the listener hears and sees ───────────────────────────────────
 
@@ -679,6 +932,59 @@ class RadioApp {
     await pumpFor(const Duration(seconds: 6));
     expect(otherBytes(), settledBytes,
         reason: 'the ${other.name} stream stopped sending');
+  }
+
+  /// Times the press at [since] until [station] plays from its stream,
+  /// within [within]: when the player had it, loaded it and played it, and
+  /// the requests in between. Looks every 10 ms.
+  Future<StartTiming> timeStart(
+    String label,
+    FakeStation station, {
+    required DateTime since,
+    Duration within = const Duration(seconds: 20),
+  }) async {
+    final timing = StartTiming(label, pressedAt: since);
+    final end = since.add(within);
+    while (timing.playing == null) {
+      final now = DateTime.now();
+      if (now.isAfter(end)) {
+        fail('$label: ${station.title} did not play within '
+            '${within.inSeconds}s; ${timing.summary}; ${describe()}');
+      }
+      if (timing.shown == null &&
+          audio.currentStation.value?.slug == station.slug) {
+        timing.shown = timing.since(now);
+      }
+      if (_isPlaying(station) &&
+          server.mediaBytesSent(station, since: since) > 0) {
+        timing.playing = timing.since(now);
+      }
+      await (_onScreen
+          ? tester.pump(const Duration(milliseconds: 10))
+          : Future<void>.delayed(const Duration(milliseconds: 10)));
+    }
+    final events = audio.recentStreamEvents.value
+        .where((e) => !e.timestamp.isBefore(since));
+    DateTime? last(StreamEventKind kind) =>
+        events.where((e) => e.kind == kind).firstOrNull?.timestamp;
+    final attemptAt = last(StreamEventKind.attempt);
+    final loadedAt = last(StreamEventKind.loaded);
+    if (attemptAt != null) timing.loadStarted = timing.since(attemptAt);
+    if (loadedAt != null) timing.loaded = timing.since(loadedAt);
+    final playingAt = since.add(timing.playing!);
+    final untilPlaying = [
+      for (final r in server.requests)
+        if (!r.at.isBefore(since) && !r.at.isAfter(playingAt)) r,
+    ];
+    timing.requests = [
+      for (final r in untilPlaying)
+        if (r.isMedia && r.station == station.slug) r,
+    ];
+    timing.otherRequests = [
+      for (final r in untilPlaying)
+        if (!r.isMedia && r.origin != Origin.internetProbe) r,
+    ];
+    return timing;
   }
 
   bool _isPlaying(FakeStation station) {
@@ -789,6 +1095,34 @@ class RadioApp {
         'buffered=${audio.player.bufferedPosition} '
         'network=${network.status.value.name} recent requests: $recent';
   }
+}
+
+/// How long a video took to start after a tap.
+class VideoStart {
+  const VideoStart({
+    required this.opened,
+    required this.firstFrame,
+    required this.moving,
+    required this.longestUiStall,
+  });
+
+  /// Until the app handed the video to its player: the app's own part.
+  final Duration opened;
+
+  /// Until the player showed its first frame.
+  final Duration firstFrame;
+
+  /// Until its picture and sound moved on by 300 ms.
+  final Duration moving;
+
+  /// The longest the app went without taking a tap meanwhile.
+  final Duration longestUiStall;
+
+  @override
+  String toString() => 'opened ${opened.inMilliseconds} ms, '
+      'first frame ${firstFrame.inMilliseconds} ms, '
+      'moving ${moving.inMilliseconds} ms, '
+      'longest UI stall ${longestUiStall.inMilliseconds} ms';
 }
 
 /// A test that drives the app: it opens it, runs [body] and leaves it

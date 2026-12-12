@@ -49,6 +49,7 @@ class MonitorFixture(unittest.TestCase):
                 started_at_iso="")),
             mock.patch.object(mm, "_song_history", []),
             mock.patch.object(mm, "_reader_alive_at", 0.0),
+            mock.patch.object(mm, "_silent_since", None),
             mock.patch.object(mm, "_current_proc", None),
             mock.patch.object(mm, "_clamp_logged_offset", None),
         ]
@@ -77,6 +78,8 @@ class SongStartTests(MonitorFixture):
         current = self.index()["current"]
         self.assertEqual(current["raw"], "Artist - Song")
         self.assertEqual(current["started_at"], 990.0)
+        # When the title was read, before the offset: Django measures the station's delay from it.
+        self.assertEqual(current["detected_at"], 1_000.0)
 
     def test_negative_offset_dates_later(self):
         mm.STATION_CONFIG_PATH.write_text(json.dumps(
@@ -213,6 +216,36 @@ class HeartbeatTests(MonitorFixture):
         mm._reader_alive_at = 1_234.5
         mm._save_index()
         self.assertEqual(self.index()["monitor_alive_at"], 1_234.5)
+
+
+class SilenceTests(MonitorFixture):
+    START = "[Parsed_silencedetect_0 @ 0x75d3] silence_start: 2.999977"
+    END = ("[Parsed_silencedetect_0 @ 0x75d3] silence_end: 102.000045"
+           " | silence_duration: 99.000068")
+
+    def test_a_silence_starts_when_silencedetect_first_heard_it(self):
+        self.feed([self.START], now=1_000.0)
+        mm._save_index()
+        self.assertEqual(self.index()["silent_since"],
+                         1_000.0 - mm.SILENCE_MIN_SECONDS)
+
+    def test_its_end_clears_it_and_logs_how_long_it_lasted(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.feed([self.START, self.END], now=1_000.0)
+        mm._save_index()
+        self.assertIsNone(self.index()["silent_since"])
+        self.assertIn("silence ended after 99.0s", out.getvalue())
+
+    def test_a_duration_without_decimals_is_read(self):
+        self.feed([self.START, "[silencedetect @ 0x1] silence_end: 5"
+                   " | silence_duration: 3"], now=1_000.0)
+        self.assertIsNone(mm._silent_since)
+
+    def test_a_new_reader_starts_without_a_silence(self):
+        mm._silent_since = 900.0
+        mm._run_ffmpeg_once([sys.executable, "-c", "pass"])
+        self.assertIsNone(mm._silent_since)
 
 
 class AtomicWriteTests(MonitorFixture):

@@ -129,6 +129,57 @@ final class HomeShelvesTests: XCTestCase {
         ])
     }
 
+    // MARK: - "Pentru tine"
+
+    /// After "Favorite", before "General", in its own order.
+    func test_pentru_tine_stands_between_the_favorites_and_the_categories() {
+        let shelves = HomeShelves.build(
+            all: [1, 2, 3, 4].map(station),
+            favorites: [station(2)],
+            forYou: [3, 1, 4, 2].map(station),
+            groups: [
+                group(1, "general", order: 1, holding: [1, 2]),
+                group(2, "muzica", order: 2, holding: [3, 4]),
+            ]
+        )
+
+        XCTAssertEqual(shelves.map(\.id), [
+            .favorites, .forYou, .group(1), .group(2),
+        ])
+        XCTAssertEqual(shelves[1].title, "Pentru tine")
+        XCTAssertEqual(shelves[1].stations.map(\.id), [3, 1, 4, 2])
+        XCTAssertFalse(shelves[1].isGrid)
+    }
+
+    /// Its stations are every station: the ones no category holds still
+    /// have the last row.
+    func test_pentru_tine_leaves_the_stations_without_a_category_their_row() {
+        let shelves = HomeShelves.build(
+            all: [1, 2, 3, 4].map(station),
+            favorites: [],
+            forYou: [4, 3, 2, 1].map(station),
+            groups: [
+                group(1, "general", order: 1, holding: [1, 2]),
+                group(2, "muzica", order: 2, holding: [3]),
+            ]
+        )
+
+        XCTAssertEqual(shelves.map(\.id), [
+            .favorites, .forYou, .group(1), .group(2), .others,
+        ])
+        XCTAssertEqual(shelves.last?.stations.map(\.id), [4])
+    }
+
+    /// No row before the catalog has stations.
+    func test_pentru_tine_without_stations_has_no_row() {
+        let shelves = rows(groups: [
+            group(1, "general", order: 1, holding: [1, 2]),
+            group(2, "muzica", order: 2, holding: [3, 4]),
+        ])
+
+        XCTAssertFalse(shelves.contains { $0.id == .forYou })
+    }
+
     // MARK: - Which categories show
 
     /// The API's "all" group: the other categories show its stations.
@@ -336,7 +387,6 @@ final class HomeShelvesTests: XCTestCase {
         XCTAssertEqual(
             shelves.map { $0.stations.map(\.id) }, [[], [1], [2, 3], [4]]
         )
-        XCTAssertEqual(HomeShelves.categoryNames(of: 2, in: shelves), ["Popular"])
     }
 
     /// A "Popular" with none of the app's stations takes none away.
@@ -355,27 +405,6 @@ final class HomeShelvesTests: XCTestCase {
             shelves.first { $0.id == .group(2) }?.stations.map(\.id), [2, 3]
         )
     }
-
-    // MARK: - The hero's categories
-
-    /// In the order of the rows: "Copii" stands over "Muzica".
-    func test_the_hero_names_a_stations_first_two_categories() {
-        let shelves = rows(
-            favorites: [1],
-            groups: [
-                group(1, "general", order: 1, holding: [1, 2]),
-                group(2, "muzica", order: 2, holding: [1, 3]),
-                group(11, "copii", order: 9, holding: [1, 4]),
-            ]
-        )
-
-        XCTAssertEqual(
-            HomeShelves.categoryNames(of: 1, in: shelves),
-            ["General", "Copii"]
-        )
-        XCTAssertEqual(HomeShelves.categoryNames(of: 4, in: shelves), ["Copii"])
-        XCTAssertEqual(HomeShelves.categoryNames(of: 99, in: shelves), [])
-    }
 }
 
 /// The home screen's sizes.
@@ -384,25 +413,25 @@ final class HomeLayoutTests: XCTestCase {
     /// "Copii", four stations: the room starts where a fifth card would
     /// stand and runs to the screen's edge.
     func test_a_row_that_ends_on_screen_leaves_room_after_its_last_card() {
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 4), 848)
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 1), 1592)
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 4), 728)
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 1), 1562)
     }
 
-    /// Seven cards end before the screen's edge: the eighth card of the
+    /// Six cards end before the screen's edge: the seventh card of the
     /// row above, cut by the edge, has none of them under it.
-    func test_seven_cards_still_leave_room() {
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 7), 104)
+    func test_six_cards_still_leave_room() {
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 6), 172)
     }
 
     /// A line of the grid at the end of the page.
-    func test_seven_whole_cards_stand_side_by_side() {
-        XCTAssertEqual(HomeLayout.cardsPerLine, 7)
+    func test_six_whole_cards_stand_side_by_side() {
+        XCTAssertEqual(HomeLayout.cardsPerLine, 6)
     }
 
-    /// The eighth card is cut by the screen's edge: every place a card
+    /// The seventh card is cut by the screen's edge: every place a card
     /// shows at has a card.
     func test_a_row_that_goes_past_the_edge_leaves_no_room() {
-        XCTAssertEqual(HomeLayout.roomAfter(cards: 8), 0)
+        XCTAssertEqual(HomeLayout.roomAfter(cards: 7), 0)
         XCTAssertEqual(HomeLayout.roomAfter(cards: 70), 0)
     }
 }
@@ -410,56 +439,171 @@ final class HomeLayoutTests: XCTestCase {
 /// What a press on a station's card does.
 final class StationPressTests: XCTestCase {
 
-    func test_a_radio_that_is_not_tuned_in_plays_in_place() {
-        XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: false, wantsToPlay: false
-            ),
-            .tuneIn
+    private func press(
+        showsFullScreen: Bool = false,
+        isCurrent: Bool,
+        wantsToPlay: Bool,
+        showsVideo: Bool = false
+    ) -> StationPress {
+        StationPress.action(
+            showsFullScreen: showsFullScreen, isCurrent: isCurrent,
+            wantsToPlay: wantsToPlay, showsVideo: showsVideo
         )
     }
 
-    /// Another station plays: the press changes the station, and the
-    /// listener stays on the home screen.
-    func test_a_press_on_another_radio_changes_the_station_in_place() {
-        XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: false, wantsToPlay: true
-            ),
-            .tuneIn
-        )
-    }
-
-    func test_a_press_on_the_radio_that_plays_opens_now_playing() {
-        XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: true, wantsToPlay: true
-            ),
-            .openPlayer
-        )
-    }
-
-    func test_a_press_on_the_paused_radio_plays_it_again() {
-        XCTAssertEqual(
-            StationPress.action(
-                kind: .radio, isCurrent: true, wantsToPlay: false
-            ),
-            .resume
-        )
-    }
-
-    /// Their picture and controls are on Now Playing.
-    func test_tv_and_playlist_stations_open_now_playing_at_once() {
-        for kind in [StationKind.tv, .playlist] {
-            for isCurrent in [false, true] {
+    func test_a_station_plays_in_place() {
+        for wantsToPlay in [false, true] {
+            for showsVideo in [false, true] {
                 XCTAssertEqual(
-                    StationPress.action(
-                        kind: kind, isCurrent: isCurrent, wantsToPlay: false
-                    ),
-                    .openPlayer
+                    press(isCurrent: false, wantsToPlay: wantsToPlay, showsVideo: showsVideo),
+                    .tuneIn
                 )
             }
         }
+    }
+
+    func test_a_press_on_the_radio_that_plays_lets_it_play() {
+        XCTAssertEqual(press(isCurrent: true, wantsToPlay: true), .tuneIn)
+    }
+
+    func test_a_press_on_the_paused_station_plays_it_again() {
+        for showsVideo in [false, true] {
+            XCTAssertEqual(
+                press(isCurrent: true, wantsToPlay: false, showsVideo: showsVideo),
+                .resume
+            )
+        }
+    }
+
+    /// "Directly when pressing on a video, open it."
+    func test_a_press_on_the_video_that_plays_shows_it_alone() {
+        XCTAssertEqual(press(isCurrent: true, wantsToPlay: true, showsVideo: true), .watch)
+    }
+
+    /// YouTube clips open the full-screen player, which sends them to the
+    /// YouTube app.
+    func test_a_station_of_youtube_clips_opens_the_full_screen_player() {
+        for isCurrent in [false, true] {
+            XCTAssertEqual(
+                press(showsFullScreen: true, isCurrent: isCurrent, wantsToPlay: false),
+                .openPlayer
+            )
+        }
+    }
+}
+
+/// What Back does on the home screen.
+final class HomeBackTests: XCTestCase {
+
+    func test_on_the_station_page_back_goes_to_the_list() {
+        for isPastFirstRow in [false, true] {
+            XCTAssertEqual(
+                HomeBack.action(isStationPage: true, isPastFirstRow: isPastFirstRow),
+                .toList
+            )
+        }
+    }
+
+    func test_on_the_list_back_goes_to_the_top_first() {
+        XCTAssertEqual(HomeBack.action(isStationPage: false, isPastFirstRow: true), .toTop)
+    }
+
+    func test_at_the_top_of_the_list_back_leaves_the_app() {
+        XCTAssertEqual(HomeBack.action(isStationPage: false, isPastFirstRow: false), .leave)
+    }
+}
+
+/// How long the remote rests before the home screen's resting screen.
+final class RestDelayTests: XCTestCase {
+
+    func test_the_listeners_delay() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false), 300)
+    }
+
+    /// "by default after 5s display it if the user is not moving the
+    /// cursor and not interacting"
+    func test_five_seconds_after_a_tune_in_or_on_the_player() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 5)
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 5)
+    }
+
+    /// "for videos, decrease the time displaying the media controls to
+    /// 3s, for radio keep the default one"
+    func test_a_video_rests_sooner() {
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true, isVideo: true), 3)
+        XCTAssertEqual(
+            RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true, isVideo: true), 3
+        )
+        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, isVideo: true), 300)
+    }
+
+    func test_a_shorter_delay_stays() {
+        XCTAssertEqual(RestDelay.current(delay: 4, afterTuneIn: true), 4)
+    }
+
+    /// The screensaver turned off ("Oprit") stays off.
+    func test_never_when_turned_off() {
+        XCTAssertEqual(RestDelay.current(delay: 0, afterTuneIn: true), 0)
+    }
+}
+
+/// Which of the top's controls takes the focus back after the screensaver.
+final class HomeControlRestoreTests: XCTestCase {
+
+    private func restored(
+        _ last: HomeControl?,
+        hasButtons: Bool = true,
+        hasScrubber: Bool = false,
+        hasPlaylist: Bool = false,
+        hasLyrics: Bool = false
+    ) -> HomeControl {
+        HomeControl.restored(
+            last, hasButtons: hasButtons,
+            hasScrubber: hasScrubber, hasPlaylist: hasPlaylist, hasLyrics: hasLyrics
+        )
+    }
+
+    func test_the_control_that_held_the_focus_takes_it_back() {
+        let controls: [HomeControl] = [
+            .previous, .play, .next, .like, .dislike,
+            .back, .favorite, .rest, .settings,
+        ]
+        for control in controls {
+            XCTAssertEqual(restored(control), control)
+        }
+        // A row of Settings' menu: Settings, the menu opening again.
+        for row: HomeControl in [.list, .share, .fireplace, .sleep, .allSettings] {
+            XCTAssertEqual(restored(row), .settings)
+        }
+        XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
+        XCTAssertEqual(restored(.lyrics, hasLyrics: true), .lyrics)
+        XCTAssertEqual(restored(.playlist, hasPlaylist: true), .playlist)
+    }
+
+    /// The playlist's item ended, or the next song has no lyrics.
+    func test_a_control_gone_meanwhile_leaves_the_focus_to_play() {
+        XCTAssertEqual(restored(.scrubber, hasScrubber: false), .play)
+        XCTAssertEqual(restored(.lyrics, hasLyrics: false), .play)
+        XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
+    }
+
+    func test_nothing_held_gives_play() {
+        XCTAssertEqual(restored(nil), .play)
+    }
+
+    /// "when going up, focus on toate posturile button": Up from the page
+    /// lands on it, whichever corner button tvOS found; moves along the top
+    /// line stay where they go.
+    func test_up_from_the_page_lands_on_all_stations() {
+        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .play, to: .list))
+        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .scrubber, to: .settings))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .play, to: .back))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .back, to: .list))
+        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: nil, to: .favorite))
+    }
+
+    func test_without_buttons_settings_takes_it() {
+        XCTAssertEqual(restored(.play, hasButtons: false), .settings)
     }
 }
 
@@ -487,26 +631,10 @@ final class HomeHeroTextTests: XCTestCase {
 
     /// The card's hint for VoiceOver.
     func test_a_press_is_named_by_what_it_does() {
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .radio, playback: .notCurrent),
-            "Apasă pentru a asculta"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .radio, playback: .playing),
-            "Apasă pentru a deschide playerul"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .radio, playback: .paused),
-            "Apasă pentru a relua"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .tv, playback: .notCurrent),
-            "Apasă pentru a deschide"
-        )
-        XCTAssertEqual(
-            HomeHeroText.press(kind: .playlist, playback: .playing),
-            "Apasă pentru a deschide"
-        )
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .notCurrent), "Apasă pentru a asculta")
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .playing), "Se redă")
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .paused), "Apasă pentru a relua")
+        XCTAssertEqual(HomeHeroText.press(kind: .tv, playback: .notCurrent), "Apasă pentru a reda")
     }
 
     func test_the_play_button_says_what_it_does_to_a_radio() {
@@ -519,17 +647,12 @@ final class HomeHeroTextTests: XCTestCase {
         XCTAssertEqual(pauses, [false, true, false])
     }
 
-    /// Their picture and controls are on Now Playing: the button opens
-    /// it, also while the station plays.
-    func test_the_play_button_opens_tv_and_playlist_stations() {
+    /// Every station plays on the main screen: the button plays and
+    /// pauses a TV or a playlist too.
+    func test_the_play_button_plays_and_pauses_tv_and_playlists() {
         for kind in [StationKind.tv, .playlist] {
-            XCTAssertEqual(
-                HomeHeroText.playButton(kind: kind, playback: .playing),
-                "Deschide"
-            )
-            XCTAssertFalse(
-                HomeHeroText.playButtonPauses(kind: kind, playback: .playing)
-            )
+            XCTAssertEqual(HomeHeroText.playButton(kind: kind, playback: .notCurrent), "Redă")
+            XCTAssertTrue(HomeHeroText.playButtonPauses(kind: kind, playback: .playing))
         }
     }
 
@@ -720,5 +843,28 @@ final class StationCatalogTests: XCTestCase {
 
         XCTAssertEqual(catalog.stations.map(\.id), [7])
         XCTAssertEqual(catalog.groups, [])
+    }
+}
+
+/// A playlist item's scrubber has its own room between the hero's lines
+/// and its buttons: it once stood over the playlist's line. Every station
+/// keeps that room, so nothing moves from one station to the next.
+final class HeroScrubberLayoutTests: XCTestCase {
+
+    func test_the_scrubber_stands_under_the_playlist_line() {
+        let lineBottom = HomeLayout.heroSubtitleTop + HomeHero.songHeight
+        XCTAssertGreaterThan(HomeLayout.scrubberTop, lineBottom + 12)
+    }
+
+    func test_the_buttons_stand_under_the_scrubber() {
+        XCTAssertGreaterThan(
+            HomeLayout.heroControlsTop,
+            HomeLayout.scrubberTop + HomeLayout.scrubberHeight
+        )
+    }
+
+    func test_the_group_stays_within_the_artwork() {
+        let bottom = HomeLayout.heroControlsTop + HomeLayout.heroPlaySide
+        XCTAssertLessThanOrEqual(bottom, HomeLayout.heroContentTop + HomeLayout.heroArtworkSide)
     }
 }

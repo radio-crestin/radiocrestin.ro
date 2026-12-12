@@ -5,16 +5,16 @@ from typing import Optional
 from django.db import transaction
 from django.utils import timezone
 
+from superapp.apps.radio_crestin.services import audio_identification, song_variants
 from superapp.apps.radio_crestin.services.history_timeline import (
     place_report,
 )
 from superapp.apps.radio_crestin.services.song_text import clean_song_text
-from superapp.apps.radio_crestin.services.song_thumbnail import (
-    check_song_thumbnail_later, screen_song_thumbnail_url,
-)
+from superapp.apps.radio_crestin.services.song_thumbnail import screen_song_thumbnail_url
+from superapp.apps.radio_crestin.services.thumbnail_copies import copy_thumbnail_later
 from superapp.apps.radio_crestin.models import (
     Stations, StationsNowPlaying, StationsNowPlayingHistory,
-    Songs, Artists,
+    Songs, SongVariantSource,
 )
 from superapp.apps.radio_crestin.utils.cdn_proxy import (
     metadata_song_thumbnail_url,
@@ -27,19 +27,6 @@ def _parse_iso_timestamp(iso_str: Optional[str]) -> Optional[datetime]:
     if not iso_str:
         return None
     return datetime.fromisoformat(iso_str.replace('Z', '+00:00'))
-
-
-def _upsert_song(name, artist, defaults) -> Songs:
-    """The song, created or updated with `defaults`. Pods re-report the
-    playing song every 30 s or so; the row is written only when a value
-    changes (update_or_create locked and rewrote it every time)."""
-    song, created = Songs.objects.get_or_create(name=name, artist=artist, defaults=defaults)
-    changed = [field for field, value in defaults.items() if getattr(song, field) != value]
-    if not created and changed:
-        for field in changed:
-            setattr(song, field, defaults[field])
-        song.save(update_fields=[*changed, 'updated_at'])
-    return song
 
 
 def not_the_station_name(text, station):
@@ -67,24 +54,18 @@ class PodMetadataService:
                            input.song_title, input.station_slug)
         song_thumbnail_url = screen_song_thumbnail_url(input.thumbnail_url)
 
-        # Upsert artist
-        artist = None
-        if song_artist:
-            artist, _ = Artists.objects.get_or_create(
-                name=song_artist,
-                defaults={'dirty_metadata': input.dirty_metadata},
-            )
-
-        # Upsert song
+        # The song, found by any spelling of it or made (song_variants.py). Pods re-report the playing
+        # song every 30 s or so: a spelling seen before is one indexed lookup and no write.
         song = None
         if song_title:
-            song_defaults = {
-                'dirty_metadata': input.dirty_metadata,
-            }
-            if song_thumbnail_url:
-                song_defaults['thumbnail_url'] = song_thumbnail_url
-            song = _upsert_song(song_title, artist, song_defaults)
-            check_song_thumbnail_later(song.thumbnail_url)
+            song = song_variants.find_or_create(
+                song_title, song_artist,
+                song_variants.Sent(raw_title=input.raw_title or '', name=input.song_title or '',
+                                   artist=input.song_artist or '', station_id=station.id, source=SongVariantSource.POD),
+                thumbnail_url=song_thumbnail_url, dirty_metadata=input.dirty_metadata)
+            if song:
+                copy_thumbnail_later(song.thumbnail_url)
+        artist = song.artist if song else None
 
         now = timezone.now()
         id3_ts = _parse_iso_timestamp(input.id3_timestamp)
@@ -93,9 +74,16 @@ class PodMetadataService:
         # Read previous state
         previous = StationsNowPlaying.objects.filter(
             station_id=station.id
-        ).values('song_id', 'listeners', 'timestamp').first()
+        ).values('song_id', 'listeners', 'timestamp', 'raw_data').first()
 
         new_song_id = song.id if song else None
+        raw_data = {'raw_title': input.raw_title or ''}
+        if audio_identification.holds(previous, new_song_id, now):
+            # The station's audio named the song and this report brings no new title
+            # (services/audio_identification.py): the song stays.
+            song = Songs.objects.select_related('artist').filter(id=previous['song_id']).first()
+            artist = song.artist if song else None
+            new_song_id, song_thumbnail_url, raw_data = previous['song_id'], None, previous['raw_data']
         # A song change is dated by when it started in the stream.
         placed = place_report(station.id, previous, new_song_id,
                               input.listeners, scraper_ts or id3_ts or now, now)
@@ -106,16 +94,21 @@ class PodMetadataService:
         if not thumbnail_url and song and song.thumbnail_url:
             thumbnail_url = song.thumbnail_url
 
+        now_playing_fields = {
+            'timestamp': placed.song_started_at,
+            'song': song,
+            'listeners': input.listeners,
+            'thumbnail_url': thumbnail_url,
+            'raw_data': raw_data,
+            'error': None,
+        }
+        # Another play starts: the last one's measured recording start no longer applies
+        # (services/audio_sync.py measures this one).
+        if previous is None or previous['timestamp'] != placed.song_started_at or previous['song_id'] != new_song_id:
+            now_playing_fields['recording_started_at'] = None
+            now_playing_fields['recording_rate'] = None
         now_playing, _ = StationsNowPlaying.objects.update_or_create(
-            station_id=station.id,
-            defaults={
-                'timestamp': placed.song_started_at,
-                'song': song,
-                'listeners': input.listeners,
-                'thumbnail_url': thumbnail_url,
-                'raw_data': {'raw_title': input.raw_title or ''},
-                'error': None,
-            },
+            station_id=station.id, defaults=now_playing_fields,
         )
 
         if stamp is not None:

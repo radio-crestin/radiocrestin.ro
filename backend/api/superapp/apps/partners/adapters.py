@@ -1,11 +1,13 @@
 """allauth's adapter for this project (ACCOUNT_ADAPTER in superapp/settings.py): the authentication app's
-(closed sign-up, lockout, directory checks), plus the partners' emails.
+(closed sign-up, lockout, directory checks), plus the partners' emails; every account email goes out private through
+the email app (its codes and links never shown or kept in the inbox).
 
 Partners sign in to the admin like staff (access.py). Their account emails (a new password, the password changed) are
 the partners' plain Romanian ones (templates/partners/emails/), as every email they get.
 """
 
 from superapp.apps.authentication.adapters import SuperAppAccountAdapter
+from superapp.apps.email.backend import PRIVATE_HEADER
 from superapp.apps.radio_crestin.mail import capped_backend
 
 PARTNER_EMAILS = {
@@ -42,6 +44,7 @@ class PartnerAccountAdapter(SuperAppAccountAdapter):
         if template_prefix in PARTNER_EMAILS and is_partner(context.get('user')):
             template_prefix = PARTNER_EMAILS[template_prefix]
         # allauth's emails (sign-in, password reset, confirmation, security notices) are account mail: the daily
-        # email limit keeps room for them past the notifications' own (radio_crestin/mail/capped_backend.py).
-        headers = {**(headers or {}), capped_backend.ACCOUNT_HEADER: 'account'}
+        # email limit keeps room for them past the notifications' own (radio_crestin/mail/capped_backend.py), and
+        # they go out private: the inbox never shows or keeps their codes and links (email/backend.py).
+        headers = {**(headers or {}), capped_backend.ACCOUNT_HEADER: 'account', PRIVATE_HEADER: '1'}
         return super().render_mail(template_prefix, email, context, headers=headers)

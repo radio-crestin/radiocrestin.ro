@@ -14,8 +14,9 @@ from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 from superapp.apps.admin_portal.ui.record import time_html
 
 from ..models import Artists, Songs, StationsNowPlayingHistory
-from ..services import AutocompleteService
+from ..services import AutocompleteService, on_demand
 from .picture_cells import picture, picture_name
+from .on_demand_actions import OnDemandActionsMixin
 from .songs import MUSIC_SECTION, PLAYS_DAYS, SOURCE_LABELS, play_start, plays_since, ranked, recent_plays_module
 
 
@@ -34,13 +35,13 @@ def song_count():
 
 
 @admin.register(Artists, site=superapp_admin_site)
-class ArtistsAdmin(SuperAppModelAdmin):
-    list_display = ['artist_cell', 'songs_cell', 'source_badge', 'created_at']
-    list_filter = ['dirty_metadata', 'created_at', 'updated_at']
+class ArtistsAdmin(OnDemandActionsMixin, SuperAppModelAdmin):
+    list_display = ['artist_cell', 'songs_cell', 'source_badge', 'on_demand', 'created_at']
+    list_filter = ['dirty_metadata', 'on_demand', 'created_at', 'updated_at']
     search_fields = ['name']
     readonly_fields = ['photo_preview', 'thumbnail_url', 'created_at', 'updated_at']
     fieldsets = (
-        (_('Artist'), {'fields': ('name', 'dirty_metadata')}),
+        (_('Artist'), {'fields': ('name', 'dirty_metadata', 'on_demand')}),
         (_('Photo'), {'fields': ('photo_preview', 'thumbnail', 'thumbnail_url')}),
         (_('Timestamps'), {'fields': ('created_at', 'updated_at'), 'classes': ('ui-form-only', 'collapse')}),
     )
@@ -55,6 +56,10 @@ class ArtistsAdmin(SuperAppModelAdmin):
         ('songs_set', {'columns': ('song_cell', 'source_badge', 'created_at'), 'title': _('Songs')}),
     )
     ui_create_description = _('A singer, band or choir, with a photo')
+    actions = OnDemandActionsMixin.on_demand_actions
+
+    def songs_of(self, queryset):
+        return on_demand.songs_of_artists(queryset)
 
     # Optimization for large datasets
     list_per_page = 25

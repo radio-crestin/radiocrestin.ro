@@ -374,9 +374,15 @@ def field_value(model_admin: Any, request: HttpRequest, obj: Any, admin_field: A
 EMPTY = "—"
 
 
+# A preview with no text of its own: a picture, or a player (radiocrestin.ro, for upstream: a video's <video> and its
+# sound's <audio> showed as "—").
+PREVIEW_TAGS = ("<img", "<video", "<audio")
+
+
 def _blank(value: Any) -> bool:
-    """Nothing to show: no text, and no picture (a preview is an <img> alone: not blank)."""
-    return strip_tags(str(value)).strip() in ("", "-") and "<img" not in str(value)
+    """Nothing to show: no text, and no picture or player (a preview alone is not blank)."""
+    shown = str(value)
+    return strip_tags(shown).strip() in ("", "-") and not any(tag in shown for tag in PREVIEW_TAGS)
 HEX_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
 
 

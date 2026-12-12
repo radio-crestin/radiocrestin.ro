@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dpad/dpad.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -12,6 +11,7 @@ import '../../utils.dart';
 import '../tv_platform.dart';
 import '../tv_theme.dart';
 import '../tv_youtube_auto_advance.dart';
+import 'tv_focusable.dart';
 
 /// media_kit video output for the TV / desktop shells, with a dark buffering
 /// overlay. Overlay chrome (title, LIVE pill, counter, controls) is composed by
@@ -33,7 +33,7 @@ class TvVideoSurface extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          FutureBuilder<VideoController>(
+          FutureBuilder<VideoController?>(
             future: videoService.ensureInitialized(),
             builder: (context, snapshot) {
               final controller = snapshot.data ?? videoService.controller;
@@ -43,9 +43,13 @@ class TvVideoSurface extends StatelessWidget {
                 controls: NoVideoControls,
                 fit: fit,
                 fill: Colors.black,
+                // Drawn here instead ([_Subtitles]), each line once.
+                subtitleViewConfiguration:
+                    const SubtitleViewConfiguration(visible: false),
               );
             },
           ),
+          _Subtitles(videoService: videoService),
           StreamBuilder<bool>(
             stream: videoService.bufferingStream,
             initialData: videoService.isBuffering,
@@ -124,16 +128,74 @@ class TvLivePill extends StatelessWidget {
 /// the playlist moves on even when this card is not on screen. The card only
 /// renders that [countdown]: its bar ends when the playlist actually moves
 /// on, however late the card was opened, and it waits while paused.
+/// The video's subtitles (the user: "the subtitles doesn't work"), read
+/// from across the room: white on a dark band, centred above the screen's
+/// lower edge.
+class _Subtitles extends StatelessWidget {
+  const _Subtitles({required this.videoService});
+
+  final VideoPlaybackService videoService;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: StreamBuilder<List<String>>(
+        stream: videoService.subtitleLinesStream,
+        initialData: const [],
+        builder: (context, snapshot) {
+          final lines = snapshot.data ?? const [];
+          if (lines.isEmpty) return const SizedBox.shrink();
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(60, 0, 60, 36),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xB3000000),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  child: Text(
+                    lines.join('\n'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class TvYoutubeUpNextCard extends StatelessWidget {
   const TvYoutubeUpNextCard({
     super.key,
     required this.item,
     required this.countdown,
     required this.onSkip,
+    this.skipFocusNode,
+    this.onSkipArrow,
     this.delay = kTvYoutubeAutoAdvanceDelay,
   });
 
   final PlaylistItem item;
+
+  /// The TV's "Sari peste": its page gives it the focus when the card
+  /// takes the place of the station's buttons.
+  final FocusNode? skipFocusNode;
+
+  /// Where the arrows go from "Sari peste" (its page's routes).
+  final KeyEventResult Function(TraversalDirection to)? onSkipArrow;
 
   /// The shell's countdown ([TvYoutubeAutoAdvance.countdown]).
   final ValueListenable<TvYoutubeCountdown?> countdown;
@@ -143,6 +205,9 @@ class TvYoutubeUpNextCard extends StatelessWidget {
 
   /// The countdown's full length ([TvYoutubeAutoAdvance.delay]).
   final Duration delay;
+
+  /// The widest it gets.
+  static const maxWidth = 520.0;
 
   Future<void> _openOnYoutube() async {
     final url = item.url;
@@ -158,7 +223,7 @@ class TvYoutubeUpNextCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: const BoxConstraints(maxWidth: maxWidth),
         child: Container(
           padding: const EdgeInsets.all(TvSpacing.lg),
           decoration: BoxDecoration(
@@ -256,7 +321,11 @@ class TvYoutubeUpNextCard extends StatelessWidget {
                   ],
                 )
               else
-                _TvSkipButton(onSkip: onSkip),
+                _TvSkipButton(
+                  focusNode: skipFocusNode,
+                  onArrow: onSkipArrow,
+                  onSkip: onSkip,
+                ),
             ],
           ),
         ),
@@ -400,20 +469,37 @@ class _DesktopActionState extends State<_DesktopAction> {
 }
 
 class _TvSkipButton extends StatelessWidget {
-  const _TvSkipButton({required this.onSkip});
+  const _TvSkipButton({
+    required this.focusNode,
+    required this.onArrow,
+    required this.onSkip,
+  });
 
+  final FocusNode? focusNode;
+  final KeyEventResult Function(TraversalDirection to)? onArrow;
   final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
-    return DpadFocusable(
+    return TvFocusable(
+      focusNode: focusNode,
       autofocus: true,
       onSelect: onSkip,
-      builder: FocusEffects.scaleWithBorder(
-        scale: 1.06,
-        borderColor: TvColors.primary,
-        borderWidth: 3,
-        borderRadius: BorderRadius.circular(12),
+      onArrow: onArrow,
+      semanticLabel: 'Sari peste',
+      builder: (context, focused, child) => AnimatedScale(
+        scale: focused ? 1.06 : 1,
+        duration: TvLook.focusChange,
+        child: Container(
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(
+              color: focused ? TvColors.primary : const Color(0x00000000),
+              width: 3,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: child,
+        ),
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

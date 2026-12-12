@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -6,23 +7,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_chrome_cast/flutter_chrome_cast.dart'
+    show GoogleCastMusicMediaMetadata;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:radio_crestin/appAudioHandler.dart';
+import 'package:radio_crestin/services/android_auto_browse.dart';
 
 import 'package:get_it/get_it.dart';
+import 'package:radio_crestin/components/FullAudioPlayer.dart';
+import 'package:radio_crestin/components/MiniAudioPlayer.dart';
 import 'package:radio_crestin/components/StationsList.dart';
-import 'package:radio_crestin/services/android_auto_browse.dart';
+import 'package:radio_crestin/pages/HomeCategoriesPage.dart';
+import 'package:radio_crestin/pages/SettingsPage.dart';
+import 'package:radio_crestin/pages/StationFilterPage.dart';
 import 'package:radio_crestin/services/announcement.dart';
 import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/home_display.dart';
+import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/theme.dart';
+import 'package:radio_crestin/widgets/cast_button.dart';
 import 'package:radio_crestin/widgets/announcement_banner.dart';
 import 'package:radio_crestin/widgets/announcement_card.dart';
 import 'package:radio_crestin/widgets/announcement_icons.dart';
+import 'package:radio_crestin/widgets/animated_play_button.dart';
 import 'package:radio_crestin/widgets/announcement_theme_colors.dart';
 import 'package:radio_crestin/widgets/inline_markdown.dart';
+import 'package:radio_crestin/widgets/lyrics_sheet.dart';
+import 'package:radio_crestin/widgets/playlist_player_section.dart';
+import 'package:radio_crestin/widgets/shrink_to_fit_text.dart';
 import 'package:radio_crestin/widgets/review_email_field.dart';
 import 'package:radio_crestin/widgets/station_reviews_modal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,11 +47,33 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import 'harness/announcement_fixtures.dart';
 import 'harness/announcement_hide_rule_cases.dart';
+import 'harness/fake_cast_service.dart';
 import 'harness/fake_radio_server.dart';
 import 'harness/network_conditions.dart';
+import 'harness/quick_presses.dart';
 import 'harness/recording_launcher.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
+
+/// Checks that the player applies [decibels] of station gain: an
+/// attenuation in its volume, a boost in Android's loudness enhancer (the
+/// other platforms have none, and play it at 0 dB).
+void expectStreamGain(RadioApp app, double decibels) {
+  final audio = app.audio;
+  expect(audio.streamGainDb, decibels, reason: 'the gain applied');
+  final attenuation = decibels < 0 ? pow(10, decibels / 20) : 1.0;
+  expect(audio.player.volume,
+      closeTo(audio.listenerVolume.value * attenuation, 1e-6),
+      reason: 'the volume turns the station down');
+  final enhancer = audio.loudnessEnhancer;
+  if (!Platform.isAndroid) {
+    expect(enhancer, isNull, reason: 'no gain stage but on Android');
+    return;
+  }
+  expect(enhancer?.enabled, decibels > 0, reason: 'the boost is on');
+  expect(enhancer?.targetGain, decibels > 0 ? decibels : 0,
+      reason: 'the boost');
+}
 
 /// The app's core flows, end to end, on good and bad networks. How the
 /// harness works and how to add a test: README.md next to this file.
@@ -137,6 +174,25 @@ void main() {
       await app.expectPlaying(Stations.gamma, since: tappedAt);
     });
 
+    test("the origin's HLS plays at full volume: it carries the gain",
+        (app) async {
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      expectStreamGain(app, 0);
+    });
+
+    test('a quiet MP3 station is turned up where the platform can',
+        (app) async {
+      await app.expectPlaying(Stations.gamma,
+          since: await app.tapStation(Stations.gamma));
+      expectStreamGain(app, Stations.gamma.audioGainDb);
+
+      await app.tapStation(Stations.audioPlaylist);
+      await app.waitFor(() => app.audio.streamGainDb == 0,
+          reason: 'a playlist item to play as it is');
+      expectStreamGain(app, 0);
+    });
+
     test('next and previous in the full player switch stations',
         (app) async {
       await app.expectPlaying(Stations.alpha,
@@ -150,6 +206,382 @@ void main() {
 
       await app.expectPlaying(Stations.alpha,
           since: await app.tapTooltip('Stația anterioară'));
+    });
+
+    test(
+        'five quick presses of next show each station at once; each one '
+        'cancels the load before it, and the last station plays', (app) async {
+      // A mobile network's round trip on the streams.
+      server.conditions.set(
+        const Link(latency: Duration(milliseconds: 300)),
+        origins: [Origin.hls, Origin.mp3],
+      );
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      await app.openFullPlayer();
+
+      // Taps 100 ms apart, as a quick finger: without drawing a frame in
+      // between, which a busy device could make last longer than that.
+      final next = find.byTooltip('Stația următoare').hitTestable();
+      final presses = QuickPresses();
+      for (var press = 0; press < 5; press++) {
+        final after = app.audio.stationDataService
+            .getNextStation(app.currentStation.slug)!;
+        final at = DateTime.now();
+        await app.tester.tap(next);
+        presses.add(Stations.bySlug(after.slug), at);
+        expect(app.currentStation, presses.last,
+            reason: 'press ${press + 1} shows its station at once');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      // The last station plays: its playlist and a segment or two, each a
+      // 300 ms round trip.
+      final timing = await app.timeStart('five quick nexts', presses.last,
+          since: presses.lastAt, within: const Duration(seconds: 5));
+      debugPrint(timing.summary);
+      await app.expectAudioAdvances(const Duration(seconds: 3));
+      presses.expectPassedOverCancelled(server, songHistory: true);
+    });
+  });
+
+  group('Cast', () {
+    test(
+        'connecting a Chromecast plays the paused station on the TV, '
+        'with its song, and disconnecting leaves it silent', (app) async {
+      final station = Stations.alpha;
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      await app.tapMiniPlayerButton();
+      await app.expectSilent();
+      await app.openFullPlayer();
+
+      final button = find.byType(PlayerCastButton).hitTestable();
+      expect(app.tester.getSize(button).shortestSide,
+          greaterThanOrEqualTo(kMinInteractiveDimension),
+          reason: 'the cast button takes touches over 48 pt at least');
+      final icon = app.tester.widget<Icon>(
+          find.descendant(of: button, matching: find.byType(Icon)));
+      expect(icon.size, greaterThanOrEqualTo(28),
+          reason: 'the cast icon is larger than the 22 pt it was');
+
+      await app.tester.tap(button);
+      await app.pumpFor(const Duration(seconds: 1));
+      final connectedAt = DateTime.now();
+      await app.tapText(FakeCastService.device.friendlyName);
+
+      await app.waitFor(() => app.cast.playing != null,
+          reason: 'the TV to play without another tap',
+          timeout: const Duration(seconds: 10));
+      final media = app.cast.playing!;
+      expect(media.contentId, startsWith(server.catalog.mp3Url(station)),
+          reason: 'the TV plays the MP3 stream: audio-only Cast devices '
+              "can't play HLS");
+      final metadata = media.metadata! as GoogleCastMusicMediaMetadata;
+      expect(
+        (metadata.albumName, metadata.title, metadata.artist),
+        (station.title, station.songTitle, station.songArtist),
+        reason: 'the TV shows the station, the song and its artist',
+      );
+      expect(metadata.images?.first.url.toString(),
+          server.catalog.imageUrl('cover-${station.slug}'),
+          reason: "the TV shows the song's artwork");
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: 'the phone shows the station playing, on the TV');
+
+      // The phone itself stays silent: the TV plays the stream.
+      await app.pumpFor(const Duration(seconds: 2));
+      final castingAt = DateTime.now();
+      await app.pumpFor(const Duration(seconds: 4));
+      expect(app.audio.player.playing, isFalse,
+          reason: 'the phone plays nothing while the TV does');
+      expect(server.mediaBytesSent(station, since: castingAt), 0,
+          reason: "the phone doesn't stream while casting");
+      expect(connectedAt.isBefore(castingAt), isTrue);
+
+      await app.tester.tap(button);
+      await app.pumpFor(const Duration(seconds: 1));
+      await app.tapText('Deconectează');
+      await app.waitFor(() => !app.cast.isCasting.value,
+          reason: 'the Chromecast to disconnect');
+      await app.expectSilent();
+    });
+  });
+
+  group('Lyrics', () {
+    Finder lyricsChip() => find.byType(LyricsChip).hitTestable();
+
+    test(
+        'a song with lyrics opens them from the full player, the line '
+        'sung lit, and the close button closes them', (app) async {
+      final station = Stations.beta;
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      await app.openFullPlayer();
+      await app.waitFor(() => lyricsChip().evaluate().isNotEmpty,
+          reason: 'the "Versuri" chip over the artwork');
+      final chipSize = app.tester.getSize(lyricsChip());
+      expect(chipSize.height, greaterThanOrEqualTo(kMinInteractiveDimension),
+          reason: 'the chip takes touches 48 pt tall');
+
+      await app.tester.tap(lyricsChip());
+      final lines = StationCatalog.lyricLines(station);
+      // The lines on screen, by their index; which ones depends on how far
+      // into the song the listener is.
+      List<int> shownLines() => [
+            for (final (i, line) in lines.indexed)
+              if (app.showsText(line)) i,
+          ];
+      bool showsSynced() =>
+          find.byType(SyncedLyricsView).evaluate().isNotEmpty &&
+          shownLines().length >= 2;
+      final until = DateTime.now().add(const Duration(seconds: 20));
+      while (!showsSynced() && DateTime.now().isBefore(until)) {
+        await app.pumpFor(const Duration(milliseconds: 200));
+      }
+      final spinner = find.descendant(
+          of: find.byType(LyricsSheet),
+          matching: find.byType(CircularProgressIndicator));
+      expect(showsSynced(), isTrue,
+          reason: 'the synced lyrics to show; plain: '
+              '${find.byType(PlainLyricsView).evaluate().isNotEmpty}, '
+              'loading: ${spinner.evaluate().isNotEmpty}, '
+              'failed: ${app.showsText('Nu am putut încărca versurile.')}, '
+              'none: ${app.showsText('Melodia aceasta nu are versuri.')}, '
+              'lines: ${shownLines()}; ${app.describe()}');
+      expect(
+        find.descendant(
+            of: find.byType(LyricsSheet),
+            matching: find.text(station.songTitle)),
+        findsOneWidget,
+        reason: 'the song on top of its lyrics',
+      );
+      expect(app.audio.playbackState.value.playing, isTrue,
+          reason: 'the station plays on under its lyrics');
+
+      // A drag reads further down; the song doesn't scroll the lines back
+      // while the listener reads.
+      final before = shownLines();
+      await app.tester.drag(
+          find.byType(SyncedLyricsView), const Offset(0, -300));
+      await app.pumpFor(const Duration(seconds: 1));
+      final after = shownLines();
+      expect(after.first, greaterThan(before.first),
+          reason: 'the drag scrolled further down: $before, then $after');
+
+      await app.tapTooltip('Închide');
+      await app.waitFor(() => find.byType(LyricsSheet).evaluate().isEmpty,
+          reason: 'the close button to close the lyrics');
+      expect(lyricsChip(), findsOneWidget,
+          reason: 'the full player again, its chip still there');
+    });
+
+    test('a song without lyrics has no "Versuri" chip', (app) async {
+      final station = Stations.alpha;
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      await app.openFullPlayer();
+      expect(app.showsText(station.songTitle), isTrue,
+          reason: 'the full player shows the song');
+      await app.pumpFor(const Duration(seconds: 2));
+      expect(find.byType(LyricsChip), findsNothing, reason: app.describe());
+    });
+  });
+
+  // Every station shows in the same layout, so nothing moves: a station
+  // without a song names itself in the song's place, and a radio, a TV
+  // channel, a playlist's clip and a YouTube clip have their buttons in
+  // the same places.
+  group('Full player layout', () {
+    Finder inFullPlayer(Finder finder) =>
+        find.descendant(of: find.byType(FullAudioPlayer), matching: finder);
+    Finder inMiniPlayer(Finder finder) =>
+        find.descendant(of: find.byType(MiniAudioPlayer), matching: finder);
+
+    /// The full player's [T] keyed `<prefix>…`, once its crossfade is over;
+    /// null while the old one and the new one both show.
+    Element? keyed<T extends Widget>(String prefix) {
+      final found = inFullPlayer(find.byWidgetPredicate((widget) =>
+          widget is T &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(prefix)));
+      final elements = found.evaluate();
+      return elements.length == 1 ? elements.single : null;
+    }
+
+    Rect rectOf(Element element) {
+      final box = element.renderObject! as RenderBox;
+      return box.localToGlobal(Offset.zero) & box.size;
+    }
+
+    /// The full player's song line (a playlist's item), once settled.
+    String? songLine() =>
+        (keyed<ShrinkToFitText>('song-')?.widget as ShrinkToFitText?)?.text;
+
+    /// Where the full player's song, the line under it, the transport and
+    /// the actions are; [lastAction] is the label of the fourth action.
+    Map<String, Rect> fullPlayerLayout(RadioApp app,
+        {String lastAction = 'istoric'}) {
+      Rect at(Finder finder) => app.tester.getRect(finder);
+      return {
+        'song': rectOf(keyed<ShrinkToFitText>('song-')!),
+        'line under the song': rectOf(keyed<Align>('artist-')!),
+        'play': at(inFullPlayer(find.byType(AnimatedPlayButton))),
+        'previous': at(inFullPlayer(find.byIcon(Icons.fast_rewind_rounded))),
+        'next': at(inFullPlayer(find.byIcon(Icons.fast_forward_rounded))),
+        'first action': at(inFullPlayer(find.text('favorit'))),
+        'last action': at(inFullPlayer(find.text(lastAction))),
+      };
+    }
+
+    void expectSameLayout(
+      Map<String, Rect> actual,
+      Map<String, Rect> expected, {
+      required String reason,
+    }) {
+      for (final MapEntry(:key, value: want) in expected.entries) {
+        final got = actual[key]!;
+        // The center, not the left edge: a label of another length centers
+        // on the same point.
+        for (final (edge, a, b) in [
+          ('top', got.top, want.top),
+          ('bottom', got.bottom, want.bottom),
+          ('center', got.center.dx, want.center.dx),
+        ]) {
+          expect(a, closeTo(b, 0.5),
+              reason: '$reason: the $key\'s $edge is at $a, not $b');
+        }
+      }
+    }
+
+    test(
+        "a station without a song names itself in the song's place, and "
+        'nothing moves when a song starts', (app) async {
+      const station = Stations.gamma;
+      final songWithArtist = '${station.songTitle} • ${station.songArtist}';
+      server.catalog.dropSong(station);
+      await app.expectPlaying(station, since: await app.tapStation(station));
+      // The tap asks for what changed since the app's last ask, and not at
+      // all when that ask is the one the test before made within the same
+      // 10 s (the station switches): the listener pulls the list.
+      await app.pullToRefresh();
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.namesSong == false,
+          reason: 'the API to leave out its song',
+          timeout: const Duration(seconds: 30));
+
+      final row = await app.showStation(station);
+      expect(find.descendant(of: row, matching: find.text(station.title)),
+          findsNWidgets(2),
+          reason: "its row names it, then again in the song's place");
+      await app.waitFor(
+          () => inMiniPlayer(find.text(station.title)).evaluate().length == 2,
+          reason: "the mini player names it in the song's line too");
+      List<Rect> miniLines(String song) => [
+            app.tester.getRect(inMiniPlayer(find.text(station.title)).first),
+            app.tester.getRect(inMiniPlayer(find.text(song)).last),
+          ];
+      final miniWithoutSong = miniLines(station.title);
+      final lockScreen = app.audio.mediaItem.value!;
+      expect((lockScreen.title, lockScreen.artist, lockScreen.displaySubtitle),
+          (station.title, station.title, station.title),
+          reason: "the lock screen names it in the song's place");
+
+      await app.openFullPlayer();
+      await app.waitFor(() => songLine() == station.title,
+          reason: "the full player names it in the song's place, "
+              'not "${songLine()}"');
+      final withoutSong = fullPlayerLayout(app);
+      expect(withoutSong['line under the song']!.height, greaterThan(10),
+          reason: "the artist's line keeps its room, empty");
+
+      // The station names its song again; the app polls every minute, so
+      // the listener pulls the list to see it now.
+      await app.closeFullPlayer();
+      server.catalog.restoreSong(station);
+      await app.pullToRefresh();
+      await app.waitFor(
+          () => inMiniPlayer(find.text(songWithArtist)).evaluate().isNotEmpty,
+          reason: 'the mini player to show the song');
+      final miniWithSong = miniLines(songWithArtist);
+      for (final (index, line) in ['name', 'song'].indexed) {
+        expect(miniWithSong[index].top,
+            closeTo(miniWithoutSong[index].top, 0.5),
+            reason: "the mini player's $line line stays in place");
+      }
+
+      await app.openFullPlayer();
+      await app.waitFor(() => songLine() == station.songTitle,
+          reason: 'the full player to show the song');
+      await app.pumpFor(const Duration(milliseconds: 500));
+      expectSameLayout(fullPlayerLayout(app), withoutSong,
+          reason: 'nothing moves in the full player when the song starts');
+    });
+
+    test(
+        'a radio, a TV channel, a playlist clip and a YouTube clip have '
+        'their buttons in the same places', (app) async {
+      final playlist = GetIt.instance<PlaylistController>();
+      final layouts = <FakeStation, Map<String, Rect>>{};
+      for (final station in [
+        Stations.alpha,
+        Stations.tvOne,
+        Stations.audioPlaylist,
+        Stations.subtitlesVideo,
+        Stations.youtubePlaylist,
+      ]) {
+        await app.tapStation(station);
+        await app.waitFor(
+            () =>
+                app.audio.currentStation.valueOrNull?.slug == station.slug &&
+                (!station.isPlaylist ||
+                    playlist.currentItem.valueOrNull != null),
+            reason: '${station.title} to start');
+        await app.showFullPlayer();
+        await app.waitFor(
+            () => songLine() != null && keyed<Align>('artist-') != null,
+            reason: '${station.title} in the full player');
+        await app.pumpFor(const Duration(seconds: 2));
+        layouts[station] = fullPlayerLayout(app,
+            lastAction: station.isPlaylist ? 'listă' : 'istoric');
+        if (station == Stations.audioPlaylist) {
+          expect(inFullPlayer(find.byType(Slider)).hitTestable(),
+              findsOneWidget,
+              reason: "an audio clip's seek bar shows under its title");
+        }
+        await app.closeFullPlayer();
+      }
+      final radio = layouts[Stations.alpha]!;
+      for (final MapEntry(key: station, value: layout) in layouts.entries) {
+        expectSameLayout(layout, radio,
+            reason: '${station.title} has the buttons where a radio has them');
+      }
+    });
+
+    test('a playlist lists its items from "listă", and a tap plays one',
+        (app) async {
+      const station = Stations.audioPlaylist;
+      final playlist = GetIt.instance<PlaylistController>();
+      await app.tapStation(station);
+      await app.waitFor(
+          () => playlist.currentItem.valueOrNull?.id == station.audioItemId,
+          reason: 'the first clip to start');
+      await app.showPlaylistItems();
+      final sheet = find.byType(PlaylistItemsSheet);
+      Finder inSheet(String text) =>
+          find.descendant(of: sheet, matching: find.text(text)).hitTestable();
+      expect(inSheet('Listă de redare'), findsOneWidget,
+          reason: 'the sheet of the items');
+      expect(inSheet('${station.title} sermon'), findsOneWidget,
+          reason: 'the clip playing, in view');
+
+      await app.tester.tap(inSheet('${station.title} second sermon'));
+      await app.waitFor(
+          () =>
+              playlist.currentItem.valueOrNull?.id ==
+                  station.secondAudioItemId &&
+              sheet.evaluate().isEmpty,
+          reason: 'a tap to play the second clip and close the sheet');
+      await app.waitFor(
+          () => songLine() == '${station.title} second sermon',
+          reason: "the second clip in the song's place");
     });
   });
 
@@ -194,6 +626,19 @@ void main() {
         isTrue,
         reason: 'the audio came from the MP3 stream',
       );
+    });
+
+    test('an MP3 fallback is turned down as the HLS it stands in for',
+        (app) async {
+      server.conditions.set(
+        const Link(outage: Outage.serverError),
+        origins: [Origin.hls],
+      );
+      await app.expectPlaying(Stations.alpha,
+          since: await app.tapStation(Stations.alpha));
+      expect(app.audio.loadedStreamType, isNot('HLS'),
+          reason: 'the audio comes from the MP3 stream');
+      expectStreamGain(app, Stations.alpha.audioGainDb);
     });
 
     test('a station with only an MP3 stream plays when it is slow to start',
@@ -2051,6 +2496,172 @@ void main() {
     });
   });
 
+  group('Stații afișate', () {
+    Finder pickerRow(FakeStation station) =>
+        find.byKey(ValueKey(station.slug));
+
+    Future<void> openStationFilter(RadioApp app) async {
+      await app.openSettings();
+      await app.tapSetting('Stații afișate');
+      await app.waitFor(() => find.byType(StationFilterPage).evaluate().isNotEmpty,
+          reason: '"Stații afișate" to open');
+    }
+
+    /// Flips [station]'s switch in the picker, which shows it or leaves it
+    /// out.
+    Future<void> flip(RadioApp app, FakeStation station) async {
+      await app.tester.scrollUntilVisible(pickerRow(station), 200,
+          scrollable: find
+              .descendant(
+                  of: find.byType(StationFilterPage),
+                  matching: find.byType(Scrollable))
+              .first);
+      await app.tester.ensureVisible(pickerRow(station));
+      await app.pumpFor(const Duration(milliseconds: 400));
+      await app.tester.tap(find
+          .descendant(of: pickerRow(station), matching: find.byType(Switch))
+          .hitTestable());
+      await app.pumpFor(const Duration(milliseconds: 600));
+    }
+
+    /// Back from the picker and Settings to the station list.
+    Future<void> backHome(RadioApp app) async {
+      for (var page = 0; page < 2; page++) {
+        await app.tester.binding.handlePopRoute();
+        await app.pumpFor(const Duration(seconds: 1));
+      }
+      await app.waitFor(() => find.byType(SettingsPage).evaluate().isEmpty,
+          reason: 'Settings to close');
+    }
+
+    test(
+        '"Ascunde unele" takes a station out of every list, Favorite '
+        'included; it keeps playing and stays a favorite', (app) async {
+      final data = app.audio.stationDataService;
+      final beta = data.stations.value
+          .firstWhere((s) => s.slug == Stations.beta.slug);
+      // Played first: a new favorite's row grows in above the others.
+      final since = await app.tapStation(Stations.beta);
+      await app.expectPlaying(Stations.beta, since: since);
+      await app.audio.setStationIsFavorite(beta, true);
+      try {
+        await openStationFilter(app);
+        await app.tapText('Ascunde unele');
+        await flip(app, Stations.beta);
+        expect(data.hiddenStationSlugs.value, [Stations.beta.slug]);
+        await backHome(app);
+
+        final listed = await app.listedStationSlugs();
+        expect(listed, isNot(contains(Stations.beta.slug)),
+            reason: 'Beta left the list and Favorite; ${app.describe()}');
+        expect(listed, contains(Stations.alpha.slug));
+        expect(data.favoriteStationSlugs.value, contains(Stations.beta.slug),
+            reason: 'Beta stays a favorite, out of sight');
+        await app.expectPlaying(Stations.beta, since: since,
+            listenFor: const Duration(seconds: 2));
+        final next = data.getNextStation(Stations.beta.slug);
+        expect(next?.slug, isNot(Stations.beta.slug),
+            reason: 'next steps on from the hidden station');
+
+        await openStationFilter(app);
+        await app.tapText('Toate');
+        await backHome(app);
+        expect(await app.listedStationSlugs(), contains(Stations.beta.slug),
+            reason: '"Toate" lists Beta again, back in Favorite');
+        expect(
+            data.favoritesIn(data.filteredStations.value).map((s) => s.slug),
+            contains(Stations.beta.slug));
+      } finally {
+        await app.audio.setStationIsFavorite(beta, false);
+      }
+    });
+
+    test(
+        '"Doar unele" shows all stations until some are chosen, then only '
+        'those; next steps among them', (app) async {
+      final data = app.audio.stationDataService;
+      await openStationFilter(app);
+      await app.tapText('Doar unele');
+      expect(app.showsText('Nicio stație aleasă încă, așa că se văd toate. '
+              'Pornește stațiile pe care vrei să le vezi.'),
+          isTrue,
+          reason: 'an empty choice says that every station shows');
+      expect(data.visibleStations.length, data.stations.value.length);
+
+      await flip(app, Stations.alpha);
+      await flip(app, Stations.gamma);
+      await backHome(app);
+
+      final listed = await app.listedStationSlugs();
+      expect(
+          listed.where((slug) => Stations.all.any((s) => s.slug == slug)),
+          unorderedEquals([Stations.alpha.slug, Stations.gamma.slug]),
+          reason: app.describe());
+
+      final since = await app.tapStation(Stations.alpha);
+      await app.expectPlaying(Stations.alpha, since: since);
+      // Not awaited: it resolves when playback stops, and the reset after
+      // the test cancels it.
+      app.audio.skipToNext().ignore();
+      await app.waitFor(
+          () => app.audio.currentStation.valueOrNull?.slug ==
+              Stations.gamma.slug,
+          reason: 'next to play the only other station shown, Gamma');
+    });
+  });
+
+  group('Aranjare și categorii', () {
+    Finder settingsList() => find
+        .descendant(
+            of: find.byType(SettingsPage), matching: find.byType(Scrollable))
+        .first;
+
+    Future<void> closeSettings(RadioApp app, {int pages = 1}) async {
+      for (var page = 0; page < pages; page++) {
+        await app.tester.binding.handlePopRoute();
+        await app.pumpFor(const Duration(seconds: 1));
+      }
+      await app.waitFor(() => find.byType(SettingsPage).evaluate().isEmpty,
+          reason: 'Settings to close');
+    }
+
+    test('"Grilă" lays the stations out as tiles, which play', (app) async {
+      await app.openSettings();
+      await app.tester.scrollUntilVisible(find.text('Aranjare'), 200,
+          scrollable: settingsList());
+      await app.tester.ensureVisible(find.text('Aranjare'));
+      await app.pumpFor(const Duration(milliseconds: 500));
+      await app.tapText('Listă');
+      await app.tester.tap(find.text('Grilă').last);
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(app.audio.stationDataService.homeDisplay.value.layout,
+          HomeLayout.grid);
+      await closeSettings(app);
+
+      expect(find.byType(SliverGrid), findsWidgets,
+          reason: 'the stations stand in a grid');
+      final since = await app.tapStation(Stations.gamma);
+      await app.expectPlaying(Stations.gamma, since: since);
+    });
+
+    test('"Doar Favorite" without a favorite says how to add one',
+        (app) async {
+      await app.openSettings();
+      await app.tapSetting('Categorii');
+      await app.waitFor(
+          () => find.byType(HomeCategoriesPage).evaluate().isNotEmpty,
+          reason: '"Categorii" to open');
+      await app.tapText('Doar Favorite');
+      await closeSettings(app, pages: 2);
+
+      await app.waitFor(() => app.showsText('Nicio stație la Favorite'),
+          reason: 'the empty Favorite to say how to add one');
+      expect(find.byKey(ValueKey('station-${Stations.alpha.slug}')),
+          findsNothing,
+          reason: 'only Favorite shows, and it is empty');
+    });
+  });
+
   group('Reviews', () {
     test("a review can leave an email for the station's reply, checked "
         'here and by the API', (app) async {
@@ -2193,6 +2804,146 @@ void main() {
       expect(videos, isNotEmpty,
           reason: "the player holds the playlist's videos");
     });
+
+    // A stop leaves the playlist only chosen, as a launch restores the
+    // last station: play went down the radio path, to the playlist's
+    // placeholder stream, and never loaded an item.
+    test('play on a stopped playlist starts its items', (app) async {
+      final playlist = GetIt.instance<PlaylistController>();
+      await app.tapStation(Stations.youtubePlaylist);
+      await app.waitFor(() => playlist.currentItem.valueOrNull != null,
+          reason: 'the playlist to start');
+      await app.audio.stop();
+      expect(playlist.currentItem.valueOrNull, isNull,
+          reason: 'a stop leaves the playlist');
+
+      // The play of the mini player, the lock screen or the car: the full
+      // player, open for the clip, covers the mini player here.
+      app.pressPlayOutsideApp();
+      await app.waitFor(
+          () =>
+              playlist.isActive &&
+              playlist.isYoutubeContent.value &&
+              playlist.currentItem.valueOrNull != null,
+          reason: "play to start the playlist's first item");
+    });
+
+    // The station asks for a refresh every 5 s (`playlist_refresh_seconds`):
+    // an item an editor adds shows up, and the clip that plays goes on.
+    test('a new playlist item shows up while the clip plays on',
+        (app) async {
+      const station = Stations.audioPlaylist;
+      const title = 'E2E Audio Playlist new sermon';
+      final playlist = GetIt.instance<PlaylistController>();
+      int playlistFetches(DateTime since) => server
+          .stationApiRequests(since: since)
+          .where((path) => path.endsWith('/station-playlist'))
+          .length;
+      final tappedAt = await app.tapStation(station);
+      await app.waitFor(
+          () =>
+              app.audio.playbackState.value.playing &&
+              playlist.position.value > const Duration(seconds: 1),
+          reason: 'the first clip to play');
+      final playing = playlist.currentItem.value!.id;
+      // The fetch at the start, answered (past any API latency), so only a
+      // later refresh can bring the new item.
+      await app.waitFor(() => playlistFetches(tappedAt) > 0,
+          reason: 'the playlist fetched at the start');
+      await app.pumpFor(const Duration(seconds: 4));
+
+      server.catalog.addPlaylistItem(station, title);
+      await app.waitFor(
+          () => playlist.items.value
+              .any((item) => item.id == station.addedAudioItemId),
+          reason: 'the next refresh to bring the new item',
+          timeout: const Duration(seconds: 15));
+
+      expect(playlistFetches(tappedAt), greaterThanOrEqualTo(2),
+          reason: 'a refresh fetched the playlist again');
+      expect(playlist.currentItem.value?.id, playing,
+          reason: 'the clip that played still plays');
+      await app.expectAudioAdvances(const Duration(seconds: 5));
+      await app.showPlaylistItems();
+      expect(
+          find.descendant(
+              of: find.byType(PlaylistItemsSheet),
+              matching: find.text(title)),
+          findsOneWidget,
+          reason: 'the playlist\'s items list the new one');
+    });
+  });
+
+  // A TV channel or a playlist's video shows its picture as fast as the
+  // Apple TV app does. The fake server's video HLS (harness/
+  // live_video_hls.dart) answers on the device's loopback, so a start
+  // here is the app's own time: its player, its pipeline, its awaits.
+  group('Video', () {
+    /// How long a tap may take to show a video's first frame, and to have
+    /// its picture and sound moving: about twice what a debug build takes
+    /// on a simulator or emulator (0.1–0.75 s to the first frame). Before
+    /// 1.6.2 the iPhone simulator showed no picture at all, and Android's
+    /// player hung on the second video it opened.
+    const firstFrameWithin = Duration(milliseconds: 1500);
+    const movingWithin = Duration(milliseconds: 2500);
+
+    /// The longest the app may go without taking a tap meanwhile.
+    const uiStallUnder = Duration(seconds: 1);
+
+    void expectFast(VideoStart start) {
+      expect(start.firstFrame, lessThan(firstFrameWithin),
+          reason: 'the first frame shows at once ($start)');
+      expect(start.moving, lessThan(movingWithin),
+          reason: 'the picture and sound move at once ($start)');
+      expect(start.longestUiStall, lessThan(uiStallUnder),
+          reason: 'the app stays responsive while it starts ($start)');
+    }
+
+    String channel(FakeStation station) => '/hls/${station.slug}/';
+
+    test('a TV channel shows its picture at once', (app) async {
+      expectFast(await app.expectVideoStarts(channel(Stations.tvOne),
+          tap: () => app.tapStation(Stations.tvOne)));
+    });
+
+    test('the next TV channel shows its picture at once', (app) async {
+      await app.expectVideoStarts(channel(Stations.tvOne),
+          tap: () => app.tapStation(Stations.tvOne));
+      await app.closeFullPlayer();
+
+      final start = await app.expectVideoStarts(channel(Stations.tvTwo),
+          tap: () => app.tapStation(Stations.tvTwo));
+      expectFast(start);
+      await app.pumpFor(const Duration(seconds: 2));
+      final settledAt = DateTime.now();
+      await app.pumpFor(const Duration(seconds: 4));
+      expect(server.mediaBytesSent(Stations.tvOne, since: settledAt), 0,
+          reason: 'the channel before stopped streaming');
+    });
+
+    test("a playlist's video starts at once, and so does the next one",
+        (app) async {
+      const station = Stations.videoPlaylist;
+      expectFast(await app.expectVideoStarts('item=1',
+          tap: () => app.tapStation(station)));
+
+      await app.showPlaylistItems();
+      expectFast(await app.expectVideoStarts('item=2',
+          tap: () => app.tapKey('pl-row-${station.secondVideoItemId}')));
+    });
+
+    // Only with --dart-define=E2E_EXTRA_VIDEO_URLS=<urls>: how fast real
+    // streams on the internet start, one after the other.
+    test('videos on the internet start', (app) async {
+      const station = Stations.videoPlaylist;
+      await app.expectVideoStarts('item=1', tap: () => app.tapStation(station));
+      for (final (n, url) in StationCatalog.extraVideoUrls.indexed) {
+        await app.showPlaylistItems();
+        await app.expectVideoStarts(url,
+            tap: () => app.tapKey('pl-row-${station.id * 100 + n}'),
+            within: const Duration(seconds: 40));
+      }
+    }, skip: StationCatalog.extraVideoUrls.isEmpty);
   });
 
   // Last, for its BACK test: it leaves the app in the background, where

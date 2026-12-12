@@ -1,28 +1,75 @@
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
 
+import '../../appAudioHandler.dart';
 import '../../globals.dart' as globals;
-import '../tv_theme.dart';
-import '../widgets/desktop_focusable.dart';
+import '../../seek_mode_manager.dart';
+import '../../services/analytics_service.dart';
+import '../../services/default_settings.dart';
+import '../../services/home_display.dart';
+import '../../services/station_data_service.dart';
+import '../ambient/tv_ambient_settings.dart';
+import '../ambient/tv_fireplace.dart';
+import '../widgets/tv_circle_button.dart';
+import 'tv_settings_rows.dart';
+import 'tv_settings_sections.dart';
+import 'tv_settings_sheets.dart';
+import 'tv_station_picker.dart';
 
-/// TV settings / about page.
+/// Android TV's Settings, in Apple TV's style (`SettingsView.swift`): the
+/// page's icon and "Setări" on the left; on the right, groups of filled
+/// rows (icon, name, value, chevron), the first one in focus.
 ///
-/// TVs can't run WhatsApp, so contact happens through a **QR code**: scanning it
-/// with a phone opens WhatsApp prefilled with the device id and app version —
-/// exactly like the mobile "Contact" action (see [quick_actions_service]). Also
-/// shows the app version and device id. BACK closes it.
-class TvSettings extends StatelessWidget {
-  final VoidCallback onClose;
+/// "Încărcare în avans" opens its choices at once; "Posturi afișate", "Mod
+/// de noapte", "Ecran de redare", "Versetul zilei", "Șemineu" and "Legal"
+/// open their section in a modal ([showTvSettingsSection]), whose choices stack over it. Left from
+/// the rows reaches "Înapoi", Right from it comes back; "Înapoi" and Back
+/// close the page.
+class TvSettings extends StatefulWidget {
   const TvSettings({super.key, required this.onClose});
 
-  static const _whatsappNumber = '40766338046';
+  final VoidCallback onClose;
 
-  /// The same wa.me URL the mobile app builds, encoded into the QR.
-  String get _whatsappUrl {
-    final info =
-        '[RadioCrestin/Android TV/v${globals.appVersion}/${globals.deviceId}]';
-    final message = '$info\n\nBuna ziua,\n';
-    return 'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent(message)}';
+  @override
+  State<TvSettings> createState() => _TvSettingsState();
+}
+
+class _TvSettingsState extends State<TvSettings> {
+  final _back = FocusNode(debugLabel: 'settings-back');
+
+  /// Around the rows, whichever holds the focus among them.
+  final _rows = FocusNode(debugLabel: 'settings-rows', canRequestFocus: false);
+
+  /// The row Left left, which Right from "Înapoi" comes back to.
+  FocusNode? _lastRow;
+
+  @override
+  void dispose() {
+    _back.dispose();
+    _rows.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _rowsKey(FocusNode node, KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.arrowLeft) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) {
+      _lastRow = FocusManager.instance.primaryFocus;
+      _back.requestFocus();
+    }
+    return KeyEventResult.handled;
+  }
+
+  KeyEventResult _backArrow(TraversalDirection to) {
+    if (to != TraversalDirection.right) return KeyEventResult.ignored;
+    final last = _lastRow;
+    final target = last != null && last.context != null
+        ? last
+        : _rows.descendants.where((n) => n.canRequestFocus).firstOrNull;
+    target?.requestFocus();
+    return KeyEventResult.handled;
   }
 
   @override
@@ -30,240 +77,304 @@ class TvSettings extends StatelessWidget {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) onClose();
+        if (!didPop) widget.onClose();
       },
-      child: ColoredBox(
-        color: TvColors.background,
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(TvSpacing.marginHorizontal),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      // A route of its own: Material gives its words their style.
+      child: Material(
+        color: const Color(0xFF121214),
+        child: Stack(
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    _BackButton(onClose: onClose),
-                    const SizedBox(width: 16),
-                    const Text(
-                      'Setări',
-                      style: TextStyle(
-                        color: TvColors.textPrimary,
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(width: 340, child: _PageMark()),
                 Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: _ContactCard(qrData: _whatsappUrl),
-                      ),
-                      const SizedBox(width: 24),
-                      const Expanded(flex: 4, child: _InfoPanel()),
-                    ],
+                  child: Focus(
+                    focusNode: _rows,
+                    skipTraversal: true,
+                    onKeyEvent: _rowsKey,
+                    child: const _Groups(),
                   ),
                 ),
               ],
             ),
-          ),
+            Positioned(
+              top: 20,
+              left: 24,
+              child: TvBackButton(
+                focusNode: _back,
+                onArrow: _backArrow,
+                onPressed: widget.onClose,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _BackButton extends StatelessWidget {
-  final VoidCallback onClose;
-  const _BackButton({required this.onClose});
-
-  @override
-  Widget build(BuildContext context) {
-    return DesktopFocusable(
-      autofocus: true,
-      region: 'settings',
-      isEntryPoint: true,
-      onSelect: onClose,
-      builder: (context, isFocused, child) {
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: isFocused ? TvColors.primary : TvColors.surfaceVariant,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isFocused ? TvColors.primary : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: child,
-        );
-      },
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.arrow_back_rounded, color: TvColors.textPrimary, size: 22),
-          SizedBox(width: 8),
-          Text(
-            'Înapoi',
-            style: TextStyle(
-              color: TvColors.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ContactCard extends StatelessWidget {
-  final String qrData;
-  const _ContactCard({required this.qrData});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: TvColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          // QR must sit on white for reliable scanning.
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: QrImageView(
-              data: qrData,
-              version: QrVersions.auto,
-              size: 196,
-              backgroundColor: Colors.white,
-              gapless: true,
-            ),
-          ),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.chat_rounded,
-                        color: Color(0xFF25D366), size: 26),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Contactează-ne pe WhatsApp',
-                        style: TvTypography.headline.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Scanează codul QR cu telefonul pentru a ne scrie direct pe '
-                  'WhatsApp. Mesajul include automat versiunea aplicației.',
-                  style: TextStyle(
-                    color: TvColors.textTertiary,
-                    fontSize: 15,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  '+40 766 338 046',
-                  style: TextStyle(
-                    color: TvColors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoPanel extends StatelessWidget {
-  const _InfoPanel();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: TvColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Despre aplicație',
-            style: TvTypography.headline
-                .copyWith(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 18),
-          _InfoRow(
-            label: 'Versiune',
-            value: '${globals.appVersion} (${globals.buildNumber})',
-          ),
-          const SizedBox(height: 14),
-          _InfoRow(label: 'ID dispozitiv', value: globals.deviceId),
-          const Spacer(),
-          const Text(
-            'Radio Crestin · radiocrestin.ro',
-            style: TextStyle(color: TvColors.textTertiary, fontSize: 14),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _InfoRow({required this.label, required this.value});
+class _PageMark extends StatelessWidget {
+  const _PageMark();
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
-          label,
-          style: const TextStyle(color: TvColors.textTertiary, fontSize: 13),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          value.isEmpty ? '—' : value,
-          style: const TextStyle(
-            color: TvColors.textPrimary,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+        Container(
+          width: 150,
+          height: 150,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF737373), Color(0xFF404040)],
+            ),
+            borderRadius: BorderRadius.circular(32),
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          child: const Icon(Icons.settings_rounded,
+              size: 80, color: Color(0xE6FFFFFF)),
         ),
+        const SizedBox(height: 16),
+        const Text('Setări',
+            style: TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w700)),
       ],
     );
+  }
+}
+
+/// "Posturi afișate", with how many stations the choice leaves out.
+class _StationFilterRow extends StatelessWidget {
+  const _StationFilterRow({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = GetIt.instance<StationDataService>();
+    return StreamBuilder<List<String>>(
+      stream: data.hiddenStationSlugs.stream,
+      initialData: data.hiddenStationSlugs.value,
+      builder: (context, snapshot) => TvSettingsRow(
+        'Posturi afișate',
+        Icons.grid_view_rounded,
+        tvStationFilterSummary(
+            data.stationFilter.value, snapshot.data ?? const []),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+/// "Aranjare", whose choices open at once, and "Categorii", whose section
+/// opens.
+class _HomeDisplayRows extends StatelessWidget {
+  const _HomeDisplayRows({required this.onCategories});
+
+  final VoidCallback onCategories;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = GetIt.instance<StationDataService>();
+    return StreamBuilder<HomeDisplay>(
+      stream: data.homeDisplay.stream,
+      initialData: data.homeDisplay.value,
+      builder: (context, snapshot) {
+        final display = snapshot.data ?? const HomeDisplay();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TvSettingsRow('Aranjare', Icons.grid_on_rounded,
+                display.layout.tvLabel,
+                onPressed: () => _chooseLayout(context, data, display)),
+            TvSettingsRow('Categorii', Icons.view_agenda_outlined,
+                display.categoriesSummary,
+                onPressed: onCategories),
+          ],
+        );
+      },
+    );
+  }
+
+  void _chooseLayout(
+    BuildContext context,
+    StationDataService data,
+    HomeDisplay display,
+  ) =>
+      showTvChoiceSheet<HomeLayout>(
+        context,
+        title: 'Aranjare',
+        explanation: 'Cum stau posturile pe ecranul principal.',
+        selected: display.layout,
+        choices: [
+          for (final layout in HomeLayout.values)
+            TvChoice(layout, layout.tvLabel, layout.tvExplanation),
+        ],
+        onChoose: (layout) {
+          AnalyticsService.instance.capture('button_clicked', {
+            'button_name': 'home_layout',
+            'layout': layout.name,
+            'platform': 'android_tv',
+          });
+          data.setHomeDisplay(data.homeDisplay.value.copyWith(layout: layout));
+        },
+      );
+}
+
+/// The page's groups, as Apple TV's: "Redare", "Afișare", "Ajutor" and
+/// "Despre aplicație".
+class _Groups extends StatelessWidget {
+  const _Groups();
+
+  static const _whatsappNumber = '40766338046';
+
+  /// The phone's WhatsApp link, with the app and the device named.
+  static String get _whatsappUrl {
+    final info =
+        '[RadioCrestin/Android TV/v${globals.appVersion}/${globals.deviceId}]';
+    final message = '$info\n\nBuna ziua,\n';
+    return 'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent(message)}';
+  }
+
+  /// Any change to what the rows show. The rows listen here, in their own
+  /// build: a builder above a const widget would hand it back unchanged.
+  static final _changes = Listenable.merge([
+    TvAmbientSettings.instance,
+    TvNightModes.instance,
+    TvFireplaceSettings.instance,
+    TvFireplace.instance,
+    SeekModeManager.seekMode,
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _changes,
+      builder: (context, _) => _rows(context),
+    );
+  }
+
+  ListView _rows(BuildContext context) {
+    final ambient = TvAmbientSettings.instance;
+    final night = TvNightModes.instance;
+    final seek = SeekModeManager.seekMode.value;
+    void open(TvSettingsSection section) =>
+        showTvSettingsSection(context, section);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 30, 40, 60),
+      clipBehavior: Clip.none,
+      children: [
+        TvSettingsGroup('Redare', rows: [
+          TvSettingsRow(
+              'Încărcare în avans', Icons.history_rounded, _seekLabel(seek),
+              autofocus: true, onPressed: () => _chooseSeekMode(context)),
+        ]),
+        TvSettingsGroup('Afișare', rows: [
+          _StationFilterRow(
+              onPressed: () => open(TvSettingsSection.stations)),
+          _HomeDisplayRows(
+              onCategories: () => open(TvSettingsSection.categories)),
+          TvSettingsRow('Mod de noapte', Icons.nights_stay_rounded,
+              tvNightHoursLabel(night),
+              onPressed: () => open(TvSettingsSection.night)),
+          TvSettingsRow('Ecran de redare', Icons.auto_awesome_rounded,
+              tvDelayLabel(ambient.screensaverDelay),
+              onPressed: () => open(TvSettingsSection.screensaver)),
+          TvSettingsRow('Versetul zilei', Icons.menu_book_rounded,
+              tvDelayLabel(ambient.verseDelay),
+              onPressed: () => open(TvSettingsSection.verse)),
+          TvSettingsRow('Șemineu', Icons.local_fire_department_outlined,
+              tvFireplaceLabel(TvFireplaceSettings.instance),
+              onPressed: () => open(TvSettingsSection.fireplace)),
+        ]),
+        TvSettingsGroup('Ajutor', rows: [
+          TvSettingsRow('Scrie-ne pe WhatsApp', Icons.chat_rounded, 'Cod QR',
+              onPressed: () => _openContact(context)),
+          TvSettingsRow('Legal', Icons.description_outlined, '',
+              onPressed: () => open(TvSettingsSection.legal)),
+        ]),
+        TvSettingsGroup('Despre aplicație', rows: [
+          TvSettingsRow('Versiune', Icons.info_outline_rounded,
+              '${globals.appVersion} (${globals.buildNumber})',
+              showsChevron: false, onPressed: () {}),
+          TvSettingsRow('Valori implicite', Icons.restart_alt_rounded, '',
+              onPressed: () => _resetToDefaults(context)),
+        ]),
+      ],
+    );
+  }
+
+  static String _seekLabel(SeekMode mode) => switch (mode) {
+        SeekMode.instant => 'Live',
+        SeekMode.twoMinutes => '2 minute',
+        SeekMode.fiveMinutes => '5 minute',
+      };
+
+  void _chooseSeekMode(BuildContext context) => showTvChoiceSheet<SeekMode>(
+        context,
+        title: 'Încărcare în avans',
+        explanation:
+            'Cât de departe în urma transmisiunii live se ascultă radioul.',
+        selected: SeekModeManager.seekMode.value,
+        choices: const [
+          TvChoice(SeekMode.instant, 'Live',
+              'Asculți live, cu un mic decalaj de câteva secunde.'),
+          TvChoice(
+              SeekMode.twoMinutes,
+              '2 minute',
+              'Decalaj de 2 minute față de live. O cădere a internetului '
+                  'mai scurtă de atât nu se aude.'),
+          TvChoice(
+              SeekMode.fiveMinutes,
+              '5 minute',
+              'Decalaj de 5 minute față de live. Pentru o conexiune '
+                  'instabilă.'),
+        ],
+        onChoose: _setSeekMode,
+      );
+
+  /// As the phone's Settings: saved, applied to the playing station, and
+  /// its song shown again for the new delay.
+  static Future<void> _setSeekMode(SeekMode mode) async {
+    if (mode == SeekModeManager.seekMode.value) return;
+    AnalyticsService.instance.capture('button_clicked', {
+      'button_name': 'buffer_size',
+      'seek_mode': mode.name,
+      'platform': 'android_tv',
+    });
+    await SeekModeManager.saveSeekMode(mode);
+    SeekModeManager.changeSeekMode(mode);
+    await DefaultSettings.markUserSet(AppDefaultSettings.seekMode);
+    final audio = GetIt.instance<AppAudioHandler>();
+    await audio.reapplySeekOffset();
+    audio.refreshCurrentMetadata();
+  }
+
+  void _openContact(BuildContext context) {
+    AnalyticsService.instance
+        .capture('whatsapp_contact', {'platform': 'android_tv'});
+    showTvQrSheet(
+      context,
+      title: 'Scrie-ne pe WhatsApp',
+      url: _whatsappUrl,
+      caption: 'Scanează codul QR cu telefonul pentru a ne scrie direct pe '
+          'WhatsApp. Mesajul include automat versiunea aplicației.',
+      detail: '+40 766 338 046',
+    );
+  }
+
+  Future<void> _resetToDefaults(BuildContext context) async {
+    final ok = await showTvConfirm(
+      context,
+      title: 'Revii la valorile implicite?',
+      message: 'Setările ecranului de redare, ale versetului, de noapte și '
+          'șemineul. Favoritele, posturile afișate, aranjarea și categoriile '
+          'rămân.',
+      confirm: 'Revino',
+    );
+    if (ok) await TvSettingsDefaults.reset();
   }
 }

@@ -1,3 +1,5 @@
+import os
+
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
@@ -7,6 +9,11 @@ def extend_superapp_settings(main_settings):
 
     # Add this app to INSTALLED_APPS
     main_settings['INSTALLED_APPS'] += ['superapp.apps.radio_crestin']
+
+    # Mail goes out from the default mailbox of the email app (contact@radiocrestin.ro, through Telnyx);
+    # what people attach to the mail they send us stays in the private bucket.
+    main_settings['DEFAULT_FROM_EMAIL'] = os.environ.get('DEFAULT_FROM_EMAIL', 'Echipa Radio Creștin <contact@radiocrestin.ro>')
+    main_settings['SUPERAPP_EMAIL_STORAGE'] = 'superapp.apps.storage.config.get_private_storage'
     
     # Add custom subdomain routing middleware (must be early in the middleware stack)
     middleware_class = 'superapp.apps.radio_crestin.middleware.SubdomainRoutingMiddleware'
@@ -27,7 +34,6 @@ def extend_superapp_settings(main_settings):
     _link_shared_apps_pages(main_settings)
 
     # Configure Celery Beat schedules for cleanup tasks
-    import os
     setup_scheduled_tasks = os.getenv('SETUP_SCHEDULED_TASKS', 'true').lower() == 'true'
     
     if setup_scheduled_tasks:
@@ -68,6 +74,43 @@ def extend_superapp_settings(main_settings):
             'forget-old-outages': {
                 'task': 'superapp.apps.radio_crestin.tasks.forget_old_outages.forget_old_outages',
                 'schedule': crontab(minute=50, hour=3),
+            },
+            'sync-daily-verses': {
+                'task': 'superapp.apps.radio_crestin.tasks.sync_daily_verses.sync_daily_verses',
+                # 01:00 in Romania is 23:00 UTC in winter, 22:00 UTC in summer. The beat reads crontabs
+                # in UTC (their rows' time zone, CELERY_TIMEZONE), so it calls the
+                # task at both and the task fetches only at 01:00 in Romania.
+                'schedule': crontab(hour='22,23', minute=0),
+                'kwargs': {'nightly': True},
+            },
+            'fill-in-song-lyrics': {
+                'task': 'superapp.apps.radio_crestin.tasks.fill_in_song_lyrics.fill_in_song_lyrics',
+                # Reaches lrclib.net, which the egress proxy must allow; until then each run stops at once.
+                'schedule': crontab(minute='*/10'),
+            },
+            'queue-song-recordings': {
+                'task': 'superapp.apps.radio_crestin.tasks.queue_song_recordings.queue_song_recordings',
+                # Feeds the lyrics worker (backend/lyrics_worker/); harmless while none runs.
+                'schedule': crontab(minute='5-59/10'),
+            },
+            'dedupe-songs': {
+                'task': 'superapp.apps.radio_crestin.tasks.dedupe_songs.dedupe_songs',
+                # Songs made before variants, put right and merged (services/song_variants.py).
+                'schedule': crontab(minute='*/5'),
+            },
+            'count-song-terms': {
+                'task': 'superapp.apps.radio_crestin.tasks.count_song_terms.count_song_terms',
+                # The words the lyrics worker's AI describes songs with (services/song_terms.py).
+                'schedule': crontab(minute=40),
+            },
+            'index-song-fingerprints': {
+                'task': 'superapp.apps.radio_crestin.tasks.index_song_fingerprints.index_song_fingerprints',
+                # The index that finds a station's song by its sound (services/fingerprint_index.py).
+                'schedule': crontab(minute='*'),
+            },
+            'restore-station-logos': {
+                'task': 'superapp.apps.radio_crestin.tasks.restore_station_logos.restore_station_logos',
+                'schedule': crontab(minute=7),  # Every hour
             },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',

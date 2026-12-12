@@ -80,6 +80,49 @@ class Station {
   String get songTitle => rawStationData.now_playing?.song?.name ?? "";
   String get songArtist => rawStationData.now_playing?.song?.artist?.name ?? "";
 
+  /// The song a share of the station sends with it: the one heard, as
+  /// [songId]. Null without a song, or when the station names itself in
+  /// place of one: the station alone is shared then.
+  int? get shareableSongId {
+    final song = songTitle.trim();
+    final namesItself =
+        song.toLowerCase() == rawStationData.title.trim().toLowerCase();
+    return songId > 0 && song.isNotEmpty && !namesItself ? songId : null;
+  }
+
+  /// Whether the song has lyrics (`/songs/<id>/lyrics/`); false when the
+  /// API doesn't say.
+  bool get songHasLyrics =>
+      rawStationData.now_playing?.song?.has_lyrics ?? false;
+
+  /// The song's moods' slugs ("craciun"), which the TV's background
+  /// pictures follow; empty when the API doesn't say.
+  List<String> get songCategories =>
+      rawStationData.now_playing?.song?.categories ?? const [];
+
+  /// When the song started on the station's broadcast timeline; null when
+  /// unknown.
+  DateTime? get songStartedAt {
+    final timestamp = rawStationData.now_playing?.timestamp;
+    return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
+  }
+
+  /// When the song's recording, as the lyrics worker found it, started on
+  /// the broadcast timeline: measured by matching the station's audio to
+  /// it, a little after the song starts; null until then.
+  DateTime? get recordingStartedAt {
+    final timestamp = rawStationData.now_playing?.recording_started_at;
+    return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
+  }
+
+  /// Seconds of that recording the station plays each second (1.008 when
+  /// our copy runs 0.8% slow); 1 until measured, or when out of the range
+  /// a copy's speed can be off by.
+  double get recordingRate {
+    final rate = rawStationData.now_playing?.recording_rate;
+    return rate != null && rate >= 0.95 && rate <= 1.05 ? rate : 1;
+  }
+
   /// The song as the station's row shows it, "Title - Artist", or empty
   /// without a title.
   String get songLine => songTitle.isEmpty
@@ -87,6 +130,30 @@ class Station {
       : songArtist.isEmpty
           ? songTitle
           : '$songTitle - $songArtist';
+
+  /// Whether the station names the song it plays.
+  bool get namesSong => songTitle.trim().isNotEmpty;
+
+  /// The song's title where the phone shows what the station plays, or
+  /// the station's own name when it names no song.
+  ///
+  /// One rule for every place that shows a station playing (the full and
+  /// mini player, its row, the lock screen, the car, the Home Screen
+  /// widgets, a Chromecast): the song's line is never blank nor a
+  /// placeholder, so a station without song metadata keeps the layout it
+  /// has with a song, and nothing moves when a song starts or ends.
+  String get songTitleOrStationName => _songOrStationName(songTitle);
+
+  /// [songLine] ("Title - Artist"), or the station's name without a song;
+  /// see [songTitleOrStationName].
+  String get songLineOrStationName => _songOrStationName(songLine);
+
+  /// [displaySubtitle] ("Title • Artist"), or the station's name without a
+  /// song; see [songTitleOrStationName].
+  String get displaySubtitleOrStationName =>
+      _songOrStationName(displaySubtitle);
+
+  String _songOrStationName(String song) => namesSong ? song : displayTitle;
 
   /// Playback kind of the station, defaulting to [StationMediaType.radio] when
   /// the backend omits `station_type` (old caches / fallback asset).
@@ -112,6 +179,20 @@ class Station {
     final streams = rawStationData.station_streams;
     if (streams.isEmpty) return false;
     return streams.reduce((a, b) => b.order < a.order ? b : a).type == 'HLS';
+  }
+
+  /// The station's loudness gain in dB (`audio_gain_db`, to about -16
+  /// LUFS), which the app applies to the streams that don't carry it
+  /// already (`StationGain`); null before the API sent it.
+  double? get audioGainDb => rawStationData.audio_gain_db;
+
+  /// How often a playlist station's items are fetched again while it plays
+  /// or its page is open (`playlist_refresh_seconds`, set in the admin);
+  /// null without one, when the list refreshes only while its page shows.
+  Duration? get playlistRefreshInterval {
+    final seconds = rawStationData.playlist_refresh_seconds;
+    if (seconds == null || seconds <= 0) return null;
+    return Duration(seconds: seconds);
   }
 
   /// The [StationPlatform.key]s of the platforms the station may show on;

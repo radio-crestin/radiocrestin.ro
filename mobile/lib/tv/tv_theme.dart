@@ -11,6 +11,9 @@ class TvColors {
   static const Color primaryLight = Color(0xFFF8BBD0);
   static const Color primaryDark = Color(0xFF8F0133);
 
+  /// The "Pentru tine" row's sparkles, as on the phone and Apple TV.
+  static const Color recommended = DesktopTokens.recommended;
+
   // Surfaces - dark only for TV (power efficient, better contrast)
   static const Color background = Color(0xFF0A0A0A);
   static const Color surface = Color(0xFF1A1A1A);
@@ -73,6 +76,98 @@ class TvSpacing {
   static const double radiusSm = 8.0;
   static const double radiusMd = 12.0;
   static const double radiusLg = 16.0;
+}
+
+/// Android TV's look, taken from the Apple TV app so both TVs read alike.
+///
+/// Sizes are Apple TV's points halved: Apple TV lays out 1920×1080 points,
+/// Android TV 960×540 dp. Open it with the Apple TV views beside it
+/// (`apple_tv/RadioCrestinTV/Sources/Views/HomeView.swift` `HomeLayout`,
+/// `NowPlayingView.swift`, `CircleControl.swift`).
+abstract final class TvLook {
+  /// Space between the screen's sides and the content.
+  static const double margin = 40;
+
+  /// Top of the corner buttons and the brand mark: Apple TV's 70 points,
+  /// halved.
+  static const double topBarTop = 35;
+
+  // The home screen's hero: the station that plays, large.
+  static const double heroHeight = 290;
+  static const double heroContentTop = 84;
+  static const double heroArtworkSide = 175;
+  static const double heroGap = 22;
+  static const double heroPlaySide = 50;
+  static const double heroButtonSide = 40;
+  static const double cornerButtonSide = 32;
+
+  /// Between round buttons on one line.
+  static const double buttonGap = 13;
+
+  // The rows of station cards.
+  /// Six and a half fit on a line, Apple TV's grid for square artwork,
+  /// so the cut one tells the row goes on.
+  static const double tileSide = 115;
+  static const double tileSpacing = 24;
+
+  /// How much a card in focus grows: lifted and enlarged, as on Apple TV.
+  static const double tileFocusScale = 1.2;
+  static const double tileRadius = 8;
+  static const double rowTitleHeight = 22;
+  static const double rowTitleGap = 14;
+  static const double captionGap = 8;
+  static const double captionHeight = 36;
+
+  /// Room above and under a row's cards for a card in focus to grow into.
+  static const double rowFocusRoom = 14;
+  static const double rowBottomGap = 16;
+
+  /// A row's whole height, title to the bottom of its captions.
+  static const double rowHeight = rowTitleHeight +
+      rowTitleGap +
+      rowFocusRoom +
+      tileSide +
+      captionGap +
+      captionHeight +
+      rowBottomGap;
+
+  // The player.
+  static const double playerArtworkSide = 200;
+  static const double playerContentTop = 100;
+  static const double playerPlaySide = 50;
+  static const double playerButtonSide = 40;
+  static const double playerSmallSide = 32;
+  static const double playerGroupGap = 20;
+
+  /// The station page's buttons, a size smaller than the player's (the
+  /// user: "make the main buttons a bit smaller"): Apple TV's 88, 68 and
+  /// 56 points, halved.
+  static const double pagePlaySide = 44;
+  static const double pageButtonSide = 34;
+  static const double pageSmallSide = 28;
+  static const double playerColumnMaxWidth = 450;
+
+  /// The home screen's backdrop, charcoal as Apple TV's Home Screen.
+  static const Color backdropTop = Color(0xFF24262B);
+  static const Color backdropBottom = Color(0xFF0E0E11);
+
+  /// The backdrop where the hero's wash ends, under the first row.
+  static const Color backdropMiddle = Color(0xFF1A1B1F);
+
+  /// The brand pink lightened for small text on dark pictures.
+  static const Color primaryBright = Color(0xFFFF5C94);
+
+  /// A card's station name at rest, a little dimmer than in focus.
+  static const Color cardTitle = Color(0xBFFFFFFF);
+
+  /// A round button's fill at rest, over dark pictures.
+  static const Color buttonFill = Color(0x33FFFFFF);
+
+  /// Duration of focus changes: lift, fill, colour.
+  static const Duration focusChange = Duration(milliseconds: 200);
+
+  /// Duration of content changes: songs, stations, status lines.
+  static const Duration contentChange = Duration(milliseconds: 250);
 }
 
 /// Shared header band used by both the left rail (brand mark) and the

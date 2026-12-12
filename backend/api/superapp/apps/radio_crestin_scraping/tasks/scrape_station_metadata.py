@@ -30,9 +30,11 @@ def scrape_station_metadata(station_id: int) -> Dict[str, Any]:
             logger.info(f"Station {station_id} is disabled - skipping")
             return {"success": True, "scraped_count": 0, "station_disabled": True}
 
+        # Equal priorities in the order they were added, so the merge picks
+        # the same source on every run.
         metadata_fetchers = station.station_metadata_fetches.select_related(
             'station_metadata_fetch_category'
-        ).order_by('-priority')
+        ).order_by('-priority', 'id')
 
         if not metadata_fetchers.exists():
             logger.info(f"No metadata fetchers configured for station {station_id}")

@@ -3,8 +3,9 @@ from django.utils.translation import gettext_lazy as _
 
 
 class SongThumbnailChecks(models.Model):
-    """A song thumbnail URL, downloaded once and compared with the
-    placeholder images (assets/placeholder_thumbnails/)."""
+    """A thumbnail URL of another site, downloaded once: compared with the
+    placeholder images (assets/placeholder_thumbnails/) and, when it is a real
+    picture, copied into our bucket (services/thumbnail_copies.py)."""
 
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
@@ -14,6 +15,14 @@ class SongThumbnailChecks(models.Model):
         _("Is placeholder"),
         help_text=_("The file is a station or site logo, not the song's cover"),
     )
+    copy_url = models.URLField(
+        _("Our copy"), blank=True, null=True,
+        help_text=_("The picture in our bucket, compressed, that the apps are shown instead"),
+    )
+    width = models.PositiveIntegerField(_("Width"), blank=True, null=True)
+    height = models.PositiveIntegerField(_("Height"), blank=True, null=True)
+    source_bytes = models.PositiveIntegerField(_("Original size (bytes)"), blank=True, null=True)
+    copy_bytes = models.PositiveIntegerField(_("Our copy's size (bytes)"), blank=True, null=True)
 
     class Meta:
         managed = True

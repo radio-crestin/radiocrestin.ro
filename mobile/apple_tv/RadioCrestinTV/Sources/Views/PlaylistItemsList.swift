@@ -5,7 +5,8 @@ import SwiftUI
 /// moves to the station before or after, another playlist included.
 ///
 /// The YouTube-only playlist lists its clips the same way; there a press
-/// opens one in the YouTube app.
+/// opens one in the YouTube app, and left or right stay on the page (it
+/// passes no station handlers).
 struct PlaylistItemsList: View {
     var heading = "Listă de redare"
     let stationId: Int
@@ -23,8 +24,9 @@ struct PlaylistItemsList: View {
     /// Plays the current item from its start; the menu offers it on the
     /// current row when set.
     var onRestart: (() -> Void)? = nil
-    let onPrevStation: () -> Void
-    let onNextStation: () -> Void
+    /// Left and right in the list; without them they move nowhere.
+    var onPrevStation: (() -> Void)? = nil
+    var onNextStation: (() -> Void)? = nil
     /// Any move of the focus in the list: keeps the video overlay up.
     var onFocusMove: () -> Void = {}
     /// Whether a row holds the focus (not while its menu is open).
@@ -35,6 +37,9 @@ struct PlaylistItemsList: View {
     /// next station's list, here or in another layout, takes the focus
     /// on its current item, so the next press moves on again.
     var carriesFocus: Binding<Bool> = .constant(false)
+    /// Changed to give the focus back to the item that plays, as the
+    /// controls come back from the resting screen.
+    var refocus: Int = 0
 
     @FocusState private var focusedItem: Int?
 
@@ -86,6 +91,13 @@ struct PlaylistItemsList: View {
             }
         }
         .onChange(of: stationId) { _, _ in takeCarriedFocus() }
+        .onChange(of: refocus) { _, _ in
+            Task { @MainActor in
+                // Once the resting screen's own focus target has gone.
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                focusedItem = currentId ?? items.first?.id
+            }
+        }
         .onAppear(perform: takeCarriedFocus)
     }
 
@@ -141,15 +153,14 @@ struct PlaylistItemsList: View {
     }
 
     private func switchStation(_ direction: MoveCommandDirection) {
-        switch direction {
-        case .left:
-            carriesFocus.wrappedValue = true
-            onPrevStation()
-        case .right:
-            carriesFocus.wrappedValue = true
-            onNextStation()
-        default: break
+        let step = switch direction {
+        case .left: onPrevStation
+        case .right: onNextStation
+        default: nil as (() -> Void)?
         }
+        guard let step else { return }
+        carriesFocus.wrappedValue = true
+        step()
     }
 
     private func takeCarriedFocus() {

@@ -246,8 +246,9 @@ def test_every_text_the_code_shows_is_translated():
 
 def test_the_code_writes_its_texts_in_english():
     """The code says it in English and the catalogue in Romanian: a Romanian msgid shows Romanian in the English
-    tests and can't be reworded in the .po. Names ("Radio Creștin") and quoted page titles („Contul meu”) may stay."""
-    quoted = re.compile(r"Radio Creștin|„[^”]*”|\"[^\"]*\"")
+    tests and can't be reworded in the .po. Names ("Radio Creștin", "Resurse Creștine") and quoted page titles („Contul
+    meu”) may stay."""
+    quoted = re.compile(r"Radio Creștin|Resurse Creștine|„[^”]*”|\"[^\"]*\"")
     romanian = sorted({f"{where}:{line} {text!r}" for where, line, _context, text, _plural in _texts()[0]
                        if re.search("[ăâîșțĂÂÎȘȚ]", quoted.sub("", text))})
     assert not romanian, romanian[:20]

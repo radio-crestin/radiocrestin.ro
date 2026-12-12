@@ -2,7 +2,9 @@ import SwiftUI
 
 /// "Melodii recente": the station's last songs, listed as a playlist's
 /// items are (`PlaylistItemsList`). Up and down move among them; a press
-/// on one opens a code that finds it on YouTube from the phone.
+/// on one opens a code that finds it on YouTube from the phone. With
+/// `onNearEnd`, older songs come in under the last ones as the focus
+/// nears them.
 struct RecentSongsList: View {
     let entries: [SongEntry]
     /// The broadcast moment the listener hears; the times count back from
@@ -12,12 +14,22 @@ struct RecentSongsList: View {
 
     /// Rows shown at once; a half row peeks under the last one, so the
     /// list shows it goes on.
-    private static let visibleRows: CGFloat = 3.5
+    var visibleRows: CGFloat = 3.5
+    /// Older songs are on their way: a spinner closes the list.
+    var isLoadingMore = false
+    /// Asks for older songs, when the focus reaches one of the last
+    /// `nearEndRows` rows, or when rows come in while it is there.
+    var onNearEnd: (() -> Void)?
+
+    static let nearEndRows = 3
     private static let rowSpacing: CGFloat = 8
     /// Room around the rows for the focused one's lift.
     private static let focusRoom: CGFloat = 18
     /// How often the times are worked out again.
     private static let ageRefresh: TimeInterval = 10
+
+    /// The sheet opens on the newest song, not on its way back.
+    @FocusState private var focusedEntry: SongEntry.ID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -33,9 +45,12 @@ struct RecentSongsList: View {
                             Button { onOpen(entry) } label: {
                                 RecentSongRow(entry: entry, heardNow: now)
                             }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.roundedRectangle(radius: 14))
+                            .buttonStyle(QuietRowStyle())
+                            .focused($focusedEntry, equals: entry.id)
                             .accessibilityHint("Deschide căutarea pe YouTube")
+                        }
+                        if isLoadingMore {
+                            LoadingMoreRow()
                         }
                     }
                     .padding(Self.focusRoom)
@@ -43,15 +58,65 @@ struct RecentSongsList: View {
                 .frame(height: listHeight)
             }
             .focusSection()
+            .defaultFocus($focusedEntry, entries.first?.id, priority: .userInitiated)
+            .onChange(of: focusedEntry) { askIfNearEnd() }
+            .onChange(of: entries.count) { askIfNearEnd() }
             // The rows line up with the column; their room hangs outside.
             .padding(.horizontal, -Self.focusRoom)
         }
     }
 
     private var listHeight: CGFloat {
-        let rows = min(CGFloat(entries.count), Self.visibleRows)
+        let rowCount = entries.count + (isLoadingMore ? 1 : 0)
+        let rows = min(CGFloat(rowCount), visibleRows)
         return rows * (PlaylistItemsList.rowHeight + Self.rowSpacing)
             - Self.rowSpacing + 2 * Self.focusRoom
+    }
+
+    private func askIfNearEnd() {
+        guard let onNearEnd, let focusedEntry,
+              entries.suffix(Self.nearEndRows).contains(where: { $0.id == focusedEntry })
+        else { return }
+        onNearEnd()
+    }
+}
+
+/// The end of the list while older songs load: a spinner where the next
+/// row comes, not focusable.
+private struct LoadingMoreRow: View {
+    var body: some View {
+        ProgressView()
+            .frame(maxWidth: .infinity)
+            .frame(height: PlaylistItemsList.rowHeight)
+            .accessibilityLabel("Se încarcă melodii mai vechi")
+    }
+}
+
+/// A row that keeps out of the way until it has the focus: no plate and
+/// softer text at rest; in focus, a light plate, lifted, as tvOS's own.
+private struct QuietRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        QuietRow(configuration: configuration)
+    }
+
+    private struct QuietRow: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, 16)
+                .frame(height: PlaylistItemsList.rowHeight)
+                .foregroundStyle(isFocused ? Color.black : Color.white)
+                .opacity(isFocused ? 1 : 0.6)
+                .background(
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(Color.white.opacity(isFocused ? 0.95 : 0))
+                )
+                .scaleEffect(isFocused ? 1.03 : 1)
+                .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 14, y: 8)
+                .animation(.easeOut(duration: 0.18), value: isFocused)
+        }
     }
 }
 
@@ -110,5 +175,77 @@ private struct RecentSongRow: View {
         .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .accessibilityHidden(true)
+    }
+}
+
+/// A recent song on YouTube, as a playlist's YouTube clips are shown: on
+/// the left the song and a button that opens its search in the YouTube
+/// app, on the right a code that opens it on the phone. Back closes it.
+struct YouTubeSearchSheet: View {
+    let song: SongEntry
+    let onDismiss: () -> Void
+    /// Dark over the whole screen; false in a sheet, which has its own.
+    var fillsScreen = true
+
+    var body: some View {
+        ZStack {
+            if fillsScreen {
+                Color.black.opacity(0.88).ignoresSafeArea()
+            }
+            HStack(alignment: .center, spacing: 96) {
+                details
+                if let url = YouTubeLink.search(title: song.title, artist: song.artist) {
+                    phoneCode(url)
+                }
+            }
+            .padding(Theme.Spacing.xxl)
+        }
+        .onExitCommand(perform: onDismiss)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            Image(systemName: "play.rectangle.on.rectangle")
+                .font(.system(size: 64, weight: .semibold))
+                .foregroundStyle(Theme.primaryBright)
+                .accessibilityHidden(true)
+            Text("Caută pe YouTube")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+            Text(song.title)
+                .font(.system(size: 48, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+            if !song.artist.isEmpty {
+                Text(song.artist)
+                    .font(.system(size: 30))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            // The search on the phone only: the YouTube app on Apple TV
+            // opens for a search link but shows its home, not the results.
+            DoneButton(isOnlyControl: true, title: "Închide", action: onDismiss)
+                .padding(.top, Theme.Spacing.md)
+        }
+        .frame(maxWidth: 760, alignment: .leading)
+    }
+
+    /// The code on its white plate (scanners need the contrast), without
+    /// the link written out.
+    private func phoneCode(_ url: URL) -> some View {
+        VStack(spacing: Theme.Spacing.md) {
+            QRCodeView(string: url.absoluteString)
+                .frame(width: 300, height: 300)
+                .padding(Theme.Spacing.lg)
+                .background(.white, in: RoundedRectangle(cornerRadius: 24))
+                .accessibilityLabel("Cod QR pentru căutarea „\(song.title)” pe YouTube")
+            Text("Scanează cu telefonul")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text("Se deschide căutarea în YouTube")
+                .font(.system(size: 20))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(width: 348)
     }
 }
