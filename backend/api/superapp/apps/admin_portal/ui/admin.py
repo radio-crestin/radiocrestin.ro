@@ -774,7 +774,7 @@ class UIDetailMixin:
                                          {"columns": ("number", "total"), "title": _("Invoices")}))
     ui_notes                             True: notes on the record ("+ Add note", the pinned note in the rail)
     ui_activity                          False: no "Recent activity" and "Events"
-    ui_activity_first                    True: "Recent activity" first in the main column (a payment, an invoice)
+    ui_activity_first                    (no effect: "Recent activity" and "Events" are the rail's end, detail_form.html)
     ui_activity_title                    the activity module's title ("Recent activity"; a payment: "Timeline")
     ui_events                            False: no "Events" module; the admin's edits join the timeline
     ui_details_shown                     rows of "Details" before "Show more" (6)

@@ -16,6 +16,7 @@ from django.utils import timezone
 from superapp.apps.admin_portal.ui.containers import section_slug
 
 from ..admin import station_display as show
+from ..admin.stations import StationsAdmin
 from ..models import (
     Artists, Reviews, Songs, StationGroups, StationKind, StationMetadataFetchCategories, StationPlatformSettings,
     StationPlaylistItems, Stations, StationsMetadataFetch, StationsNowPlaying, StationsNowPlayingHistory,
@@ -215,10 +216,10 @@ class StationPageTests(StationsThemeTestCase):
         self.assertIn("'line-clamp-4': !more", html)
         self.assertIn('Show more', html)
 
-    def test_technical_details_are_folded(self):
+    def test_technical_details_are_shown(self):
         html = self.client.get(change(Stations, 0)).content.decode()
         technical = html[html.index('id="ui-technical"'):]
-        self.assertTrue(technical.split('>', 1)[1].lstrip().startswith('<details class="group">'))
+        self.assertNotIn('<details', technical.split('</section>', 1)[0])  # the lead: "Tehnic" expanded
         self.assertIn('aripi-spre-cer', technical)
         self.assertIn('Config version', technical)
 
@@ -321,6 +322,7 @@ class StationActionsTests(StationsThemeTestCase):
 
 
 DIALOG = {'HTTP_X_UI_CONTAINER': 'dialog', 'HTTP_HX_REQUEST': 'true'}
+DRAWER = {'HTTP_X_UI_CONTAINER': 'drawer', 'HTTP_HX_REQUEST': 'true'}
 
 
 class SectionDialogTests(StationsThemeTestCase):
@@ -349,17 +351,19 @@ class SectionDialogTests(StationsThemeTestCase):
         for field in ('title', 'website', 'owner', 'slug'):
             self.assertNotIn(f'name="{field}"', html)
 
-    def test_saving_refreshes_that_section_and_the_header_with_a_toast(self):
+    def test_saving_closes_it_and_the_page_shows_the_change_in_place_with_a_toast(self):
         response = self.client.post(self.listening(), {
             'stream_url': 'https://example.com/nou.mp3', 'transcode_enabled': 'on', 'audio_gain_db': '-3',
             'check_uptime': 'on'}, **DIALOG)
         self.assertEqual(response.status_code, 204)
-        trigger = json.loads(response['HX-Trigger'])
-        self.assertEqual(trigger['ui:saved']['refresh'], ['ui-listening', 'ui-detail-head'])
+        self.assertIn('ui:saved', json.loads(response['HX-Trigger']))
+        # #ui-detail loads itself again on ui:saved (the sections and the header in it), no page load.
+        page = self.client.get(change(Stations, self.private.pk), HTTP_HX_REQUEST='true', HTTP_HX_TARGET='ui-detail')
+        self.assertContains(page, 'id="ui-listening"')
+        self.assertContains(page, 'https://example.com/nou.mp3')
+        self.assertContains(page, 'Changes saved')  # the toast, out of band
         self.private.refresh_from_db()
         self.assertEqual(self.private.stream_url, 'https://example.com/nou.mp3')
-        page = self.client.get(change(Stations, self.private.pk))
-        self.assertIn('Changes saved', [str(message) for message in page.context['messages']])
 
     def test_an_error_stays_in_the_dialog(self):
         response = self.client.post(self.listening(), {'stream_url': 'not an address', 'audio_gain_db': '0'},
@@ -374,6 +378,25 @@ class SectionDialogTests(StationsThemeTestCase):
             'stream_url': self.private.stream_url, 'audio_gain_db': '0'})
         self.assertRedirects(response, change(Stations, self.private.pk), fetch_redirect_response=False)
 
+    def test_platforms_and_every_section_open_in_their_dialog(self):
+        # Platforms' devices picker is Django's autocomplete: the dialog loads its scripts (data-ui-scripts).
+        for name, _options in StationsAdmin.fieldsets:
+            with self.subTest(section=str(name)):
+                response = self.client.get(change(Stations, 0, f'?_fieldset={section_slug(name)}'), **DIALOG)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'data-ui-frame')
+        platforms = self.client.get(change(Stations, 0, f'?_fieldset={section_slug("Platforms")}'), **DIALOG)
+        self.assertContains(platforms, 'data-ui-scripts=')
+        self.assertContains(platforms, 'select2')
+
+    def test_recent_activity_and_events_are_the_rails_end(self):
+        html = self.client.get(change(Stations, 0)).content.decode()
+        main = html[html.index('class="el-record-main"'):html.index('class="el-record-rail"')]
+        self.assertNotIn('id="ui-activity"', main)
+        history = html[html.index('el-record-history'):]
+        self.assertIn('id="ui-activity"', history)
+        self.assertIn('id="ui-events"', history)
+
     def test_who_may_only_view_gets_no_pencil(self):
         from django.contrib.auth.models import Permission
 
@@ -385,6 +408,20 @@ class SectionDialogTests(StationsThemeTestCase):
         html = self.client.get(change(Stations, self.private.pk)).content.decode()
         self.assertNotIn('_fieldset=', html)
         self.assertNotIn('data-ui-dialog data-ui-size="md"', html)
+
+
+class AutocompleteInContainerTests(StationsThemeTestCase):
+    """The user: "all pages like …/stationsnowplaying/<id>/change/ should edit in modals". A form with Django's
+    autocomplete opens in its container (it used to open as a page): the frame lists the scripts to load."""
+
+    def test_a_now_playing_row_edits_in_its_container(self):
+        url = change(StationsNowPlaying, self.zero.latest_station_now_playing_id, '?_edit=1')
+        response = self.client.get(url, **DRAWER)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('HX-Redirect', response)
+        self.assertContains(response, 'data-ui-frame')
+        self.assertContains(response, 'admin-autocomplete')
+        self.assertContains(response, 'autocomplete.js')
 
 
 class StationFormTests(StationsThemeTestCase):

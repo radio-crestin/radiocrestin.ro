@@ -371,18 +371,6 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     def get_ui_key_facts(self, request, obj):
         return sections.key_facts(self, request, obj)
 
-    # A section's dialog saves its fields, then that section and the header load again in place (containers.py).
-    SECTION_OF_FIELDSET = {
-        sections.LISTENING: 'listening', sections.PUBLIC_DETAILS: 'public', sections.OWNER: 'owner',
-        sections.METADATA: 'metadata', sections.PLATFORMS: 'platforms', sections.TECHNICAL: 'technical',
-    }
-
-    def ui_saved_regions(self, request, obj, section):
-        for name, key in self.SECTION_OF_FIELDSET.items():
-            if record.fieldset_slug(name) == section:
-                return [f'ui-{key}', 'ui-detail-head']
-        return ['ui-detail-head']  # the station's name and type: the header
-
     def ui_record_context(self, request, obj, context):
         """The page's sections (station_sections.py), each with its tables under it; the rail keeps the notes only.
         The "+" buttons say what they add."""

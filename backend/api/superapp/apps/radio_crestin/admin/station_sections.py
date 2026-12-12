@@ -379,7 +379,7 @@ def technical(model_admin, request, station):
         Row(_("Created"), time_html(station.created_at)),
         Row(_("Updated"), time_html(station.updated_at)),
     ]
-    return Section('technical', TECHNICAL, rows, edit=pencil(model_admin, request, station, TECHNICAL), folded=True)
+    return Section('technical', TECHNICAL, rows, edit=pencil(model_admin, request, station, TECHNICAL))
 
 
 # A partner's station page ---------------------------------------------------------------------------------------------
