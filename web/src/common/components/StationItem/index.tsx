@@ -74,6 +74,8 @@ const StationItem = ({ station, badgeType }: StationItemProps) => {
       badgeType={badgeType}
       isActive={isActive}
       onSelect={onSelect}
+      // Reviews come from the API: no ratings while it is in maintenance
+      showRating={!ctx.maintenance}
     />
   );
 };
@@ -83,6 +85,7 @@ interface StationCardProps {
   badgeType?: BadgeType;
   isActive: boolean;
   onSelect: (slug: string) => void;
+  showRating: boolean;
 }
 
 const StationCard = memo(function StationCard({
@@ -90,6 +93,7 @@ const StationCard = memo(function StationCard({
   badgeType,
   isActive,
   onSelect,
+  showRating,
 }: StationCardProps) {
   // Per-card boolean selector: a favourite toggle re-renders only the cards
   // whose heart actually flips, not all 64.
@@ -222,7 +226,7 @@ const StationCard = memo(function StationCard({
             )}
           </div>
         </div>
-        {data.reviews_stats?.average_rating > 0 && (
+        {showRating && data.reviews_stats?.average_rating > 0 && (
           <div className={styles.average_rating}>
             <Star fillWidth={1} height={11} />
             {data.reviews_stats.average_rating.toFixed(1).replace(".", ",")}

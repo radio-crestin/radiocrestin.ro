@@ -55,7 +55,7 @@
 - Maintenance mode is `ctx.maintenance`, set by `useUpdateStationsMetadata`: the notice (`MaintenanceNotice`, above
   the player, or in its place without one) shows the API's `messages.<lang>`; the stations on the page stay, without
   song, listeners or "offline" markers (`withoutLiveMetadata`, the build's shape); reviews and the song history are
-  hidden; the 10 s metadata poll stops and the station list is asked again once a minute. Its first normal answer
+  hidden, and so are the station rows' ratings; the 10 s metadata poll stops and the station list is asked again once a minute. Its first normal answer
   ends it and brings the metadata back.
 - The player (`utils/playerStreams.ts`) starts no station on HLS during maintenance, and the first play after it
   starts or ends picks the stream again. Any HLS answer with the maintenance body, and any failure to load the
