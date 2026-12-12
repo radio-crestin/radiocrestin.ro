@@ -41,62 +41,140 @@ class InboxTests(TestCase):
         )
         self.thread = self.received.thread
 
+    def list_url(self, query=''):
+        return reverse('admin:email_thread_changelist') + (f'?{query}' if query else '')
+
+    def page_url(self):
+        return reverse('admin:email_thread_change', args=(self.thread.pk,))
+
     def test_the_inbox_lists_unread_conversations(self):
-        response = self.client.get(reverse('admin:email_thread_changelist'))
-        self.assertContains(response, 'ana@example.com')
-        self.assertContains(response, 'is-unread')
+        response = self.client.get(self.list_url())
+        self.assertEqual(response.context['ui_page'].title, 'Inbox')
+        self.assertContains(response, 'Ana')
+        self.assertContains(response, '<span class="font-semibold">Hello</span>', html=True)  # unread: bold
+        self.assertContains(response, 'el-notif-dot')
+
+    def test_each_folder_is_a_view_titled_with_its_name(self):
+        for folder, title in (('inbox', 'Inbox'), ('drafts', 'Drafts'), ('sent', 'Sent'), ('archive', 'Archive'),
+                              ('spam', 'Spam')):
+            response = self.client.get(self.list_url(f'view={folder}'))
+            self.assertEqual(response.context['ui_page'].title, title, folder)
+            self.assertEqual(response.context['title'], title, folder)  # the browser tab too
+        # The old inbox's links still open their folder.
+        self.assertRedirects(self.client.get(self.list_url('folder=archive')), self.list_url('view=archive'),
+                             fetch_redirect_response=False)
+
+    def test_an_empty_folder_says_so(self):
+        response = self.client.get(self.list_url('view=drafts'))
+        self.assertContains(response, 'Nothing in Drafts.')
+        self.assertContains(response, 'el-dt-empty-state')
+        self.assertNotContains(response, 'el-dt-noresults')  # not "No results": nothing narrowed it
+
+    def test_compose_is_the_page_s_primary_button(self):
+        response = self.client.get(self.list_url())
+        self.assertEqual(response.context['ui_page'].primary.href, reverse('admin:email_thread_compose'))
+        self.assertNotContains(response, reverse('admin:email_thread_changelist') + 'export/')
 
     def test_a_conversation_shows_safe_content_and_is_then_read(self):
-        response = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
+        response = self.client.get(self.page_url())
         self.assertContains(response, 'Hi <b>team</b>')
         self.assertNotContains(response, 'alert(1)')
         self.assertNotContains(response, 'onclick')
         self.thread.refresh_from_db()
         self.assertEqual(self.thread.unread_count, 0)
 
+    def test_a_conversation_s_title_is_its_subject_and_its_crumb_its_folder(self):
+        response = self.client.get(self.page_url())
+        page = response.context['ui_page']
+        self.assertEqual((page.title, [str(crumb.label) for crumb in page.crumbs]), ('Hello', ['Inbox']))
+        self.assertContains(response, 'Hello', count=2)  # the title and the browser tab: never again in the card
+        self.thread.is_archived = True
+        self.thread.save()
+        page = self.client.get(self.page_url()).context['ui_page']
+        self.assertEqual([str(crumb.label) for crumb in page.crumbs], ['Archive'])
+        self.assertEqual(page.crumbs[0].href, self.list_url('view=archive'))
+        self.assertEqual(page.badges, [('neutral', 'Archived')])
+
+    def test_the_browser_s_prefetch_does_not_read_a_conversation(self):
+        response = self.client.get(self.page_url(), headers={'Sec-Purpose': 'prefetch;prerender'})
+        self.assertEqual(response.status_code, 503)
+        self.thread.refresh_from_db()
+        self.assertEqual(self.thread.unread_count, 1)
+
     def test_a_reply_to_that_is_not_the_sender_is_shown(self):
         Email.objects.filter(pk=self.received.pk).update(reply_to_emails=['someone-else@example.net'])
-        response = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
+        response = self.client.get(self.page_url())
         self.assertContains(response, 'Replies go to someone-else@example.net')
 
-    def test_archive_and_spam(self):
-        url = reverse('admin:email_thread_change', args=(self.thread.pk,))
-        self.client.post(url, {'action': 'archive'})
+    def test_archive_and_spam_from_the_conversation(self):
+        archive = reverse('admin:email_thread_move', args=(self.thread.pk, 'archive'))
+        self.assertEqual(self.client.get(archive).status_code, 405)  # only a POST moves it
+        response = self.client.post(archive, headers={'Referer': f'http://testserver{self.page_url()}'})
+        self.assertRedirects(response, self.list_url('view=inbox'), fetch_redirect_response=False)
         self.thread.refresh_from_db()
         self.assertTrue(self.thread.is_archived)
-        self.client.post(url, {'action': 'spam'})
+        self.client.post(reverse('admin:email_thread_move', args=(self.thread.pk, 'spam')))
         self.thread.refresh_from_db()
         self.assertTrue(self.thread.is_spam)
-        listing = self.client.get(reverse('admin:email_thread_changelist'))
+        listing = self.client.get(self.list_url())
         self.assertNotContains(listing, 'ana@example.com')
+        self.assertContains(self.client.get(self.list_url('view=spam')), 'Hello')
 
-    def test_a_rows_archive_button_archives_it_and_stays_on_the_page(self):
-        listing = reverse('admin:email_thread_changelist') + '?folder=inbox&q=Hello'
-        response = self.client.post(listing, {'quick': f'archive:{self.thread.pk}'})
-        self.assertRedirects(response, listing, fetch_redirect_response=False)
+    def test_the_old_inbox_s_actions_still_move_a_conversation(self):
+        self.client.post(self.page_url(), {'action': 'archive'})
         self.thread.refresh_from_db()
         self.assertTrue(self.thread.is_archived)
-        self.client.post(listing, {'quick': f'unarchive:{self.thread.pk}'})
+        self.client.post(self.page_url(), {'action': 'unarchive'})
         self.thread.refresh_from_db()
         self.assertFalse(self.thread.is_archived)
 
+    def test_a_conversation_s_actions_follow_its_folder(self):
+        def labels():
+            return [str(action.label) for action in self.client.get(self.page_url()).context['ui_header_actions'].buttons]
+
+        self.assertEqual(labels(), ['Reply', 'Archive', 'Report spam'])
+        self.thread.is_archived = True
+        self.thread.save()
+        self.assertEqual(labels(), ['Reply', 'Move to Inbox', 'Report spam'])
+        self.thread.is_spam = True
+        self.thread.save()
+        self.assertEqual(labels(), ['Reply', 'Not spam'])
+
     def test_checked_conversations_are_marked_read_then_unread(self):
         other = inbound.record(self.mailbox, from_email='ion@example.com', subject='Other', text='Hi').thread
-        listing = reverse('admin:email_thread_changelist')
-        self.client.post(listing, {'action': 'read', 'thread': [self.thread.pk, other.pk]})
+        listing = self.list_url()
+        self.client.post(listing, {'action': 'mark_read', '_selected_action': [self.thread.pk, other.pk]})
         self.thread.refresh_from_db(); other.refresh_from_db()
         self.assertEqual((self.thread.unread_count, other.unread_count), (0, 0))
-        self.client.post(listing, {'action': 'unread', 'thread': [other.pk]})
+        self.client.post(listing, {'action': 'mark_unread', '_selected_action': [other.pk]})
         self.thread.refresh_from_db(); other.refresh_from_db()
         self.assertEqual((self.thread.unread_count, other.unread_count), (0, 1))
+        self.client.post(listing, {'action': 'archive', '_selected_action': [other.pk]})
+        other.refresh_from_db()
+        self.assertTrue(other.is_archived)
+
+    def test_the_bulk_bar_offers_what_fits_the_folder(self):
+        def offered(folder):
+            return [action['name'] for action in self.client.get(self.list_url(f'view={folder}')).context['ui_bulk_actions']]
+
+        self.assertEqual(offered('inbox'), ['archive', 'report_spam', 'mark_read', 'mark_unread'])
+        self.assertEqual(offered('archive'), ['move_to_inbox', 'report_spam', 'mark_read', 'mark_unread'])
+        self.assertEqual(offered('spam'), ['not_spam', 'mark_read', 'mark_unread'])
 
     def test_the_list_names_who_wrote_and_how_many_emails(self):
         reply = outbox.create(self.mailbox, to=['ana@example.com'], subject='Re: Hello', text='Hi Ana',
                               parent=self.received, kind=Kind.REPLY)
         Email.objects.filter(pk=reply.pk).update(status=Status.SENT)
-        response = self.client.get(reverse('admin:email_thread_changelist'))
-        self.assertContains(response, '>Ana, me</span>')
-        self.assertContains(response, '<span class="mail-n">2</span>')
+        response = self.client.get(self.list_url())
+        self.assertContains(response, 'Ana, me <span class="font-normal text-text-3">2</span>')
+        # In Sent, whom we wrote to, by the name their email gave.
+        self.assertContains(self.client.get(self.list_url('view=sent')), 'To: Ana <span')
+
+    def test_search_finds_a_conversation_by_its_emails(self):
+        inbound.record(self.mailbox, from_email='ion@example.com', subject='Other', text='Programul de duminică')
+        response = self.client.get(self.list_url('q=duminic'))
+        self.assertContains(response, 'Other')
+        self.assertNotContains(response, '>Hello<')
 
     def test_reply_is_sent_in_the_conversation(self):
         url = reverse('admin:email_thread_compose') + f'?reply={self.received.pk}'
@@ -128,8 +206,9 @@ class InboxTests(TestCase):
         })
         draft = Email.objects.get(status=Status.DRAFT)
         self.assertRedirects(response, reverse('admin:email_thread_compose_draft', args=(draft.pk,)))
-        drafts = self.client.get(reverse('admin:email_thread_changelist') + '?folder=drafts')
+        drafts = self.client.get(reverse('admin:email_thread_changelist') + '?view=drafts')
         self.assertContains(drafts, 'Plan')
+        self.assertContains(drafts, '>Draft<')
         with sending_in_background() as started, \
                 mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p2')):
             self.client.post(reverse('admin:email_thread_compose_draft', args=(draft.pk,)), {
@@ -161,7 +240,7 @@ class InboxTests(TestCase):
         Email.objects.filter(pk=failed.pk).update(status=Status.FAILED, error_message='Telnyx said no')
         with sending_in_background() as started, \
                 mock.patch('superapp.apps.email.connectors.send', return_value=SendResult(provider_id='p3')):
-            response = self.client.post(reverse('admin:email_thread_change', args=(self.thread.pk,)),
+            response = self.client.post(reverse('admin:email_thread_email', args=(self.thread.pk,)),
                                         {'action': 'retry', 'email': failed.pk})
             failed.refresh_from_db()
             self.assertEqual((failed.status, failed.error_message), (Status.QUEUED, ''))
@@ -196,6 +275,7 @@ class InboxTests(TestCase):
         self.client.force_login(staff)
         response = self.client.get(reverse('admin:email_thread_change', args=(self.thread.pk,)))
         self.assertIn(response.status_code, (302, 403))
-        self.client.post(reverse('admin:email_thread_changelist'), {'quick': f'archive:{self.thread.pk}'})
+        self.client.post(reverse('admin:email_thread_move', args=(self.thread.pk, 'archive')))
+        self.client.post(reverse('admin:email_thread_changelist'), {'action': 'archive', '_selected_action': [self.thread.pk]})
         self.thread.refresh_from_db()
         self.assertFalse(self.thread.is_archived)
