@@ -75,7 +75,9 @@ class StationStatsTests(StatsTestCase):
         days, hours = card.context['days_chart'], card.context['hours_chart']
         self.assertIsInstance(days, BarChart)
         self.assertEqual([y for _x, y in days.series[0].points], [None] * 5 + [30, None])  # not a 0 bar
-        self.assertEqual(len(days.series), 1)  # no previous period: two bars a day don't fit the column
+        self.assertEqual([str(series.name) for series in days.series],  # its server's and HLS, stacked; no previous
+                         ["Your station's server", 'Radio Creștin (HLS)'])  # period: two bars a day don't fit
+        self.assertEqual({y for _x, y in days.series[1].points}, {None})  # no HLS recorded on these days: gaps
         self.assertEqual(hours.series[0].points[9], ('09:00', 30))
         self.assertIsNone(hours.series[0].points[10][1])
         self.assertEqual(card.context['busiest'], 'Most listeners: 08:00–12:00')

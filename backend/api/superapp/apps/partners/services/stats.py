@@ -6,12 +6,17 @@ Where they come from:
 - Now: each station's own count (its latest report, if from the last hour) plus the listeners of Radio Creștin's
   stream (sessions active in the last minute), as the apps add them (radio_crestin/services/overview.py).
 - Days, hours and songs: the listening days (radio_crestin/services/listening_days.py), filled from the now-playing
-  history once a day is over, so today has no numbers until tomorrow. A count stands until the station's next
-  report, at most 30 minutes. A station's average is its time-weighted count while it reported one; several
-  stations together add their averages (their listeners at the same moment); listening hours add listeners × time;
-  the peak is the most listeners one station had at once. A day the roll-ups have filled is a number for every
-  station, 0 when it had no listeners (or didn't exist yet); a day they haven't (today, or before they began) is a
-  gap, and a period is compared with the one before only when the roll-ups hold that one from its first day.
+  history and the HLS minutes once a day is over, so today has no numbers until tomorrow. Listeners come from two
+  sources, shown apart and together (TOTAL): the counts the stations' servers report (SERVERS: a count stands until
+  the station's next report, at most 30 minutes; a station's average is its time-weighted count while it reported
+  one) and Radio Creștin's own HLS listeners (HLS: a station's average over the minutes recorded). A station's
+  total average adds the two; several stations together add their averages (their listeners at the same moment);
+  listening hours add listeners × time; the peak is the most listeners one station had at once (both sources at
+  the same minute). An interval is a number for a source where it was counted (the server sent a count; the HLS
+  recording ran), 0 when nobody listened, and a gap where it wasn't (the server silent; before the recording
+  began). Songs played: a day the roll-ups have filled is a number for every station, 0 when it played none; a day
+  they haven't (today, or before they began) is a gap. A period is compared with the one before only when the
+  roll-ups hold that one from its first day.
 - Reviews: the verified reviews (those the apps show) a song got on the owner's stations.
 
 The stations shown: all of the owner's, or the one the home page's URL names (`?station=<id>`). Days are cached per
@@ -43,6 +48,7 @@ STATION = 'station'  # the home page's ?station=<id>: one of the owner's station
 ALL = 'all'
 AVERAGE, HOURS, PEAK, PLAYS = 'average', 'hours', 'peak', 'plays'
 LISTENER_KINDS = (AVERAGE, HOURS, PEAK)  # their buckets without a listener count are gaps
+SERVERS, HLS, TOTAL = 'servers', 'hls', 'total'  # where listeners are counted: the stations' servers, ours, both
 LISTED = 5
 
 
@@ -128,7 +134,8 @@ def total_now(now: dict[int, Now]) -> Now:
 
 @dataclass(frozen=True)
 class Day:
-    """One station's listening day (StationListeningDay), as the numbers below read it."""
+    """One station's listening day (StationListeningDay), as the numbers below read it; or one hour of it (`hour`
+    set, its peaks and plays unknown)."""
 
     station_id: int
     day: date
@@ -138,6 +145,37 @@ class Day:
     plays: int
     listener_seconds_by_hour: tuple[int, ...]
     reported_seconds_by_hour: tuple[int, ...]
+    hls_listener_seconds: int = 0
+    hls_recorded_seconds: int = 0
+    hls_peak: int | None = None
+    total_peak: int | None = None
+    hls_listener_seconds_by_hour: tuple[int, ...] = ()
+    hls_recorded_seconds_by_hour: tuple[int, ...] = ()
+    hour: int | None = None
+
+    def counted(self, source: str) -> bool:
+        """Whether the source counted listeners in it (else its listener numbers are a gap)."""
+        if source == SERVERS:
+            return self.reported_seconds > 0
+        if source == HLS:
+            return self.hls_recorded_seconds > 0
+        return self.reported_seconds > 0 or self.hls_recorded_seconds > 0
+
+    def hours(self) -> list[Day]:
+        """Its hours of the day (Bucharest), each as a Day of that hour."""
+        def at(values, hour):
+            return values[hour] if len(values) > hour else 0
+
+        return [
+            Day(self.station_id, self.day, at(self.listener_seconds_by_hour, hour),
+                at(self.reported_seconds_by_hour, hour), None, 0, (), (),
+                at(self.hls_listener_seconds_by_hour, hour), at(self.hls_recorded_seconds_by_hour, hour), hour=hour)
+            for hour in range(listening_days.HOURS)
+        ]
+
+    @property
+    def start(self) -> datetime:
+        return datetime.combine(self.day, time(self.hour or 0), listening_days.DAY_TIME_ZONE)
 
 
 def days_of(stations, first: date, last: date) -> list[Day]:
@@ -153,7 +191,9 @@ def _days(ids, first, last) -> list[Day]:
     rows = StationListeningDay.objects.filter(station_id__in=ids, day__gte=first, day__lte=last).order_by('day')
     return [
         Day(row.station_id, row.day, row.listener_seconds, row.reported_seconds, row.peak_listeners, row.plays,
-            tuple(row.listener_seconds_by_hour or ()), tuple(row.reported_seconds_by_hour or ()))
+            tuple(row.listener_seconds_by_hour or ()), tuple(row.reported_seconds_by_hour or ()),
+            row.hls_listener_seconds, row.hls_recorded_seconds, row.hls_peak_listeners, row.total_peak_listeners,
+            tuple(row.hls_listener_seconds_by_hour or ()), tuple(row.hls_recorded_seconds_by_hour or ()))
         for row in rows
     ]
 
@@ -219,102 +259,103 @@ def _added(values) -> float | None:
     return sum(known) if known else None
 
 
-def measure(days: list[Day], kind: str) -> float | int | None:
+def _average(days: list[Day], source: str) -> float | None:
+    """One station's listeners on average over its days (or hours): its servers' time-weighted count, our HLS
+    listeners over the minutes recorded, or the two added."""
+    servers = _ratio(sum(day.listener_seconds for day in days), sum(day.reported_seconds for day in days))
+    hls = _ratio(sum(day.hls_listener_seconds for day in days), sum(day.hls_recorded_seconds for day in days))
+    return {SERVERS: servers, HLS: hls}.get(source, _added((servers, hls)))
+
+
+def _seconds(day: Day, source: str) -> int:
+    return {SERVERS: day.listener_seconds, HLS: day.hls_listener_seconds}.get(
+        source, day.listener_seconds + day.hls_listener_seconds)
+
+
+def _peak(day: Day, source: str) -> int | None:
+    if source == SERVERS:
+        return day.peak
+    if source == HLS:
+        return day.hls_peak
+    return day.total_peak if day.total_peak is not None else day.peak  # a day from before HLS was recorded
+
+
+def measure(days: list[Day], kind: str, source: str = TOTAL) -> float | int | None:
     """One number of a set of days (None when there is none): the average (each station's time-weighted, added),
-    listening hours, the peak (one station's), or the songs played."""
+    listening hours, the peak (one station's), or the songs played; listeners from the source (SERVERS, HLS, or
+    both: TOTAL)."""
     if not days:
         return None
     if kind == HOURS:
-        return listening_hours(sum(day.listener_seconds for day in days))
+        return listening_hours(sum(_seconds(day, source) for day in days))
     if kind == PLAYS:
         return sum(day.plays for day in days)
     if kind == PEAK:
-        return max((day.peak for day in days if day.peak is not None), default=None)
+        return max((peak for peak in (_peak(day, source) for day in days) if peak is not None), default=None)
     by_station: dict[int, list[Day]] = {}
     for day in days:
         by_station.setdefault(day.station_id, []).append(day)
-    return _rounded(_added(
-        _ratio(sum(day.listener_seconds for day in found), sum(day.reported_seconds for day in found))
-        for found in by_station.values()
-    ))
+    return _rounded(_added(_average(found, source) for found in by_station.values()))
 
 
-def _hour_measure(hours: list[tuple[int, int, int]], kind: str) -> float | int | None:
-    """`measure` of (station, listener seconds, reported seconds) of one hour: only the average and the hours."""
-    if not hours or kind not in (AVERAGE, HOURS):
-        return None
-    if kind == HOURS:
-        return listening_hours(sum(seconds for _station, seconds, _reported in hours))
-    by_station: dict[int, list[int]] = {}
-    for station, seconds, reported in hours:
-        totals = by_station.setdefault(station, [0, 0])
-        totals[0] += seconds
-        totals[1] += reported
-    return _rounded(_added(_ratio(seconds, reported) for seconds, reported in by_station.values()))
-
-
-def _bucketed(days: list[Day], interval: str, kind: str) -> dict[datetime, float | int | None]:
-    """`measure` per bucket of the dashboard's interval; an hour's from the days' hours of the day (Bucharest)."""
+def _grouped(days: list[Day], interval: str) -> dict[datetime, list[Day]]:
+    """The days by bucket of the dashboard's interval; by hour, their hours of the day (Bucharest)."""
+    groups: dict[datetime, list[Day]] = {}
     if interval != HOUR:
-        groups: dict[datetime, list[Day]] = {}
         for day in days:
             groups.setdefault(bucket_start(local_midnight(day.day), interval), []).append(day)
-        return {bucket: measure(found, kind) for bucket, found in groups.items()}
-    hours: dict[datetime, list[tuple[int, int, int]]] = {}
+        return groups
     for day in days:
-        for hour, (seconds, reported) in enumerate(zip(day.listener_seconds_by_hour, day.reported_seconds_by_hour,
-                                                       strict=False)):
-            moment = datetime.combine(day.day, time(hour), listening_days.DAY_TIME_ZONE)
-            hours.setdefault(bucket_start(moment, HOUR), []).append((day.station_id, seconds, reported))
-    return {bucket: _hour_measure(found, kind) for bucket, found in hours.items()}
+        for hour in day.hours():
+            groups.setdefault(bucket_start(hour.start, HOUR), []).append(hour)
+    return groups
 
 
-def _counted_buckets(days: list[Day], interval: str) -> set[datetime]:
-    """The buckets in which a station's server sent a listener count (its listener numbers there are numbers)."""
-    if interval != HOUR:
-        return {bucket_start(local_midnight(day.day), interval) for day in days if day.reported_seconds}
-    return {bucket_start(datetime.combine(day.day, time(hour), listening_days.DAY_TIME_ZONE), HOUR)
-            for day in days for hour, reported in enumerate(day.reported_seconds_by_hour) if reported}
+def _bucketed(days: list[Day], interval: str, kind: str, source: str = TOTAL) -> dict[datetime, float | int | None]:
+    """`measure` per bucket; a listener bucket the source didn't count is left out (a gap)."""
+    listener = kind in LISTENER_KINDS
+    return {bucket: measure(found, kind, source) for bucket, found in _grouped(days, interval).items()
+            if not listener or any(day.counted(source) for day in found)}
 
 
 def metric(stations, window, kind: str) -> Metric:
-    """One number over the dashboard's window, per bucket, and the same for the period it is compared with. A
-    listener bucket (average, hours, the peak) is a number where the stations' servers sent a count, 0 when nobody
-    listened, and a gap where they sent none; songs played are a number on every filled day. A bucket the roll-ups
-    don't hold (today, before they began) is a gap, and the value is None when the whole window is such. The period
-    before is compared only when the roll-ups hold it from its first day, and only its buckets whose counterpart is
-    filled count, so a week with today in it compares with the same six days before."""
+    """One number over the dashboard's window, per bucket, and the same for the period it is compared with; a
+    listener number also apart by source (Metric.servers, Metric.hls; the value and points are both together). A
+    listener bucket is a number where a source counted (0 when nobody listened) and a gap where none did; songs
+    played are a number on every filled day. A bucket the roll-ups don't hold (today, before they began) is a gap,
+    and the value is None when the whole window is such. The period before is compared only when the roll-ups hold
+    it from its first day, and only its buckets whose counterpart is filled count, so a week with today in it
+    compares with the same six days before."""
     days = filled()
     first, last = day_range(window.start, window.end)
     current = days_of(stations, first, last)
-    per_bucket = _bucketed(current, window.interval, kind)
     buckets = window.buckets()
     listener = kind in LISTENER_KINDS
 
-    def point(found, bucket, counted):
+    def points(found, at=None):
+        pairs = zip(buckets, at or buckets, strict=False)
         if listener:
-            return found.get(bucket) if bucket in counted else None
-        return _zero_if_filled(found.get(bucket), bucket, days)
+            return [(bucket, found.get(then)) for bucket, then in pairs]
+        return [(bucket, _zero_if_filled(found.get(then), then, days)) for bucket, then in pairs]
 
-    counted_now = _counted_buckets(current, window.interval) if listener else set()
-    points = [(bucket, point(per_bucket, bucket, counted_now)) for bucket in buckets]
+    parts = {source: points(_bucketed(current, window.interval, kind, source)) for source in (SERVERS, HLS)} \
+        if listener else {}
+    total = points(_bucketed(current, window.interval, kind))
     value = measure(current, kind)
     if value is None and any(_filled(bucket, days) for bucket in buckets):
         value = 0
     if not window.compared or value is None:
-        return Metric(value, None, points)
+        return Metric(value, None, total, **parts)
     compare_first, compare_last = day_range(window.compare_start, window.compare_end)
     if compare_first < days.first:
-        return Metric(value, None, points)  # the period before began before the roll-ups: unknown, not zero
+        return Metric(value, None, total, **parts)  # the period before began before the roll-ups: unknown, not zero
     earlier = days_of(stations, compare_first, compare_last)
-    earlier_per_bucket = _bucketed(earlier, window.interval, kind)
     pairs = list(zip(buckets, window.compare_buckets(), strict=False))
     counted = {then for bucket, then in pairs if _filled(bucket, days)}
     kept = [day for day in earlier if _bucket_of(day, window.interval) in counted] if window.interval != HOUR else earlier
-    counted_then = _counted_buckets(earlier, window.interval) if listener else set()
-    compare_points = [(bucket, point(earlier_per_bucket, then, counted_then)) for bucket, then in pairs]
+    compare_points = points(_bucketed(earlier, window.interval, kind), window.compare_buckets())
     previous = measure(kept, kind)
-    return Metric(value, 0 if previous is None else previous, points, compare_points)
+    return Metric(value, 0 if previous is None else previous, total, compare_points, **parts)
 
 
 def reported(stations, window) -> bool:
@@ -323,20 +364,38 @@ def reported(stations, window) -> bool:
     return any(day.reported_seconds for day in days_of(stations, *day_range(window.start, window.end)))
 
 
+def counted(stations, window) -> bool:
+    """Whether any of the window's days has listeners counted: by the stations' servers, or by our HLS recording."""
+    return any(day.counted(TOTAL) for day in days_of(stations, *day_range(window.start, window.end)))
+
+
 def _bucket_of(day: Day, interval: str) -> datetime:
     return bucket_start(local_midnight(day.day), interval)
 
 
-def by_hour(stations, window) -> list[int | None]:
-    """Listeners on average at each hour of the day (0-23, Bucharest) over the window's days: 0 for an hour with
-    counts and nobody listening, None (a gap) for one without counts."""
+def by_hour(stations, window, source: str = TOTAL) -> list[int | None]:
+    """Listeners on average at each hour of the day (0-23, Bucharest) over the window's days, from the source: 0 for
+    an hour counted with nobody listening, None (a gap) for one the source didn't count."""
     days = days_of(stations, *day_range(window.start, window.end))
-    hours = []
-    for hour in range(listening_days.HOURS):
-        found = [(day.station_id, day.listener_seconds_by_hour[hour], day.reported_seconds_by_hour[hour])
-                 for day in days if len(day.reported_seconds_by_hour) > hour]
-        hours.append(_hour_measure(found, AVERAGE))
-    return hours
+    hours: list[list[Day]] = [[] for _hour in range(listening_days.HOURS)]
+    for day in days:
+        for hour in day.hours():
+            hours[hour.hour].append(hour)
+    return [measure(found, AVERAGE, source) if any(hour.counted(source) for hour in found) else None
+            for found in hours]
+
+
+@dataclass(frozen=True)
+class ByHour:
+    """Listeners on average at each hour of the day: both together, and apart (the stacked "Busiest hours")."""
+
+    total: list[int | None]
+    servers: list[int | None]
+    hls: list[int | None]
+
+
+def split_by_hour(stations, window) -> ByHour:
+    return ByHour(*(by_hour(stations, window, source) for source in (TOTAL, SERVERS, HLS)))
 
 
 def busiest_span(hours: list[int | None], length: int = 4) -> tuple[int, int] | None:
@@ -362,10 +421,16 @@ class StationNumbers:
     title: str
     thumbnail_url: str
     now: int | None
-    average: int | None
+    average: int | None  # its servers' and HLS listeners together
     peak: int | None
     hours: float | None
     uptime: float | None  # percent (radio_crestin services/uptime.py)
+    servers: int | None = None  # the average apart: its servers' count (None: none reported)
+    hls: int | None = None  # and Radio Creștin's HLS listeners (None: not recorded)
+
+
+def _part(days: list[Day], source: str) -> int | None:
+    return measure(days, AVERAGE, source) if any(day.counted(source) for day in days) else None
 
 
 def per_station(stations, window) -> list[StationNumbers]:
@@ -379,7 +444,8 @@ def per_station(stations, window) -> list[StationNumbers]:
         found = [day for day in days if day.station_id == station.pk]
         rows.append(StationNumbers(station.pk, station.title, station.thumbnail_url or '', now[station.pk].total
                                    if station.pk in now else None, measure(found, AVERAGE), measure(found, PEAK),
-                                   measure(found, HOURS), up.get(station.pk)))
+                                   measure(found, HOURS), up.get(station.pk), _part(found, SERVERS),
+                                   _part(found, HLS)))
     return sorted(rows, key=lambda row: (-(row.average or 0), row.title))
 
 
@@ -487,7 +553,8 @@ def latest_reviews(song_id: int, stations, shown: int = LISTED) -> Rows:
 
 
 __all__ = [
-    'ALL', 'AVERAGE', 'HOURS', 'PEAK', 'PLAYS', 'busiest', 'busiest_span', 'by_hour', 'chosen_station', 'days_of', 'holds_days',
+    'ALL', 'AVERAGE', 'HLS', 'HOURS', 'PEAK', 'PLAYS', 'SERVERS', 'TOTAL', 'ByHour', 'busiest', 'busiest_span',
+    'by_hour', 'chosen_station', 'counted', 'days_of', 'holds_days', 'split_by_hour',
     'filled', 'latest_reviews', 'listening_now', 'metric', 'owned_stations', 'per_station', 'reported',
     'shown_stations', 'song_on_stations',
     'song_period', 'songs_played', 'top_songs', 'total_now',

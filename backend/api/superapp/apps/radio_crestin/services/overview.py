@@ -6,10 +6,12 @@ that overview_widgets.py draws. What each number is made of:
 - Listening now: Radio Creștin's own listeners (HLS sessions active in the last minute, `ListeningSessions`, which
   holds only live sessions) plus the listeners the stations' own stream servers report (`StationsNowPlaying.listeners`
   of reports from the last hour). The apps' "listeners" add the same two.
-- Reported listeners, songs played, top songs: the now-playing history (`StationsNowPlayingHistory`), kept
-  NOW_PLAYING_HISTORY_RETENTION_DAYS (7 by default): a window or comparison reaching further back shows gaps, never
-  zeros. A play is one song start on one station (a song row and its listener-count rows share the start), known
-  song or not.
+- Listeners over a period: the stations' own counts from the now-playing history (`StationsNowPlayingHistory`) and
+  Radio Creștin's HLS listeners from the minutes recorded (`HlsListenerMinute`, services/hls_listeners.py), apart
+  and together. Both are kept NOW_PLAYING_HISTORY_RETENTION_DAYS (7 by default): a window or comparison reaching
+  further back shows gaps, never zeros, and so do the buckets before the HLS recording began.
+- Songs played, top songs: the now-playing history. A play is one song start on one station (a song row and its
+  listener-count rows share the start), known song or not.
 - New songs: songs created in the period (scrapers and pods create a song the first time they hear it).
 """
 
@@ -33,7 +35,7 @@ from ..models import (
 )
 from ..models.agreements import AgreementStatus
 from ..models.contact_messages import CLOSED_STATUSES, ContactStatus
-from . import station_health
+from . import hls_listeners, station_health
 from .all_clear import AllClear
 
 LISTED = 5  # rows a list widget shows
@@ -62,6 +64,9 @@ class Metric:
     previous: float | int | None
     points: Points
     compare_points: Points = field(default_factory=list)
+    # A listener metric's two parts, per bucket (`points` is their total): the stations' servers, our HLS listeners.
+    servers: Points = field(default_factory=list)
+    hls: Points = field(default_factory=list)
 
     @property
     def empty(self) -> bool:
@@ -139,12 +144,58 @@ def _song_start():
     return Coalesce('song_started_at', 'timestamp')
 
 
-def reported_listeners(window: Window, now: datetime | None = None) -> Metric:
-    """The stations' own listener counts: each station's average in a bucket, added up across stations; the card's
-    value is the average bucket."""
-    history = StationsNowPlayingHistory.objects.filter(listeners__isnull=False)
-    totals = _summed_per_station(history, window, 'timestamp', Avg('listeners'))
-    return _averaged({bucket: round(total) for bucket, total in totals.items()}, window, history_kept_since(now))
+def _mean(points: Points) -> float | None:
+    """The mean of the buckets that have listeners (a quiet bucket is not a zero audience); 0 when every known bucket
+    is quiet, None when none is known."""
+    values = [y for _x, y in points if y]
+    if values:
+        return round(sum(values) / len(values))
+    return 0 if any(y is not None for _x, y in points) else None
+
+
+def _added(*values):
+    known = [value for value in values if value is not None]
+    return sum(known) if known else None
+
+
+def _listeners_by_bucket(window: Window) -> tuple[dict[datetime, float], dict[datetime, float]]:
+    """(the stations' own counts: each station's average in a bucket, added up across stations; our HLS listeners on
+    average over the minutes recorded in a bucket), in the window and the period it is compared with (one query)."""
+    counts = (
+        StationsNowPlayingHistory.objects.filter(window.created_q('timestamp'), listeners__isnull=False)
+        .annotate(bucket=Trunc('timestamp', window.interval))
+        .values('bucket', 'station_id').annotate(value=Avg('listeners')).order_by()
+    )
+    servers: dict[datetime, float] = {}
+    hls: dict[datetime, float] = {}
+    for row in counts.union(hls_listeners.total_by_bucket(window), all=True):
+        if row['station_id'] is None:
+            hls[row['bucket']] = row['value'] or 0
+        else:
+            servers[row['bucket']] = servers.get(row['bucket'], 0) + (row['value'] or 0)
+    return servers, hls
+
+
+def listeners(window: Window, now: datetime | None = None) -> Metric:
+    """Listeners in each bucket: the stations' servers' counts (a bucket the history no longer keeps is a gap), our
+    HLS listeners (a bucket without a recorded minute is a gap), and both together; the card's value is the average
+    bucket of the total."""
+    servers, hls = _listeners_by_bucket(window)
+    servers_now, servers_then = _series({bucket: round(total) for bucket, total in servers.items()}, window,
+                                        history_kept_since(now))
+
+    def ours(bucket):
+        return round(hls[bucket]) if bucket in hls else None
+
+    hls_now = [(bucket, ours(bucket)) for bucket in window.buckets()]
+    hls_then = [(bucket, ours(then)) for bucket, then in zip(window.buckets(), window.compare_buckets(),
+                                                              strict=False)] if servers_then else []
+    total_now = [(bucket, _added(count, streamed)) for (bucket, count), (_b, streamed) in zip(servers_now, hls_now,
+                                                                                             strict=True)]
+    total_then = [(bucket, _added(count, streamed)) for (bucket, count), (_b, streamed) in zip(servers_then, hls_then,
+                                                                                              strict=True)]
+    return Metric(_mean(total_now), _mean(total_then) if total_then else None, total_now, total_then,
+                  servers=servers_now, hls=hls_now)
 
 
 def songs_played(window: Window, now: datetime | None = None) -> Metric:
@@ -319,25 +370,41 @@ class Audience:
     pk: int
     title: str
     thumbnail_url: str
-    average: int
-    peak: int
+    average: int  # both together
+    servers: int | None  # the average its own servers reported (None: they reported no count)
+    hls: int | None  # our HLS listeners on average (None: not recorded in the window)
 
 
 def top_stations(window: Window, shown: int = LISTED) -> list[Audience]:
-    """The stations whose own servers reported the most listeners in the window, on average (one query)."""
-    rows = (
+    """The stations with the most listeners on average in the window, their servers' counts (the average of their
+    reports) and our HLS listeners (over the minutes recorded) together (one query)."""
+    station = ('station_id', 'station__title', 'station__thumbnail_url')
+    counts = (
         StationsNowPlayingHistory.objects
         .filter(timestamp__gte=window.start, timestamp__lt=window.end, listeners__isnull=False)
-        .values('station_id', 'station__title', 'station__thumbnail_url')
-        .annotate(average=Avg('listeners'), peak=Max('listeners'))
-        .filter(peak__gt=0)
-        .order_by('-average', 'station__title')[:shown]
+        .values(*station)
+        .annotate(value=Avg('listeners'), minutes=Value(0), hls=Value(False))
+        .order_by()
     )
-    return [
-        Audience(row['station_id'], row['station__title'], row['station__thumbnail_url'] or '',
-                 round(row['average']), row['peak'])
-        for row in rows
-    ]
+    servers, hls, about, minutes = {}, {}, {}, 0
+    for row in counts.union(hls_listeners.per_station(window.start, window.end, *station), all=True):
+        if row['station_id'] is None:
+            minutes = row['minutes']
+            continue
+        about[row['station_id']] = (row['station__title'], row['station__thumbnail_url'] or '')
+        (hls if row['hls'] else servers)[row['station_id']] = row['value'] or 0
+    found = []
+    for pk, (title, thumbnail_url) in about.items():
+        ours = hls.get(pk, 0) / minutes if minutes else None
+        average = _added(servers.get(pk), ours)
+        if average and round(average):
+            found.append(Audience(pk, title, thumbnail_url, round(average), _rounded(servers.get(pk)), _rounded(ours)))
+    found.sort(key=lambda audience: (-audience.average, audience.title))
+    return found[:shown]
+
+
+def _rounded(value: float | None) -> int | None:
+    return round(value) if value is not None else None
 
 
 # ---------------------------------------------------------------------------------------------------------------------

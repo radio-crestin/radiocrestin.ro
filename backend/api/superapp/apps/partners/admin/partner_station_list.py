@@ -10,7 +10,8 @@ How they count, as the owner's home page does (services/stats.py, radio_crestin 
 - Listeners now: the station's own count if reported in the last hour, plus Radio Creștin's stream (sessions active
   in the last minute); "—" when neither.
 - Peak and average: the listening days (StationListeningDay) of the last PERIOD_DAYS days before today (today's
-  numbers come tomorrow): the most listeners at once, and the time-weighted average while it reported a count.
+  numbers come tomorrow): the most listeners at once, and the average, its server's (time-weighted while it reported
+  a count) and Radio Creștin's HLS listeners (over the minutes recorded) together; "—" when neither counted.
 - Uptime: 1 − time down / time watched over the last PERIOD_DAYS days, from the outage log; watched from when the
   log began or the station was made, whichever is later; "—" for a station never checked. The same as
   uptime.per_station, computed in the query so the column sorts.
@@ -69,13 +70,17 @@ def _listeners_now(now):
 
 
 def _listening_days(now):
-    """(the peak, the time-weighted average) of the last PERIOD_DAYS days before today."""
+    """(the peak, the average: its server's and our HLS listeners together) of the last PERIOD_DAYS days before
+    today."""
     today = listening_days.local_day(now)
     days = (StationListeningDay.objects
             .filter(station_id=OuterRef('pk'), day__gte=today - timedelta(days=PERIOD_DAYS), day__lt=today)
             .order_by().values('station_id'))
-    peak = days.annotate(peak=Max('peak_listeners')).values('peak')
-    average = days.annotate(average=Sum('listener_seconds') * 1.0 / NullIf(Sum('reported_seconds'), 0)).values('average')
+    peak = days.annotate(peak=Max(Coalesce('total_peak_listeners', 'peak_listeners'))).values('peak')
+    servers = Sum('listener_seconds') * 1.0 / NullIf(Sum('reported_seconds'), 0)
+    hls = Sum('hls_listener_seconds') * 1.0 / NullIf(Sum('hls_recorded_seconds'), 0)
+    together = Coalesce(servers + hls, servers, hls, output_field=FloatField())  # None: neither counted
+    average = days.annotate(average=together).values('average')
     return Subquery(peak, output_field=IntegerField()), Subquery(average, output_field=FloatField())
 
 

@@ -1,11 +1,12 @@
 {% load i18n %}{% comment %}
 "Your stations" on the home of an owner of several (dashboard_widgets.py): each station's logo and name (choosing it
-shows its numbers alone), its peak over the chosen dates, its listeners now and its uptime, and its average on the right. Context: data
+shows its numbers alone), its average apart by source (its servers' count, Radio Creștin's HLS), its peak over the
+chosen dates, its listeners now and its uptime, and its average, both together, on the right. Context: data
 (services/stats.py list of StationNumbers).
 {% endcomment %}<ul class="el-wlist">{% for station in data %}<li>
     <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/overview/_logo.html" with url=station.thumbnail_url name=station.title %}<span class="el-wlist-main">
         <a href="{% url 'admin:index' %}?start={{ filters.start }}&amp;end={{ filters.end }}&amp;interval={{ filters.interval }}&amp;compare={{ filters.compare }}&amp;station={{ station.pk }}">{{ station.title }}</a>
-        <span class="el-wlist-sub">{% if station.peak is not None %}{% blocktrans with peak=station.peak|floatformat:"0g" %}Peak {{ peak }}{% endblocktrans %} · {% endif %}{% if station.now is not None %}{% blocktrans with now=station.now|floatformat:"0g" %}{{ now }} listening now{% endblocktrans %}{% else %}{% trans "No count in the last hour" %}{% endif %}{% if station.uptime is not None %} · {% blocktrans with percent=station.uptime|floatformat:"2" %}{{ percent }}% up{% endblocktrans %}{% endif %}</span>
+        <span class="el-wlist-sub">{% if station.servers is not None or station.hls is not None %}{% include "radio_crestin/overview/_split.html" with servers=station.servers hls=station.hls %} · {% endif %}{% if station.peak is not None %}{% blocktrans with peak=station.peak|floatformat:"0g" %}Peak {{ peak }}{% endblocktrans %} · {% endif %}{% if station.now is not None %}{% blocktrans with now=station.now|floatformat:"0g" %}{{ now }} listening now{% endblocktrans %}{% else %}{% trans "No count in the last hour" %}{% endif %}{% if station.uptime is not None %} · {% blocktrans with percent=station.uptime|floatformat:"2" %}{{ percent }}% up{% endblocktrans %}{% endif %}</span>
     </span></span>
     <span class="el-wlist-end" title="{% trans 'Average listeners' %}">{% if station.average is not None %}{{ station.average|floatformat:"0g" }}{% else %}—{% endif %}</span>
 </li>{% endfor %}</ul>

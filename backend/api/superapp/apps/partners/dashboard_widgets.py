@@ -17,7 +17,7 @@ from superapp.apps.admin_portal.components.charts import BarChart, Format, LineC
 from superapp.apps.admin_portal.ui.dashboard import register_dashboard_params, register_widget
 from superapp.apps.admin_portal.ui.dashboard.periods import HOUR, MONTH
 
-from superapp.apps.radio_crestin import uptime_card
+from superapp.apps.radio_crestin import listener_chart, uptime_card
 from superapp.apps.radio_crestin.services import uptime
 
 from . import access
@@ -61,24 +61,24 @@ _specs: dict[str, tuple] = {}
 
 @dataclass(frozen=True)
 class Counted:
-    """A listener widget's numbers (a Metric, the hours of the day), whether its stations reported a listener count
-    on those days, and whether the roll-ups hold one of the days."""
+    """A listener widget's numbers (a Metric, the hours of the day), whether listeners were counted on those days
+    (by its stations' servers, or by our HLS recording), and whether the roll-ups hold one of the days."""
 
     numbers: Any
-    reported: bool
+    counted: bool
     stations: int
     filled: bool
 
 
 def _counted(query, numbers) -> Counted:
     stations = _stations(query)
-    return Counted(numbers, stats.reported(stations, query.window), len(stations), stats.holds_days(query.window))
+    return Counted(numbers, stats.counted(stations, query.window), len(stations), stats.holds_days(query.window))
 
 
 def _silent_or(not_yet):
     """The empty words of a listener widget: "not counted yet" while no day is, else "not reported"."""
     def words(data: Counted):
-        if not data.reported and data.filled:
+        if not data.counted and data.filled:
             return NOT_REPORTING if data.stations == 1 else NOT_REPORTING_SEVERAL
         return not_yet
     return words
@@ -86,8 +86,8 @@ def _silent_or(not_yet):
 
 def _has_days(numbers) -> bool:
     """A Metric with a value, or hours of the day with numbers: some day of the window is counted."""
-    if isinstance(numbers, list):
-        return any(hour is not None for hour in numbers)
+    if isinstance(numbers, stats.ByHour):
+        return any(hour is not None for hour in numbers.total)
     return numbers.value is not None
 
 
@@ -132,8 +132,28 @@ def _metric_card(metric, query, *, title, info, href=''):
                       updated=query.updated)
 
 
+SERVERS = _("Your stations' servers")
+
+
+def _listeners_card(metric, query, *, title, info, kind):
+    """A listener card: the total, its servers' and our HLS listeners apart in each interval, stacked (a peak's two
+    as lines: peaks don't add up)."""
+    if kind == stats.PEAK:
+        series = listener_chart.split_series(metric.servers, metric.hls, servers_name=SERVERS)
+        chart = LineChart(series=series, height=CARD_CHART_HEIGHT, x_format=_x_format(query.window.interval),
+                          legend=True, y_axis='ends', label=_('The most listeners at once in each interval, by source'))
+    else:
+        chart = listener_chart.split_chart(metric, query.window.interval, height=CARD_CHART_HEIGHT,
+                                           servers_name=SERVERS, label=_('%(title)s in each interval, by source') % {
+                                               'title': title})
+    return MetricCard(title, metric.value, NUMBER, previous=metric.previous, chart=chart, info=info,
+                      updated=query.updated)
+
+
 def _register_metric(slug, title, kind, *, info, href=''):
     def card(metric, q):
+        if kind in stats.LISTENER_KINDS:
+            return _listeners_card(metric, q, title=title, info=info, kind=kind)
         return _metric_card(metric, q, title=title, info=info, href=reverse(href) if href else '')
 
     if kind == stats.PLAYS:
@@ -144,7 +164,7 @@ def _register_metric(slug, title, kind, *, info, href=''):
         slug, title, group=LISTENERS, kind='metric', span=2,
         compute=lambda q: _counted(q, stats.metric(_stations(q), q.window, kind)),
         render=lambda data, q: card(data.numbers, q),
-        empty=lambda data: not (data.reported and _has_days(data.numbers)),
+        empty=lambda data: not (data.counted and _has_days(data.numbers)),
         empty_text=_silent_or(EMPTY_TEXTS[slug]), info=info, href=href,
     )
 
@@ -181,17 +201,19 @@ DAYS_NOTE = _("Today's figures will be available tomorrow.")
 def _register_period():
     _register_metric(
         'average_listeners', _('Average listeners'), stats.AVERAGE,
-        info=_("The average number of people listening at the same time across all your stations. Each station "
-               "reports changes in audience size. We use each count until the next update, for up to 30 minutes. ") + DAYS_NOTE,
+        info=_("The average number of people listening at the same time across all your stations: those your "
+               "stations' servers report (we use each count until the next update, for up to 30 minutes) and those "
+               "listening through Radio Creștin (HLS), apart and together. ") + DAYS_NOTE,
     )
     _register_metric(
         'listening_hours', _('Listening hours'), stats.HOURS,
-        info=_("We add up the time each person listens. For example, 10 people listening for one hour each count as "
-               "10 listening hours. ") + DAYS_NOTE,
+        info=_("We add up the time each person listens, through your stations' servers and through Radio Creștin "
+               "(HLS). For example, 10 people listening for one hour each count as 10 listening hours. ") + DAYS_NOTE,
     )
     _register_metric(
         'peak_listeners', _('Peak listeners'), stats.PEAK,
-        info=_("The highest number of people listening to a single station at the same time. ") + DAYS_NOTE,
+        info=_("The highest number of people listening to a single station at the same time, through its servers "
+               "and through Radio Creștin (HLS) together; the lines show each apart. ") + DAYS_NOTE,
     )
     _register_metric(
         'songs_played', _('Songs played'), stats.PLAYS, href=SONGS,
@@ -199,21 +221,29 @@ def _register_period():
     )
 
 
-def _hours_chart(hours, query):
-    categories = [f'{hour:02d}:00' for hour in range(len(hours))]
-    return BarChart(categories=categories, series=[Series(str(_('Average listeners')), list(zip(categories, hours,
-                                                                                            strict=True)))],
-                    height=200, y_format=NUMBER, legend=False, label=_('Average listeners at each hour of the day'))
+def hours_series(by_hour: stats.ByHour):
+    """The hours of the day as a stacked chart's categories, and its two series (servers, HLS)."""
+    categories = [f'{hour:02d}:00' for hour in range(len(by_hour.total))]
+    return categories, listener_chart.split_series(list(zip(categories, by_hour.servers, strict=True)),
+                                                   list(zip(categories, by_hour.hls, strict=True)),
+                                                   servers_name=SERVERS)
+
+
+def _hours_chart(by_hour, query):
+    categories, series = hours_series(by_hour)
+    return BarChart(categories=categories, series=series, height=200, y_format=NUMBER, legend=True,
+                    label=_('Average listeners at each hour of the day, by source'))
 
 
 def _register_hours():
     _add(
         'busiest_hours', _('Busiest hours'), group=LISTENERS, kind='chart', span=3, placeholder='bar',
-        compute=lambda q: _counted(q, stats.by_hour(_stations(q), q.window)),
+        compute=lambda q: _counted(q, stats.split_by_hour(_stations(q), q.window)),
         render=lambda data, q: _hours_chart(data.numbers, q),
-        empty=lambda data: not (data.reported and _has_days(data.numbers)),
+        empty=lambda data: not (data.counted and _has_days(data.numbers)),
         empty_text=_silent_or(EMPTY_TEXTS['busiest_hours']),
-        info=_('Listeners on average at each hour of the day (Romania time) over the chosen dates. ') + DAYS_NOTE,
+        info=_('Listeners on average at each hour of the day (Romania time) over the chosen dates: through your '
+               "stations' servers and through Radio Creștin (HLS), stacked. ") + DAYS_NOTE,
     )
 
 

@@ -87,6 +87,17 @@ class ColumnTests(StationListTestCase):
         self.assertEqual(row.peak_listeners, 60)
         self.assertEqual(round(row.average_listeners), 15)  # time-weighted: (10 + 20) h / 2 h
 
+    def test_peak_and_average_add_radio_crestins_hls_listeners(self):
+        today = listening_days.local_day(timezone.now())
+        StationListeningDay.objects.create(station=self.unu, day=today - timedelta(days=1), listener_seconds=10 * 3600,
+                                           reported_seconds=3600, peak_listeners=40, hls_listener_seconds=4 * 86400,
+                                           hls_recorded_seconds=86400, hls_peak_listeners=9, total_peak_listeners=45)
+        StationListeningDay.objects.create(station=self.doi, day=today - timedelta(days=1), hls_listener_seconds=86400,
+                                           hls_recorded_seconds=86400, hls_peak_listeners=3, total_peak_listeners=3)
+        unu, doi = self.row(self.unu), self.row(self.doi)
+        self.assertEqual((unu.peak_listeners, round(unu.average_listeners)), (45, 14))  # 10 from its server, 4 HLS
+        self.assertEqual((doi.peak_listeners, round(doi.average_listeners)), (3, 1))  # no server count: the HLS alone
+
     def test_uptime_is_the_outage_logs_as_the_dashboards(self):
         now = timezone.now()
         for station in (self.unu, self.doi):

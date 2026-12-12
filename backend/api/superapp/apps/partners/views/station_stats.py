@@ -11,11 +11,12 @@ from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _, ngettext
 
-from superapp.apps.admin_portal.components.charts import BarChart, ChartPlaceholder, Format, Series
+from superapp.apps.admin_portal.components.charts import BarChart, ChartPlaceholder, Format
 from superapp.apps.admin_portal.components.charts.metric_card import change, delta_text, delta_tone, from_nothing
 from superapp.apps.admin_portal.templatetags.ui import icon, pill
 from superapp.apps.admin_portal.ui.pages import Stat
 from superapp.apps.admin_portal.ui.table import short_date
+from superapp.apps.radio_crestin import listener_chart
 from superapp.apps.radio_crestin.services import uptime as uptime_service
 
 from ..dashboard_widgets import EMPTY_TEXTS, NOT_REPORTING
@@ -28,6 +29,7 @@ RATING = Format.number(decimals=1)
 DAYS_HEIGHT, HOURS_HEIGHT = 140, 120  # the right column's charts
 HOUR_TICKS = {hour: f'{hour:02d}' for hour in (0, 6, 12, 18, 23)}  # the column's hour labels ("09:00" in the tooltip)
 PERIOD_LABELS = {7: _('7 days'), 30: _('30 days')}
+SERVER = _("Your station's server")
 
 
 def stats_url(station_id, days=None) -> str:
@@ -49,9 +51,9 @@ def station_stats(request, station, days):
                      'page': page_url(station.pk, choice), 'current': choice == days}
                     for choice in station_summary.PERIODS],
         'numbers': numbers(station, found, home),
-        'days_chart': days_chart(found.average.points) if found.reported else None,
+        'days_chart': days_chart(found.average) if found.reported else None,
         'hours_chart': hours_chart(found.by_hour) if found.reported else None,
-        'busiest': busiest_words(found.by_hour),
+        'busiest': busiest_words(found.by_hour.total),
         'chart_empty': NOT_REPORTING if found.average.value is not None else EMPTY_TEXTS['average_listeners'],
         'songs_empty': EMPTY_TEXTS['top_songs'],
         'placeholder': ChartPlaceholder('bar'),
@@ -139,23 +141,25 @@ def rating_words(rating):
     return format_html('{} · {}', count, pill('brand', unopened))
 
 
-def days_chart(points) -> BarChart:
-    """Average listeners each day, a bar a day; a day without a count (today, before the roll-ups, the server silent)
-    is a gap. No previous period: two bars a day don't fit the column (the numbers above compare)."""
-    days = [day for day, _value in points]
+def days_chart(average) -> BarChart:
+    """Average listeners each day, a bar a day: its server's and Radio Creștin's HLS listeners stacked; a part not
+    counted that day (today, before the roll-ups or the HLS recording, the server silent) is left out. No previous
+    period: two bars a day don't fit the column (the numbers above compare)."""
+    days = [day for day, _value in average.points]
     ticks = spread(len(days), 3 if len(days) <= 7 else 4)
-    return BarChart(categories=days, series=[Series(str(_('Average listeners')), points)], height=DAYS_HEIGHT,
-                    x_format='date', y_format=NUMBER, legend=False, x_ticks=ticks,
-                    label=_('Average listeners each day'))
+    return BarChart(categories=days, series=listener_chart.split_series(average.servers, average.hls,
+                                                                        servers_name=SERVER),
+                    height=DAYS_HEIGHT, x_format='date', y_format=NUMBER, legend=True, x_ticks=ticks,
+                    label=_('Average listeners each day, by source'))
 
 
 def hours_chart(by_hour) -> BarChart:
-    """Average listeners at each hour of the day (the home's "Busiest hours"); an hour without a count is a gap."""
-    categories = [f'{hour:02d}:00' for hour in range(len(by_hour))]
-    return BarChart(categories=categories, series=[Series(str(_('Average listeners')), list(zip(categories, by_hour,
-                                                                                            strict=True)))],
-                    height=HOURS_HEIGHT, y_format=NUMBER, legend=False, x_ticks=HOUR_TICKS,
-                    label=_('Average listeners at each hour of the day'))
+    """Average listeners at each hour of the day (the home's "Busiest hours"), by source, stacked."""
+    categories = [f'{hour:02d}:00' for hour in range(len(by_hour.total))]
+    series = listener_chart.split_series(list(zip(categories, by_hour.servers, strict=True)),
+                                         list(zip(categories, by_hour.hls, strict=True)), servers_name=SERVER)
+    return BarChart(categories=categories, series=series, height=HOURS_HEIGHT, y_format=NUMBER, legend=False,
+                    x_ticks=HOUR_TICKS, label=_('Average listeners at each hour of the day, by source'))
 
 
 def spread(count: int, labels: int) -> list[int]:
