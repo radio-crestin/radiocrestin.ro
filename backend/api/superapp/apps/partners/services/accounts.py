@@ -23,7 +23,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
-from superapp.apps.radio_crestin.models import Agreement
+from superapp.apps.radio_crestin.models import Agreement, StationOwner
 from superapp.apps.radio_crestin.services import agreements
 
 from .. import access
@@ -146,8 +146,10 @@ def link_email(agreement: Agreement) -> str:
     return account.user.email if account is not None else email_for(agreement)
 
 
-def activate(agreement: Agreement, password: str) -> PartnerAccount:
-    """The link's form: sets the login's password (already checked by the form's validators) and activates it."""
+def activate(agreement: Agreement, password: str, email: str = '') -> PartnerAccount:
+    """The link's form: sets the login's password (already checked by the form's validators) and activates it, with
+    the address the partner typed (`email`, else the invited one): verified, since only the code, mailed to the
+    owner, opens the form and it opens once; the owner's address (a producer's send_to) follows it."""
     code = refusal(agreement)
     if code:
         raise AccountRefused(code)
@@ -159,6 +161,13 @@ def activate(agreement: Agreement, password: str) -> PartnerAccount:
         user = User.objects.select_for_update().get(pk=account.user_id)
         if not is_invited(user):  # set meanwhile (a second tab)
             raise AccountRefused('exists')
+        email = (email or user.email).strip().lower()
+        if email != user.email:
+            if _taken(email, user):
+                raise AccountRefused('email_taken')
+            EmailAddress.objects.filter(user=user).delete()
+            user.email = email
+            _follow(agreement, email)
         user.set_password(password)
         user.is_active = True
         user.is_staff = True
@@ -169,6 +178,14 @@ def activate(agreement: Agreement, password: str) -> PartnerAccount:
     account.user = user
     logger.info('Partner login %s activated for agreement %s', user.pk, agreement.pk)
     return account
+
+
+def _follow(agreement: Agreement, email: str):
+    """Our emails go where the partner signs in now (no signal: the login isn't invited any more)."""
+    if agreement.owner_id:
+        StationOwner.objects.filter(pk=agreement.owner_id).update(email=email)
+    else:
+        Agreement.objects.filter(pk=agreement.pk).update(send_to=email)
 
 
 def has_login(agreement: Agreement) -> bool:

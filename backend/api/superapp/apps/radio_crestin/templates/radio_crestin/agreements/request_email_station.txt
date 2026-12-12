@@ -2,18 +2,24 @@
 {% if reminder %}
 Revin în cazul în care nu ați văzut primul mesaj.
 {% endif %}
-Sunt Iosif Nicolae, de la Radio Creștin. {% if stations|length == 1 %}Redăm gratuit fluxul live al stației {{ stations.0 }} pe site și în aplicațiile noastre.{% else %}Redăm gratuit, pe site și în aplicațiile noastre, fluxurile live ale stațiilor:
-{% for title in stations %}- {{ title }}
-{% endfor %}{% endif %}
-Actualizăm datele stațiilor în portalul pentru parteneri. Vă rog să deschideți linkul de mai jos și să alegeți o parolă pentru contul de partener asociat acestei adrese de e-mail. Apoi completați datele titularului, acceptați termenii și verificați {% if stations|length == 1 %}datele stației{% else %}datele fiecărei stații{% endif %}. Am completat deja câmpurile pentru care avem informații. Durează câteva minute:
+Sunt Iosif, din partea site-ului radiocrestin.ro, și vă contactez pentru a vă solicita verificarea și actualizarea datelor {% if stations|length == 1 %}postului dumneavoastră pe platforma noastră.{% else %}posturilor dumneavoastră pe platforma noastră:
+{% for title in stations %}
+- {{ title }}{% endfor %}{% endif %}
 
-{{ page_url }}
+Din contul dumneavoastră, puteți:
 
-La următoarea autentificare, folosiți această adresă de e-mail și parola aleasă. Dacă dețineți și alte stații care nu sunt încă în Radio Creștin, puteți cere adăugarea lor din același cont.
+- Verifica și actualiza informațiile despre {% if stations|length == 1 %}post{% else %}posturi{% endif %}
+- Citi și răspunde la recenziile lăsate de ascultători
+- Publica anunțuri pe site-ul nostru
+- Adăuga alte posturi pe care le dețineți și care nu sunt încă disponibile pe platformă
 
-Linkul este destinat doar {% if stations|length == 1 %}stației {{ stations.0 }}{% else %}acestor stații{% endif %}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest e-mail.
+Pentru a vă crea un cont și a actualiza datele, vă rugăm să accesați linkul de mai jos:
 
-Mulțumesc,
-{{ sender_name }}
-Radio Creștin
+{{ link.url }}
+
+Vă mulțumesc pentru colaborare și vă stau la dispoziție pentru orice întrebări!
+
+Cu stimă,
+Iosif
+Echipa Radio Creștin
 {% endautoescape %}

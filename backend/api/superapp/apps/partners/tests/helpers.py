@@ -34,6 +34,13 @@ def station_agreement(*slugs: str, email: str = 'radio@exemplu.test') -> Agreeme
     return agreements.for_station(stations[0])
 
 
+def sign_up(code: str, email: str = '', password: str = PASSWORD, again: str = '') -> dict:
+    """The link's form as a partner fills it: the address we wrote to unless `email`, the password twice."""
+    agreement = Agreement.objects.filter(code=code).first()  # none for a dead code
+    email = email or (accounts.link_email(agreement) if agreement else '')
+    return {'email': email, 'new_password1': password, 'new_password2': again or password}
+
+
 def producer_agreement(email: str = 'producator@exemplu.test') -> Agreement:
     return Agreement.objects.create(kind=AgreementKind.PRODUCER, title='Grupul Exemplu', send_to=email)
 

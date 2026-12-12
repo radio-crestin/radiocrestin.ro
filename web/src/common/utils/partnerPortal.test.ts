@@ -10,6 +10,12 @@ describe("codeFromLocation", () => {
     expect(codeFromLocation("/actualizare-producator/grupul-exemplu/4stds8bfef/", "")).toBe("4stds8bfef");
   });
 
+  it("reads the code after a station's actualizare-date, the request email's link", () => {
+    expect(codeFromLocation("/aripi-spre-cer/actualizare-date/4stds8bfef/", "")).toBe("4stds8bfef");
+    expect(codeFromLocation("/aripi-spre-cer/actualizare-date/", "")).toBeNull();
+    expect(codeFromLocation("/aripi-spre-cer/actualizare-date/x/4stds8bfef/", "")).toBeNull();
+  });
+
   it("falls back to ?cod= and refuses anything else", () => {
     expect(codeFromLocation("/actualizare-radio/", "?cod=4stds8bfef")).toBe("4stds8bfef");
     expect(codeFromLocation("/actualizare-radio/", "")).toBeNull();
@@ -26,6 +32,13 @@ describe("portalUrl", () => {
     expect(portalUrl(new URL("https://www.radiocrestin.ro/actualizare-producator/?cod=4stds8bfef"))).toBe(
       `${PORTAL}/acces/4stds8bfef/`,
     );
+  });
+
+  it("sends the request email's link to the access page, and its shown address to the sign-in", () => {
+    expect(portalUrl(new URL("https://www.radiocrestin.ro/aripi-spre-cer/actualizare-date/4stds8bfef/"))).toBe(
+      `${PORTAL}/acces/4stds8bfef/`,
+    );
+    expect(portalUrl(new URL("https://www.radiocrestin.ro/aripi-spre-cer/actualizare-date/"))).toBe(`${PORTAL}/`);
   });
 
   it("sends a link without a valid code to the admin's sign-in", () => {

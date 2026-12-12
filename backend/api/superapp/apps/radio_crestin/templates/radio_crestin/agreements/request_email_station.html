@@ -1,0 +1,21 @@
+{% comment %}The request's HTML part (request_email_station.txt says the same in plain text): the link shows the
+primary station's short address on the site; the code's address is behind it.{% endcomment %}<!DOCTYPE html>
+<html lang="ro">
+<body style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #1f2328;">
+<p>Bună ziua,</p>
+{% if reminder %}<p>Revin în cazul în care nu ați văzut primul mesaj.</p>
+{% endif %}<p>Sunt Iosif, din partea site-ului radiocrestin.ro, și vă contactez pentru a vă solicita verificarea și actualizarea datelor {% if stations|length == 1 %}postului dumneavoastră pe platforma noastră.{% else %}posturilor dumneavoastră pe platforma noastră:{% endif %}</p>
+{% if stations|length > 1 %}<ul>{% for title in stations %}<li>{{ title }}</li>{% endfor %}</ul>
+{% endif %}<p>Din contul dumneavoastră, puteți:</p>
+<ul>
+<li>Verifica și actualiza informațiile despre {% if stations|length == 1 %}post{% else %}posturi{% endif %}</li>
+<li>Citi și răspunde la recenziile lăsate de ascultători</li>
+<li>Publica anunțuri pe site-ul nostru</li>
+<li>Adăuga alte posturi pe care le dețineți și care nu sunt încă disponibile pe platformă</li>
+</ul>
+<p>Pentru a vă crea un cont și a actualiza datele, vă rugăm să accesați linkul de mai jos:</p>
+<p><a href="{{ link.url }}">{{ link.text }}</a></p>
+<p>Vă mulțumesc pentru colaborare și vă stau la dispoziție pentru orice întrebări!</p>
+<p>Cu stimă,<br>Iosif<br>Echipa Radio Creștin</p>
+</body>
+</html>

@@ -67,7 +67,7 @@ class StationEmailTests(StationUpdateEmailsTestCase):
         self.assertEqual((owner.name, owner.email), ('Radio Elim', 'contact@radioelim.ro'))
         agreement = Agreement.objects.get(owner=owner)
         self.assertContains(page, terms.page_url(agreement))
-        self.assertContains(page, 'Actualizare date Radio Elim și Radio Elim Kids')
+        self.assertContains(page, 'Actualizare stații radio')
         self.assertContains(page, '- Radio Elim Kids')
         self.assertIn('mailto:contact%40radioelim.ro?subject=', page.content.decode())
 
@@ -94,7 +94,7 @@ class StationEmailTests(StationUpdateEmailsTestCase):
                              fetch_redirect_response=False)
         agreement = agreements.for_station(self.speranta)
         self.assertEqual((agreement.status, agreement.sent_count), (AgreementStatus.SENT, 1))
-        self.assertContains(self.update_email(self.speranta), 'Reamintire: Actualizare date Radio Speranța')
+        self.assertContains(self.update_email(self.speranta), 'Reamintire: Actualizare stații radio')
 
     def test_refuses_a_bad_address_and_sends_nothing(self):
         with patch(ONE) as queued:

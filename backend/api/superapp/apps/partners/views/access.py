@@ -104,8 +104,11 @@ class AccessView(View):
         if not form.is_valid():
             return self.answer(request, form)
         try:
-            account = accounts.activate(self.agreement, form.cleaned_data['new_password1'])
-        except accounts.AccountRefused:
+            account = accounts.activate(self.agreement, form.cleaned_data['new_password1'], form.cleaned_data['email'])
+        except accounts.AccountRefused as refused:
+            if refused.code == 'email_taken':
+                form.add_error('email', gettext('This address already has an account: sign in with it, or use '
+                                                'another.'))
             return self.answer(request, form)
         if request.user.is_authenticated:
             logout(request)
@@ -148,6 +151,6 @@ class AccessView(View):
                               'accepted. Next time, sign in at admin.radiocrestin.ro with your email address and '
                               'password.') % {'name': name}
         return render(request, 'partners/access/set_password.html', {
-            'form': form, 'title': gettext('Set your password'), 'summary': summary,
+            'form': form, 'title': gettext('Create your account'), 'summary': summary,
             'steps': stepper(self.agreement.kind, onboarding.PASSWORD),
         })

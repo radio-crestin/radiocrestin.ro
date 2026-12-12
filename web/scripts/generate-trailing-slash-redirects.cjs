@@ -14,14 +14,19 @@ const path = require("node:path");
 const DIST = path.join(__dirname, "..", "dist", "client");
 const MAX_STATIC_RULES = 2000; // Cloudflare's limit for static _redirects rules
 
-// The old secret update links, /actualizare-radio/<slug>/<code>/ (a station) and
-// /actualizare-producator/<slug>/<code>/ (a music producer), which the Worker redirects to the partner portal:
-// their slashless URLs get the same 308 as every page's. The Worker answers /<page>/* itself
-// (`run_worker_first`) and leaves an unknown route, such as a slashless one, to these rules.
-const DYNAMIC_RULES = ["actualizare-radio", "actualizare-producator"].flatMap((page) => [
-  `/${page} /${page}/ 308`,
-  `/${page}/:slug/:code /${page}/:slug/:code/ 308`,
-]);
+// The secret update links, which the Worker redirects to the partner portal: the request email's
+// /<slug>/actualizare-date/<code>/ (its shown address, /<slug>/actualizare-date, too), and the old
+// /actualizare-radio/<slug>/<code>/ (a station) and /actualizare-producator/<slug>/<code>/ (a music producer):
+// their slashless URLs get the same 308 as every page's. The Worker answers them itself (`run_worker_first`) and
+// leaves an unknown route, such as a slashless one, to these rules.
+const DYNAMIC_RULES = [
+  ...["actualizare-radio", "actualizare-producator"].flatMap((page) => [
+    `/${page} /${page}/ 308`,
+    `/${page}/:slug/:code /${page}/:slug/:code/ 308`,
+  ]),
+  "/:slug/actualizare-date /:slug/actualizare-date/ 308",
+  "/:slug/actualizare-date/:code /:slug/actualizare-date/:code/ 308",
+];
 
 function pageDirectories(dir, prefix = "") {
   return fs.readdirSync(dir, { withFileTypes: true })
