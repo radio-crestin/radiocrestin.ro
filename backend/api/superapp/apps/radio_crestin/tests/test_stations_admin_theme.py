@@ -268,12 +268,17 @@ class StationPageTests(StationsThemeTestCase):
         self.assertEqual(edit.shortcut, 'E')
         self.assertTrue(edit.url.endswith('?_edit=1'))
 
-    def test_a_disabled_stations_phone_bar_leads_with_the_player(self):
+    def test_a_disabled_stations_header_offers_no_player(self):
+        """Its pod is gone: live.radiocrestin.ro/<slug>/ answered 404 (radio-speranta, disabled with live
+        transcoding left on)."""
         Stations.objects.filter(pk=self.off.pk).update(transcode_enabled=True)
-        header = self.client.get(change(Stations, self.off.pk)).context['ui_header_actions']
+        response = self.client.get(change(Stations, self.off.pk))
+        header = response.context['ui_header_actions']
         self.assertEqual(str(header.buttons[0].label), 'Scrape now')  # the header keeps it, disabled with its reason
-        self.assertEqual(str(header.phone_primary.label), 'Open player')
-        self.assertIn('Scrape now', [str(action.label) for action in header.phone_menu[0].actions])
+        labels = [str(action.label) for section in header.menu for action in section.actions]
+        self.assertNotIn('Open player', [str(action.label) for action in header.buttons] + labels)
+        self.assertNotIn('Open HLS playlist', labels)
+        self.assertNotContains(response, 'https://live.radiocrestin.ro/off-radio/')
 
     def test_each_section_edits_its_own_fields_in_a_dialog(self):
         html = self.client.get(change(Stations, 0)).content.decode()
@@ -337,6 +342,21 @@ class StationPageTests(StationsThemeTestCase):
         playlist = self.client.get(change(Stations, self.playlist.pk)).content.decode()
         self.assertNotIn('Open player', playlist)  # no live transcoding
         self.assertIn('New playlist API key', playlist)
+
+    def test_listening_links_the_player_only_where_a_pod_runs(self):
+        """The stream controller runs pods for the public list's stations only: a disabled or private station's
+        player and playlists answer 404 even with live transcoding on."""
+        Stations.objects.filter(pk=self.off.pk).update(transcode_enabled=True)
+        for station, why in ((self.off, 'The station is disabled.'),
+                             (self.private, 'The station is private: the pods run for public stations only.')):
+            with self.subTest(station=station.slug):
+                html = self.client.get(change(Stations, station.pk)).content.decode()
+                listening = html[html.index('id="ui-listening"'):html.index('id="ui-public"')]
+                self.assertIn('On, without a pod', listening)
+                self.assertIn(f'{why} No HLS playlists and no player.', listening)
+                self.assertNotIn(f'https://live.radiocrestin.ro/{station.slug}/', listening)
+                self.assertNotIn('master.m3u8', listening)
+                self.assertNotIn('Open player', html)
 
     def test_a_playlist_station_shows_its_api_key_and_items(self):
         StationPlaylistItems.objects.create(station=self.playlist, url='https://example.com/a.mp3', title='Primul')

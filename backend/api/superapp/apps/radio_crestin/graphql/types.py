@@ -202,8 +202,9 @@ class StationType:
     # Stream URLs
     @strawberry.field
     def hls_stream_url(self) -> Optional[str]:
-        """HLS stream URL (AAC 64k, .ts segments — works with hls.js/Safari)"""
-        if self.transcode_enabled:
+        """HLS stream URL (AAC 64k, .ts segments — works with hls.js/Safari); None without a live-streaming pod
+        (Stations.why_no_live_pod: a private station has none), which would answer 404."""
+        if self.has_live_pod:
             return f"https://live.radiocrestin.ro/hls/{self.slug}/index.m3u8"
         return None
 
@@ -212,9 +213,9 @@ class StationType:
         """DVR HLS playlist: same stream with a 1-hour seek-back window.
 
         Apps switch to it only when the user rewinds; absence in the payload
-        means "no DVR" (older caches / transcoding disabled).
+        means "no DVR" (older caches / no live-streaming pod).
         """
-        if self.transcode_enabled:
+        if self.has_live_pod:
             return f"https://live.radiocrestin.ro/hls/{self.slug}/dvr.m3u8"
         return None
 

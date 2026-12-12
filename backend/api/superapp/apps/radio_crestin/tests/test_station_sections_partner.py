@@ -98,3 +98,13 @@ class PartnerStationPageTests(PortalTestCase):
         get_user_model().objects.filter(pk=staff.pk).update(email_verified=timezone.now())
         self.client.force_login(staff)
         self.assertEqual(self.client.get(page(self.station)).status_code, 403)
+
+    def listening(self):
+        html = self.html()
+        return html[html.index('id="ui-listening"'):]
+
+    def test_listening_links_the_player_only_while_its_pod_runs(self):
+        self.assertIn('https://live.radiocrestin.ro/radio-unu/', self.listening())
+        # Private, it has no live-streaming pod and the player there answers 404.
+        type(self.station).objects.filter(pk=self.station.pk).update(is_public=False)
+        self.assertNotIn('https://live.radiocrestin.ro/radio-unu/', self.listening())

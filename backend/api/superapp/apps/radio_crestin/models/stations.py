@@ -190,6 +190,26 @@ class Stations(models.Model):
     def generate_hls_stream(self, value):
         self.transcode_enabled = value
 
+    @property
+    def why_no_live_pod(self) -> str:
+        """'' when the stream controller runs the station's live-streaming pod, so live.radiocrestin.ro serves its
+        player and HLS playlists; otherwise why not, in words. The controller starts one for each station of the
+        public `stations` query (enabled, public, on some platform) with live transcoding on (streaming/controller.py):
+        any other station's page and playlists there answer 404."""
+        if not self.transcode_enabled:
+            return _("Live transcoding is off.")
+        if self.disabled:
+            return _("The station is disabled.")
+        if not self.is_public:
+            return _("The station is private: the pods run for public stations only.")
+        if not self.platforms:
+            return _("The station shows on no platform.")
+        return ''
+
+    @property
+    def has_live_pod(self) -> bool:
+        return not self.why_no_live_pod
+
     def save(self, *args, **kwargs):
         self.order = round(self.station_order)
         # Playlist stations get their update API key on first save, so the

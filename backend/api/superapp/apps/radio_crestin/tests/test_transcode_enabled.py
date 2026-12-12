@@ -88,3 +88,31 @@ class TranscodeEnabledModelTests(TestCase):
         self.assertIn(self.station_disabled, disabled)
         self.assertNotIn(self.station_disabled, enabled)
         self.assertNotIn(self.station_enabled, disabled)
+
+
+class LivePodTests(TestCase):
+    """Stations.has_live_pod mirrors the stream controller's choice (streaming/controller.py): the public `stations`
+    list's stations with live transcoding on; why_no_live_pod says why another has none."""
+
+    def station(self, **extra):
+        fields = dict(slug='radio-pod', title='Radio Pod', website='https://example.com',
+                      stream_url='https://stream.example.com/live')
+        return Stations(**{**fields, **extra})
+
+    def test_a_public_transcoded_station_has_its_pod(self):
+        station = self.station()
+        self.assertTrue(station.has_live_pod)
+        self.assertEqual(station.why_no_live_pod, '')
+
+    def test_why_another_has_none(self):
+        cases = (
+            ({'transcode_enabled': False}, 'Live transcoding is off.'),
+            ({'disabled': True}, 'The station is disabled.'),
+            ({'is_public': False}, 'The station is private: the pods run for public stations only.'),
+            ({'platforms': []}, 'The station shows on no platform.'),
+        )
+        for extra, why in cases:
+            with self.subTest(**extra):
+                station = self.station(**extra)
+                self.assertFalse(station.has_live_pod)
+                self.assertEqual(str(station.why_no_live_pod), why)
