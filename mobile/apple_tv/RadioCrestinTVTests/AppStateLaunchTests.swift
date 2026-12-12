@@ -211,10 +211,10 @@ final class AppStateLaunchTests: XCTestCase {
     // MARK: - Load errors
 
     func test_no_internet_and_a_failing_api_read_differently() {
-        let offline = "Nu ai conexiune la internet. "
+        let offline = "Apple TV nu se poate conecta la internet. "
             + "Verifică rețeaua și încearcă din nou."
-        let server = "Serverul nu răspunde acum. "
-            + "Încearcă din nou în câteva momente."
+        let server = "Serverul nu răspunde. "
+            + "Încearcă din nou peste puțin timp."
 
         for code: URLError.Code in [
             .notConnectedToInternet, .networkConnectionLost,

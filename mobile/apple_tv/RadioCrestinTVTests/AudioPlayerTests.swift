@@ -67,7 +67,7 @@ final class AudioPlayerTests: XCTestCase {
         player.play(station(streams: [broken]))
 
         // Worded as on the phone's CarPlay screen.
-        XCTAssertEqual(player.state, .failed("Nu s-a putut conecta la post"))
+        XCTAssertEqual(player.state, .failed("Postul nu este disponibil. Alege alt post."))
         XCTAssertFalse(player.wantsToPlay)
         XCTAssertFalse(player.isRetrying)
         XCTAssertNil(player.avPlayer.currentItem)

@@ -618,23 +618,23 @@ final class HomeHeroTextTests: XCTestCase {
                 kind: .radio, playback: .playing,
                 isConnecting: true, isFavorite: false
             ),
-            "SE CONECTEAZĂ"
+            "Se conectează…"
         )
         XCTAssertEqual(
             HomeHeroText.status(
                 kind: .radio, playback: .paused,
                 isConnecting: true, isFavorite: false
             ),
-            "ÎN PAUZĂ"
+            "În pauză"
         )
     }
 
     /// The card's hint for VoiceOver.
     func test_a_press_is_named_by_what_it_does() {
-        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .notCurrent), "Apasă pentru a asculta")
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .notCurrent), "Pornește redarea postului")
         XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .playing), "Se redă")
-        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .paused), "Apasă pentru a relua")
-        XCTAssertEqual(HomeHeroText.press(kind: .tv, playback: .notCurrent), "Apasă pentru a reda")
+        XCTAssertEqual(HomeHeroText.press(kind: .radio, playback: .paused), "Reia redarea")
+        XCTAssertEqual(HomeHeroText.press(kind: .tv, playback: .notCurrent), "Pornește redarea")
     }
 
     func test_the_play_button_says_what_it_does_to_a_radio() {
@@ -661,19 +661,19 @@ final class HomeHeroTextTests: XCTestCase {
             HomeHeroText.status(
                 kind: .radio, playback: .notCurrent, isFavorite: false
             ),
-            "ÎN DIRECT"
+            "În direct"
         )
         XCTAssertEqual(
             HomeHeroText.status(
                 kind: .radio, playback: .playing, isFavorite: false
             ),
-            "SE AUDE ACUM"
+            "Se redă acum"
         )
         XCTAssertEqual(
             HomeHeroText.status(
                 kind: .radio, playback: .paused, isFavorite: false
             ),
-            "ÎN PAUZĂ"
+            "În pauză"
         )
     }
 
@@ -682,13 +682,13 @@ final class HomeHeroTextTests: XCTestCase {
             HomeHeroText.status(
                 kind: .tv, playback: .notCurrent, isFavorite: false
             ),
-            "TV ÎN DIRECT"
+            "TV în direct"
         )
         XCTAssertEqual(
             HomeHeroText.status(
                 kind: .playlist, playback: .notCurrent, isFavorite: false
             ),
-            "LISTĂ DE REDARE"
+            "Playlist"
         )
     }
 
@@ -700,21 +700,21 @@ final class HomeHeroTextTests: XCTestCase {
                 kind: .radio, playback: .notCurrent,
                 wasHeardLast: true, isFavorite: true
             ),
-            "ASCULTAT ULTIMA DATĂ · POST FAVORIT"
+            "Ultimul post ascultat · La favorite"
         )
         XCTAssertEqual(
             HomeHeroText.status(
                 kind: .playlist, playback: .notCurrent,
                 wasHeardLast: true, isFavorite: false
             ),
-            "ASCULTAT ULTIMA DATĂ"
+            "Ultimul playlist redat"
         )
         XCTAssertEqual(
             HomeHeroText.status(
                 kind: .tv, playback: .notCurrent,
                 wasHeardLast: true, isFavorite: false
             ),
-            "VĂZUT ULTIMA DATĂ"
+            "Ultimul post urmărit"
         )
     }
 
@@ -723,7 +723,7 @@ final class HomeHeroTextTests: XCTestCase {
             HomeHeroText.status(
                 kind: .radio, playback: .playing, isFavorite: true
             ),
-            "SE AUDE ACUM · POST FAVORIT"
+            "Se redă acum · La favorite"
         )
     }
 
@@ -766,7 +766,7 @@ final class HomeHeroTextTests: XCTestCase {
     func test_a_tv_station_is_on_air_with_its_own_label() throws {
         let tv = try station(song: nil, type: "tv")
 
-        XCTAssertEqual(HomeHeroText.onAir(tv), "Transmisiune live")
+        XCTAssertEqual(HomeHeroText.onAir(tv), "Transmisie în direct")
     }
 
     /// A station as the API sends it, playing `song` (a `song` object).
