@@ -35,6 +35,10 @@ class BaseScraper(ABC):
         """Extract and format data from the API response"""
         pass
 
+    def date_song(self, client: httpx.Client, url: str, data: StationNowPlayingData) -> None:
+        """Sets `data.song_started_at` when the station's server says when its song
+        began. Most servers don't: their song is dated by the scrape that first sees it."""
+
     async def scrape(self, url: str, config=None, **kwargs) -> StationNowPlayingData:
         """Main scraping method"""
         logger.info(f"Scraping {self.get_scraper_type()} from: {url}")
