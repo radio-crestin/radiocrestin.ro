@@ -7,12 +7,14 @@ and serves an HTML listing page at /.
 Runs on port 8080.
 """
 
+import html
 import logging
 import os
 import sys
 import time
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlsplit
 
 import requests
 
@@ -63,49 +65,76 @@ def fetch_stations():
         log.error("Failed to fetch stations: %s", e)
 
 
-def build_html(stations):
-    rows = []
-    for s in stations:
-        slug = s["slug"]
-        title = s.get("title", slug)
-        base = f"https://{INGRESS_HOST}/{slug}"
-        rows.append(
-            f'<tr>'
-            f'<td><a href="{base}/">{title}</a></td>'
-            f'<td><code>{slug}</code></td>'
-            f'<td><a href="{base}/aac/index.m3u8">AAC+</a></td>'
-            f'<td><a href="{base}/opus/index.m3u8">Opus</a></td>'
-            f'<td><a href="{base}/master.m3u8">Master</a></td>'
-            f'<td><a href="{base}/">Player</a></td>'
-            f'</tr>'
-        )
-    table_rows = "\n".join(rows)
+PAGE_STYLE = """
+  body { font-family: system-ui, sans-serif; background: #1a1a2e; color: #e0e0e0; margin: 0; padding: 20px; }
+  h1 { color: #00d4ff; font-size: 22px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+  th { text-align: left; padding: 8px 12px; background: #0f3460; color: #888; font-size: 12px; text-transform: uppercase; }
+  td { padding: 8px 12px; border-bottom: 1px solid #333; }
+  a { color: #00d4ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { background: #0a0a1a; padding: 2px 6px; border-radius: 3px; font-size: 13px; }
+  .count { color: #888; font-size: 14px; margin-left: 8px; }
+"""
+
+
+def page(title, body):
     return f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Radio Crestin Live Streams</title>
-<style>
-  body {{ font-family: system-ui, sans-serif; background: #1a1a2e; color: #e0e0e0; margin: 0; padding: 20px; }}
-  h1 {{ color: #00d4ff; font-size: 22px; }}
-  table {{ border-collapse: collapse; width: 100%; margin-top: 16px; }}
-  th {{ text-align: left; padding: 8px 12px; background: #0f3460; color: #888; font-size: 12px; text-transform: uppercase; }}
-  td {{ padding: 8px 12px; border-bottom: 1px solid #333; }}
-  a {{ color: #00d4ff; text-decoration: none; }}
-  a:hover {{ text-decoration: underline; }}
-  code {{ background: #0a0a1a; padding: 2px 6px; border-radius: 3px; font-size: 13px; }}
-  .count {{ color: #888; font-size: 14px; margin-left: 8px; }}
-</style>
+<title>{title}</title>
+<style>{PAGE_STYLE}</style>
 </head>
 <body>
-<h1>Radio Crestin Live Streams <span class="count">({len(stations)} stations)</span></h1>
-<table>
-<tr><th>Station</th><th>Slug</th><th>AAC+ HLS</th><th>Opus HLS</th><th>Master</th><th>Player</th></tr>
-{table_rows}
-</table>
+{body}
 </body>
 </html>"""
+
+
+def first_segment(path):
+    """"/radio-x/index.m3u8?y" -> "radio-x"; "/hls/radio-x/" -> "radio-x"."""
+    parts = [part for part in urlsplit(path).path.split("/") if part]
+    if parts[:1] == ["hls"]:
+        parts = parts[1:]
+    return parts[0] if parts else ""
+
+
+def build_not_found_html(path):
+    """A station without a live-streaming pod (disabled, private, live transcoding off) or an unknown address lands
+    here: the station pods' ingresses route only their own slugs, the listing everything else."""
+    slug = html.escape(first_segment(path))
+    named = f" for <code>{slug}</code>" if slug else ""
+    return page("No live stream — Radio Crestin", f"""<h1>No live stream{named}</h1>
+<p>We don't stream this station here: it is turned off, private, or its live transcoding is off.
+Its listeners play it from its own stream.</p>
+<p><a href="/">All live streams</a></p>""")
+
+
+def build_html(stations):
+    rows = []
+    for s in stations:
+        slug = s["slug"]
+        title = html.escape(s.get("title") or slug)
+        base = f"https://{INGRESS_HOST}/{slug}"
+        # The pods' playlists (live_streaming/nginx/nginx.conf); Opus was removed with DASH.
+        rows.append(
+            f'<tr>'
+            f'<td><a href="{base}/">{title}</a></td>'
+            f'<td><code>{slug}</code></td>'
+            f'<td><a href="{base}/aac/index.m3u8">AAC+</a></td>'
+            f'<td><a href="{base}/master.m3u8">Master</a></td>'
+            f'<td><a href="{base}/index.m3u8">Compatible</a></td>'
+            f'<td><a href="{base}/">Player</a></td>'
+            f'</tr>'
+        )
+    table_rows = "\n".join(rows)
+    return page("Radio Crestin Live Streams", f"""<h1>Radio Crestin Live Streams <span class="count">({len(stations)} stations)</span></h1>
+<table>
+<tr><th>Station</th><th>Slug</th><th>AAC+ HLS</th><th>Master</th><th>Compatible</th><th>Player</th></tr>
+{table_rows}
+</table>""")
 
 
 def refresh_loop():
@@ -116,19 +145,23 @@ def refresh_loop():
 
 class ListingHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/" or self.path == "/index.html":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Cache-Control", "public, max-age=30")
-            self.end_headers()
-            self.wfile.write((_html_cache or "<h1>Loading...</h1>").encode())
-        elif self.path == "/health":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/plain")
-            self.end_headers()
-            self.wfile.write(b"ok")
+        path = urlsplit(self.path).path
+        if path in ("/", "/index.html"):
+            self.respond(200, "text/html; charset=utf-8", _html_cache or "<h1>Loading...</h1>", cache_seconds=30)
+        elif path == "/health":
+            self.respond(200, "text/plain", "ok")
         else:
-            self.send_error(404)
+            self.respond(404, "text/html; charset=utf-8", build_not_found_html(self.path), cache_seconds=30)
+
+    def respond(self, status, content_type, text, cache_seconds=0):
+        body = text.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        if cache_seconds:
+            self.send_header("Cache-Control", f"public, max-age={cache_seconds}")
+        self.end_headers()
+        self.wfile.write(body)
 
     def log_message(self, fmt, *args):
         pass
