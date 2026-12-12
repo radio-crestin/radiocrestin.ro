@@ -5,7 +5,7 @@ import { cleanStationsMetadata, stationsInGroup, toIslandStations } from "@/util
 import { SEO_PREDICI } from "@/utils/seo";
 import type { IStation } from "@/models/Station";
 
-const { stations: rawStations, station_groups } = await getStations();
+const { stations: rawStations, station_groups, maintenance } = await getStations();
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 const stations = cleanStationsMetadata(rawStations);
 const groupStations = stationsInGroup(stations, station_groups, "predici");
@@ -40,6 +40,7 @@ const faqs = [
   h1="Predici creștine online"
   lead="Ascultă gratuit, la orice oră, predici de la pastori și biserici din România și din diaspora. Alege un post pentru a asculta mesaje biblice și emisiuni de învățătură și zidire sufletească."
   stations={toIslandStations(stations)}
+  maintenance={maintenance}
   groupStations={groupStations}
   defaultStationSlug="radio-philadelphia"
   stationsHeading="Posturi care difuzează predici"

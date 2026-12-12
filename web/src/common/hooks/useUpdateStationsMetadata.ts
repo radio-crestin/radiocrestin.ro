@@ -4,11 +4,15 @@ import type { ISongHistoryItem, IStationMetadata } from "@/services/getStations"
 import type { ISong, IStation } from "@/models/Station";
 import { Context } from "@/context/ContextProvider";
 import { captureException } from "@/utils/posthog";
-import { preserveLocalThumbnails } from "@/utils";
+import { preserveLocalThumbnails, withoutLiveMetadata } from "@/utils";
 import usePlaybackState from "@/store/usePlaybackState";
 import type { IHlsNowPlaying } from "@/store/usePlaybackState";
+import { onMaintenance, type IMaintenance } from "@/services/maintenance";
 
 const FULL_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+// While the API is in maintenance: how often to ask it again (one GET of the
+// station list), the first normal answer ending maintenance mode.
+const MAINTENANCE_CHECK_INTERVAL = 60 * 1000;
 
 /** Compute the same 10-second-aligned Unix timestamp the API expects. */
 const getTimestamp = (offsetSeconds = 0) =>
@@ -237,13 +241,32 @@ const updateSelectedStation = (
   }
 };
 
+/**
+ * What a station-list answer means for the page: "maintenance" (the API says
+ * so), "keep" (no answer while in maintenance: stay as is, never swap in the
+ * older bundled list) or "apply" (the stations to show; `fromApi` ends
+ * maintenance mode).
+ */
+export const stationsAnswer = (
+  data: { fromApi: boolean; maintenance: IMaintenance | null },
+  inMaintenance: boolean,
+): "maintenance" | "keep" | "apply" => {
+  if (data.maintenance) return "maintenance";
+  if (inMaintenance && !data.fromApi) return "keep";
+  return "apply";
+};
+
 export const useRefreshStations = () => {
   const { ctx, setCtx } = useContext(Context);
   const selectedStationSlug = ctx.selectedStation?.slug;
+  const inMaintenance = !!ctx.maintenance;
 
   const refreshStations = useCallback(async () => {
     try {
       const data = await getStations();
+      // A maintenance answer reaches the station poller (onMaintenance)
+      if (stationsAnswer(data, inMaintenance) !== "apply") return;
+      if (data.fromApi && inMaintenance) setCtx({ maintenance: null });
       if (data?.stations?.length > 0) {
         const stations = pinHlsNowPlaying(
           preserveLocalThumbnails(ctx.stations ?? [], data.stations),
@@ -262,7 +285,7 @@ export const useRefreshStations = () => {
     } catch (error) {
       captureException(error, "Failed to refresh stations");
     }
-  }, [selectedStationSlug, setCtx]);
+  }, [selectedStationSlug, inMaintenance, setCtx]);
 
   return { refreshStations };
 };
@@ -287,6 +310,22 @@ const useUpdateStationsMetadata = () => {
   stationsRef.current = ctx.stations;
   const selectedStationSlugRef = useRef(ctx.selectedStation?.slug);
   selectedStationSlugRef.current = ctx.selectedStation?.slug;
+  const maintenanceRef = useRef<IMaintenance | null>(ctx.maintenance ?? null);
+  maintenanceRef.current = ctx.maintenance ?? null;
+  const lastMaintenanceCheck = useRef(0);
+
+  // The API says the servers are in maintenance (any of its answers, see
+  // onMaintenance): the notice shows, the stations already on the page stay
+  // (they play from their own streams) and what only the API knows goes.
+  const enterMaintenance = useCallback((info: IMaintenance) => {
+    if (!maintenanceRef.current) lastMaintenanceCheck.current = Date.now();
+    maintenanceRef.current = info;
+    const stations = withoutLiveMetadata(stationsRef.current ?? []);
+    setCtx({ maintenance: info, stations });
+    updateSelectedStation(stations, selectedStationSlugRef.current, setCtx);
+  }, [setCtx]);
+
+  useEffect(() => onMaintenance(enterMaintenance), [enterMaintenance]);
 
   // Set selectedStation from URL on mount
   useEffect(() => {
@@ -333,6 +372,18 @@ const useUpdateStationsMetadata = () => {
     const doFullRefresh = async () => {
       try {
         const data = await getStations();
+        const answer = stationsAnswer(data, !!maintenanceRef.current);
+        if (answer === "maintenance") {
+          lastMaintenanceCheck.current = Date.now();
+          enterMaintenance(data.maintenance!);
+          return;
+        }
+        if (answer === "keep") return;
+        if (data.fromApi && maintenanceRef.current) {
+          // Maintenance is over: the stations below bring the metadata back
+          maintenanceRef.current = null;
+          setCtx({ maintenance: null });
+        }
         if (data?.stations?.length > 0) {
           lastFetchTimestamp.current = getTimestamp();
           lastFullRefreshTimestamp.current = Date.now();
@@ -361,6 +412,13 @@ const useUpdateStationsMetadata = () => {
     };
 
     const fetchMetadataUpdate = async () => {
+      // In maintenance no metadata exists: only ask, once a minute, whether it ended
+      if (maintenanceRef.current) {
+        if (Date.now() - lastMaintenanceCheck.current < MAINTENANCE_CHECK_INTERVAL) return;
+        lastMaintenanceCheck.current = Date.now();
+        await doFullRefresh();
+        return;
+      }
       try {
         const currentStations = stationsRef.current;
         if (!initialFetchDone.current || !currentStations?.length) return;

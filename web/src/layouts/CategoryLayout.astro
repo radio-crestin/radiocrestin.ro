@@ -5,6 +5,7 @@ import CategoryApp from "@/components/CategoryApp";
 import FooterLinks from "@/components/FooterLinks";
 import { SITE_URL } from "@/constants/constants";
 import type { IStation } from "@/models/Station";
+import type { IMaintenance } from "@/services/maintenance";
 
 interface FaqItem {
   question: string;
@@ -32,6 +33,8 @@ interface Props {
   defaultStationSlug?: string;
   faqHeading?: string;
   faqs: FaqItem[];
+  /** Set when the API was in maintenance at build time (the island renders in maintenance mode). */
+  maintenance?: IMaintenance | null;
 }
 
 const {
@@ -45,6 +48,7 @@ const {
   defaultStationSlug = groupStations[0]?.slug,
   faqHeading = "Întrebări frecvente",
   faqs,
+  maintenance = null,
 } = Astro.props;
 const categorySlugs = groupStations.map((s) => s.slug);
 const count = groupStations.length;
@@ -152,6 +156,7 @@ const faqSchema = JSON.stringify({
         stations={stations}
         categorySlugs={categorySlugs}
         defaultStationSlug={defaultStationSlug}
+        maintenance={maintenance}
       />
     </section>
 

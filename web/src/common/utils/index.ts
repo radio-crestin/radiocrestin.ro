@@ -63,6 +63,44 @@ export function cleanStationsMetadata(stations: IStation[]) {
 }
 
 /**
+ * The stations as the static build ships them, for while the API is in
+ * maintenance: no song (its structure kept, so cards keep their height),
+ * no listeners, no "offline" marker. Never mutates: a station that has none
+ * of these keeps its object, and the array is the same when none changed.
+ */
+export function withoutLiveMetadata(stations: IStation[]): IStation[] {
+  let changed = false;
+  const next = stations.map((station) => {
+    const song = station.now_playing?.song;
+    const artist = song?.artist;
+    const hasLive =
+      !!song?.name ||
+      !!song?.thumbnail_url ||
+      !!artist?.name ||
+      !!artist?.thumbnail_url ||
+      (station.total_listeners || 0) > 0 ||
+      station.uptime?.is_up === false;
+    if (!hasLive) return station;
+    changed = true;
+    return {
+      ...station,
+      total_listeners: 0,
+      uptime: station.uptime && { ...station.uptime, is_up: true },
+      now_playing: station.now_playing && {
+        ...station.now_playing,
+        song: song && {
+          ...song,
+          name: "",
+          thumbnail_url: null,
+          artist: artist && { ...artist, name: "", thumbnail_url: null },
+        },
+      },
+    } as IStation;
+  });
+  return changed ? next : stations;
+}
+
+/**
  * Island props are serialized into every page's HTML, 64 stations at a time.
  * Keeps only the fields the islands read before their first API refresh,
  * which replaces every station object with the full one. Dropped: posts,
