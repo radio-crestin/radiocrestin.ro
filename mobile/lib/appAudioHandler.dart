@@ -22,6 +22,7 @@ import 'package:radio_crestin/services/android_auto_browse.dart';
 import 'package:radio_crestin/services/car_play_layout.dart';
 import 'package:radio_crestin/services/car_play_service.dart';
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/hls_playlist_refused.dart';
 import 'package:radio_crestin/services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart' show CastMediaPlayerState;
@@ -2099,6 +2100,7 @@ class AppAudioHandler extends BaseAudioHandler {
     }
   }
   StreamSubscription<bool>? _playCountSub;
+  StreamSubscription<bool>? _maintenanceSub;
 
   AppAudioHandler({
     required this.graphqlClient,
@@ -2114,6 +2116,17 @@ class AppAudioHandler extends BaseAudioHandler {
     _initPlayer();
     _initUpdateCurrentStationMetadata();
     _initPlayCounting();
+    // The session's buttons follow the API in and out of maintenance. The
+    // streams refused during it say nothing about them once it ends: the
+    // next play starts on HLS again.
+    _maintenanceSub = ApiMaintenance.instance.notice.stream
+        .map((notice) => notice != null)
+        .distinct()
+        .skip(1)
+        .listen((inMaintenance) {
+      if (!inMaintenance) _failover.forgetFailures();
+      _broadcastState(player.playbackEvent);
+    });
     // A volume the listener turned down last time.
     if (listenerVolume.value != 1.0) unawaited(_applyOutputVolume());
   }
@@ -2614,7 +2627,7 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'likeSong':
         final likeStation = currentStation.value;
-        if (likeStation == null) return;
+        if (likeStation == null || ApiMaintenance.instance.isActive) return;
         final currentLike = _songLikeService.getLikeStatus(likeStation.songId);
         // Toggle: if already liked, reset to neutral; otherwise set to liked
         final newStatus = currentLike == 1 ? 0 : 1;
@@ -2647,7 +2660,9 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'dislikeSong':
         final dislikeStation = currentStation.value;
-        if (dislikeStation == null) return;
+        if (dislikeStation == null || ApiMaintenance.instance.isActive) {
+          return;
+        }
         final currentDislike = _songLikeService.getLikeStatus(dislikeStation.songId);
         // Toggle: if already disliked, reset to neutral; otherwise set to disliked
         final newDislikeStatus = currentDislike == -1 ? 0 : -1;
@@ -2679,7 +2694,7 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'showSongHistory':
         final station = currentStation.value;
-        if (station == null) return;
+        if (station == null || ApiMaintenance.instance.isActive) return;
         // Refresh the queue with latest song history
         await _updateSongHistoryQueue();
         // Store pending action so the app shows the modal when foregrounded
@@ -3428,10 +3443,12 @@ class AppAudioHandler extends BaseAudioHandler {
       }
       var streams = item.extras?["station_streams"] as List<dynamic>?;
       // Direct (MP3) streams first when the user asked for them, and on
-      // Windows/Linux (see PlaybackPreferences.directStreamsFirst).
+      // Windows/Linux (see PlaybackPreferences.directStreamsFirst). No HLS
+      // while the API is in maintenance: the origin is down with it.
       if (streams != null) {
         streams = orderStreams(streams,
-            directFirst: PlaybackPreferences.directStreamsFirst);
+            directFirst: PlaybackPreferences.directStreamsFirst,
+            withoutHls: ApiMaintenance.instance.isActive);
       }
       final totalStreams = streams?.length ?? 0;
       final stationSlug = item.extras?["station_slug"]?.toString() ?? '';
@@ -4386,7 +4403,8 @@ class AppAudioHandler extends BaseAudioHandler {
     final streams = item?.extras?['station_streams'] as List<dynamic>?;
     if (streams == null || streams.isEmpty) return null;
     final ordered = orderStreams(streams,
-        directFirst: PlaybackPreferences.directStreamsFirst);
+        directFirst: PlaybackPreferences.directStreamsFirst,
+        withoutHls: ApiMaintenance.instance.isActive);
     return isHlsStream(ordered.first);
   }
 
@@ -5986,12 +6004,17 @@ class AppAudioHandler extends BaseAudioHandler {
   /// like, favorite, dislike. Android Auto has its own button for the queue
   /// ("Redate recent"), so "Melodii recente", which opens the phone app,
   /// stays on the phone notification.
+  ///
+  /// Without [songActions] (the API is in maintenance, see
+  /// [ApiMaintenance]) only the favorite stays: the song's history and its
+  /// thumbs need the API.
   static ({List<MediaControl> controls, List<int> compact}) sessionControls({
     required bool onAndroidAuto,
     required bool playing,
     required bool isFav,
     required bool isLiked,
     required bool isDisliked,
+    bool songActions = true,
   }) {
     final favorite = MediaControl.custom(
       androidIcon:
@@ -6018,15 +6041,18 @@ class AppAudioHandler extends BaseAudioHandler {
       label: isDisliked ? 'Anulează „Nu-mi place”' : 'Nu-mi place',
       name: 'dislikeSong',
     );
-    final leading =
-        onAndroidAuto ? [like, favorite] : [favorite, history, like];
+    final leading = !songActions
+        ? [favorite]
+        : onAndroidAuto
+            ? [like, favorite]
+            : [favorite, history, like];
     return (
       controls: [
         ...leading,
         MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
-        dislike,
+        if (songActions) dislike,
       ],
       // From the buttons' places: an index past the last button once
       // crashed the notification (c12c673).
@@ -6067,6 +6093,7 @@ class AppAudioHandler extends BaseAudioHandler {
       isFav: isFav,
       isLiked: isLiked,
       isDisliked: isDisliked,
+      songActions: !ApiMaintenance.instance.isActive,
     );
 
     playbackState.add(playbackState.value.copyWith(
@@ -6207,6 +6234,7 @@ class AppAudioHandler extends BaseAudioHandler {
     await _castRouteSub?.cancel();
     await _castSessionSub?.cancel();
     await _playCountSub?.cancel();
+    await _maintenanceSub?.cancel();
     _playCountTracker.dispose();
     await _exitVideoMode(stopVideo: true);
     _loadedStreamUrl = null;

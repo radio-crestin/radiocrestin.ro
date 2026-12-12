@@ -12,6 +12,7 @@ import 'package:radio_crestin/constants.dart';
 import 'package:radio_crestin/performance_monitor.dart';
 import 'package:radio_crestin/seek_mode_manager.dart';
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/audible_now_playing_resolver.dart';
 import 'package:radio_crestin/services/audible_song_policy.dart';
 import 'package:radio_crestin/services/car_play_layout.dart';
@@ -137,6 +138,9 @@ class StationDataService {
 
   /// Network restore and mobile-data/WiFi switches (see [_watchNetwork]).
   final List<StreamSubscription<bool>> _networkSubscriptions = [];
+
+  /// The API entering and leaving maintenance (see [_watchMaintenance]).
+  StreamSubscription<bool>? _maintenanceSubscription;
 
   /// Mutex over the sync pipeline. All paths funnel through `enqueueSync`,
   /// so a single in-flight call is enough — overlapping triggers coalesce
@@ -521,7 +525,27 @@ class StationDataService {
           onError: (Object _) {},
         );
     _watchNetwork();
+    _watchMaintenance();
     await _bootstrap();
+  }
+
+  /// Hides the API's live data while the API is in maintenance (see
+  /// [_withoutApiData]) and brings it back when it ends: the sync that
+  /// follows fetches what changed meanwhile, then the list shows it.
+  void _watchMaintenance() {
+    _maintenanceSubscription = ApiMaintenance.instance.notice.stream
+        .map((notice) => notice != null)
+        .distinct()
+        .skip(1)
+        .listen((inMaintenance) {
+      _log("API maintenance ${inMaintenance ? 'started' : 'ended'}");
+      if (inMaintenance) {
+        if (stations.value.isNotEmpty) _publishMerged(force: true);
+        return;
+      }
+      unawaited(enqueueSync(SyncReason.networkRestored)
+          .then((_) => _publishMerged()));
+    });
   }
 
   /// Reacts to connectivity changes. Each stream replays its current value
@@ -715,6 +739,8 @@ class StationDataService {
       subscription.cancel();
     }
     _networkSubscriptions.clear();
+    _maintenanceSubscription?.cancel();
+    _maintenanceSubscription = null;
     _resolver.cancelAll();
     _audibleRequest++;
     _audibleRecheck++;
@@ -1253,6 +1279,26 @@ class StationDataService {
     ];
   }
 
+  /// [merged] without what only the API can keep true, while it is in
+  /// maintenance ([ApiMaintenance]): the song, the listeners, whether the
+  /// station is up, and its reviews. The cached copy would show a song
+  /// played hours ago as playing now. Every screen then shows a station
+  /// as one without a song: its name and logo.
+  static List<Station> _withoutApiData(List<Station> merged) {
+    if (!ApiMaintenance.instance.isActive) return merged;
+    return [
+      for (final station in merged)
+        Station(
+          rawStationData: station.rawStationData.copyWith(
+            now_playing: null,
+            uptime: null,
+            total_listeners: null,
+            reviews: const [],
+          ),
+        ),
+    ];
+  }
+
   Station _sanitized(Station station, DateTime now) {
     final nowPlaying = station.rawStationData.now_playing;
     final verdict = NowPlayingSanitizer.verdict(
@@ -1302,8 +1348,8 @@ class StationDataService {
   /// streams; [force] bypasses the gate for structural changes (bootstrap,
   /// full refresh, private list cleared). Returns whether it emitted.
   bool _publishMerged({bool force = false}) {
-    final merged = _sanitizedForDisplay(_withAudibleOverlay(
-        _withListeningTimeline(_shownHere(_mergePublicPrivate()))));
+    final merged = _withoutApiData(_sanitizedForDisplay(_withAudibleOverlay(
+        _withListeningTimeline(_shownHere(_mergePublicPrivate())))));
     if (!force && !hasStationsChanged(stations.value, merged)) return false;
     stations.add(merged);
     return true;

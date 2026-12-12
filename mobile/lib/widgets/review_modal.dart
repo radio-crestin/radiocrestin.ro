@@ -3,6 +3,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get_it/get_it.dart';
 import 'package:posthog_flutter/posthog_flutter.dart' show PostHogMaskWidget;
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/review_service.dart';
 import 'package:radio_crestin/widgets/review_email_field.dart';
 import 'package:radio_crestin/theme.dart';
@@ -164,6 +165,11 @@ class _ReviewModalState extends State<ReviewModal> {
         Navigator.of(context).pop(true);
       } else if (result.field == 'email' && result.error != null) {
         _showEmailError(result.error!);
+      } else if (result.field == ReviewService.maintenanceField) {
+        // Nothing to correct: the maintenance notice, calmly, and the sheet
+        // closes, as the reviews need the API.
+        _showToast(result.error ?? MaintenanceNotice.builtInText);
+        Navigator.of(context).pop(false);
       } else {
         _showToast(
           result.error ?? 'Nu am putut trimite recenzia. Încearcă din nou.',

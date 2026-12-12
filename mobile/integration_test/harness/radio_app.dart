@@ -18,6 +18,7 @@ import 'package:radio_crestin/main.dart';
 import 'package:radio_crestin/pages/HomePage.dart';
 import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/cast_service.dart';
 import 'package:radio_crestin/services/network_service.dart';
 import 'package:radio_crestin/services/home_display.dart';
@@ -313,6 +314,11 @@ class RadioApp {
   /// Back to silence, a healthy network and default settings, after a test.
   Future<void> reset() async {
     server.reset();
+    // Out of the API's maintenance, as at its first normal answer.
+    if (ApiMaintenance.instance.isActive) {
+      await audio.stationDataService.refreshStations();
+      ApiMaintenance.instance.reset();
+    }
     if (GetIt.instance.isRegistered<CastService>() && cast.isCasting.value) {
       await cast.disconnect();
     }
