@@ -28,6 +28,7 @@
 		1DE06A27320B76697598093F /* SubtitleSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29933BAD2EA0AD3628A71DA9 /* SubtitleSelection.swift */; };
 		1EC456F50FFE23EFB7956085 /* AppStateMaintenanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE61BE51AB89E1E326CB369 /* AppStateMaintenanceTests.swift */; };
 		2536C62456E18BC50100504C /* StationDeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 613BAFBCA44D85C582F733DA /* StationDeepLink.swift */; };
+		2572A1747AA1DF50CBBA9E5B /* WakeFocusUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53B5A99538189D1A8118F0A9 /* WakeFocusUITests.swift */; };
 		25BEA460F026DFC267B1BD00 /* LegalTextSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDC69D87B68896267377786F /* LegalTextSheet.swift */; };
 		2669BAEC2E4B700D751F1EB0 /* AppStateListOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62AE67F18D59AF993C523EA /* AppStateListOrderTests.swift */; };
 		26EB9DB4A133F5693FE7B8DC /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4804A680D602D313E3B83192 /* NowPlayingView.swift */; };
@@ -215,6 +216,13 @@
 			remoteGlobalIDString = 700F3CC466A2B36F67DB4A00;
 			remoteInfo = RadioCrestinTV;
 		};
+		67BA689978A2B092002595EA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 650E1A0F7CD00B08C1ABDD03 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 700F3CC466A2B36F67DB4A00;
+			remoteInfo = RadioCrestinTV;
+		};
 		E6F98AB845DE6C8071C62CA4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 650E1A0F7CD00B08C1ABDD03 /* Project object */;
@@ -276,6 +284,7 @@
 		220A5854410B111D98A09F51 /* ArtworkLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkLoader.swift; sourceTree = "<group>"; };
 		2217B745B5247094D27CCEBD /* StationRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationRepository.swift; sourceTree = "<group>"; };
 		22759433DBF370BE1E4DE8B2 /* StationLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationLinkTests.swift; sourceTree = "<group>"; };
+		2380F8BA8598A0FDBFD5801F /* RadioCrestinTVUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RadioCrestinTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		25D871A96AF56475175B02F9 /* HlsHoldProxyTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HlsHoldProxyTestSupport.swift; sourceTree = "<group>"; };
 		269B67C8908EFAF83BE1CE01 /* SongHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongHistory.swift; sourceTree = "<group>"; };
 		284C31FD5B5263AFB0279E5B /* NetworkPathWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPathWatcher.swift; sourceTree = "<group>"; };
@@ -316,6 +325,7 @@
 		50CAA6BAA356FC15DF790BA2 /* CardAccessibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardAccessibilityTests.swift; sourceTree = "<group>"; };
 		5153E9A5E2DA7D0D2E9DAB3F /* HlsHoldProxyURLs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HlsHoldProxyURLs.swift; sourceTree = "<group>"; };
 		52AAEFA45204249EE060A620 /* RadioCrestinTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RadioCrestinTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		53B5A99538189D1A8118F0A9 /* WakeFocusUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeFocusUITests.swift; sourceTree = "<group>"; };
 		54ED3FFB9CCECA89D9275263 /* HlsHoldProxyExchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HlsHoldProxyExchange.swift; sourceTree = "<group>"; };
 		560529F45A07385C80F2F5C6 /* FireplaceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FireplaceSettings.swift; sourceTree = "<group>"; };
 		564ED370AB3E14DAF5AE9A21 /* StationChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationChange.swift; sourceTree = "<group>"; };
@@ -524,12 +534,21 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		686E566CB00A0BD53F8C3CD8 /* RadioCrestinTVUITests */ = {
+			isa = PBXGroup;
+			children = (
+				53B5A99538189D1A8118F0A9 /* WakeFocusUITests.swift */,
+			);
+			path = RadioCrestinTVUITests;
+			sourceTree = "<group>";
+		};
 		6BB8CFB322545BE1EEF860A2 = {
 			isa = PBXGroup;
 			children = (
 				2733718015293BD51E6CED2F /* RadioCrestinTV */,
 				85953715B98B360F993DEBD8 /* RadioCrestinTVTests */,
 				8E40E032CC921BD4B44E53A5 /* RadioCrestinTVTopShelf */,
+				686E566CB00A0BD53F8C3CD8 /* RadioCrestinTVUITests */,
 				878B3BD990BAD12F728C59FF /* Shared */,
 				7D10900A5D3AA3D51388D628 /* Products */,
 			);
@@ -549,6 +568,7 @@
 				52AAEFA45204249EE060A620 /* RadioCrestinTV.app */,
 				BEA1B36A6C3613EAE1D90A72 /* RadioCrestinTVTests.xctest */,
 				A3D3D8B5836F46D8AE9EE0DC /* RadioCrestinTVTopShelf.appex */,
+				2380F8BA8598A0FDBFD5801F /* RadioCrestinTVUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -810,6 +830,24 @@
 			productReference = 52AAEFA45204249EE060A620 /* RadioCrestinTV.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A4537B92190C8328E9C0995A /* RadioCrestinTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7DE07AB17C5F35119F5B3AD0 /* Build configuration list for PBXNativeTarget "RadioCrestinTVUITests" */;
+			buildPhases = (
+				06B8DF9581558461977C9936 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7BB634487104E171E620DF6E /* PBXTargetDependency */,
+			);
+			name = RadioCrestinTVUITests;
+			packageProductDependencies = (
+			);
+			productName = RadioCrestinTVUITests;
+			productReference = 2380F8BA8598A0FDBFD5801F /* RadioCrestinTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		F25238E0634D22C367B83D68 /* RadioCrestinTVTopShelf */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A9A1FA87553360111B93148A /* Build configuration list for PBXNativeTarget "RadioCrestinTVTopShelf" */;
@@ -844,6 +882,11 @@
 						DevelopmentTeam = 2KNY2RZVGC;
 						ProvisioningStyle = Manual;
 					};
+					A4537B92190C8328E9C0995A = {
+						DevelopmentTeam = 2KNY2RZVGC;
+						ProvisioningStyle = Manual;
+						TestTargetID = 700F3CC466A2B36F67DB4A00;
+					};
 					F25238E0634D22C367B83D68 = {
 						DevelopmentTeam = 2KNY2RZVGC;
 						ProvisioningStyle = Manual;
@@ -870,6 +913,7 @@
 				700F3CC466A2B36F67DB4A00 /* RadioCrestinTV */,
 				F25238E0634D22C367B83D68 /* RadioCrestinTVTopShelf */,
 				0597384740B29866D339E195 /* RadioCrestinTVTests */,
+				A4537B92190C8328E9C0995A /* RadioCrestinTVUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -887,6 +931,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		06B8DF9581558461977C9936 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2572A1747AA1DF50CBBA9E5B /* WakeFocusUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		6DB1A55C2DB75D729F4064D2 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1105,6 +1157,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		7BB634487104E171E620DF6E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 700F3CC466A2B36F67DB4A00 /* RadioCrestinTV */;
+			targetProxy = 67BA689978A2B092002595EA /* PBXContainerItemProxy */;
+		};
 		BB4C62761A4734568B8C1BEB /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 700F3CC466A2B36F67DB4A00 /* RadioCrestinTV */;
@@ -1134,6 +1191,27 @@
 				PROVISIONING_PROFILE_SPECIFIER = "Radio Crestin TV Top Shelf App Store";
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		29BC3C2EE04169B36DBE1D15 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.radiocrestinsoftware.radioApp.uitests;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = RadioCrestinTV;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 			};
 			name = Release;
@@ -1240,6 +1318,27 @@
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 			};
 			name = Release;
+		};
+		692351C23D10576CD3D8EA4C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.radiocrestinsoftware.radioApp.uitests;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = RadioCrestinTV;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
 		};
 		6D729E3DF6C0ACAB0E658F0A /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1381,6 +1480,15 @@
 			buildConfigurations = (
 				C9AECCDF808E91FCA467A2C6 /* Debug */,
 				F8888C84B12DADDA19F1CDF0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7DE07AB17C5F35119F5B3AD0 /* Build configuration list for PBXNativeTarget "RadioCrestinTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				692351C23D10576CD3D8EA4C /* Debug */,
+				29BC3C2EE04169B36DBE1D15 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
