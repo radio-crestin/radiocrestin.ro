@@ -57,6 +57,9 @@ PLAYLIST_API_URL = 'https://api.radiocrestin.ro/api/v1/station-playlist/update'
 PLAYLIST_KINDS = (StationKind.PLAYLIST, StationKind.TV)
 # How many of a playlist station's items its page lists (their own list redirects there).
 PLAYLIST_ROWS = 100
+# A station's tables show its latest rows only: its history holds thousands in production (the user: "displaying
+# maximum 10 entries as there might be thousands in production.. same for the other similar tables").
+STATION_TABLE_ROWS = 10
 TEMPLATES = 'admin/radio_crestin/stations'
 DOWN_VIEW = 'down'
 # What each table's "+" adds, in ui_related's order.
@@ -254,18 +257,18 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     )
 
     inlines = [StationsMetadataFetchInline, StationStreamsInline, StationPlaylistItemsInline, StationToStationGroupInline]
-    # Each a station's own records, edited only here (their lists redirect to the station): every row, each opening
-    # its form; the user: "everything like this should have been moved in stations".
+    # Each a station's own records, edited only here (their lists redirect to the station): the latest 10, each opening
+    # its form (a playlist, a few dozen in order at most, shows whole); the user: "everything like this should have been moved in stations".
     ui_related = (
         ('station_metadata_fetches', {
             'title': _("Metadata scrapers"),
             'columns': ('category_cell', 'url_cell', 'priority'),
-            'rows': 20, 'more': False, 'open': 'edit',
+            'rows': STATION_TABLE_ROWS, 'more': False, 'open': 'edit',
         }),
         ('station_streams', {
             'title': _("Streams"),
             'columns': ('type_cell', 'url_cell', 'order_cell', 'health_cell'),
-            'rows': 20, 'more': False, 'open': 'edit',
+            'rows': STATION_TABLE_ROWS, 'more': False, 'open': 'edit',
         }),
         ('playlist_items', {
             'title': _("Playlist items"),
@@ -275,12 +278,12 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         ('now_playing_history', {
             'title': _("History"),
             'columns': ('song_cell', 'played_cell', 'listeners', 'source_cell'),
-            'add': False, 'rows': 20, 'more': False,
+            'add': False, 'rows': STATION_TABLE_ROWS, 'more': False,
         }),
         ('station_to_station_groups', {
             'title': _("Groups"),
             'columns': ('group_cell', 'order_cell'),
-            'rows': 20, 'more': False, 'open': 'edit',
+            'rows': STATION_TABLE_ROWS, 'more': False, 'open': 'edit',
         }),
     )
     ui_notes = True

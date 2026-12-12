@@ -289,7 +289,7 @@ class StationPageTests(StationsThemeTestCase):
                 for index in range(count)
             ])
 
-        played(25, 0)  # more than the table's 20 rows: it counts them
+        played(25, 0)  # more than the table's 10 rows: it counts them
         few = len(self.queries(url))
         played(40, 10)
         self.assertEqual(len(self.queries(url)), few)
@@ -887,7 +887,7 @@ class NowPlayingOnTheStationPageTests(StationsThemeTestCase):
         self.assertIn('>Scrapers', metadata)
         self.assertIn('2 scrapers answered', metadata)
 
-    def test_the_last_20_songs_with_their_times(self):
+    def test_the_last_10_songs_with_their_times(self):
         now = timezone.now()
         StationsNowPlayingHistory.objects.bulk_create([
             StationsNowPlayingHistory(station=self.zero, timestamp=now - timedelta(minutes=4 * index),
@@ -896,7 +896,7 @@ class NowPlayingOnTheStationPageTests(StationsThemeTestCase):
         ])
         metadata = self.metadata(self.zero)
         history = metadata[metadata.index('>History</h3>'):]
-        self.assertEqual(history.split('</table>')[0].count('<tr'), 21)  # its head and 20 songs
+        self.assertEqual(history.split('</table>')[0].count('<tr'), 11)  # its head and the latest 10 (of thousands)
         self.assertIn('Played at', history)
         self.assertIn('<time class="tabular-nums"', history)
         self.assertNotIn('25 results', history)  # its list leads back here: no "N results"
