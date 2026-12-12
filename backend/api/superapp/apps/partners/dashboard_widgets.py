@@ -47,7 +47,7 @@ EMPTY_TEXTS = {
     'top_songs': _("No song data yet for this period"),
     'stations': _('No enabled stations'),
     'uptime': uptime_card.EMPTY_TEXT,
-    'outages': _("No outages during this period"),
+    'outages': _("No stream checks for these stations yet"),
 }
 _specs: dict[str, tuple] = {}
 
@@ -193,8 +193,8 @@ def _register_lists():
 # The stream
 
 
-UPTIME_INFO = _("Our checks show what percentage of the time your stations were on air. Each bar shows the minutes "
-                "off air in that interval. Outage records start on the day we added this chart.")
+UPTIME_INFO = _("Our checks show what percentage of the time your stations were on air, in all and in each "
+                "interval. Outages are recorded from the day we added this chart: the days before have no line.")
 
 
 def _register_stream():

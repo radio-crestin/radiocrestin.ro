@@ -116,9 +116,11 @@ class UptimeTests(TestCase):
         found = uptime.uptime(ids(self.one, self.two), self.week(), NOW)
         # Two stations watched 7 days: 336 h, 3 of them down.
         self.assertEqual(found.value, round(100 * (1 - 3 / 336), 2))
-        minutes = dict(found.points)
-        self.assertEqual((minutes[at(3, 0)], minutes[at(9, 0)], minutes[at(5, 0)]), (120, 60, 0))
+        percent = dict(found.points)  # each day: two stations, 48 station-hours
+        self.assertEqual((percent[at(3, 0)], percent[at(9, 0)], percent[at(5, 0)]),
+                         (round(100 * (1 - 2 / 48), 2), round(100 * (1 - 1 / 48), 2), 100.0))
         self.assertEqual(found.outages, 2)
+        self.assertIsNone(found.measured_since)  # the log began before the window
 
     def test_an_outage_still_open_runs_until_now(self, _log):
         outage(self.one, at(10, 11))
@@ -127,9 +129,9 @@ class UptimeTests(TestCase):
         found = uptime.uptime(ids(self.one, self.two), today, NOW)
         # Today until noon: 24 station-hours, the open outage 1 h of them and the night's 1 h.
         self.assertEqual(found.value, round(100 * (1 - 2 / 24), 2))
-        minutes = dict(found.points)
-        self.assertEqual((minutes[at(10, 11)], minutes[at(10, 0)], minutes[at(10, 3)]), (60, 60, 0))
-        self.assertIsNone(minutes.get(at(10, 12)))  # the chart stops at now
+        percent = dict(found.points)  # each hour: two stations, 2 station-hours
+        self.assertEqual((percent[at(10, 11)], percent[at(10, 0)], percent[at(10, 3)]), (50.0, 50.0, 100.0))
+        self.assertIsNone(percent.get(at(10, 12)))  # the chart stops at now
         self.assertEqual(found.previous, 100.0)  # yesterday until noon: no outage yet
 
     def test_the_logs_first_day_and_the_days_before_it(self, log):
@@ -137,8 +139,9 @@ class UptimeTests(TestCase):
         outage(self.one, at(5, 6), at(5, 12))
         found = uptime.uptime(ids(self.one), self.week(PREVIOUS_PERIOD), NOW)
         self.assertEqual(found.value, round(100 * (1 - 6 / (5 * 24)), 2))  # watched 5 of the 7 days
-        minutes = dict(found.points)
-        self.assertEqual((minutes[at(3, 0)], minutes[at(4, 0)], minutes[at(5, 0)]), (None, None, 360))
+        percent = dict(found.points)
+        self.assertEqual((percent[at(3, 0)], percent[at(4, 0)], percent[at(5, 0)]), (None, None, 75.0))
+        self.assertEqual(found.measured_since, at(5, 0))  # the card says from when
         self.assertIsNone(found.previous)  # the week before: nothing recorded
         log.return_value = at(1, 23)  # the log covers only the last hour of the week before: no comparison yet
         cache.clear()
@@ -220,5 +223,26 @@ class OverviewTests(TestCase):
 
     def test_nothing_recorded_says_so(self, log):
         log.return_value = timezone.now() + timedelta(days=1)
-        self.assertContains(self.widget('uptime'), 'No uptime data for these dates')
-        self.assertContains(self.widget('most_downtime'), 'No station was down in this period')
+        self.assertContains(self.widget('uptime'), 'No uptime data for these dates: uptime is measured from')
+
+    def test_the_logs_first_day_is_a_dot_from_when_it_is_measured(self, log):
+        """Production's first day: no outage recorded, measured since this morning. The card draws today at 100 %
+        (the live dot) and says from when; the days before are gaps, not 100 % or 0 %."""
+        log.return_value = timezone.now() - timedelta(hours=1)
+        today = timezone.localdate()
+        card = self.widget('uptime', start=(today - timedelta(days=6)).isoformat(), end=today.isoformat())
+        self.assertEqual(card.context['data'].value, 100.0)
+        self.assertEqual([value for _bucket, value in card.context['data'].points][-2:], [None, 100.0])
+        self.assertContains(card, 'Measured since')
+        self.assertContains(card, 'data-caption')
+        self.assertNotContains(card, 'el-chart-ph')
+
+    def test_no_outage_is_good_news(self, log):
+        log.return_value = timezone.now() - timedelta(hours=1)
+        listed = self.widget('most_downtime')
+        self.assertContains(listed, 'data-all-clear')
+        self.assertContains(listed, 'No outages since')
+        self.assertContains(listed, 'The station stayed on air.')
+        log.return_value = LOG_START  # measured over all the window
+        cache.clear()
+        self.assertContains(self.widget('most_downtime'), 'No outages in this period')

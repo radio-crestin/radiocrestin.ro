@@ -2950,6 +2950,7 @@ msgstr "Generale"
 #: superapp/apps/radio_crestin/admin/background_videos.py
 #: superapp/apps/radio_crestin/admin/forms.py
 #: superapp/apps/radio_crestin/forms/announcement_admin.py
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
 msgid "Preview"
 msgstr "Previzualizare"
 
@@ -6832,6 +6833,7 @@ msgstr "De verificat"
 #: superapp/apps/email/templates/admin/email/inbox/thread.html
 #: superapp/apps/partners/admin/terms.py
 #: superapp/apps/radio_crestin/admin/announcements.py
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
 msgid "Draft"
 msgstr "Ciornă"
 
@@ -12715,8 +12717,8 @@ msgid "No enabled stations"
 msgstr "Nicio stație activă"
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "No outages during this period"
-msgstr "Stațiile dumneavoastră au funcționat fără întreruperi în această perioadă"
+msgid "No stream checks for these stations yet"
+msgstr "Încă nu verificăm fluxurile acestor stații"
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "The apps show the total number of listeners reported by your stations in the last hour plus those listening through Radio Creștin."
@@ -12772,8 +12774,8 @@ msgid "Songs played"
 msgstr "Melodii difuzate"
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "We count each play of a song we can identify on your stations. "
-msgstr "Numărăm fiecare difuzare a unei melodii pe care o putem identifica la stațiile dumneavoastră. "
+msgid "We count each song your stations started, also those we couldn't name. "
+msgstr "Numărăm fiecare melodie pornită de stațiile dumneavoastră, inclusiv pe cele pe care nu le-am putut identifica. "
 
 #: superapp/apps/partners/dashboard_widgets.py
 msgid "Average listeners at each hour of the day"
@@ -12804,11 +12806,12 @@ msgid "See the current, average and peak listener counts for each station, along
 msgstr "Pentru fiecare stație vedeți câți ascultători are acum, care au fost numărul mediu și numărul maxim de ascultători și cât timp a funcționat în perioada aleasă."
 
 #: superapp/apps/partners/dashboard_widgets.py
-msgid "Our checks show what percentage of the time your stations were on air. Each bar shows the minutes off air in that interval. Outage records start on the day we added this chart."
-msgstr "Pe baza verificărilor noastre, calculăm în ce procent din timp s-au putut asculta stațiile dumneavoastră. Barele arată câte minute au durat întreruperile din fiecare interval. Înregistrăm întreruperile de la introducerea acestui grafic."
+msgid "Our checks show what percentage of the time your stations were on air, in all and in each interval. Outages are recorded from the day we added this chart: the days before have no line."
+msgstr "Pe baza verificărilor noastre, calculăm în ce procent din timp s-au putut asculta stațiile dumneavoastră, în total și în fiecare interval. Înregistrăm întreruperile de la introducerea acestui grafic: zilele dinainte nu au linie."
 
 #: superapp/apps/partners/dashboard_widgets.py
 #: superapp/apps/radio_crestin/overview_widgets.py
+#: superapp/apps/radio_crestin/uptime_card.py
 msgid "Uptime"
 msgstr "Disponibilitate"
 
@@ -14547,6 +14550,7 @@ msgstr "Programat"
 
 #: superapp/apps/radio_crestin/admin/announcements.py
 #: superapp/apps/radio_crestin/admin/stations_now_playing_history.py
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
 msgid "Ended"
 msgstr "Încheiat"
 
@@ -20400,6 +20404,7 @@ msgid "Apps"
 msgstr "Aplicații"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
+#: superapp/apps/radio_crestin/services/overview.py
 msgid "No station needs attention"
 msgstr "Nicio stație nu necesită atenție"
 
@@ -20416,8 +20421,8 @@ msgid "No listener counts in this period"
 msgstr "Nu există date despre ascultători pentru această perioadă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "No new messages"
-msgstr "Niciun mesaj nou"
+msgid "No contact messages yet"
+msgstr "Încă nu există mesaje de contact"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No agreements yet"
@@ -20432,16 +20437,16 @@ msgid "No new songs in this period"
 msgstr "Nicio melodie nouă în această perioadă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "Nothing scheduled or sent"
-msgstr "Nimic programat sau trimis"
+msgid "No announcements yet"
+msgstr "Încă nu există anunțuri"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "No app opened in this period"
 msgstr "Nicio deschidere a aplicației în această perioadă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "No station was down in this period"
-msgstr "Nu s-au înregistrat întreruperi în această perioadă"
+msgid "No station has a stream check yet"
+msgstr "Încă nicio stație nu are verificarea fluxului"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Enabled stations by state"
@@ -20456,8 +20461,8 @@ msgid "Enabled stations whose stream is up and reported in the last 10 minutes."
 msgstr "Stațiile active al căror flux funcționează și pentru care am primit date în ultimele 10 minute."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "Stream checks show the percentage of time all enabled stations were available, combined. The bars show minutes of downtime per interval. Outage records start on the day we added this chart."
-msgstr "Procentul de timp în care au funcționat fluxurile tuturor stațiilor active, calculat pe baza verificărilor. Barele arată durata întreruperilor în minute pentru fiecare interval. Înregistrăm întreruperile de la introducerea acestui grafic."
+msgid "Stream checks show the percentage of time all enabled stations were available, combined, and in each interval. Outages are recorded from the day we added this chart: the days before have no line."
+msgstr "Procentul de timp în care au funcționat fluxurile tuturor stațiilor active, calculat pe baza verificărilor, în total și în fiecare interval. Înregistrăm întreruperile de la introducerea acestui grafic: zilele dinainte nu au linie."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Stations needing attention"
@@ -20540,8 +20545,12 @@ msgid "Agreements by status"
 msgstr "Acorduri după stare"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "New contact messages"
-msgstr "Mesaje de contact noi"
+msgid "Open messages"
+msgstr "Mesaje deschise"
+
+#: superapp/apps/radio_crestin/overview_widgets.py
+msgid "Messages still to handle, as the inbox shows them: the new ones first, then those in progress, each the longest waiting first."
+msgstr "Mesajele care încă trebuie rezolvate, ca în inbox: întâi cele noi, apoi cele în lucru, fiecare grup începând cu cel care așteaptă de cel mai mult timp."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "Agreements"
@@ -20556,8 +20565,8 @@ msgid "App devices by platform"
 msgstr "Dispozitive cu aplicația, după platformă"
 
 #: superapp/apps/radio_crestin/overview_widgets.py
-msgid "The next announcement to start and the last notification sent, with how many opened it."
-msgstr "Următorul anunț programat, ultima notificare trimisă și numărul celor care au deschis-o."
+msgid "What the apps show now, what is scheduled, then the latest notifications sent (with how many opened them) and the other announcements."
+msgstr "Ce afișează acum aplicațiile, ce este programat, apoi ultimele notificări trimise (cu numărul celor care le-au deschis) și celelalte anunțuri."
 
 #: superapp/apps/radio_crestin/overview_widgets.py
 msgid "App devices"
@@ -20588,6 +20597,23 @@ msgstr "Scoasă (stația se dezactivează)"
 msgid "The owner's: %(value)s"
 msgstr "De la proprietar: %(value)s"
 
+#: superapp/apps/radio_crestin/services/all_clear.py
+#, python-format
+msgid "No outages since %(day)s"
+msgstr "Nicio întrerupere din %(day)s"
+
+#: superapp/apps/radio_crestin/services/all_clear.py
+msgid "No outages in this period"
+msgstr "Nicio întrerupere în această perioadă"
+
+#: superapp/apps/radio_crestin/services/all_clear.py
+#, python-format
+msgid "The station stayed on air."
+msgid_plural "All %(count)d stations stayed on air."
+msgstr[0] "Stația a funcționat fără întrerupere."
+msgstr[1] "Toate cele %(count)d stații au funcționat fără întrerupere."
+msgstr[2] "Toate cele %(count)d de stații au funcționat fără întrerupere."
+
 #: superapp/apps/radio_crestin/services/contact_notify.py
 #, python-format
 msgid "%(kind)s from %(name)s <%(email)s>"
@@ -20612,6 +20638,18 @@ msgstr "Imagini: %(count)d"
 #, python-format
 msgid "Open in the admin: %(url)s"
 msgstr "Deschideți în admin: %(url)s"
+
+#: superapp/apps/radio_crestin/services/overview.py
+msgid "Every enabled station is up, reporting and changing songs."
+msgstr "Toate stațiile active funcționează, trimit rapoarte și schimbă melodiile."
+
+#: superapp/apps/radio_crestin/services/overview.py
+msgid "No messages waiting"
+msgstr "Niciun mesaj în așteptare"
+
+#: superapp/apps/radio_crestin/services/overview.py
+msgid "Every message has been handled."
+msgstr "Toate mesajele au fost rezolvate."
 
 #: superapp/apps/radio_crestin/services/station_health.py
 msgid "No new song"
@@ -21030,6 +21068,16 @@ msgstr "cu notificare"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
 #, python-format
+msgid "Until %(when)s"
+msgstr "Până la %(when)s"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
+#, python-format
+msgid "Since %(when)s, no end date"
+msgstr "Din %(when)s, fără dată de încheiere"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
+#, python-format
 msgid "Notification sent %(when)s to %(reached)s phone"
 msgid_plural "Notification sent %(when)s to %(reached)s phones"
 msgstr[0] "Notificare trimisă pe %(when)s către %(reached)s telefon"
@@ -21038,8 +21086,22 @@ msgstr[2] "Notificare trimisă pe %(when)s către %(reached)s de telefoane"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
 #, python-format
+msgid "Ended %(when)s"
+msgstr "Încheiat %(when)s"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
+#, python-format
+msgid "Changed %(when)s"
+msgstr "Modificat %(when)s"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
+#, python-format
 msgid "%(opened)s opened"
 msgstr "Deschideri: %(opened)s"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/overview/announcements.html
+msgid "Showing"
+msgstr "Afișat acum"
 
 #: superapp/apps/radio_crestin/templates/radio_crestin/overview/most_downtime.html
 #, python-format
@@ -21134,16 +21196,27 @@ msgid "Stream addresses to try"
 msgstr "Adrese de flux de încercat"
 
 #: superapp/apps/radio_crestin/uptime_card.py
-msgid "No uptime data for these dates. Tracking began when we added this chart."
-msgstr "Nu avem date despre disponibilitate pentru această perioadă. Înregistrăm întreruperile de la introducerea acestui grafic."
+msgid "No uptime data yet."
+msgstr "Încă nu există date despre disponibilitate."
 
 #: superapp/apps/radio_crestin/uptime_card.py
-msgid "Minutes down"
-msgstr "Minute de întrerupere"
+#, python-format
+msgid "No uptime data for these dates: uptime is measured from %(day)s."
+msgstr "Nu există date despre disponibilitate pentru aceste zile: o măsurăm din %(day)s."
 
 #: superapp/apps/radio_crestin/uptime_card.py
-msgid "Minutes down in each interval"
-msgstr "Durata întreruperilor în fiecare interval (minute)"
+#, python-format
+msgid "Measured since %(time)s"
+msgstr "Măsurat de la %(time)s"
+
+#: superapp/apps/radio_crestin/uptime_card.py
+#, python-format
+msgid "Measured since %(day)s"
+msgstr "Măsurat din %(day)s"
+
+#: superapp/apps/radio_crestin/uptime_card.py
+msgid "Percent of the time the stations were up in each interval"
+msgstr "Procentul de timp în care au funcționat stațiile în fiecare interval"
 
 #: superapp/apps/radio_crestin/views/partner_widgets_demo.py
 msgid "Direct (MP3)"

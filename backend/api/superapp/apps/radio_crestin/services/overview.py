@@ -17,11 +17,12 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from django.db.models import Avg, Count, F, Max, Q, Subquery, Sum, Value
+from django.db.models import Avg, Case, Count, F, Max, Q, Subquery, Sum, Value, When
 from django.db.models import Window as Over
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, Lower, Trunc
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from superapp.apps.admin_portal.ui.dashboard import Rows
 from superapp.apps.admin_portal.ui.dashboard.periods import Window, next_bucket
@@ -31,8 +32,9 @@ from ..models import (
     Songs, Stations, StationsNowPlayingHistory,
 )
 from ..models.agreements import AgreementStatus
-from ..models.contact_messages import ContactStatus
+from ..models.contact_messages import CLOSED_STATUSES, ContactStatus
 from . import station_health
+from .all_clear import AllClear
 
 LISTED = 5  # rows a list widget shows
 LIVE_SESSION = timedelta(minutes=1)  # an HLS session counts as listening while active this recently (the apps' count)
@@ -216,9 +218,9 @@ class StationIssue:
         return station_health.lasted(self.since)
 
 
-def stations_needing_attention(now: datetime | None = None, shown: int = LISTED) -> Rows:
+def stations_needing_attention(now: datetime | None = None, shown: int = LISTED) -> Rows | AllClear:
     """Enabled stations with an issue, the most serious first, then the most recent: the first `shown` and how many
-    there are (one query)."""
+    there are (one query); none: that all is well."""
     now = now or timezone.now()
     rows = (
         Stations.objects.filter(station_health.needs_attention_q(now))
@@ -233,7 +235,9 @@ def stations_needing_attention(now: datetime | None = None, shown: int = LISTED)
         StationIssue(row['pk'], row['title'], row['thumbnail_url'] or '', row['issue'], row['since'], row['reason'] or '')
         for row in rows
     ]
-    return Rows(issues, rows[0]['in_all'] if issues else 0)
+    if not issues:
+        return AllClear(_('No station needs attention'), _('Every enabled station is up, reporting and changing songs.'))
+    return Rows(issues, rows[0]['in_all'])
 
 
 @dataclass(frozen=True)
@@ -271,8 +275,14 @@ def _rows(queryset, shown: int = LISTED) -> Rows:
     return Rows(rows, rows[0].in_all if rows else 0)
 
 
-def new_contact_messages(shown: int = LISTED) -> Rows:
-    return _rows(ContactMessage.objects.filter(status=ContactStatus.NEW).order_by('-created_at'), shown)
+def open_contact_messages(shown: int = LISTED) -> Rows | AllClear:
+    """The messages still to handle (the inbox's default view, the sidebar's count): the new ones first, then those
+    in progress, each the longest waiting first; none: that the inbox is clear (one query)."""
+    waiting = (ContactMessage.objects.exclude(status__in=CLOSED_STATUSES)
+               .annotate(first=Case(When(status=ContactStatus.NEW, then=Value(0)), default=Value(1)))
+               .order_by('first', 'created_at'))
+    rows = _rows(waiting, shown)
+    return rows or AllClear(_('No messages waiting'), _('Every message has been handled.'))
 
 
 def latest_reviews(shown: int = LISTED) -> Rows:
@@ -383,40 +393,54 @@ def app_devices(window: Window, shown: int = 4) -> Platforms:
 # Announcements
 
 
-NEXT, LAST_SENT = 'next', 'last_sent'
+SHOWING, SCHEDULED, SENT, ENDED, DRAFT, PREVIEW = 'showing', 'scheduled', 'sent', 'ended', 'draft', 'preview'
+LATEST_ANNOUNCEMENTS = 50  # read, at most, to choose the ones shown
 
 
 @dataclass(frozen=True)
-class AnnouncementsNow:
-    next: Announcement | None  # the next to start, or whose notification goes at its start
-    last_sent: Announcement | None  # the latest notification sent
-
-    @property
-    def empty(self) -> bool:
-        return self.next is None and self.last_sent is None
+class AnnouncementLine:
+    announcement: Announcement
+    state: str  # SHOWING, SCHEDULED, SENT, ENDED, DRAFT or PREVIEW
 
     @property
     def open_rate(self) -> float | None:
-        """The share of the phones the last notification reached that opened it, in percent."""
-        sent = self.last_sent
-        return sent.push_opens / sent.push_sent_count * 100 if sent and sent.push_sent_count else None
+        """The share of the phones its notification reached that opened it, in percent."""
+        sent = self.announcement
+        return sent.push_opens / sent.push_sent_count * 100 if sent.push_sent_count else None
 
 
-def announcements_now(now: datetime | None = None) -> AnnouncementsNow:
-    """The next announcement to start (an active one starting later, or one whose notification is confirmed for its
-    start) and the latest notification sent, with its reach (one query: a union of the two)."""
+def _state(announcement: Announcement, now: datetime) -> str:
+    if announcement.status == AnnouncementStatus.DRAFT:
+        return DRAFT
+    if announcement.status == AnnouncementStatus.PREVIEW:
+        return PREVIEW
+    if announcement.starts_at > now:
+        return SCHEDULED
+    if announcement.ends_at is None or announcement.ends_at > now:
+        return SHOWING
+    return SENT if announcement.push_sent_at else ENDED
+
+
+ORDER = (SHOWING, SCHEDULED, SENT, ENDED, PREVIEW, DRAFT)
+
+
+def latest_announcements(now: datetime | None = None, shown: int = LISTED) -> Rows:
+    """What the apps show now, then what is scheduled (the soonest first), then the latest notifications sent and the
+    rest, the newest first: the announcements as they stand, never an empty card while there is one (one query)."""
     now = now or timezone.now()
-    columns = ('pk', 'title', 'status', 'starts_at', 'push_schedule', 'push_confirmed_at', 'push_sent_at',
-               'push_sent_count', 'push_opens')
-    upcoming = (
-        Announcement.objects.filter(Q(status=AnnouncementStatus.ACTIVE) | Q(
-            push_schedule=PushSchedule.AT_START, push_confirmed_at__isnull=False, push_sent_at__isnull=True,
-        ), starts_at__gt=now)
-        .annotate(part=Value(NEXT)).order_by('starts_at').only(*columns)[:1]
-    )
-    sent = (
-        Announcement.objects.filter(push_sent_at__isnull=False)
-        .annotate(part=Value(LAST_SENT)).order_by('-push_sent_at').only(*columns)[:1]
-    )
-    found = {announcement.part: announcement for announcement in upcoming.union(sent, all=True)}
-    return AnnouncementsNow(found.get(NEXT), found.get(LAST_SENT))
+    columns = ('pk', 'title', 'status', 'starts_at', 'ends_at', 'push_schedule', 'push_confirmed_at', 'push_sent_at',
+               'push_sent_count', 'push_opens', 'updated_at')
+    found = list(Announcement.objects.only(*columns).annotate(in_all=Over(Count('pk')))
+                 .order_by('-updated_at')[:LATEST_ANNOUNCEMENTS])
+    lines = [AnnouncementLine(announcement, _state(announcement, now)) for announcement in found]
+
+    def order(line: AnnouncementLine):
+        announcement = line.announcement
+        if line.state == SCHEDULED:
+            moment = announcement.starts_at.timestamp()
+        else:  # the newest first
+            moment = -(announcement.push_sent_at or announcement.starts_at or announcement.updated_at).timestamp()
+        return ORDER.index(line.state), moment
+
+    lines.sort(key=order)
+    return Rows(lines[:shown], found[0].in_all if found else 0)
