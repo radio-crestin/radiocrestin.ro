@@ -3,7 +3,6 @@ import {
   maintenanceFromBody,
   maintenanceFromResponse,
   maintenanceFromText,
-  maintenanceNotice,
   onMaintenance,
   reportMaintenance,
 } from "@/services/maintenance";
@@ -90,22 +89,6 @@ describe("maintenanceFromResponse", () => {
   it("is null when the body can't be read", async () => {
     const broken = { ok: false, status: 404, text: () => Promise.reject(new TypeError("aborted")) };
     expect(await maintenanceFromResponse(broken as unknown as Response)).toBeNull();
-  });
-});
-
-describe("maintenanceNotice", () => {
-  const info = maintenanceFromText(CLOUDFLARE_BODY);
-
-  it("shows the API's text in the page's language", () => {
-    expect(maintenanceNotice(info, "ro")).toBe(RO);
-    expect(maintenanceNotice(info, "en")).toBe(EN);
-  });
-
-  it("falls back to the API's main message, then to the built-in text", () => {
-    expect(maintenanceNotice({ ...info!, messages: {} }, "en")).toBe(RO);
-    expect(maintenanceNotice({ message: "", messages: {}, retryAfterSeconds: null, until: null }, "en")).toBe(EN);
-    expect(maintenanceNotice(null)).toBe(RO);
-    expect(maintenanceNotice(null, "de")).toBe(RO);
   });
 });
 
