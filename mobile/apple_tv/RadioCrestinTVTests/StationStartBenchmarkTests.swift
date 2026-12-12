@@ -132,10 +132,11 @@ final class StationStartBenchmarkTests: XCTestCase {
     /// HLS origin answers its maintenance 404 (Cloudflare's static page):
     /// how soon the direct stream plays, and every item the engine loads on
     /// the way, timed from the press. The stations come from the catalog
-    /// the app saved last (the API is in maintenance too).
+    /// the app saved last, else the one it ships (the API is in
+    /// maintenance too).
     func test_maintenance_fallback() async throws {
         let saved = try XCTUnwrap(
-            StationCatalogCache().load(), "No saved catalog: run the app once"
+            StationCatalogCache().load() ?? StationCatalogCache.app.loadBundled()
         )
         let stations = saved.stations.filter { station in
             station.kind == .radio && isBackendHls(station)
@@ -194,6 +195,29 @@ final class StationStartBenchmarkTests: XCTestCase {
             try await Task.sleep(for: .seconds(1))
         }
         report("maintenance, the app's tune-in", samples)
+    }
+
+    /// The stations whose own streams are plain http:// (Icecast servers
+    /// without TLS), from the catalog the app ships: they play only with
+    /// the app's App Transport Security exception (`NSAllowsArbitraryLoads`
+    /// in project.yml). Each is started on that stream, HLS left out.
+    func test_http_direct_streams() async throws {
+        let catalog = try XCTUnwrap(StationCatalogCache.app.loadBundled())
+        let stations = catalog.stations.filter { station in
+            let direct = station.orderedStreams.filter { !$0.isHls }
+            return !direct.isEmpty && direct.allSatisfy { $0.streamUrl.hasPrefix("http://") }
+        }
+        print("BENCH http-only direct streams: \(stations.count)")
+        let player = makePlayer()
+        player.skipsHls = true
+        defer { player.stop() }
+        var samples: [Sample] = []
+        for station in stations {
+            samples.append(try await start(station, on: player, label: "http"))
+            player.stop()
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        report("http:// direct streams", samples)
     }
 
     // MARK: - AVPlayer's knobs
