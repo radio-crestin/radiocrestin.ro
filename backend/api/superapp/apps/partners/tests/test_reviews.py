@@ -149,8 +149,9 @@ class ReplyTests(ReviewsTestCase):
         page = self.client.get(change(review)).content.decode()
         self.assertIn('data-partner-reply', page)
         self.assertIn(f'hx-post="{reply_url(review)}"', page)
-        self.assertIn('you never see their address', page)
+        self.assertIn('you never see it', page)
         self.assertIn('partners/reviews.js', page)
+        self.assertIn('radio_crestin/admin/review_page.css', page)
         self.assertLess(page.index('Frumos'), page.index('data-partner-reply'))  # the box right after the message
         self.assertNotIn(LISTENER, page)
 
@@ -253,8 +254,8 @@ class ThreadTests(ReviewsTestCase):
         order = [page.index(text) for text in ('Anonymous listener', 'Cântarea nouă', 'Mesajul ascultătorului',
                                                 'id="review-reply"', 'Răspunsul stației')]
         self.assertEqual(order, sorted(order))
-        self.assertIn('partner-message-body', page)
-        self.assertIn('partner-reply', page)
+        self.assertIn('review-message', page)
+        self.assertIn('review-reply', page)
 
     def test_the_box_only_while_there_is_no_reply_or_it_is_being_changed(self):
         review = self.review(message='Frumos')

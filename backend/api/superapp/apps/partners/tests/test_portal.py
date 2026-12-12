@@ -474,7 +474,9 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertContains(page, reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
         self.assertNotContains(page, 'data-row-link data-ui-drawer')
         record = self.client.get(reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
-        self.assertContains(record, f'href="{edit(self.kids.pk)}" data-ui-drawer'.replace('&', '&amp;'))
+        html = record.content.decode()
+        change = html[html.index(f'href="{edit(self.kids.pk)}"'.replace('&', '&amp;')):][:200]
+        self.assertIn('data-ui-drawer', change)  # "Change details"; the sections' pencils open their own dialogs
         # The widgets' script is on the list before Alpine starts (a full load, never a boosted swap), with the
         # stream check's policy.
         from django.urls import resolve
@@ -676,3 +678,59 @@ class ProducerPortalTests(PortalTestCase):
     def test_counts_as_answered(self):
         self.assertEqual(AgreementAnswer.objects.filter(agreement=self.agreement).count(), 1)
         self.assertFalse(AgreementAnswerStation.objects.exists())
+
+
+class StationSectionDialogTests(PortalTestCase):
+    """The station page's "Public details" and "Listening" pencils (the user: "editing a page section to open it in a
+    modal"): only that section's fields, saved as the whole form is (an answer for staff's review; the station
+    reviewed)."""
+
+    DIALOG = {'HTTP_X_UI_CONTAINER': 'dialog', 'HTTP_HX_REQUEST': 'true'}
+
+    def setUp(self):
+        super().setUp()
+        self.agreement = station_agreement('radio-unu')
+        self.client.force_login(self.ready_account(self.agreement).user)
+        self.station = self.agreement.owner.stations.get()
+
+    def url(self, key, station=None):
+        return reverse('admin:partners_partnerstation_section', args=((station or self.station).pk, key))
+
+    def answer_row(self):
+        self.agreement.refresh_from_db()
+        return self.agreement.latest_answer.stations.get(station=self.station)
+
+    def test_each_dialog_asks_only_its_fields(self):
+        public = self.client.get(self.url('public'), **self.DIALOG).content.decode()
+        self.assertIn('data-ui-frame', public)
+        for name in ('website', 'facebook', 'public_email', 'phone', 'whatsapp', 'logo'):
+            self.assertIn(f'name="{name}"', public)
+        for name in ('stream_url', 'name'):
+            self.assertNotIn(f'name="{name}"', public)
+        listening = self.client.get(self.url('listening'), **self.DIALOG).content.decode()
+        self.assertIn('name="stream_url"', listening)
+        self.assertNotIn('name="website"', listening)
+
+    def test_saving_a_section_keeps_the_other_fields_and_reviews_the_station(self):
+        with patch(EMAILS):
+            response = self.client.post(self.url('public'), {'website': 'https://nou.exemplu.test',
+                                                             'facebook': '', 'public_email': '', 'phone': '',
+                                                             'whatsapp': ''}, **self.DIALOG)
+        self.assertEqual(response.status_code, 204)
+        self.assertIn('ui:saved', response['HX-Trigger'])
+        row = self.answer_row()
+        self.assertEqual((row.website, row.name, row.stream_url),
+                         ('https://nou.exemplu.test', self.station.title, self.station.stream_url))
+        self.assertEqual(StationReview.objects.get(station=self.station).kind, StationReviewKind.SAVED)
+        self.assertTrue(self.agreement.to_review)  # staff check it, as the whole form's
+
+    def test_the_listening_dialog_requires_its_address(self):
+        response = self.client.post(self.url('listening'), {'stream_url': ''}, **self.DIALOG)
+        self.assertEqual(response.status_code, 422)
+        self.assertContains(response, 'data-ui-frame', status_code=422)
+        self.assertFalse(StationReview.objects.filter(station=self.station).exists())
+
+    def test_unknown_sections_and_others_stations_are_404(self):
+        self.assertEqual(self.client.get(self.url('technical')).status_code, 404)
+        other = station_agreement('radio-altul', email='altul@exemplu.test').owner.stations.get()
+        self.assertEqual(self.client.get(self.url('public', other)).status_code, 404)

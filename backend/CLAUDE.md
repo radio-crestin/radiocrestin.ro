@@ -217,15 +217,18 @@ def extend_superapp_settings(main_settings):
   fields) and on its website page; changing either rebuilds the website. Who owns a station is never in the API.
 - `Stations.platforms` (in /api/v1/stations and GraphQL) is where a station shows; every app filters by its own
   key. We choose it per station (the station's admin, "Platforms"); `services/station_platforms.py` also leaves
-  out a station whose owner asked to be removed, and, until its owner accepts, the platforms in "Station
-  Platforms" settings. A station that shows nowhere is left out of the public lists.
+  out a station whose owner asked to be removed, and, until its owner accepts, the platforms ticked in
+  Configuration › Station platforms (one settings page, `admin/station_platform_settings.py`, with how many stations
+  wait now; a waiting station's page says where it waits). A station that shows nowhere is left out of the public
+  lists. Metadata scraper categories are code only: no admin pages, the scrapers' select keeps them.
 - The website's old links (`/actualizare-radio/<slug>/<code>/`, `/actualizare-producator/…`) redirect to the
   access page (`web/src/common/utils/partnerPortal.ts`).
 - Reviews (`Reviews`, admin "Reviews"): a station's owner reads them and replies in its own "Reviews" in the admin
   (partners `PartnerReview`); the reply is public (`station_reply`, `station_reply_at` in every review the API
   serves, null once staff hide it), and the reviewer's optional `email` is private (never served or exported; only
   to email them the reply, with a stop link). Owners get an email per new written review (20 a day at most, a
-  switch in "My account"). How it works:
+  switch in "My account"). A review's page is one conversation, the same for staff and the owner (card, reply band,
+  rail: `radio_crestin/admin/review_page.py`). How it works:
   [docs/partner-portal.md#reviews-and-the-stations-reply](docs/partner-portal.md#reviews-and-the-stations-reply).
 - A station owner's home in the admin is its own dashboard (partners `dashboard_widgets.py`: listeners, listening
   hours, busiest hours, most played songs) and "Songs" lists what its stations played with plays, listeners and

@@ -1,8 +1,11 @@
 """Reviews: listeners' stars (and a message) for a station or one of its songs, and the station's public reply (its
 owner writes it in the partner portal). The list answers what people say (with a message), the low ratings to look
-at, the unverified ones, and which reviews the stations answered; a review links to its station, song and listener,
-shows the reply under it, who wrote it and when, and lets staff hide the reply (or show it again). The reviewer's
-optional email is private: only on the record page, for people who may change reviews, and never exported."""
+at, the unverified ones, and which reviews the stations answered. A review's page is the same conversation its
+station's owner sees (review_page.py): the message in a card, the reply in a band under it (read only), and a rail
+with the newer and older review, the station's rating, the listener's other reviews, then staff's own fields: who
+wrote the reply and whether it was emailed, the reviewer's IP, device, login and email, verified, the dates. Staff
+can hide the reply (or show it again). The reviewer's optional email is private: only on the record page, for people
+who may change reviews, and never exported."""
 import unfold.decorators
 from django.contrib import admin
 from django.db.models import Q
@@ -10,8 +13,8 @@ from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.formats import date_format
-from django.template.defaultfilters import linebreaksbr
 from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.timezone import localtime
 from django.utils.translation import gettext_lazy as _
 from import_export.resources import ModelResource
@@ -26,7 +29,7 @@ from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 
 from ..models import Reviews
 from ..services import review_replies
-from . import confirm
+from . import confirm, review_page
 
 MAX_STARS = 5
 VERIFIED_LABELS = {True: 'success', False: ''}
@@ -82,16 +85,18 @@ class ReviewsAdmin(SuperAppModelAdmin):
     search_fields = ['ip_address', 'user_identifier', 'station__title', 'message', 'user__email',
                      'user__anonymous_id', 'song__name']
     autocomplete_fields = ['user', 'station', 'song']
-    readonly_fields = ['created_at', 'updated_at', 'stars_display', 'ip_address', 'reply_text', 'reply_written',
-                       'reply_visibility', 'reply_emailed']
+    readonly_fields = ['created_at', 'updated_at', 'stars_display', 'ip_address', 'reply_written', 'reply_visibility',
+                       'reply_emailed']
     ordering = ['-created_at']
     actions = ['verify_reviews', 'unverify_reviews']
     actions_detail = ['hide_station_reply', 'show_station_reply']
+    # The page draws the review itself (the card: review_page.py), so its fieldset is the edit form's only; the
+    # reply's facts, the reviewer and the status are in the rail.
     fieldsets = (
-        (_('Review'), {'fields': ('station', 'song', 'stars', 'message')}),
-        (REPLY_SECTION, {'fields': ('reply_text', 'reply_written', 'reply_visibility', 'reply_emailed')}),
-        (REVIEWER_SECTION, {'fields': ('ip_address', 'user_identifier', 'user')}),
-        (_('Status'), {'fields': ('verified',)}),
+        (_('Review'), {'fields': ('station', 'song', 'stars', 'message'), 'classes': ('ui-form-only',)}),
+        (REPLY_SECTION, {'fields': ('reply_written', 'reply_visibility', 'reply_emailed'), 'classes': ('ui-aside',)}),
+        (REVIEWER_SECTION, {'fields': ('ip_address', 'user_identifier', 'user'), 'classes': ('ui-aside',)}),
+        (_('Status'), {'fields': ('verified',), 'classes': ('ui-aside',)}),
         (_('Timestamps'), {'fields': ('created_at', 'updated_at'), 'classes': ('ui-form-only', 'collapse')}),
     )
     ui_status_column = 'verified_status'
@@ -106,6 +111,9 @@ class ReviewsAdmin(SuperAppModelAdmin):
         QuickFilter('unverified', _('Unverified'), q=Q(verified=False), more=True),
     )
     ui_empty_text = _('Reviews appear here when listeners rate a station or a song.')
+
+    class Media:
+        css = {'all': (review_page.CSS,)}
 
     def has_add_permission(self, request):
         return False  # listeners write reviews from the apps and the website: staff never make one up
@@ -145,12 +153,6 @@ class ReviewsAdmin(SuperAppModelAdmin):
 
     # ------------------------------------------------------------ the reply's rows (read-only: the owner writes it)
 
-    @display(description=_('Reply'))
-    def reply_text(self, obj):
-        if not obj.station_reply:
-            return format_html('<span class="text-text-3">{}</span>', _('No reply yet.'))
-        return linebreaksbr(obj.station_reply, autoescape=True)
-
     @display(description=_('Written'))
     def reply_written(self, obj):
         if not obj.station_reply:
@@ -179,13 +181,53 @@ class ReviewsAdmin(SuperAppModelAdmin):
     # ------------------------------------------------------------ record page
 
     def ui_record_context(self, request, obj, context):
-        return {**super().ui_record_context(request, obj, context), **review_tab_title(obj)}
+        """The conversation (review_page.py) as the page's content, the card in the main column; the rail starts with
+        where to go next and the station, then staff's own fields (the theme's "Details" and the rail fieldsets)."""
+        found = super().ui_record_context(request, obj, context)
+        cards = found.get('ui_cards') or {}
+        rail = self.rail_html(request, obj, details=found.get('ui_details_rows') or [],
+                              details_edit=found.get('ui_details_edit') or '', modules=found.get('ui_rail_modules') or [])
+        found.update(ui_details_rows=[], ui_rail_modules=[], **review_tab_title(obj), ui_cards={
+            **cards, 'before': cards.get('before') or {}, 'end': [self.card_html(request, obj), *(cards.get('end') or [])],
+            'aside': [rail, *(cards.get('aside') or [])],
+        })
+        return found
+
+    def card_html(self, request, review):
+        hidden = _('Hidden by staff since %(when)s') % {'when': when(review.station_reply_hidden_at, with_time=False)} \
+            if review.station_reply_hidden_at else ''
+        return review_page.card_html(request, review, 'admin/radio_crestin/reviews/station_reply.html',
+                                     {'hidden_text': hidden})
+
+    def rail_html(self, request, review, details, details_edit, modules):
+        everyone = self.get_queryset(request)
+        newer, older = review_page.neighbours(everyone, review)
+        numbers = review_page.station_numbers(everyone, review.station)
+        changelist = reverse('admin:radio_crestin_reviews_changelist')
+
+        def page(found):
+            url = reverse('admin:radio_crestin_reviews_change', args=(found.pk,)) if found else ''
+            return review_page.keeping_list(url, request) if found else ''
+
+        listener = (review.user.email or review.user.anonymous_id) if review.user_id else review.user_identifier
+        return review_page.rail_html(
+            request, newer_url=page(newer), older_url=page(older),
+            back_url=review_page.back_to_list(changelist, request), station=review.station,
+            station_count=numbers['count'], station_average=numbers['average'],
+            station_reviews_url=f'{changelist}?{urlencode({"station__id__exact": review.station_id})}',
+            listener_count=review_page.listener_count(everyone, review),
+            listener_url=f'{changelist}?{urlencode({"q": listener or ""})}',
+            listener_first_text=_("This listener's first review."),
+            details_rows=details, details_edit=details_edit, details_name=self.model._meta.verbose_name,
+            modules=modules,
+        )
 
     def get_ui_detail_title(self, request, obj):
         return _('%(stars)s-star review of %(station)s') % {'stars': obj.stars, 'station': obj.station.title}
 
     def get_ui_detail_facts(self, request, obj):
-        facts = [DetailRow(_('Rating'), stars_text(obj.stars))]
+        """The song and the listener's login, as links (the card shows the stars)."""
+        facts = []
         if obj.song_id:
             url = reverse('admin:radio_crestin_songs_change', args=(obj.song_id,))
             facts.append(DetailRow(_('Song'), format_html('<a class="el-link" href="{}">{}</a>', url, obj.song)))

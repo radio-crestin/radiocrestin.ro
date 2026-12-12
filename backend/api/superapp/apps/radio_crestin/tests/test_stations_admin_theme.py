@@ -18,7 +18,7 @@ from superapp.apps.admin_portal.ui.containers import section_slug
 from ..admin import station_display as show
 from ..admin.stations import StationsAdmin
 from ..models import (
-    Artists, Reviews, Songs, StationGroups, StationKind, StationMetadataFetchCategories, StationPlatformSettings,
+    Artists, Reviews, Songs, StationGroups, StationKind, StationMetadataFetchCategories,
     StationPlaylistItems, Stations, StationsMetadataFetch, StationsNowPlaying, StationsNowPlayingHistory,
     StationOwner, StationStreams, StationsUptime, StationToStationGroup,
 )
@@ -622,8 +622,6 @@ class SetupListsTests(StationsThemeTestCase):
             (StationPlaylistItems, self.item.pk, 'https://example.com/a.mp3'),
             (StationToStationGroup, StationToStationGroup.objects.get(station=self.zero).pk, 'Muzică'),
             (StationGroups, self.group.pk, 'Muzică'),
-            (StationMetadataFetchCategories, self.category.pk, 'shoutcast'),
-            (StationPlatformSettings, StationPlatformSettings.load().pk, 'Need the station'),
         ]
         for model, pk, words in records:
             with self.subTest(model=model.__name__):
