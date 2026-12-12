@@ -4,7 +4,7 @@ period switch and five numbers, one a row, the most important first (listeners n
 hours against the days before; uptime and the last outage; the rating and the reviews not opened yet), each a link
 to where it comes from; then two compact bar charts, the home's "Busiest hours" kind: the average listeners each day
 and at each hour of the day (with the busiest stretch in words); then the most played songs, and "All statistics":
-the home for this station and these dates, in a new tab. Numbers: services/station_summary.py."""
+the home for this station and these dates. Numbers: services/station_summary.py."""
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.html import format_html
