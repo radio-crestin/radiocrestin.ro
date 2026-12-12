@@ -20,12 +20,12 @@
   .el-next-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
   .el-next-text b { color: var(--text); font-weight: 600; }
   .el-next-text span { color: var(--text-2); }
-  /* One step of several: how far along (a bar and "2 of 5 stations checked") under its words. */
+  /* One step of several: how far along (a bar and "3 of 5 stations checked") under its words. */
   .el-next-text .el-next-progress { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
   .el-next-bar { display: block; flex: 0 1 160px; min-width: 64px; height: 6px; border-radius: 3px; }
   .el-next-track { fill: var(--border); }
   .el-next-progress > span { white-space: nowrap; }
-  /* radiocrestin.ro, for upstream: the next step right under the header (UIDetailMixin.ui_next_step_first). */
+  /* The next step right under the header, before the key facts (UIDetailMixin.ui_next_step_first). */
   .el-next-first { margin: 0 0 32px; }
   .el-empty-action { margin-top: 8px; }
 }

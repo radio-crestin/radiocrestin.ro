@@ -32,7 +32,8 @@ the audit trail and `ui_seen` (only what changed is written) work as on Django's
   there (`saved()`), last in an ordered list (its order field not asked: ui/related_lists.py); a quick-create from a
   picker (`?_quick=<typed>`, a dialog) selects the new record (`created()`).
 - Edit (`<change url>?_edit=1`: "Edit customer", primary "Update customer"; `?_fieldset=<slug of the fieldset's
-  title>`: that fieldset only, in a dialog, "Edit billing information" / "Update"): after the save `saved()`.
+  title>`: that fieldset only, in a dialog, "Edit billing information" / "Save"): after the save `saved()` and a
+  "Changes saved" toast (a message: the record page's region that loads again brings it).
   Without a container the same URLs are the form as a page, which saves back to the record's page.
 - The form (ui/forms/): label above the field, help between them, errors under it (`aria-invalid`,
   `aria-describedby`), "(required)" only where required and optional fields mix, `classes=("collapse",)` fieldsets
@@ -55,18 +56,20 @@ for values on one line, `(("amount", "currency"), "interval")`; default its firs
 
 from __future__ import annotations
 
-import functools
 import json
+import logging
+import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from django import forms
+from django.contrib import messages
 from django.contrib.admin.options import TO_FIELD_VAR
 from django.contrib.admin.widgets import FilteredSelectMultiple
-from django.contrib.admin.utils import NestedObjects, quote, unquote
+from django.contrib.admin.utils import quote, unquote
 from django.contrib.admin.views.main import ChangeList
 from django.core.exceptions import FieldDoesNotExist, FieldError, ImproperlyConfigured, PermissionDenied
-from django.db import models, router, transaction
+from django.db import router, transaction
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import NoReverseMatch, path, reverse
@@ -77,11 +80,13 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from ..widgets.rich_text import RichTextWidget, plain_text
-from . import policy
+from . import deletion, policy
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
     from django.utils.functional import Promise
+
+log = logging.getLogger(__name__)
 
 HEADER = "X-UI-Container"
 DRAWER_VAR = "drawer"  # the open drawer in the page's address (containers.js): the page's state, not a lookup
@@ -121,7 +126,8 @@ def opens(kind: str = "drawer", size: str = "", rows: int | str = 0) -> dict[str
 # What the form shows from the top, as words: "l<n>" the locked strip of n values, "s" a section after another, "h" a
 # section's heading, "d" a closed section, and each row of fields its height in rows of a plain field ("1": a 20 px
 # label line, 4 px, a 32 px box and 16 px to the next), "<wide>/<phone>" when a phone draws it taller.
-# The heights in px, as forms.css and unfold-skin.css draw a form in a dialog (a drawer is full height anyway):
+# The heights in px, as forms.css and unfold-skin.css draw a form in a dialog (a drawer is full height anyway), of the
+# widgets the portal knows by their kind; a widget of a project's own says its own (`skeleton_px`: field_height):
 SKELETON_PX: dict[str, Any] = {
     "row": 72,  # a row of plain fields, with its 16 px to the next
     "gap": 16,
@@ -138,6 +144,7 @@ SKELETON_PX: dict[str, Any] = {
     "text_least": 52,  # a text area grows with its text (field-sizing: content), from 52 to 240 px
     "text_most": 240,
     "stacked_gap": 12,  # fields side by side, one under the other on a phone
+    "own_most": 2000,  # a widget's own skeleton_px above this is a mistake (a stray digit)
 }
 HELP_CHARS = (69, 53)  # a help text's characters a line, in a dialog wide and on a phone
 TEXT_CHARS = (58, 44)  # a text area's
@@ -154,34 +161,77 @@ def _texts(formfield: Any) -> bool:
 
 
 def field_height(formfield: Any, value: Any = None) -> tuple[int, int]:
-    """A form field's height in px as a container's form draws it (`SKELETON_PX`), wide and on a phone: its label line,
-    its widget (by its kind; a text area and a rich-text editor by their text, `value`) and its help text. A widget
-    of the project's own says its height itself: `skeleton_px`, (wide, phone) without its label (radiocrestin.ro, for
-    upstream: a list of boxes, a logo editor)."""
+    """A form field's height in px as a container's form draws it, wide and on a phone: its label line (none beside a
+    checkbox), its widget and its help text. The widget's height is its own when it says it (`skeleton_px`: a
+    project's composite widget, a list of boxes with hints, a logo row), else its kind's (`SKELETON_PX`; a text area
+    and a rich-text editor by their text, `value`).
+
+    `skeleton_px` on a widget, a class attribute or a property: the widget's height in px without its label line
+    and its help (the field's height in a dialog less 24 px), the same everywhere (an int) or (wide, phone) when a
+    phone draws it taller (its parts stacked):
+
+        class RightsInput(forms.Widget):
+            @property
+            def skeleton_px(self):
+                return 43 * len(self.choices), 46 * len(self.choices)  # a box and its hint a choice
+
+    A value that isn't px (a negative, over 2000, not a number, a property that fails) is logged and the kind's height
+    used, so a mistake there costs the skeleton's fit, never the form or the list that offers it."""
     px = SKELETON_PX
     widget = getattr(formfield.widget, "widget", formfield.widget)  # inside Django's related-field wrapper
     help_lines = [_lines(strip_tags(str(formfield.help_text or "")), chars) for chars in HELP_CHARS]
-    if isinstance(widget, forms.CheckboxInput):
-        boxes, label = [px["checkbox"]] * 2, 0
-    else:
-        label = px["label"]
-        if getattr(widget, "skeleton_px", None):
-            boxes = list(widget.skeleton_px)
-        elif isinstance(widget, RichTextWidget):
-            text = plain_text(value or "")
-            boxes = [px["rich_text"] + max(0, _lines(text, chars) - 3) * px["text_line"] for chars in TEXT_CHARS]
-        elif isinstance(widget, FilteredSelectMultiple):
-            boxes = list(px["two_box"])
-        elif isinstance(widget, forms.Textarea):
-            boxes = [min(max(_lines(value, chars) * px["text_line"] + px["text_padding"], px["text_least"]),
-                         px["text_most"]) for chars in TEXT_CHARS]  # fmt: skip
-        elif isinstance(widget, forms.FileInput):
-            boxes = [px["file"]] * 2
-        elif isinstance(widget, forms.SplitDateTimeWidget):
-            boxes = [px["date_time"]] * 2
-        else:
-            boxes = [px["box"]] * 2
+    label = 0 if isinstance(widget, forms.CheckboxInput) else px["label"]
+    boxes = _own_height(widget) or _kind_height(widget, value)
     return (label + boxes[0] + help_lines[0] * px["help_line"], label + boxes[1] + help_lines[1] * px["help_line"])
+
+
+def _own_height(widget: Any) -> tuple[int, int] | None:
+    """The height a widget says it is (`skeleton_px`: field_height), wide and on a phone; None when it says none, or
+    says it wrong (logged)."""
+    try:
+        said = getattr(widget, "skeleton_px", None)
+    except Exception:  # noqa: BLE001 - a project's property: its mistake costs the skeleton's fit, not the page
+        log.warning("%s.skeleton_px failed: its kind's height is used.", type(widget).__name__, exc_info=True)
+        return None
+    match said if isinstance(said, list | tuple) else (said, said):
+        case (None, None):
+            return None
+        case (wide, phone) if _is_px(wide) and _is_px(phone):
+            return (round(wide), round(phone))
+    log.warning("%s.skeleton_px must be px, an int or a (wide, phone) pair, not %r: its kind's height is used.",
+                type(widget).__name__, said)  # fmt: skip
+    return None
+
+
+def _is_px(height: Any) -> bool:
+    return (
+        isinstance(height, int | float)
+        and not isinstance(height, bool)
+        and math.isfinite(height)
+        and 0 <= height <= SKELETON_PX["own_most"]
+    )
+
+
+def _kind_height(widget: Any, value: Any) -> tuple[int, int]:
+    """A widget's height by its kind (`SKELETON_PX`), wide and on a phone, without its label."""
+    px = SKELETON_PX
+    if isinstance(widget, forms.CheckboxInput):
+        return (px["checkbox"], px["checkbox"])
+    if isinstance(widget, RichTextWidget):
+        text = plain_text(value or "")
+        wide, phone = (px["rich_text"] + max(0, _lines(text, chars) - 3) * px["text_line"] for chars in TEXT_CHARS)
+        return (wide, phone)
+    if isinstance(widget, FilteredSelectMultiple):
+        return px["two_box"]
+    if isinstance(widget, forms.Textarea):
+        wide, phone = (min(max(_lines(value, chars) * px["text_line"] + px["text_padding"], px["text_least"]),
+                           px["text_most"]) for chars in TEXT_CHARS)  # fmt: skip
+        return (wide, phone)
+    if isinstance(widget, forms.FileInput):
+        return (px["file"], px["file"])
+    if isinstance(widget, forms.SplitDateTimeWidget):
+        return (px["date_time"], px["date_time"])
+    return (px["box"], px["box"])
 
 
 def _word(wide: int, phone: int) -> str:
@@ -272,6 +322,13 @@ def adminform_rows(adminform: Any, fieldset: Any = None) -> str:
 
 def _triggered(event: str, detail: dict[str, Any]) -> HttpResponse:
     return HttpResponse(status=204, headers={"HX-Trigger": json.dumps({event: detail})})
+
+
+def say_saved(request: HttpRequest) -> None:
+    """The "Changes saved" toast of an edit saved in a drawer or a dialog (a section's, a field's, Metadata's): a
+    message, which the page's region that loads again brings out of band (ui/htmx.py), or a page that loads again
+    shows."""
+    messages.success(request, _("Changes saved"))
 
 
 def saved(*refresh: str) -> HttpResponse:
@@ -578,7 +635,8 @@ def _row_menu(formset: Any) -> list[Any]:
 # ---------------------------------------------------------------------------------------------------- delete, archive
 def deleted_words(model_count: dict[Any, int], own: Any) -> str:
     """What else a delete takes with it, in one sentence ("This also deletes 3 invoices and 1 subscription."), or
-    "" when nothing else goes."""
+    "" when nothing else goes. Each count and its name go through ngettext: some languages join them by the count
+    (Romanian "20 de stații", "3 stații")."""
     from django.apps import apps  # noqa: PLC0415
     from django.utils.text import get_text_list  # noqa: PLC0415
 
@@ -588,7 +646,6 @@ def deleted_words(model_count: dict[Any, int], own: Any) -> str:
         left = count - 1 if str(plural) == str(own) else count
         if left > 0:
             name = singular.get(str(plural), str(plural)) if left == 1 else str(plural)
-            # Through ngettext: some languages join a count and a name by the count ("20 de stații" in Romanian).
             parts.append(ngettext("%(count)s %(name)s", "%(count)s %(name)s", left) % {"count": left, "name": name})
     if not parts:
         return ""
@@ -597,82 +654,16 @@ def deleted_words(model_count: dict[Any, int], own: Any) -> str:
 
 def delete_blocked(model_admin: Any, request: HttpRequest, obj: Any) -> str:
     """Why the record can't be deleted now ("" when it can): other records protect it, or, for an archivable admin
-    (`ui_archive_field`), other records use it: then it can only be archived.
-
-    One EXISTS per relation that could say so (`_keeping_paths`, `_in_use`), never the related rows themselves:
-    Django's collector read them all, a station's whole history on each record page view. Django's delete view still
-    collects everything when someone deletes."""
+    (`ui_archive_field`), other records use it: then it can only be archived. Asked as Django's collector would
+    answer, one EXISTS per relation that could say so, without reading the related rows (ui/deletion.py)."""
     using = router.db_for_write(obj._meta.model)
-    kept = _kept(obj, using)
-    if getattr(model_admin, "ui_archive_field", None) and (kept or _in_use(obj, using)):
+    kept = deletion.kept(obj, using)
+    if getattr(model_admin, "ui_archive_field", None) and (kept or deletion.in_use(obj, using)):
         plural = capfirst(str(obj._meta.verbose_name_plural))
         return _("%(names)s that are in use can only be archived.") % {"names": plural}
     if kept:
         return _("Other records still use this %(name)s, so it can't be deleted.") % {"name": obj._meta.verbose_name}
     return ""
-
-
-def _kept(obj: Any, using: str) -> bool:
-    """Whether a related record stops deleting `obj`. A RESTRICT one doesn't when deleting `obj` deletes it too, by
-    another path: only then are the rows collected, as Django does."""
-    restricted = False
-    for related, lookup, restrict in _keeping_paths(obj._meta.concrete_model):
-        if related._base_manager.using(using).filter(**{lookup: obj}).exists():
-            if not restrict:
-                return True
-            restricted = True
-    if not restricted:
-        return False
-    collector = NestedObjects(using=using, origin=obj)
-    collector.collect([obj])
-    return bool(collector.protected)
-
-
-def _in_use(obj: Any, using: str) -> bool:
-    """Whether deleting `obj` would delete other records with it (its many-to-many links included)."""
-    from django.db.models.deletion import get_candidate_relations_to_delete  # noqa: PLC0415
-
-    model = obj._meta.concrete_model
-    for relation in get_candidate_relations_to_delete(model._meta):
-        related = relation.related_model._meta.concrete_model
-        if related is model or relation.on_delete is not models.CASCADE:
-            continue
-        if related._base_manager.using(using).filter(**{relation.field.name: obj}).exists():
-            return True
-    return False
-
-
-@functools.cache
-def _keeping_paths(model: Any) -> tuple[tuple[Any, str, bool], ...]:
-    """The relations that can stop deleting a record of `model`, its own or those of what it cascades to: (the
-    related model, the lookup from it back to the record, whether it is RESTRICT). PROTECT, RESTRICT, DO_NOTHING with
-    a database constraint (the database refuses) and any on_delete of a project's own; never CASCADE, SET_NULL,
-    SET_DEFAULT or SET(...). Cached: the schema doesn't change while the process runs."""
-    from django.db.models.deletion import get_candidate_relations_to_delete  # noqa: PLC0415
-
-    found: list[tuple[Any, str, bool]] = []
-
-    def walk(current: Any, suffix: str, seen: frozenset[Any]) -> None:
-        for relation in get_candidate_relations_to_delete(current._meta):
-            related = relation.related_model._meta.concrete_model
-            lookup = relation.field.name + suffix
-            if relation.on_delete is models.CASCADE:
-                if related not in seen:
-                    walk(related, f"__{lookup}", seen | {related})
-            elif _keeps(relation):
-                found.append((related, lookup, relation.on_delete is models.RESTRICT))
-
-    walk(model, "", frozenset({model}))
-    return tuple(found)
-
-
-def _keeps(relation: Any) -> bool:
-    on_delete = relation.on_delete
-    if on_delete in (models.SET_NULL, models.SET_DEFAULT) or getattr(on_delete, "__name__", "") == "set_on_delete":
-        return False
-    if on_delete is models.DO_NOTHING:
-        return bool(getattr(relation.field, "db_constraint", True))
-    return True  # PROTECT, RESTRICT, or a project's own
 
 
 def archive_field(model_admin: Any) -> str:
@@ -794,10 +785,10 @@ class UIContainersMixin:
         return found[:1]
 
     def get_prepopulated_fields(self, request: HttpRequest, obj: Any = None) -> dict[str, Any]:
-        """`?_fieldset=<slug>`: only what that fieldset's form holds, a field and the ones it fills from (Django's
-        AdminForm fails on one the form doesn't have: a slug filled from a title, opened in another section)."""
+        """`?_fieldset=<slug>`: only the entries whose field and sources that fieldset's form holds (Django's AdminForm
+        fails on a field its form doesn't have: a slug filled from a title, opened in another section)."""
         found: dict[str, Any] = super().get_prepopulated_fields(request, obj)  # type: ignore[misc]
-        if obj is None or not self._ui_section(request):
+        if obj is None or not self._ui_section(request) or not found:
             return found
         from django.contrib.admin.utils import flatten_fieldsets  # noqa: PLC0415
 
@@ -934,10 +925,13 @@ class UIContainersMixin:
             return {}
         return opens(self._ui_add_kind())
 
+    # Permission first (add, change, delete, archive): whoever may not gets Django's own answer before anything about
+    # the record is read or built (its inlines, its relations), so a record they may not see answers as a missing one.
     def add_view(self, request: HttpRequest, form_url: str = "", extra_context: Any = None) -> HttpResponse:
-        if container_of(request) and request.method == "GET" and (
-            # Permission first: someone who may not add gets Django's 403 (radiocrestin.ro, for upstream).
-            self.has_add_permission(request)
+        if (
+            container_of(request)
+            and request.method == "GET"
+            and self.has_add_permission(request)  # type: ignore[attr-defined]
             and (self._ui_own_page(request, add=True) or self._ui_inlines_need_page(request))
         ):
             return go(request.get_full_path())  # the add page as a page
@@ -948,12 +942,11 @@ class UIContainersMixin:
     ) -> HttpResponse:
         if container_of(request) and request.method == "GET":
             obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
-            # Permission first, as in add_view: without it, Django's own answer (403, or the record is gone).
             allowed = obj is not None and self.has_view_or_change_permission(request, obj)  # type: ignore[attr-defined]
             if allowed and (
                 self.ui_edit_in_page
                 or self._ui_own_page(request, add=False)
-                or self._ui_inlines_need_page(request, object_id)
+                or self._ui_inlines_need_page(request, obj)
             ):
                 from django.utils.http import urlencode  # noqa: PLC0415
 
@@ -962,13 +955,10 @@ class UIContainersMixin:
                 return go(f"{request.path}?{query}")
         return super().change_view(request, object_id, form_url, extra_context)  # type: ignore[misc, no-any-return]
 
-    def _ui_inlines_need_page(self, request: HttpRequest, object_id: str | None = None) -> bool:
+    def _ui_inlines_need_page(self, request: HttpRequest, obj: Any = None) -> bool:
         """An inline the container can't draw: one sorted by dragging, or with its own template. (Widgets that bring
-        scripts are no reason: they load in the container, widget_media.)"""
-        if getattr(self, "ui_add_form", None) is not None and not object_id:
-            return False
-        obj = self.get_object(request, unquote(object_id)) if object_id else None  # type: ignore[attr-defined]
-        if object_id and obj is None:
+        scripts are no reason: they load in the container, widget_media.) `obj`: the record changed, None to add."""
+        if getattr(self, "ui_add_form", None) is not None and obj is None:
             return False
         return any(
             getattr(inline, "ordering_field", None) or own_template(inline)
@@ -1008,7 +998,7 @@ class UIContainersMixin:
             submit = title
         elif section:
             title = capfirst(_("Edit %(section)s") % {"section": lower_first(sections[0].name if sections else name)})
-            submit = _("Save")  # radiocrestin.ro, for upstream: a section's dialog saves ("Save" / "Cancel"), as asked
+            submit = _("Save")  # a part of the record, saved in place (the whole form: "Update <name>")
             sections = [Section(None, s.description, s.lines) for s in sections]  # the title says it
         else:
             title = capfirst(_("Edit %(name)s") % {"name": name})
@@ -1115,7 +1105,6 @@ class UIContainersMixin:
         """A record others use (an archivable admin) can't be deleted: asked again by a POST, it is refused."""
         if request.method == "POST" and archive_field(self):
             obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
-            # Permission first: delete_blocked reads the record's relations only for someone who may delete it.
             may_delete = obj is not None and self.has_delete_permission(request, obj)  # type: ignore[attr-defined]
             if may_delete and delete_blocked(self, request, obj):
                 raise PermissionDenied
@@ -1149,11 +1138,7 @@ class UIContainersMixin:
 
     def response_change(self, request: HttpRequest, obj: Any) -> HttpResponse:
         if container_of(request):
-            # radiocrestin.ro, for upstream: a toast says it saved (the record page shows the change in place: its
-            # #ui-detail loads itself again on ui:saved; detail_form.html).
-            from django.contrib import messages  # noqa: PLC0415
-
-            self.message_user(request, _("Changes saved"), messages.SUCCESS)  # type: ignore[attr-defined]
+            say_saved(request)  # the container closes, the page shows the change in place, a toast says it saved
             return saved()
         if EDIT_VAR in request.GET or FIELDSET_VAR in request.GET:
             return HttpResponseRedirect(_admin_url(self, "change", quote(obj.pk)))
@@ -1169,11 +1154,14 @@ class UIContainersMixin:
     def archive_view(self, request: HttpRequest, object_id: str) -> HttpResponse:
         """Archive (or unarchive) one record: a small dialog asking, then the record's page shows it."""
         name = archive_field(self)
-        obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
-        if obj is None or not name:
+        if not name:
             raise Http404
+        obj = self.get_object(request, unquote(object_id))  # type: ignore[attr-defined]
+        # Permission first, as Django's views ask it (of no record: may they change any?), then whether it exists.
         if not self.has_change_permission(request, obj):  # type: ignore[attr-defined]
             raise PermissionDenied
+        if obj is None:
+            raise Http404
         archived = is_archived(obj, name)
         verbose = str(self.opts.verbose_name)
         page = _admin_url(self, "change", quote(obj.pk))

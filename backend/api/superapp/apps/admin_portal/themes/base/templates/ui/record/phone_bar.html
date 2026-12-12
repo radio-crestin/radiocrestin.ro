@@ -1,9 +1,10 @@
 {% load i18n %}{% comment %}
 A record's actions on a phone (DESIGN_SYSTEM.md §17; Stripe's app): a bar stuck to the bottom of the screen, above the
-safe area: the first action that can be done now wide and filled ("Refund"), then "…" with the rest (a disabled one
-with its reason: it never leads; radiocrestin.ro, for upstream); only "…" when none can. Hidden from 768 px, where the
-header has them. None when there are no buttons: the header's "…" stays. Argument: header (HeaderActions).
+safe area: the first action that can be done now wide and filled ("Refund"), then "…" with the rest, a disabled one
+with its reason under its label (it never leads: a tap can't show a tooltip); when none can be done, the menu alone,
+the bar's width, in words ("More actions"). Hidden from 768 px, where the header has them. None when there are no
+buttons: the header's "…" stays. Argument: header (HeaderActions).
 {% endcomment %}{% if header.buttons %}<div class="el-phone-bar" data-ui-bottom-bar role="toolbar" aria-label="{% trans 'Actions' %}">
     {% with action=header.phone_primary %}{% if action %}{% include "ui/record/action_button.html" with primary=True css="el-phone-primary" %}{% endif %}{% endwith %}
-    {% if header.phone_menu %}{% include "ui/record/actions_menu.html" with sections=header.phone_menu title=_("More actions") size=None teleport=None label=None ghost=None %}{% endif %}
+    {% if header.phone_menu %}{% trans "More actions" as more %}{% if header.phone_primary %}{% include "ui/record/actions_menu.html" with sections=header.phone_menu title=more size=None teleport=None label=None ghost=None %}{% else %}{% include "ui/record/actions_menu.html" with sections=header.phone_menu title=more size=None teleport=None label=more ghost=None %}{% endif %}{% endif %}
 </div>{% endif %}

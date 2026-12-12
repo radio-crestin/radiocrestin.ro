@@ -157,6 +157,16 @@ class UsedNameTests(SimpleTestCase):
         missing = {name: str(path.relative_to(ROOT)) for name, path in used_names().items() if icon_name(name) is None}
         self.assertEqual(missing, {}, "add these to ui/icons.py (PATHS, or MATERIAL for a Material Symbols name)")
 
+    def test_the_email_components_names_are_drawn(self):
+        """What django-superapp-email asks for: its sidebar (Material names), its inbox's buttons and notes."""
+        sidebar = ("email", "mail", "inbox", "alternate_email", "forum", "contacts")
+        inbox = ("paperclip", "reply", "replyall", "forward", "image", "file", "bold", "italic", "send", "edit",
+                 "trash", "lock", "alert", "error", "archive", "move_to_inbox", "report", "mark_email_unread", "block",
+                 "forward_to_inbox")  # fmt: skip
+        older = ("all_inbox", "attach_file", "chevron_left", "drafts", "format_bold", "format_italic", "reply_all",
+                 "search_off")  # fmt: skip
+        self.assertEqual([name for name in sidebar + inbox + older if icon_name(name) not in PATHS], [])
+
 
 class CopiesTests(SimpleTestCase):
     def test_the_combo_scripts_icons_are_ours(self):

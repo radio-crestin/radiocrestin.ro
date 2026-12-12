@@ -1,9 +1,10 @@
 {% load i18n ui %}{% comment %}
 One widget's card (ui/dashboard/views.py WidgetView; DESIGN_SYSTEM.md §12 "Metric card"): a metric widget's
 MetricCard is the whole card; a chart or a list gets this frame: the title with its (i), the chart or the widget's
-template, then "More details" / "View all" (a list's Rows: "3 of 12 results") and "Updated 11:05". Nothing to show: a shaded chart of its kind (placeholder) under the widget's empty_text (default "No data").
-Context: widget, data, chart, empty, empty_text (the widget's words for this data), placeholder, link, updated,
-query.
+template, then "More details" / "View all" (a list's Rows: "3 of 12 results") and "Updated 11:05". Nothing to show:
+a shaded chart of its kind (placeholder: Widget.placeholder_kind) under the widget's words for this data (empty_text:
+Widget.empty_words), else "No data".
+Context: widget, data, chart, empty, empty_text, placeholder, link, updated, query.
 {% endcomment %}{% if widget.kind == "metric" and chart and not widget.template %}{{ chart }}{% else %}<article class="el-mcard el-wcard" aria-labelledby="ui-w-{{ widget.slug }}">
     <header class="el-mcard-head">
         <h3 id="ui-w-{{ widget.slug }}" class="el-mcard-title">{{ widget.title }}</h3>

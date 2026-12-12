@@ -121,13 +121,14 @@ class HeaderActions:
 
     @property
     def phone_primary(self) -> ObjectAction | None:
-        """The phone's bottom bar: the first button that can be done now, wide; a disabled one never leads (its
-        reason can't show on a tap). None when none can (radiocrestin.ro, for upstream)."""
-        return next((action for action in self.buttons if not action.disabled_reason), None)
+        """The phone's bottom bar: the first button that can be done now, wide. A disabled one never leads (a tap
+        can't show its reason: a tooltip needs a pointer); None when none can, and the bar is "…" alone."""
+        return next((action for action in self.buttons if not action.disabled), None)
 
     @property
     def phone_menu(self) -> list[MenuSection]:
-        """The phone's "…": the other buttons (one that can't be done now with its reason), then "More actions"."""
+        """The phone's "…": the other buttons in their order (one that can't be done now with its reason under its
+        label), then "More actions"."""
         lead = self.phone_primary
         rest = [action for action in self.buttons if action is not lead]
         return [MenuSection(None, rest), *self.menu] if rest else self.menu
@@ -166,13 +167,13 @@ def _unfold_actions(model_admin: Any, request: HttpRequest, obj: Any) -> list[Ob
     if not provided or not hasattr(model_admin, "_get_actions_navigation"):
         return []
     _remember(request, model_admin, obj)  # unfold's permission checks look the record up: no query again
-    # As text, as the record page has it from its URL: Unfold links an action to its record only when the id is
-    # truthy, and a record's pk may be 0.
+    # As text, as the record page has it from its URL: Unfold links an action to its record (and checks the action's
+    # permission on it) only when the id is truthy, and a record's pk may be 0.
     object_id = str(obj.pk)
     allowed = model_admin.get_actions_row(request) if row else model_admin.get_actions_detail(request, object_id)
     navigation = model_admin._get_actions_navigation(provided, allowed, object_id)
     site = model_admin.admin_site.name
-    posted = {reverse(f"{site}:{a.action_name}", args=(obj.pk,)) for a in allowed if runs_on_post(a.method)}
+    posted = {reverse(f"{site}:{a.action_name}", args=(object_id,)) for a in allowed if runs_on_post(a.method)}
     danger_names = set(getattr(model_admin, "ui_danger_actions", ()) or ())
 
     def convert(item: dict[str, Any], group: dict[str, Any] | None) -> ObjectAction:

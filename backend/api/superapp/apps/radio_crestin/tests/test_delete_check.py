@@ -1,6 +1,6 @@
-"""admin_portal's delete check on record pages (ui/containers.delete_blocked): it says why a record can't be deleted
-with one EXISTS per relation that could stop it, and never reads the related rows (Django's collector read them all
-on every record page view)."""
+"""admin_portal's delete check on record pages (ui/containers.delete_blocked, ui/deletion.py): it says why a record
+can't be deleted with one EXISTS per relation that could stop it, and never reads the related rows (Django's collector
+read them all on every record page view)."""
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext, isolate_apps
 from django.urls import reverse
 from django.utils import timezone
 
-from superapp.apps.admin_portal.ui import containers
+from superapp.apps.admin_portal.ui import containers, deletion
 
 from ..models import Artists, Songs, StationsNowPlayingHistory
 from .helpers import make_station
@@ -46,7 +46,7 @@ class DeleteCheckTests(TestCase):
             class Meta:
                 app_label = 'radio_crestin'
 
-        class Raw(models.Model):  # no on_delete in Django: the database's own constraint refuses
+        class Raw(models.Model):  # no on_delete in Django: the check leaves it to the database (it refuses here)
             parent = models.ForeignKey(Parent, models.DO_NOTHING)
 
             class Meta:
@@ -76,14 +76,16 @@ class DeleteCheckTests(TestCase):
         with connection.schema_editor() as editor:
             for model in (Parent, Child, Guard, Raw, Unchecked, Loose, Keeper):
                 editor.create_model(model)
-        containers._keeping_paths.cache_clear()
-        self.addCleanup(containers._keeping_paths.cache_clear)
+        deletion.paths.cache_clear()
+        self.addCleanup(deletion.paths.cache_clear)
 
     def test_the_relations_that_can_stop_a_delete(self):
         m = self.models
-        paths = {(model.__name__, lookup, restrict) for model, lookup, restrict in containers._keeping_paths(m.Parent)}
-        self.assertEqual(paths, {('Guard', 'child__parent', False), ('Raw', 'parent', False),
-                                 ('Keeper', 'child__parent', True)})
+        keepers, exact = deletion.paths(m.Parent)
+        found = {(keeper.model.__name__, keeper.lookup, keeper.sure) for keeper in keepers}
+        # PROTECT is sure; RESTRICT depends on the other rows; DO_NOTHING is the database's to answer (v0.20.0).
+        self.assertEqual(found, {('Guard', 'child__parent', True), ('Keeper', 'child__parent', False)})
+        self.assertTrue(exact)
 
     def test_nothing_related_or_only_cascades_and_set_null(self):
         m = self.models
@@ -101,11 +103,13 @@ class DeleteCheckTests(TestCase):
         self.assertEqual(containers.delete_blocked(PLAIN, None, parent),
                          "Other records still use this parent, so it can't be deleted.")
 
-    def test_do_nothing_with_a_constraint_stops_it(self):
+    def test_do_nothing_never_stops_it(self):
+        # As Django's collector, which skips DO_NOTHING: the database answers when someone deletes. Our only such keys
+        # are admin_portal's audit trail's, whose events nobody may delete.
         m = self.models
         parent = m.Parent.objects.create()
         m.Raw.objects.create(parent=parent)
-        self.assertIn("can't be deleted", containers.delete_blocked(PLAIN, None, parent))
+        self.assertEqual(containers.delete_blocked(PLAIN, None, parent), '')
 
     def test_restrict_stops_it_only_when_the_row_stays(self):
         m = self.models

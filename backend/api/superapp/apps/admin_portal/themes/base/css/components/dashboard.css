@@ -87,7 +87,8 @@
   .el-dash-cell:is(.el-rows-2, .el-rows-3) .el-chart-body { flex: 1 1 auto; grid-template-rows: minmax(0, 1fr) auto; }
   .el-dash-cell:is(.el-rows-2, .el-rows-3) :is(.el-chart-svg, .el-chart-dots, .el-chart-y) { height: 100%; }
   .el-wcard-loading { align-items: center; justify-content: center; }
-  /* Nothing to show: the shaded chart of the widget's kind (.el-chart-ph) with its empty sentence over it. */
+  /* Nothing to show: a shaded chart of the widget's kind (.el-chart-ph) with its words (empty_text) in a pill over
+     it; a long reason wraps, centred, 8 px clear of each edge. */
   .el-wcard-empty { display: grid; flex: 1 1 auto; min-height: 120px; margin-bottom: 12px; }
   .el-wcard-empty > * { grid-area: 1 / 1; }
   .el-wcard-empty > .el-wcard-pill { place-self: center; max-width: calc(100% - 16px); text-align: center; box-shadow: var(--sh-1); }

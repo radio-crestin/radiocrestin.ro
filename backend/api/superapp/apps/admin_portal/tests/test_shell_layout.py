@@ -42,7 +42,8 @@ class PageWidthTests(SimpleTestCase):
 
     def test_a_list_fills_the_window(self):
         listed = rules(self.css, ".el-main-col:has(>.el-main>.el-page>:is(.el-dt-page,.el-skel-toolbar))")
-        self.assertEqual(listed, ["--page-cap:var(--list-max);--page-top:var(--list-pt)"])
+        # (then the same selector under html.el-lists-centred: an app's centred lists, below)
+        self.assertEqual(listed, ["--page-cap:var(--list-max);--page-top:var(--list-pt)", "--page-cap:var(--page-max)"])
 
     def test_the_dashboard_has_stripes_measures(self):
         tokens = css_tokens("dashboard")["light"]
@@ -59,6 +60,13 @@ class PageWidthTests(SimpleTestCase):
         skeletons = (ROOT / "themes/base/templates/ui/shell/skeletons.html").read_text(encoding="utf-8")
         self.assertIn('<template id="ui-skel-detail"><div class="el-page el-skel-page el-skel-record"', skeletons)
         self.assertEqual(css_tokens("unfold")["light"]["record-max"], css_tokens("unfold")["light"]["page-max"])
+
+    def test_an_app_may_centre_its_peoples_lists_and_full_width_still_wins(self):
+        # <html class="el-lists-centred"> (ui/layers.py LISTS_CENTRED): a list and the table skeleton take the box of
+        # every other page, never under Full width (the person's choice: every page as wide as a list).
+        centred = ('html.el-lists-centred:not([data-page-width=full]) '
+                   '.el-main-col:has(>.el-main>.el-page>:is(.el-dt-page,.el-skel-toolbar))')  # fmt: skip
+        self.assertEqual(rules(self.css, centred), ["--page-cap:var(--page-max)"])
 
     def test_both_themes_set_the_layout_tokens(self):
         for theme in ("dashboard", "unfold"):

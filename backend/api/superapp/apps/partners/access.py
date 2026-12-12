@@ -19,6 +19,8 @@ import logging
 
 from django.utils.translation import gettext as _
 
+from superapp.apps.admin_portal.ui.layers import LISTS_CENTRED
+
 logger = logging.getLogger(__name__)
 
 PARTNER_GROUP = 'Parteneri'
@@ -59,7 +61,7 @@ def is_partner_request(request) -> bool:
 def lists_centred(request) -> str:
     """A partner's lists, a few short rows, sit in the same centred box as its home and its other pages rather than
     the whole window (<html class>, admin_portal's layers.register_html_class)."""
-    return 'el-lists-centred' if is_partner_request(request) else ''
+    return LISTS_CENTRED if is_partner_request(request) else ''
 
 
 def role_label(request):

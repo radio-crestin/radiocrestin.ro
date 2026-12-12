@@ -18,9 +18,9 @@
      gutter is always kept (base.css), so a short page and a long one centre on the same line. */
   .el-main-col { --page-cap: var(--page-max); --page-top: var(--page-pt); min-width: 0; }
   .el-main-col:has(> .el-main > .el-page > :is(.el-dt-page, .el-skel-toolbar)) { --page-cap: var(--list-max); --page-top: var(--list-pt); }
-  /* radiocrestin.ro, for upstream: <html class="el-lists-centred"> (layers.register_html_class) puts lists, and the
-     table skeleton while one loads, in the --page-max box of every other page: for people whose lists are short and
-     narrow (a partner's), so the window's width doesn't change between their pages. Full width still wins. */
+  /* <html class="el-lists-centred"> (an app's choice per person: ui/layers.py LISTS_CENTRED) puts lists, and the
+     table skeleton while one loads, in the --page-max box of every other page: for people whose lists are a few short
+     rows, so the width doesn't change between their pages. Full width still wins. */
   html.el-lists-centred:not([data-page-width="full"]) .el-main-col:has(> .el-main > .el-page > :is(.el-dt-page, .el-skel-toolbar)) { --page-cap: var(--page-max); }
   /* A record page (and its skeleton while it loads: ui/shell/skeletons.html) is a step wider than the overview and
      settings, --record-max: its main column and its rail both need the room. */
