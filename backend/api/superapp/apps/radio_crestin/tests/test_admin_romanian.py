@@ -7,7 +7,9 @@ They need the compiled catalogue (locale/ro/LC_MESSAGES/django.mo, git-ignored):
 the tests start when it is missing or older than the .po and GNU gettext is installed, else run
 `make compilemessages`."""
 import datetime as dt
+import json
 
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
@@ -19,6 +21,7 @@ from superapp.apps.admin_portal.ui.models import UserPreference
 from superapp.test_runner import romanian_catalogue, site_language
 
 from ..graphql.rest_endpoints import rounded_timestamp
+from ..models import StationGroups, StationToStationGroup
 from .helpers import make_station
 
 ENGLISH_BROWSER = {'HTTP_ACCEPT_LANGUAGE': 'en-US,en;q=0.9'}
@@ -56,6 +59,33 @@ class AdminPagesInRomanianTests(TestCase):
         self.assertContains(response, 'Modifică stație')
         self.assertContains(response, 'Adresa fluxului')
         self.assertNotContains(response, 'Edit station')
+
+    def test_a_reorder_reads_right_in_the_records_events(self):
+        """Django's own Romanian, "{fields} schimbat pentru …", can't agree with a feminine field: ours overrides it."""
+        group = StationGroups.objects.create(name='Predici', slug='predici')
+        second = make_station('radio-doi')
+        rows = [StationToStationGroup.objects.create(station=station, group=group, station_to_station_group_order=at)
+                for at, station in enumerate((self.station, second), start=1)]
+        reorder = reverse('admin:radio_crestin_stationgroups_related_order',
+                          args=(group.pk, 'station_to_station_groups'))
+        saved = self.client.post(reorder, {'order': json.dumps([str(rows[1].pk), str(rows[0].pk)])})
+        self.assertLess(saved.status_code, 400)
+
+        response = self.client.get(reverse('admin:radio_crestin_stationgroups_change', args=(group.pk,)),
+                                   **ENGLISH_BROWSER)
+
+        self.assertContains(response, 'Câmpuri modificate pentru stație în grup „radio-doi · Predici”: Ordinea în grup.')
+        self.assertNotContains(response, 'schimbat pentru')
+
+    def test_djangos_other_change_messages_agree_too(self):
+        entry = LogEntry(change_message=json.dumps([
+            {'added': {'name': 'group membership', 'object': 'A · B'}},
+            {'changed': {'fields': ['Station to Station Group Order']}},
+            {'deleted': {'name': 'group membership', 'object': 'C · D'}},
+        ]))
+        with translation.override('ro'):
+            self.assertEqual(entry.get_change_message(), 'Adăugare: stație în grup „A · B”. '
+                             'Câmpuri modificate: Ordinea în grup. Ștergere: stație în grup „C · D”.')
 
     def test_a_language_saved_before_no_longer_applies(self):
         UserPreference.objects.update_or_create(user=self.admin, defaults={'language': 'en'})
