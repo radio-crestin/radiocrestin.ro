@@ -113,29 +113,44 @@ class NumbersTests(StatsTestCase):
 
     def test_a_quiet_station_on_filled_days_is_zeros(self):
         rollups_from(self.stranger)
-        for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK, stats.PLAYS):
+        metric = stats.metric([self.main], week(), stats.PLAYS)
+        self.assertEqual((metric.value, metric.previous), (0, 0))
+        self.assertEqual([y for _x, y in metric.points], [0] * 6 + [None])  # today: still a gap
+        self.assertEqual({y for _x, y in metric.compare_points}, {0})
+        for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK):
             with self.subTest(kind=kind):
                 metric = stats.metric([self.main], week(), kind)
                 self.assertEqual((metric.value, metric.previous), (0, 0))
-                self.assertEqual([y for _x, y in metric.points], [0] * 6 + [None])  # today: still a gap
-                self.assertEqual({y for _x, y in metric.compare_points}, {0})
-        self.assertEqual(set(stats.by_hour([self.main], week())), {0})
+                self.assertTrue(all(y is None for _x, y in metric.points))  # no count sent: gaps, not zeros
+        listening_day(self.main, TODAY - timedelta(days=2), average=0, hour=9)  # its server counted nobody, at 9
+        cache.clear()  # the days kept (a fill moves their version)
+        for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK):
+            with self.subTest(kind=kind, counted=True):
+                metric = stats.metric([self.main], week(), kind)
+                self.assertEqual([y for _x, y in metric.points], [None] * 4 + [0, None, None])
+        hours = stats.by_hour([self.main], week())
+        self.assertEqual((hours[9], hours[10]), (0, None))  # an hour without a count: a gap
         today = window_between(TODAY, TODAY, HOUR, NO_COMPARISON, now=NOW)
         self.assertIsNone(stats.metric([self.main], today, stats.AVERAGE).value)  # not counted until tomorrow
 
     def test_days_before_the_rollups_are_gaps_and_not_compared(self):
         rollups_from(self.stranger, days_ago=3)
-        metric = stats.metric([self.main], week(), stats.AVERAGE)
-        self.assertEqual([y for _x, y in metric.points], [None] * 3 + [0] * 3 + [None])
-        self.assertEqual((metric.value, metric.previous, metric.compare_points), (0, None, []))
+        for kind in (stats.PLAYS, stats.AVERAGE):
+            with self.subTest(kind=kind):
+                metric = stats.metric([self.main], week(), kind)
+                self.assertEqual((metric.value, metric.previous, metric.compare_points), (0, None, []))
+        plays = stats.metric([self.main], week(), stats.PLAYS)
+        self.assertEqual([y for _x, y in plays.points], [None] * 3 + [0] * 3 + [None])
 
     def test_hours_of_the_day_and_hourly_buckets(self):
         listening_day(self.main, TODAY - timedelta(days=1), average=30, hour=8)
         listening_day(self.kids, TODAY - timedelta(days=1), average=5, hour=20)
 
         hours = stats.by_hour([self.main, self.kids], week())
-        self.assertEqual((hours[8], hours[20], hours[3]), (30, 5, 0))  # filled days: a quiet hour is 0
+        self.assertEqual((hours[8], hours[20], hours[3]), (30, 5, None))  # no count at 3: a gap
         self.assertEqual(stats.busiest(hours), [8, 20])
+        self.assertEqual(stats.busiest_span(hours), (7, 11))  # the four hours in a row with the most, 8 inside
+        self.assertIsNone(stats.busiest_span([0] * HOURS))
         hourly = window_between(TODAY - timedelta(days=1), TODAY - timedelta(days=1), HOUR, NO_COMPARISON, now=NOW)
         points = dict(stats.metric([self.main, self.kids], hourly, stats.AVERAGE).points)
         eight = datetime.combine(TODAY - timedelta(days=1), time(8), listening_days.DAY_TIME_ZONE)

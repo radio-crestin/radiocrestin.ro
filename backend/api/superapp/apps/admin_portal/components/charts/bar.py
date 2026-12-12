@@ -8,11 +8,14 @@ a comparison line across the columns.
     )
 
 A series' values are matched to the categories by their x when every category is among them, else by position.
-Hovering a column highlights it (--chart-band) and shows each series' value and the total.
+Hovering a column highlights it (--chart-band) and shows each series' value and the total. A narrow chart names the
+categories that get an x label, all shown at any width, and maybe their text (the tooltip keeps the category's):
+`x_ticks=(0, 10, 20, 29)`, `x_ticks={0: "00", 6: "06", 12: "12", 18: "18", 23: "23"}`.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -58,6 +61,7 @@ class BarChart(Chart):
     title: str | Promise | None = None
     legend: bool | None = None
     label: str | Promise | None = None
+    x_ticks: Sequence[int] | Mapping[int, str] = ()  # the categories (indexes) labelled at every width, and the text
 
     template_name: ClassVar[str] = "components/charts/bar.html"
 
@@ -71,6 +75,8 @@ class BarChart(Chart):
             return {**context, "empty": True, "empty_text": _("No data for this period.")}
         how = self.x_format or ("date" if is_dated(categories) else None)
         names, headers = x_names(categories, how, short=True), x_names(categories, how, short=False)
+        if isinstance(self.x_ticks, Mapping):
+            names = [self.x_ticks.get(index, name) for index, name in enumerate(names)]
         values = [aligned(s, categories) for s in series]
         bars = [k for k, s in enumerate(series) if not s.dashed]
         plot_h = max(self.height - AXIS_ROW, 40)
@@ -98,7 +104,7 @@ class BarChart(Chart):
             "plot_h": plot_h,
             "ticks": ticks,
             "axis_w": axis_w,
-            "x_labels": x_axis(names, centres, ends=False),
+            "x_labels": x_axis(names, centres, ends=False, chosen=list(self.x_ticks)),
             "band_w": round(VIEW_W / count, 2),
             "bars": shapes,
             "lines": lines,

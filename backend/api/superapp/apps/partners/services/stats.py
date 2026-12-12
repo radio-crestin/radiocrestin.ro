@@ -42,6 +42,7 @@ DAYS_SECONDS = 300
 STATION = 'station'  # the home page's ?station=<id>: one of the owner's stations; none (or "all"): all of them
 ALL = 'all'
 AVERAGE, HOURS, PEAK, PLAYS = 'average', 'hours', 'peak', 'plays'
+LISTENER_KINDS = (AVERAGE, HOURS, PEAK)  # their buckets without a listener count are gaps
 LISTED = 5
 
 
@@ -174,6 +175,12 @@ def filled() -> Filled | None:
     return Filled(*(date.fromisoformat(day) for day in found.split('/'))) if found else None
 
 
+def holds_days(window) -> bool:
+    """Whether the roll-ups hold a day of the window: its listener numbers are known, or known to be missing."""
+    days, (first, last) = filled(), day_range(window.start, window.end)
+    return days is not None and first <= days.last and last >= days.first
+
+
 def _filled_days() -> str:
     found = StationListeningDay.objects.aggregate(first=Min('day'), last=Max('day'))
     return f"{found['first']}/{found['last']}" if found['last'] else ''  # '' (not None) is kept too
@@ -262,18 +269,35 @@ def _bucketed(days: list[Day], interval: str, kind: str) -> dict[datetime, float
     return {bucket: _hour_measure(found, kind) for bucket, found in hours.items()}
 
 
+def _counted_buckets(days: list[Day], interval: str) -> set[datetime]:
+    """The buckets in which a station's server sent a listener count (its listener numbers there are numbers)."""
+    if interval != HOUR:
+        return {bucket_start(local_midnight(day.day), interval) for day in days if day.reported_seconds}
+    return {bucket_start(datetime.combine(day.day, time(hour), listening_days.DAY_TIME_ZONE), HOUR)
+            for day in days for hour, reported in enumerate(day.reported_seconds_by_hour) if reported}
+
+
 def metric(stations, window, kind: str) -> Metric:
-    """One number over the dashboard's window, per bucket, and the same for the period it is compared with. A bucket
-    with a filled day is a number, 0 without listeners; one without (today, before the roll-ups) is a gap, and the
-    value is None when the whole window is such. The period before is compared only when the roll-ups hold it from
-    its first day, and only its buckets whose counterpart is filled count, so a week with today in it compares with
-    the same six days before."""
+    """One number over the dashboard's window, per bucket, and the same for the period it is compared with. A
+    listener bucket (average, hours, the peak) is a number where the stations' servers sent a count, 0 when nobody
+    listened, and a gap where they sent none; songs played are a number on every filled day. A bucket the roll-ups
+    don't hold (today, before they began) is a gap, and the value is None when the whole window is such. The period
+    before is compared only when the roll-ups hold it from its first day, and only its buckets whose counterpart is
+    filled count, so a week with today in it compares with the same six days before."""
     days = filled()
     first, last = day_range(window.start, window.end)
     current = days_of(stations, first, last)
     per_bucket = _bucketed(current, window.interval, kind)
     buckets = window.buckets()
-    points = [(bucket, _zero_if_filled(per_bucket.get(bucket), bucket, days)) for bucket in buckets]
+    listener = kind in LISTENER_KINDS
+
+    def point(found, bucket, counted):
+        if listener:
+            return found.get(bucket) if bucket in counted else None
+        return _zero_if_filled(found.get(bucket), bucket, days)
+
+    counted_now = _counted_buckets(current, window.interval) if listener else set()
+    points = [(bucket, point(per_bucket, bucket, counted_now)) for bucket in buckets]
     value = measure(current, kind)
     if value is None and any(_filled(bucket, days) for bucket in buckets):
         value = 0
@@ -287,7 +311,8 @@ def metric(stations, window, kind: str) -> Metric:
     pairs = list(zip(buckets, window.compare_buckets(), strict=False))
     counted = {then for bucket, then in pairs if _filled(bucket, days)}
     kept = [day for day in earlier if _bucket_of(day, window.interval) in counted] if window.interval != HOUR else earlier
-    compare_points = [(bucket, _zero_if_filled(earlier_per_bucket.get(then), then, days)) for bucket, then in pairs]
+    counted_then = _counted_buckets(earlier, window.interval) if listener else set()
+    compare_points = [(bucket, point(earlier_per_bucket, then, counted_then)) for bucket, then in pairs]
     previous = measure(kept, kind)
     return Metric(value, 0 if previous is None else previous, points, compare_points)
 
@@ -303,19 +328,26 @@ def _bucket_of(day: Day, interval: str) -> datetime:
 
 
 def by_hour(stations, window) -> list[int | None]:
-    """Listeners on average at each hour of the day (0-23, Bucharest) over the window's days: 0 for an hour without
-    listeners when the roll-ups hold a day of the window, all None when they hold none."""
-    first, last = day_range(window.start, window.end)
-    days = days_of(stations, first, last)
+    """Listeners on average at each hour of the day (0-23, Bucharest) over the window's days: 0 for an hour with
+    counts and nobody listening, None (a gap) for one without counts."""
+    days = days_of(stations, *day_range(window.start, window.end))
     hours = []
     for hour in range(listening_days.HOURS):
         found = [(day.station_id, day.listener_seconds_by_hour[hour], day.reported_seconds_by_hour[hour])
                  for day in days if len(day.reported_seconds_by_hour) > hour]
         hours.append(_hour_measure(found, AVERAGE))
-    held = filled()
-    if held is None or last < held.first or first > held.last:
-        return hours
-    return [0 if value is None else value for value in hours]
+    return hours
+
+
+def busiest_span(hours: list[int | None], length: int = 4) -> tuple[int, int] | None:
+    """The `length` hours of the day in a row with the most listeners (start, end hour; end 24 is midnight); of
+    several as busy, the middle one (a lone busy hour sits inside its span, not at an end)."""
+    if not any(hours):
+        return None
+    sums = [sum(value or 0 for value in hours[start:start + length]) for start in range(len(hours) - length + 1)]
+    busiest_starts = [start for start, total in enumerate(sums) if total == max(sums)]
+    start = busiest_starts[len(busiest_starts) // 2]
+    return start, start + length
 
 
 def busiest(hours: list[int | None], shown: int = 3) -> list[int]:
@@ -455,7 +487,7 @@ def latest_reviews(song_id: int, stations, shown: int = LISTED) -> Rows:
 
 
 __all__ = [
-    'ALL', 'AVERAGE', 'HOURS', 'PEAK', 'PLAYS', 'busiest', 'by_hour', 'chosen_station', 'days_of',
+    'ALL', 'AVERAGE', 'HOURS', 'PEAK', 'PLAYS', 'busiest', 'busiest_span', 'by_hour', 'chosen_station', 'days_of', 'holds_days',
     'filled', 'latest_reviews', 'listening_now', 'metric', 'owned_stations', 'per_station', 'reported',
     'shown_stations', 'song_on_stations',
     'song_period', 'songs_played', 'top_songs', 'total_now',
