@@ -52,11 +52,13 @@
   `error: "maintenance"` (or `errors[].extensions.maintenance`); POST and OPTIONS get a bare 405, so only a plain GET
   can tell. `services/maintenance.ts` reads that body, and only that body: a network failure, a timeout or a 5xx is
   an ordinary outage. Every API call that meets it reports it (`onMaintenance`).
-- Maintenance mode is `ctx.maintenance`, set by `useUpdateStationsMetadata`: the notice (`MaintenanceNotice`, above
-  the player, or in its place without one) shows the API's `messages.<lang>`; the stations on the page stay, without
-  song, listeners or "offline" markers (`withoutLiveMetadata`, the build's shape); reviews and the song history are
-  hidden, and so are the station rows' ratings; the 10 s metadata poll stops and the station list is asked again once a minute. Its first normal answer
-  ends it and brings the metadata back.
+- Maintenance mode is `ctx.maintenance`, set by `useUpdateStationsMetadata`: a notification (`MaintenanceNotice`,
+  above the player, or in its place without one) with the site's own text (`utils/maintenanceNotice.ts`; the API's
+  says the stations are down while they play) and a close button that hides it for the rest of that maintenance in
+  the tab (sessionStorage); the stations on the page stay, without song, listeners or "offline" markers
+  (`withoutLiveMetadata`, the build's shape); reviews, the song history and every star rating or review count (station
+  rows, header, the app's rating in the download banner) are hidden; the 10 s metadata poll stops and the station
+  list is asked again once a minute. Its first normal answer ends it and brings all of that back.
 - The player (`utils/playerStreams.ts`) starts no station on HLS during maintenance, and the first play after it
   starts or ends picks the stream again. Any HLS answer with the maintenance body, and any failure to load the
   playlist before one was parsed, goes to the next stream type at once (only the start variant's plain 404 still

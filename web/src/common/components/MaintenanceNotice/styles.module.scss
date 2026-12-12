@@ -4,6 +4,8 @@
 // surface, like the "Link copiat" notice): amber icon, title, body, close.
 .notice {
   position: relative;
+  // The floating card's width is the player's, padding included
+  box-sizing: border-box;
   display: flex;
   align-items: flex-start;
   gap: 12px;
