@@ -36,9 +36,9 @@ PERIOD = 300  # seconds the numbers of a period are kept
 SONGS = 'admin:partners_partnersong_changelist'
 
 
-# What each widget says when it has nothing to show (a new station's first day, today before it is counted).
+# What each widget says when it has nothing to show (today alone, before it is counted; no roll-ups yet). The
+# listener charts have no words for a quiet station: they draw its zeros (listeners now always do).
 EMPTY_TEXTS = {
-    'listening_now': _('No listeners reported in the last hour'),
     'average_listeners': _('No listener counts on these days yet'),
     'listening_hours': _('No listener counts on these days yet'),
     'peak_listeners': _('No listener counts on these days yet'),
@@ -54,7 +54,7 @@ _specs: dict[str, tuple] = {}
 
 def _add(slug, title, **options):
     _specs[slug] = (title, {'page': PAGE, 'permission': owner_only, 'per_user': True, 'timeout': PERIOD,
-                            'default': True, 'empty_text': EMPTY_TEXTS[slug], **options})
+                            'default': True, 'empty_text': EMPTY_TEXTS.get(slug, ''), **options})
 
 
 def _songs_url(query):
@@ -98,7 +98,7 @@ def _register_metric(slug, title, kind, *, info, href=''):
         slug, title, group=LISTENERS if kind != stats.PLAYS else MUSIC, kind='metric', span=2,
         compute=lambda q: stats.metric(_stations(q), q.window, kind),
         render=lambda data, q: _metric_card(data, q, title=title, info=info, href=reverse(href) if href else ''),
-        empty=lambda data: data.value is None and data.previous is None, info=info, href=href,
+        empty=lambda data: data.value is None, info=info, href=href,
     )
 
 
@@ -114,14 +114,13 @@ def _now_card(now, query):
     segments = [(_("Your stations' servers"), now.reported or 0, 'chart-2'), (_("Radio Creștin's stream"), now.ours,
                                                                                  'chart-1')]
     meter = MeterChart(segments=segments, label=_('Listeners now by source'))
-    return MetricCard(_('Listening now'), now.total, NUMBER, chart=meter, info=NOW_INFO, updated=query.updated)
+    return MetricCard(_('Listening now'), now.total or 0, NUMBER, chart=meter, info=NOW_INFO, updated=query.updated)
 
 
 def _register_now():
     _add(
         'listening_now', _('Listening now'), group=LISTENERS, kind='metric', span=2, filtered=False, timeout=NOW,
-        compute=lambda q: stats.total_now(stats.listening_now(_stations(q))), render=_now_card,
-        empty=lambda now: now.total is None, info=NOW_INFO,
+        compute=lambda q: stats.total_now(stats.listening_now(_stations(q))), render=_now_card, info=NOW_INFO,
     )
 
 
@@ -163,7 +162,7 @@ def _register_hours():
     _add(
         'busiest_hours', _('Busiest hours'), group=LISTENERS, kind='chart', span=3, placeholder='bar',
         compute=lambda q: stats.by_hour(_stations(q), q.window), render=_hours_chart,
-        empty=lambda hours: not any(hours),
+        empty=lambda hours: all(hour is None for hour in hours),
         info=_('Listeners on average at each hour of the day (Romania time) over the chosen dates. ') + DAYS_NOTE,
     )
 

@@ -533,9 +533,13 @@ Where each one is (the gallery shows them with their arguments):
   record** (a real link on the first cell, so it can be opened in a new tab). Selected: `--primary-soft`.
 - **Width** (Stripe's Transactions): columns keep their natural width and nothing wraps; long text stops at 300 px,
   an email at 250, with "…" and the whole value as the title (`.el-dt-clip`, the key column too unless it is a
-  number). Narrower than the frame, the last column (the row's "…") takes what is left, so the columns don't
-  stretch; wider, the table scrolls sideways inside its frame (the scrollbar under the rows) with the tick boxes and
-  the key column staying put.
+  number). Narrower than the frame, the **primary column** (the record's name, a post's title: the key column when
+  its value is text, else the first text column; `ui_primary_column` names another, False none) takes what is left,
+  from 10rem (less than its one line of 300 px: it makes no table scroll), its text wrapping to 2 lines
+  (`ui_primary_lines`, 1-4) before "…", so the table fills the page with no empty band at its right; without one,
+  the last column (the row's "…") takes it. Wider (too many columns: hide some by default,
+  `default_hidden_columns`), the table scrolls sideways inside its frame (the scrollbar under the rows) with the
+  tick boxes and the key column staying put.
 - **Columns** (each type as Stripe's Payments, Invoices and Subscriptions tables, 14/20 in `--text`, 16 px either
   side): the key column first (the record's link, 600; an amount there is 600 with its currency code after it in
   `--text-2` at 400, "€24.00 EUR"); other amounts and counts right-aligned at 400, header too (`is-num`;

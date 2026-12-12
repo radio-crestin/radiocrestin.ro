@@ -130,6 +130,8 @@ class PartnerReviewAdmin(PartnerModelAdmin):
     ui_empty_text = _('Reviews appear here when listeners rate your stations on the website or in the apps.')
     # The unopened ones first while there are any (changelist_view shows all once they're opened).
     ui_default_view = 'unopened'
+    # The review column is the table's primary one (admin_portal's table): the stars and song line, then 3 lines.
+    ui_primary_lines = 4
     # The review's page: review_page.css (staff's too); the list's review column and the reply box: reviews.css; the
     # box's keys, height and count: reviews.js. A page with its own stylesheet loads in full, not swapped in by boosted
     # navigation (which keeps the previous page's head).
@@ -169,8 +171,8 @@ class PartnerReviewAdmin(PartnerModelAdmin):
 
     @display(description=_('Review'), ordering='created_at')
     def review_cell(self, obj):
-        """The stars and the song it is about, then the message on at most 3 lines (reviews.css: the column takes
-        the room); unopened, an accent dot before it and the message bold."""
+        """The stars and the song it is about, then the message on at most 3 lines (reviews.css; the column takes the
+        room as the table's primary one); unopened, an accent dot before it and the message bold."""
         unopened = bool(obj.message) and obj.owner_opened_at is None
         meta = format_html('<span class="partner-review-meta">{}{}</span>', stars_text(obj.stars),
                            format_html(' · <span class="text-text-2">{}</span>', obj.song) if obj.song_id else '')

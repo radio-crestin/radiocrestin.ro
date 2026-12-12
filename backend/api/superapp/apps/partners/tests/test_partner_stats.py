@@ -98,17 +98,30 @@ class NumbersTests(StatsTestCase):
         self.assertEqual(stats.metric([self.main, self.kids], week(), stats.PEAK).value, 60)
         self.assertIsNone(stats.metric([self.main], week(NO_COMPARISON), stats.AVERAGE).previous)
 
-    def test_nothing_yet_is_none_not_zero(self):
+    def test_nothing_filled_yet_is_none_not_zero(self):
         metric = stats.metric([self.main], week(), stats.AVERAGE)
         self.assertEqual((metric.value, metric.previous, metric.compare_points), (None, None, []))
         self.assertTrue(all(y is None for _x, y in metric.points))
+        self.assertTrue(all(hour is None for hour in stats.by_hour([self.main], week())))
+
+    def test_a_quiet_station_on_filled_days_is_zeros(self):
+        listening_day(self.stranger, TODAY - timedelta(days=1), average=9)  # the roll-ups filled yesterday
+        for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK, stats.PLAYS):
+            with self.subTest(kind=kind):
+                metric = stats.metric([self.main], week(), kind)
+                self.assertEqual((metric.value, metric.previous), (0, 0))
+                self.assertEqual([y for _x, y in metric.points], [0] * 6 + [None])  # today: still a gap
+                self.assertEqual({y for _x, y in metric.compare_points}, {0})
+        self.assertEqual(set(stats.by_hour([self.main], week())), {0})
+        today = window_between(TODAY, TODAY, HOUR, NO_COMPARISON, now=NOW)
+        self.assertIsNone(stats.metric([self.main], today, stats.AVERAGE).value)  # not counted until tomorrow
 
     def test_hours_of_the_day_and_hourly_buckets(self):
         listening_day(self.main, TODAY - timedelta(days=1), average=30, hour=8)
         listening_day(self.kids, TODAY - timedelta(days=1), average=5, hour=20)
 
         hours = stats.by_hour([self.main, self.kids], week())
-        self.assertEqual((hours[8], hours[20], hours[3]), (30, 5, None))
+        self.assertEqual((hours[8], hours[20], hours[3]), (30, 5, 0))  # filled days: a quiet hour is 0
         self.assertEqual(stats.busiest(hours), [8, 20])
         hourly = window_between(TODAY - timedelta(days=1), TODAY - timedelta(days=1), HOUR, NO_COMPARISON, now=NOW)
         points = dict(stats.metric([self.main, self.kids], hourly, stats.AVERAGE).points)
@@ -176,10 +189,22 @@ class HomeTests(StatsTestCase):
         self.assertEqual([cell.widget.slug for cell in page.context['dashboard'].cells][:3],
                          ['listening_now', 'average_listeners', 'listening_hours'])
         self.assertEqual(str(page.context['dashboard'].title), 'All your stations (2)')
-        # An empty card says what is missing.
-        self.assertContains(self.widget('listening_now'), 'No listeners reported in the last hour')
+        # Nobody listening now: 0, drawn; no day counted yet: the card says so.
+        self.assertContains(self.widget('listening_now'), '<span class="el-mcard-value el-num">0</span>', html=True)
         self.assertContains(self.widget('average_listeners'), 'No listener counts on these days yet')
         self.assertNotContains(page, reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live')))
+
+    def test_a_quiet_owners_listener_cards_draw_their_zeros(self):
+        listening_day(self.stranger, TODAY - timedelta(days=1), average=9)  # the roll-ups filled yesterday
+        dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
+        for slug in ('listening_now', 'average_listeners', 'listening_hours', 'peak_listeners', 'busiest_hours'):
+            with self.subTest(widget=slug):
+                card = self.widget(slug, **dates)
+                self.assertNotContains(card, 'el-chart-ph')
+                self.assertNotContains(card, 'No listener')
+                if slug != 'busiest_hours':
+                    self.assertContains(card, '<span class="el-mcard-value el-num">0</span>', html=True)
+        self.assertContains(self.widget('top_songs', **dates), 'No songs counted on these days yet')  # a list: words
 
     def test_staff_keep_their_overview_and_never_open_a_partners_widget(self):
         page = self.home(self.staff)

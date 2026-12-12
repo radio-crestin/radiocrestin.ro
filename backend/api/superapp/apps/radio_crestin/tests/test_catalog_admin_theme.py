@@ -14,10 +14,12 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from superapp.apps.partners.tests.helpers import PortalTestCase, station_agreement
+
 from ..models import (
     Announcement, AnnouncementCategory, AnnouncementSettings, AppUsers, Artists, BackgroundImage, DailyVerse, Form,
     FormSubmission, ListeningSessions, Posts, Reviews, SessionRecordingConfig, SessionRecordingOverride, ShareLink,
-    ShareLinkVisit, SongThumbnailChecks, Songs, StationsNowPlayingHistory,
+    ShareLinkVisit, SongThumbnailChecks, Songs, Stations, StationsNowPlayingHistory,
 )
 from ..services import announcement_push
 from .helpers import make_station
@@ -431,7 +433,8 @@ class SharedPagesTests(TestCase):
         Invite.objects.create(user=invited, email=invited.email, token_hash='0' * 64,
                               expires_at=timezone.now() + days(days=7), created_by=self.admin)
         response = self.client.get(reverse('admin:authentication_invite_changelist'))
-        self.assertContains(response, 'Invitations</h1>', html=False)
+        # Users' section (admin/people.py): "Users" above, the invitations its current tab ("Invitații" in Romanian).
+        self.assertContains(response, 'href="/portal/authentication/invite/" aria-current="page">Invites</a>')
         self.assertContains(response, '>Pending<')
 
     def test_an_irreversible_dialog_focuses_cancel(self):
@@ -486,3 +489,103 @@ class ShellAndContainerGuardsTests(TestCase):
             page = self.client.get(admin_url('songs')).content.decode()
         self.assertNotIn('<span>Staff</span>', page)
         self.assertEqual(page.count('<span>Partner</span>'), 2)  # under the name and under the site's
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class PrimaryColumnTests(TestCase):
+    """The user: "the title long enough so that the entire table is filled in, everywhere": admin_portal's table gives
+    one column the room the others leave (ui/table.py primary_index), wrapped to 2 lines, the whole in its title."""
+
+    def setUp(self):
+        cache.clear()
+        self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
+
+    def primary(self, page):
+        import re
+
+        found = re.findall(r'<th scope="col" class="column-(\w+)[^"]*is-primary', page)
+        return found[0] if found else None
+
+    def test_the_name_or_the_title_takes_the_room(self):
+        long = 'Un titlu de articol foarte lung, ' * 6
+        Posts.objects.create(station=make_station('primary-test'), title=long.strip(), link='https://example.com/a',
+                             published=timezone.now())
+        Songs.objects.create(name='Synthetic song', artist=Artists.objects.create(name='Synthetic artist'))
+        DailyVerse.objects.create(reference='Ioan 3:16', text='Fiindcă atât de mult a iubit Dumnezeu lumea…',
+                                  date=date(2026, 12, 12))
+        Reviews.objects.create(station=Stations.objects.get(slug='primary-test'), stars=5, message='Synthetic review',
+                               ip_address='192.0.2.1')
+        for model, column in (('posts', 'title_short'), ('songs', 'song_cell'), ('artists', 'artist_cell'),
+                              ('stations', 'station_cell'), ('reviews', 'message_preview'),
+                              ('dailyverse', 'text_preview')):
+            with self.subTest(model):
+                page = self.client.get(admin_url(model)).content.decode()
+                self.assertIn('has-primary el-dt-lines-2', page)
+                self.assertEqual(self.primary(page), column)
+        self.assertIn(f'title="{long.strip()}"', self.client.get(admin_url('posts')).content.decode())  # whole
+
+    def test_the_widest_lists_hide_columns_until_chosen(self):
+        """The lead: no list scrolls sideways at 1440 px. The primary asks for 10rem at most (list.css), and the four
+        widest lists show fewer columns by default, so they fit from 1280 px (checked in the browser)."""
+        station = make_station('wide-lists')
+        Reviews.objects.create(station=station, stars=5, message='Synthetic review', ip_address='192.0.2.3')
+        AppUsers.objects.create(anonymous_id='synthetic-device', device_platform='android')
+        self.assertTrue(Announcement.objects.exists())  # the data migration's
+        hidden = {
+            'stations': ('groups_cell',),
+            'reviews': ('user_identifier', 'song'),
+            'announcement': ('placement', 'unique_viewers_display', 'push_cell'),
+            'appusers': ('device_model', 'device_country', 'created_at'),
+        }
+        for model, columns in hidden.items():
+            page = self.client.get(admin_url(model)).content.decode()
+            self.assertIn('class="column-', page)  # the theme's table, its headers named after their columns
+            for column in columns:
+                with self.subTest(model=model, column=column):
+                    self.assertNotIn(f'class="column-{column} ', page)
+
+    def test_an_admin_can_name_none(self):
+        from ..admin.artists import ArtistsAdmin
+
+        with patch.object(ArtistsAdmin, 'ui_primary_column', False, create=True):
+            page = self.client.get(admin_url('artists')).content.decode()
+        self.assertNotIn('has-primary', page)
+        self.assertIsNone(self.primary(page))
+
+
+class PartnerPrimaryColumnTests(PortalTestCase):
+    def test_the_partners_lists_too(self):
+        agreement = station_agreement('radio-primar')
+        Reviews.objects.create(station=agreement.owner.stations.get(), stars=4, message='Synthetic review',
+                               ip_address='192.0.2.2')
+        self.client.force_login(self.ready_account(agreement).user)
+        for name in ('partnerstation', 'partnerreview'):
+            with self.subTest(name):
+                page = self.client.get(reverse(f'admin:partners_{name}_changelist') + '?view=all')
+                self.assertEqual(page.status_code, 200)
+                self.assertIn('has-primary', page.content.decode())
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class OnStationPageTests(TestCase):
+    """The user: streams and now playing "integrated in each station directly, no need for this admin page"."""
+
+    def setUp(self):
+        cache.clear()
+        self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
+        self.station = make_station('on-page')
+
+    def test_their_lists_lead_to_the_stations(self):
+        for model in ('stationstreams', 'stationsnowplaying'):
+            with self.subTest(model):
+                self.assertRedirects(self.client.get(admin_url(model)), admin_url('stations'),
+                                     fetch_redirect_response=False)
+                filtered = self.client.get(admin_url(model), {'station__id__exact': self.station.pk})
+                self.assertRedirects(filtered, admin_url('stations', 'change', self.station.pk),
+                                     fetch_redirect_response=False)
+
+    def test_the_sidebar_and_the_section_tabs_leave_them_out(self):
+        page = self.client.get(admin_url('stationsuptime')).content.decode()
+        for model in ('stationstreams', 'stationsnowplaying'):
+            self.assertNotIn(f'href="{admin_url(model)}"', page)
+        self.assertIn(f'href="{admin_url("stationsnowplayinghistory")}"', page)  # the Live section keeps History

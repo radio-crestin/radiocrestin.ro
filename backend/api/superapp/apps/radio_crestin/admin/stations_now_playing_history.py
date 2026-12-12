@@ -1,5 +1,5 @@
 """Every song (and listener count) the stations reported, kept for a week: the "Live" section's third list, newest
-first, filtered by station and time; a station's page shows its latest five. Written by the scrapers and the streaming
+first, filtered by station and time; a station's page shows its latest 20 (Metadata). Written by the scrapers and the streaming
 pods only: nothing to add or edit here."""
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
@@ -69,6 +69,10 @@ class StationsNowPlayingHistoryAdmin(show.SearchWords, show.SectionTabsMixin, Su
     @display(description=_("Started"), ordering='timestamp')
     def started_cell(self, obj):
         return show.ago(obj.song_start)
+
+    @display(description=_("Played at"), ordering='timestamp')
+    def played_cell(self, obj):
+        return show.clock(obj.song_start)
 
     @display(description=_("Source"), ordering='timestamp_source')
     def source_cell(self, obj):

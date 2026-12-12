@@ -421,9 +421,10 @@ extend_superapp_settings(
 )
 
 # The shared apps' own sidebar groups (users, backups, Celery) go under Administration, after Radio Creștin's work.
-from superapp.apps.radio_crestin.sidebar import fold_shared_groups
+from superapp.apps.radio_crestin.sidebar import drop_user_type_tabs, fold_shared_groups
 
 fold_shared_groups(globals())
+drop_user_type_tabs(globals())
 
 # The public API keeps the language it had (radio_crestin/middleware.py says why): right after LocaleMiddleware.
 MIDDLEWARE.insert(

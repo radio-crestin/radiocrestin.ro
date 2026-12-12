@@ -9,6 +9,7 @@ from .artists import ArtistsAdmin
 from .contact_messages import ContactMessageAdmin
 from .agreements import AgreementAdmin, AgreementAnswerAdmin
 from .station_owners import StationOwnerAdmin
+from .people import PeopleInviteAdmin, PeopleUserAdmin
 from .station_platform_settings import StationPlatformSettingsAdmin
 from .listening_sessions import ListeningSessionsAdmin
 from .posts import PostsAdmin
@@ -30,6 +31,8 @@ from .stations_uptime import StationsUptimeAdmin
 __all__ = [
     'AppUsersAdmin',
     'StationOwnerAdmin',
+    'PeopleInviteAdmin',
+    'PeopleUserAdmin',
     'AnnouncementCategoryAdmin',
     'AnnouncementSettingsAdmin',
     'AnnouncementAdmin',
