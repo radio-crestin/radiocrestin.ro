@@ -7,6 +7,7 @@ import '../queries/getStations.graphql.dart';
 import '../services/image_cache_service.dart';
 import '../utils.dart';
 import 'playlist_item.dart';
+import 'station_platform.dart';
 
 /// The playback kind of a station.
 ///
@@ -193,6 +194,16 @@ class Station {
     if (seconds == null || seconds <= 0) return null;
     return Duration(seconds: seconds);
   }
+
+  /// The [StationPlatform.key]s of the platforms the station may show on;
+  /// null when the API doesn't say (an older API, the private stations, the
+  /// bundled list), which means everywhere.
+  List<String>? get platforms => rawStationData.platforms;
+
+  /// Whether the station may show on [platform]. An empty [platforms] means
+  /// nowhere (the API leaves such a station out of its lists).
+  bool isShownOn(StationPlatform platform) =>
+      platforms?.contains(platform.key) ?? true;
 
   /// Whether this station is a live TV channel.
   bool get isTv => stationType == StationMediaType.tv;
