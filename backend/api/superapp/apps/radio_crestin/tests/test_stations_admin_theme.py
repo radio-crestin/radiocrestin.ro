@@ -268,6 +268,13 @@ class StationPageTests(StationsThemeTestCase):
         self.assertEqual(edit.shortcut, 'E')
         self.assertTrue(edit.url.endswith('?_edit=1'))
 
+    def test_a_disabled_stations_phone_bar_leads_with_the_player(self):
+        Stations.objects.filter(pk=self.off.pk).update(transcode_enabled=True)
+        header = self.client.get(change(Stations, self.off.pk)).context['ui_header_actions']
+        self.assertEqual(str(header.buttons[0].label), 'Scrape now')  # the header keeps it, disabled with its reason
+        self.assertEqual(str(header.phone_primary.label), 'Open player')
+        self.assertIn('Scrape now', [str(action.label) for action in header.phone_menu[0].actions])
+
     def test_each_section_edits_its_own_fields_in_a_dialog(self):
         html = self.client.get(change(Stations, 0)).content.decode()
         for name in ('Station', 'Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Technical'):
