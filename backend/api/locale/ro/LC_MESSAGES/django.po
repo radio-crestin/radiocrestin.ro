@@ -19525,3 +19525,71 @@ msgstr "Nu s-a autentificat niciodată"
 
 msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner hasn't chosen it yet: the link asks for it."
 msgstr "Linkul funcționează. Sunteți autentificat ca echipă, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul nu și-a ales-o încă: linkul i-o cere."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "Where a station shows while its owner hasn't accepted its agreement yet."
+msgstr "Unde apare o stație cât timp proprietarul ei nu a acceptat încă acordul."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "A station whose owner hasn't accepted its agreement yet stays off the platforms ticked here and shows on the others. Once its owner accepts, it shows on every platform its own page allows; if its owner declines, it shows nowhere."
+msgstr "O stație al cărei proprietar nu a acceptat încă acordul nu apare pe platformele bifate aici și apare pe celelalte. După ce proprietarul acceptă, apare pe toate platformele permise în pagina ei; dacă proprietarul refuză, nu apare nicăieri."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#, python-format
+msgid "Saved: %(count)d station changed where it shows."
+msgid_plural "Saved: %(count)d stations changed where they show."
+msgstr[0] "Salvat: %(count)d stație apare acum pe alte platforme."
+msgstr[1] "Salvat: %(count)d stații apar acum pe alte platforme."
+msgstr[2] "Salvat: %(count)d de stații apar acum pe alte platforme."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "No enabled station is waiting for its owner."
+msgstr "Nicio stație activată nu așteaptă răspunsul proprietarului."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#, python-format
+msgid "%(count)d enabled station is waiting for its owner; it shows everywhere its page allows."
+msgid_plural "%(count)d enabled stations are waiting for their owner; they show everywhere their page allows."
+msgstr[0] "%(count)d stație activată așteaptă răspunsul proprietarului; apare peste tot unde îi permite pagina ei."
+msgstr[1] "%(count)d stații activate așteaptă răspunsul proprietarilor; apar peste tot unde le permite pagina lor."
+msgstr[2] "%(count)d de stații activate așteaptă răspunsul proprietarilor; apar peste tot unde le permite pagina lor."
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+msgid "every platform"
+msgstr "toate platformele"
+
+#: superapp/apps/radio_crestin/admin/station_platform_settings.py
+#, python-format
+msgid "%(count)d enabled station is waiting for its owner: it is off %(platforms)s until then."
+msgid_plural "%(count)d enabled stations are waiting for their owner: they are off %(platforms)s until then."
+msgstr[0] "%(count)d stație activată așteaptă răspunsul proprietarului: până atunci nu apare pe %(platforms)s."
+msgstr[1] "%(count)d stații activate așteaptă răspunsul proprietarilor: până atunci nu apar pe %(platforms)s."
+msgstr[2] "%(count)d de stații activate așteaptă răspunsul proprietarilor: până atunci nu apar pe %(platforms)s."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Waiting for its owner"
+msgstr "Așteaptă acordul proprietarului"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "It shows there once its owner accepts (Configuration › Station platforms)."
+msgstr "Apare acolo după ce proprietarul acceptă (Configurare › Platformele stațiilor)."
+
+#: superapp/apps/radio_crestin/forms/platform_choices.py
+msgid "Where the station may show. A station that asked to be removed shows nowhere, and one whose owner hasn't accepted yet stays off the platforms chosen in Station platforms (Configuration)."
+msgstr "Unde poate apărea stația. O stație care a cerut să fie scoasă nu apare nicăieri, iar una al cărei proprietar nu a acceptat încă nu apare pe platformele alese în Platformele stațiilor (Configurare)."
+
+#: superapp/apps/radio_crestin/forms/platform_choices.py
+msgid "Keep the station off"
+msgstr "Nu apare pe"
+
+#: superapp/apps/radio_crestin/forms/platform_choices.py
+msgid "Ticked: the station shows there once its owner accepts. Unticked: it shows there already."
+msgstr "Bifată: stația apare acolo după ce proprietarul acceptă. Nebifată: apare acolo de pe acum."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stationplatformsettings/page.html
+msgid "Until the owner accepts"
+msgstr "Până acceptă proprietarul"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/stationplatformsettings/page.html
+msgid "Waiting now"
+msgstr "Așteaptă acum"
