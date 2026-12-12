@@ -1,6 +1,7 @@
 """Looks up lyrics on LRCLIB now: for one song, a number of songs, or every song that has none.
 
-The same lookup the `fill-in-song-lyrics` Celery task runs every 10 minutes (services/lrclib.py);
+The lookup the `fill-in-song-lyrics` Celery task ran every 10 minutes until 2026-12-12 (services/lrclib.py);
+what it stores is never shown (services/song_lyrics_versions.py);
 `--all` keeps going until every song was looked up, for a backfill faster than the task's.
 """
 from django.core.management.base import BaseCommand, CommandError

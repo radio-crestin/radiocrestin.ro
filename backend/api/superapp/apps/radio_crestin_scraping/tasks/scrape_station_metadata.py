@@ -140,6 +140,7 @@ def scrape_station_metadata(station_id: int) -> Dict[str, Any]:
             timestamp=timezone.now().isoformat(),
             current_song=current_song,
             listeners=listeners,
+            song_started_at=merged_data.get('song_started_at'),
             raw_data=json.loads(json.dumps({
                 'results': results,
                 'merged_data': merged_data,

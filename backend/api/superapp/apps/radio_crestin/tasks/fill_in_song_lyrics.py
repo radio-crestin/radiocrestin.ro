@@ -1,5 +1,6 @@
-"""Every 10 minutes: lyrics from LRCLIB for the songs that have none (services/lrclib.py): the ones
-played lately first, then the catalogue's backlog, for up to `RUN_SECONDS`."""
+"""Lyrics from LRCLIB for the songs that have none (services/lrclib.py): the ones played lately
+first, then the catalogue's backlog, for up to `RUN_SECONDS`. No longer scheduled (2026-12-12):
+LRCLIB's lyrics are never shown (services/song_lyrics_versions.py)."""
 import logging
 
 from celery import shared_task

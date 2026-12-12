@@ -48,7 +48,8 @@ def merge_metadata_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
     priority, that names a song. Mixing them could make "Radio Ekklesia"
     (its stream's name) by the artist its SonicPanel source reported. The
     streaming pods merge the same way (scraper_engine._run_scrapers).
-    Results of equal priority keep their order.
+    Results of equal priority keep their order. The song's start comes from
+    the first source that names the same song and says when it began.
 
     Args:
         results: List of result dictionaries with priority and data
@@ -78,6 +79,7 @@ def merge_metadata_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
         "thumbnail_url": ""
     }
     merged_listeners = None
+    merged_started_at = None
     merged_raw_data = []
     merged_errors = []
     
@@ -96,6 +98,11 @@ def merge_metadata_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
         if not merged_song['name'] and song.get('name'):
             merged_song['name'] = song['name']
             merged_song['artist'] = song.get('artist') or ''
+
+        same_song = (song.get('name') or '', song.get('artist') or '') == (
+            merged_song['name'], merged_song['artist'])
+        if merged_started_at is None and merged_song['name'] and same_song:
+            merged_started_at = data.get('song_started_at')
 
         if not merged_song['thumbnail_url'] and song.get('thumbnail_url'):
             merged_song['thumbnail_url'] = song['thumbnail_url']
@@ -117,6 +124,7 @@ def merge_metadata_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
             "merged_data": {
                 "current_song": merged_song,
                 "listeners": merged_listeners,
+                "song_started_at": merged_started_at,
                 "raw_data": merged_raw_data,
                 "error": merged_errors
             }
@@ -164,8 +172,11 @@ def _scrape_http_content(scraper: Any, fetcher: Any) -> Any:
         # Fetch content
         response = client.get(fetcher.url)
         response.raise_for_status()
-        
-        return scraper.extract_data(response.text, config=fetcher)
+
+        data = scraper.extract_data(response.text, config=fetcher)
+        if isinstance(data, StationNowPlayingData):
+            scraper.date_song(client, fetcher.url, data)
+        return data
 
 
 def _serialize_scrape_result(result: Any) -> Optional[Dict[str, Any]]:
@@ -178,6 +189,7 @@ def _serialize_scrape_result(result: Any) -> Optional[Dict[str, Any]]:
             data = {
                 'timestamp': result.timestamp,
                 'listeners': result.listeners,
+                'song_started_at': result.song_started_at,
                 'raw_data': result.raw_data,
                 'error': result.error
             }

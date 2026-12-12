@@ -164,8 +164,8 @@ Until then its pod logs `input_relay: upstream unreachable`, the uptime check fa
 `Tunnel connection failed: 403 Forbidden`, and the apps show the station as unavailable.
 The same goes for the services the API calls itself: `www.resursecrestine.ro` (the verse of the day, the
 WhatsApp groups' feed; until it is allowed, `sync-daily-verses` retries until 07:00 and the TVs keep a stand-in) and
-`lrclib.net` (song lyrics, `fill-in-song-lyrics` every 10 minutes; until it is allowed, each run stops at its
-first request and logs `LRCLIB unreachable`).
+`lrclib.net` (song lyrics, looked up only by hand with `fill_in_lyrics` since 2026-12-12 and never shown:
+`services/song_lyrics_versions.py`; until it is allowed, a run stops at its first request and logs `LRCLIB unreachable`).
 
 The image tag is the deploy's own counter. GitHub releases carry the repository's one version, for every
 app at once: [how to release](../README.md#-releases).

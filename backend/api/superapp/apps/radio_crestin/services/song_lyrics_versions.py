@@ -1,18 +1,22 @@
 """A song's lyrics from each source (`SongLyricsVersion`), and which of them the song shows.
 
 Best first: lyrics typed in the admin (they stay on the song as typed, `lyrics_source` manual), ours
-(transcribed from the recording by the lyrics worker), YouTube's, then LRCLIB's. YouTube's and
-LRCLIB's are gathered for every song; ours exist where those were missing or wrong (or an editor
-asked for them). A version the worker found is not what the recording sings (`matches_audio`
-False) is never shown. The song keeps a copy of the one it shows, which the apps read
-(services/song_lyrics.py).
+(transcribed from the recording by the lyrics worker), then YouTube's. A version the worker found is
+not what the recording sings (`matches_audio` False) is never shown. The song keeps a copy of the
+one it shows, which the apps read (services/song_lyrics.py).
+
+LRCLIB's versions are kept but never shown (the user, 2026-12-12: "don't use them also as just
+lyrics as they are not matching all the time"): its timed lines follow a recording we can't tell is
+the one a station plays (RVE Constanța's "All Is Well" sang 20 s off them), and its words were
+another recording's often enough. Lyrics come from our own worker, which times the recording.
 """
 from typing import Optional
 
 from ..models import LyricsSource, SongLyricsVersion, Songs
 
 # Resurse Creștine's verses first: people-written, found by the words sung and timed on the recording.
-PRIORITY = (LyricsSource.RESURSE_CRESTINE, LyricsSource.AI, LyricsSource.YOUTUBE, LyricsSource.LRCLIB)
+# Never LRCLIB's (see above).
+PRIORITY = (LyricsSource.RESURSE_CRESTINE, LyricsSource.AI, LyricsSource.YOUTUBE)
 SHOWN_FIELDS = ['lyrics', 'synced_lyrics', 'lyrics_source', 'synced_lyrics_on_recording', 'lyrics_sections',
                 'updated_at']
 
