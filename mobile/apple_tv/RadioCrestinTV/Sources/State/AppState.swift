@@ -363,7 +363,7 @@ final class AppState: ObservableObject {
     init(
         repository: StationRepository = StationRepository(),
         defaults: UserDefaults = .standard,
-        catalogCache: StationCatalogCache = StationCatalogCache(),
+        catalogCache: StationCatalogCache = .app,
         reportListening: @escaping ListeningReporter = AppState.reportToAnalytics
     ) {
         self.repository = repository
@@ -603,6 +603,7 @@ final class AppState: ObservableObject {
         } catch {
             loadError = Self.loadErrorMessage(for: error)
             apiFailed(error, context: "full_refresh")
+            showBundledCatalogIfNoneShows()
             // With stations on screen (the catalog the last launch saved)
             // the app stays usable, so it keeps trying in the background:
             // the catalog and the songs come back by themselves with the
@@ -637,6 +638,20 @@ final class AppState: ObservableObject {
         .notConnectedToInternet, .networkConnectionLost,
         .cannotFindHost, .dnsLookupFailed, .dataNotAllowed,
     ]
+
+    /// The catalog the app ships, when the API did not answer and no
+    /// catalog was saved (a first launch during a maintenance, a purged
+    /// cache): the stations play from their own streams meanwhile. Never
+    /// saved over the cache; the first catalog the API sends replaces it.
+    /// The rows keep no fixed order until then: ranked without listeners
+    /// or reviews, it would hold until the app went to the background.
+    private func showBundledCatalogIfNoneShows() {
+        guard stations.isEmpty, let bundled = catalogCache.loadBundled()
+        else { return }
+        logSync("showing the bundled catalog")
+        stationGroups = bundled.groups
+        stations = withPrivate(bundled.stations)
+    }
 
     /// Runs once, when the session's first catalog is on screen: the
     /// favorites of an old save take the order they were shown in, and

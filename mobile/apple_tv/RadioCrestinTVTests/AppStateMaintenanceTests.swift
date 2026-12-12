@@ -14,14 +14,17 @@ final class AppStateMaintenanceTests: XCTestCase {
     private var suite = ""
     private var defaults = UserDefaults.standard
     private var cache = StationCatalogCache(fileURL: nil)
+    private var bundledURL: URL?
     private var appStates: [AppState] = []
 
     override func setUp() async throws {
         suite = "AppStateMaintenanceTests.\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let folder = FileManager.default.temporaryDirectory
+        bundledURL = folder.appendingPathComponent("\(suite).bundled.json")
         cache = StationCatalogCache(
-            fileURL: FileManager.default.temporaryDirectory
-                .appendingPathComponent("\(suite).json")
+            fileURL: folder.appendingPathComponent("\(suite).json"),
+            bundledFileURL: bundledURL
         )
     }
 
@@ -29,7 +32,7 @@ final class AppStateMaintenanceTests: XCTestCase {
         appStates.forEach { $0.stopPeriodicLoop() }
         appStates = []
         defaults.removePersistentDomain(forName: suite)
-        if let url = cache.fileURL {
+        for url in [cache.fileURL, bundledURL].compactMap({ $0 }) {
             try? FileManager.default.removeItem(at: url)
         }
         StubAPIProtocol.reset()
@@ -157,6 +160,64 @@ final class AppStateMaintenanceTests: XCTestCase {
         XCTAssertTrue(AppState.isPeriodicSyncDue(
             afterWakes: 4, playingDirectStream: true, underMaintenance: true
         ))
+    }
+
+    // MARK: - The catalog the app ships
+
+    /// Ships `stations` with the app, as `bundled-catalog.json` would.
+    private func ship(_ stations: [Station]) throws {
+        let data = try JSONEncoder().encode(StationCatalog(stations: stations))
+        try data.write(to: try XCTUnwrap(bundledURL))
+    }
+
+    func test_with_nothing_saved_the_shipped_catalog_shows() async throws {
+        try ship([station(7), station(8)])
+        StubAPIProtocol.serveMaintenance()
+        let appState = launch()
+        XCTAssertTrue(appState.stations.isEmpty, "the API is asked first")
+
+        await appState.loadStations()
+
+        XCTAssertEqual(appState.stations.map(\.id), [7, 8])
+        XCTAssertNotNil(appState.maintenance)
+        XCTAssertTrue(appState.stations.allSatisfy { $0.totalListeners == nil })
+        XCTAssertNil(cache.load(), "never saved over the cache")
+    }
+
+    func test_a_saved_catalog_wins_over_the_shipped_one() async throws {
+        try ship([station(7)])
+
+        let appState = await launchUnderMaintenance(saved: [station(1), station(2)])
+
+        XCTAssertEqual(appState.stations.map(\.id), [1, 2])
+    }
+
+    func test_the_api_wins_over_the_shipped_catalog() async throws {
+        try ship([station(7)])
+        try StubAPIProtocol.serve([station(1)])
+        let appState = launch()
+
+        await appState.loadStations()
+
+        XCTAssertEqual(appState.stations.map(\.id), [1])
+    }
+
+    func test_the_api_replaces_the_shipped_catalog_once_it_answers() async throws {
+        try ship([station(7), station(8)])
+        StubAPIProtocol.serveMaintenance()
+        let appState = launch()
+        await appState.loadStations()
+
+        StubAPIProtocol.serveMaintenance(false)
+        try StubAPIProtocol.serve([station(1), station(7)])
+        await appState.loadStations()
+
+        XCTAssertEqual(appState.stations.map(\.id), [1, 7])
+        XCTAssertEqual(cache.load()?.stations.map(\.id), [1, 7])
+        XCTAssertEqual(
+            appState.displayedStations(in: .all).first { $0.id == 1 }?.totalListeners, 10,
+            "the rows rank the API's catalog"
+        )
     }
 
     // MARK: - Leaving
