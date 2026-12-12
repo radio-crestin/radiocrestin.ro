@@ -19,6 +19,7 @@ from .. import access
 from ..forms import OwnerForm, RepresentativeForm, TermsForm, large_inputs
 from ..services import evidence, onboarding, terms
 from .pages import STEP_PAGES, current_step, step_url
+from .station_review import review_page_url
 
 # The steps' names in the stepper (their own context: "Owner" here is the partner's word, "Titular").
 LABELS = {
@@ -171,7 +172,7 @@ class TermsStep(StepPage):
 
 def old_guide(request, station_id=None):
     """The stations guide's addresses (2026-12-11, gone: the user reviews each station from its page): the station's
-    page, or My stations."""
+    page with its review (a station already reviewed just opens), or My stations."""
     if station_id is None:
         return redirect('admin:partners_partnerstation_changelist')
-    return redirect('admin:partners_partnerstation_change', station_id)
+    return redirect(review_page_url(station_id))

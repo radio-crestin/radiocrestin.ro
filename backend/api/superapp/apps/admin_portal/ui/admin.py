@@ -765,7 +765,10 @@ class UIDetailMixin:
     get_ui_detail_sections(request, obj) [DetailSection]: rail sections after "Details" ("Customer")
     ui_field_edit_url(request, obj, name) a DetailRow's `edit`: that field alone in a dialog ("Edit ✎")
     get_ui_timeline(request, obj)        [TimelineEntry]: what happened (default ui/timeline.py timeline())
-    get_ui_next_step(request, obj)       NextStep: the one thing to do, on top
+    get_ui_next_step(request, obj)       NextStep: the one thing to do, on top of the main column
+    ui_next_step_first                   True: the next step right under the header, across the page, before the
+                                         key facts (a step to take before anything else: a review; radiocrestin.ro,
+                                         for upstream)
     get_ui_detail_title(request, obj)    the record's name (default str(obj))
     get_ui_detail_summary(request, obj)  one plain sentence under the facts
     get_ui_detail_badges(request, obj)   [(tone, text)]: the header's badges (none: the list's status column)
@@ -822,6 +825,7 @@ class UIDetailMixin:
     ui_activity: ClassVar[bool] = True
     ui_activity_aside: ClassVar[bool] = True
     ui_activity_first: ClassVar[bool] = False
+    ui_next_step_first: ClassVar[bool] = False
     ui_metadata_field: ClassVar[str | None] = None
     ui_activity_title: ClassVar[Any] = None
     ui_events: ClassVar[bool] = True
@@ -1048,6 +1052,7 @@ class UIDetailMixin:
                 else ""
             ),
             "ui_next_step": self.get_ui_next_step(request, obj),
+            "ui_next_step_first": self.ui_next_step_first,
             "ui_header_actions": record_actions.header_actions(record_actions.object_actions(self, request, obj)),
             "ui_detail_status": self.get_ui_detail_status(request, obj),
             "ui_activity_on": self.ui_activity,
