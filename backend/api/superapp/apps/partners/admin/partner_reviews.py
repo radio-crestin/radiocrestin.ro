@@ -1,11 +1,11 @@
 """A station owner's "Reviews": the public (verified) reviews of its stations, newest first, with views for the
 written ones still waiting for a reply, and filters by station and song (`?station=<id>`, `?song=<id>`: the songs
-page links here; `?listener=<review id>`: that review's listener's, from its page). A review's page is one
-conversation, as staff's (radio_crestin admin/review_page.py): the listener's message in a card, the station's reply
-in a band under it; without a reply (or while "Edit reply" is open) the reply box sits there, a mail composer, saved
-in place with htmx (the page then shows it: `ui:saved`); "Delete reply" asks in a dialog. The rail beside it goes to
-the next unopened review, the newer and the older one, and back to the list, and gives the station's rating and the
-listener's other reviews. The reply is public at once (services/reviews.py); a reply the team hid only shows, muted.
+page links here). A review's page is one conversation, as staff's (radio_crestin admin/review_page.py): the
+listener's message in a card, the station's reply in a band under it; without a reply (or while "Edit reply" is
+open) the reply box sits there, a mail composer, saved in place with htmx (the page then shows it: `ui:saved`);
+"Delete reply" asks in a dialog. The rail beside it goes to the next unopened review, the newer and the older one,
+and back to the list, and gives the station's rating; the listener's other reviews are staff's only (the user's
+choice). The reply is public at once (services/reviews.py); a reply the team hid only shows, muted.
 The reviewer's address, IP and device, and the other technical fields, are never shown to partners.
 
 Unopened: a review with a message the owner hasn't opened yet is marked in the list (an accent dot, its text bold)
@@ -37,7 +37,6 @@ from superapp.apps.admin_portal.ui.htmx import is_speculation
 from superapp.apps.admin_portal.ui.list_views import VIEW_VAR
 from superapp.apps.admin_portal.ui.pages import QuickFilter
 from superapp.apps.radio_crestin.admin import confirm, review_page
-from superapp.apps.radio_crestin.admin.review_page import reviewer_name
 from superapp.apps.radio_crestin.admin.reviews import review_tab_title, stars_text
 from superapp.apps.radio_crestin.models import Songs, Stations
 from superapp.apps.radio_crestin.models.reviews import MAX_STATION_REPLY_LENGTH
@@ -111,38 +110,11 @@ class SongFilter(admin.SimpleListFilter):
         return queryset.filter(song_id=int(value)) if value and value.isdigit() else queryset
 
 
-class ListenerFilter(admin.SimpleListFilter):
-    """The reviews written by the listener of one review (its page's "other reviews by this listener"): by its app
-    login or its device, which are never shown; only while one is chosen."""
-
-    title = _('Listener')
-    parameter_name = 'listener'
-
-    def lookups(self, request, model_admin):
-        # Never empty while one is chosen: Django applies only a filter that has choices (another owner's review:
-        # nothing listed).
-        if not self.value():
-            return []
-        review = self.chosen(model_admin.get_queryset(request))
-        return [(self.value(), reviewer_name(review) if review else _('Anonymous listener'))]
-
-    def queryset(self, request, queryset):
-        if not self.value():
-            return queryset
-        review = self.chosen(queryset)
-        same = review_page.same_listener(review) if review else None
-        return queryset.filter(same) if same is not None else queryset.none()
-
-    def chosen(self, reviews):
-        value = self.value()
-        return reviews.filter(pk=int(value)).first() if value and value.isdigit() else None
-
-
 @admin.register(PartnerReview, site=superapp_admin_site)
 class PartnerReviewAdmin(PartnerModelAdmin):
     # The song (when the review is about one) shows in the review's own cell, so the review keeps the room.
     list_display = ('review_cell', 'reply_status', 'station_name', 'created_at')
-    list_filter = (StationFilter, SongFilter, ListenerFilter)
+    list_filter = (StationFilter, SongFilter)
     list_select_related = ('station', 'song__artist')
     search_fields = ('message', 'station_reply', 'song__name')
     ordering = ('-created_at', '-pk')
@@ -256,8 +228,8 @@ class PartnerReviewAdmin(PartnerModelAdmin):
                                      self.reply_context(request, review, editing))
 
     def rail_html(self, request, review):
-        """Where to go next (the next unopened review first), the station's rating and the listener's other reviews,
-        among the owner's public reviews."""
+        """Where to go next (the next unopened review first) and the station's rating, among the owner's public
+        reviews; never the listener's other reviews (staff's only: the user's choice)."""
         owned = self.get_queryset(request)
         newer, older = review_page.neighbours(owned, review)
         unopened = owned.filter(reviews.UNOPENED).exclude(pk=review.pk).order_by('-created_at', '-pk').only('pk')
@@ -277,8 +249,6 @@ class PartnerReviewAdmin(PartnerModelAdmin):
             unopened={'url': page(unopened), 'left': reviews.unopened_count(owner_for(request)) if unopened else 0},
             station=review.station, station_count=numbers['count'], station_average=numbers['average'],
             station_reviews_url=listing(station=review.station_id),
-            listener_count=review_page.listener_count(owned, review), listener_url=listing(listener=review.pk),
-            listener_first_text=_("This listener's first review of your stations."),
         )
 
     def reply_context(self, request, review, editing=False, form=None):

@@ -1,8 +1,8 @@
 {% load i18n ui %}{% comment %}
 The rail of a review's page (radio_crestin/admin/review_page.py), staff's and its station owner's: where to go next
 (the owner's next unopened review first, then the newer and the older review, and back to the list as it was left),
-the station (its logo, average rating and number of reviews, a link to them), the listener's other reviews (counted
-by its login or device, never shown), then staff's own fields (`details_rows`, `modules`: the theme's "Details" and
+the station (its logo, average rating and number of reviews, a link to them), on staff's page only the listener's
+other reviews (counted by its login or device, never shown; `listener_count` None: no block), then staff's own fields (`details_rows`, `modules`: the theme's "Details" and
 the admin's rail fieldsets).
 {% endcomment %}<nav class="review-nav" aria-label="{% translate 'Other reviews' %}">
     {% if unopened %}

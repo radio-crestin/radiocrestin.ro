@@ -6,8 +6,9 @@ one conversation.
   under it, in a band of its own, the station's reply (`reply_template`: the owner's, with its reply box, or staff's,
   read only).
 - The rail beside it (review_rail.html): the newer and the older review (the list's order, newest first; the owner's
-  next unopened one first), the station's average rating and its number of reviews (a link to them), and how many
-  other reviews the same listener wrote (its app login, else its device: counted, never shown).
+  next unopened one first), the station's average rating and its number of reviews (a link to them), and, on staff's
+  page only (the user's choice), how many other reviews the same listener wrote (its app login, else its device:
+  counted, never shown).
 
 Styles: static/radio_crestin/admin/review_page.css (`CSS`, each admin's Media). Each admin passes its own reviews (the owner's: its stations'
 public ones) and its own links."""
