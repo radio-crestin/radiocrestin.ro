@@ -13,9 +13,8 @@
   border-left: 3px solid #fdae1c;
   border-radius: 14px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
-  color: #e6e6e6;
   font-family: globalVariables.$inter;
-  // Text only: taps go through to nothing here, and never open the player menu
+  // Text only: not part of the player card, so a tap never opens its menu
   cursor: default;
 }
 
@@ -49,6 +48,8 @@
 
 .text {
   margin: 0;
+  // Set here, not inherited: a global rule colours every <p>
+  color: #e6e6e6;
   font-size: 0.8125rem;
   line-height: 1.45;
 

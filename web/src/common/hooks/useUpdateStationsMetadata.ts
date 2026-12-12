@@ -10,9 +10,12 @@ import type { IHlsNowPlaying } from "@/store/usePlaybackState";
 import { onMaintenance, type IMaintenance } from "@/services/maintenance";
 
 const FULL_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
-// While the API is in maintenance: how often to ask it again (one GET of the
-// station list), the first normal answer ending maintenance mode.
-const MAINTENANCE_CHECK_INTERVAL = 60 * 1000;
+const POLL_INTERVAL = 10 * 1000;
+// While the API is in maintenance it is asked again (one GET of the station
+// list) once a minute, on every sixth poll; its first normal answer ends
+// maintenance mode. Half a poll short of 60 s, so timer jitter never pushes
+// a check to the seventh poll.
+const MAINTENANCE_CHECK_INTERVAL = 60 * 1000 - POLL_INTERVAL / 2;
 
 /** Compute the same 10-second-aligned Unix timestamp the API expects. */
 const getTimestamp = (offsetSeconds = 0) =>
@@ -476,7 +479,7 @@ const useUpdateStationsMetadata = () => {
     };
 
     doFullRefresh();
-    const intervalId = setInterval(fetchMetadataUpdate, 10000);
+    const intervalId = setInterval(fetchMetadataUpdate, POLL_INTERVAL);
 
     return () => clearInterval(intervalId);
   }, [setCtx]);
