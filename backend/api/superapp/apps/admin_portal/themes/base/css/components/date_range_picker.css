@@ -1,0 +1,95 @@
+/* The date range control (components/inputs/date_range_picker.html; DESIGN_SYSTEM.md §11 "Date range"): the chip
+ * "Date range | Last 7 days ▾", its popover (periods column, Start / End fields, two months, Clear / Apply), the
+ * range's ends in the accent and the band between them in the accent tint; inline in a filter popover; a bottom
+ * sheet with one month on a phone. Tokens only. */
+@layer components {
+  .el-drp { position: relative; display: inline-flex; min-width: 0; }
+  .el-drp.is-inline { display: block; }
+  .el-drp-plain { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* The chip: label grey, a thin divider, the value in the accent. */
+  .el-drp-chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 10px; border: 0;
+    border-radius: 9999px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-2);
+    font: inherit; font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    transition: box-shadow var(--dur-2) var(--ease-ui);
+  }
+  .el-drp-chip:hover { box-shadow: inset 0 0 0 1px var(--border-hover); }
+  .el-drp-chip:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--primary), var(--focus); }
+  .el-drp-chip[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--primary); }
+  .el-drp-chip-sep { width: 1px; height: 12px; background: var(--border-strong); }
+  .el-drp-chip-value { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--primary-text); font-variant-numeric: tabular-nums; }
+  .el-drp-caret { color: var(--primary-text); }
+
+  /* The popover. */
+  .el-pop.el-drp-pop { max-width: calc(100vw - 32px); min-width: 0; border-radius: 12px; overflow: visible; }
+  .el-drp-panel { display: flex; gap: 8px; padding: 16px; }
+  .el-drp.is-inline .el-drp-panel { padding: 0; }
+  .el-drp-periods { display: flex; flex: none; flex-direction: column; gap: 2px; width: 132px; padding-right: 8px; }
+  .el-drp-period {
+    display: flex; align-items: center; min-height: 28px; padding: 4px 8px; border: 0; border-radius: 4px; background: none;
+    color: var(--text); font: inherit; font-size: 14px; line-height: 20px; text-align: left; white-space: nowrap; cursor: pointer;
+  }
+  .el-drp-period:hover { background: var(--bg-sub); }
+  .el-drp-period[aria-pressed="true"] { background: var(--brand-bg); color: var(--primary-text); font-weight: 600; }
+  .el-drp-period:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-drp-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; min-width: 0; }
+  .el-drp-fields { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .el-drp-field { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; font-weight: 600; }
+  .el-drp-field .el-date { min-width: 0; width: 9.5rem; }
+  .el-drp-field .el-date::-webkit-calendar-picker-indicator { display: none; }
+
+  /* The months: day circles of 32 px in 40 px cells; the band runs behind the days between the ends. */
+  .el-drp-cal { display: flex; gap: 24px; }
+  .el-drp-month { display: flex; flex-direction: column; gap: 6px; }
+  .el-drp-month-head { position: relative; display: flex; align-items: center; justify-content: center; height: 32px; }
+  .el-drp-month-title { color: var(--text); font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-drp-step {
+    position: absolute; top: 2px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px;
+    background: none; color: var(--text-2); cursor: pointer;
+  }
+  .el-drp-step:first-child { left: 0; }
+  .el-drp-step:last-child { right: 0; }
+  .el-drp-step:hover:not(:disabled) { background: var(--bg-sub); color: var(--text); }
+  .el-drp-step:disabled { opacity: .35; cursor: default; }
+  .el-drp-step:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-drp-grid { display: flex; flex-direction: column; }
+  .el-drp-week, .el-drp-row { display: grid; grid-template-columns: repeat(7, 40px); }
+  .el-drp-week > span { display: grid; place-items: center; height: 28px; color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .el-drp-row > span { display: grid; place-items: center; height: 40px; }
+  .el-drp-row > .in-band { background: var(--brand-bg); }
+  .el-drp-row > .band-start { border-radius: 9999px 0 0 9999px; }
+  .el-drp-row > .band-end { border-radius: 0 9999px 9999px 0; }
+  .el-drp-day {
+    display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9999px; background: none;
+    color: var(--text); font: inherit; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; cursor: pointer;
+    transition: background-color var(--dur-1) var(--ease-ui), color var(--dur-1) var(--ease-ui);
+  }
+  .el-drp-day:hover:not(:disabled) { background: var(--bg-sub); }
+  .el-drp-day.in-range { color: var(--primary-text); }
+  .el-drp-day.in-range:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+  .el-drp-day.is-today { font-weight: 700; }
+  .el-drp-day:is(.is-start, .is-end), .el-drp-day:is(.is-start, .is-end):hover:not(:disabled) { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+  .el-drp-day:disabled { color: var(--text-3); opacity: .55; cursor: default; }
+  .el-drp-day:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--primary); }
+
+  .el-drp-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
+
+  /* A phone: the popover is a sheet from the bottom, the periods scroll sideways above one month. */
+  @media (max-width: 639.98px) {
+    .el-pop.el-drp-pop {
+      position: fixed !important; inset: auto 0 0 0 !important; width: 100%; max-width: none; max-height: calc(100dvh - 48px);
+      overflow-y: auto; border-radius: 16px 16px 0 0;
+    }
+    .el-drp-panel { flex-direction: column; }
+    .el-drp-periods { flex-direction: row; width: auto; padding: 0 0 4px; overflow-x: auto; scrollbar-width: none; }
+    .el-drp-periods::-webkit-scrollbar { display: none; }
+    .el-drp-period { flex: none; }
+    .el-drp-week, .el-drp-row { grid-template-columns: repeat(7, minmax(40px, 1fr)); }
+    .el-drp-cal { justify-content: center; }
+    .el-drp-month { flex: 1 1 auto; }
+    .el-drp-field .el-date { font-size: 16px; }
+    .el-drp-foot .el-btn { flex: 1 1 0; height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .el-drp-day { transition: none; } }
+}

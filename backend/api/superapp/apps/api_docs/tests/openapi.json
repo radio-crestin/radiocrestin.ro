@@ -1,0 +1,69 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Demo API", "version": "1.0.0", "description": "A small API for the tests and the screenshots."},
+  "paths": {
+    "/api/invoices/": {
+      "get": {
+        "summary": "List invoices",
+        "operationId": "listInvoices",
+        "tags": ["Invoices"],
+        "parameters": [
+          {"name": "status", "in": "query", "schema": {"type": "string", "enum": ["open", "paid"]}}
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoices",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Invoice"}}}}
+          }
+        }
+      },
+      "post": {
+        "summary": "Create an invoice",
+        "operationId": "createInvoice",
+        "tags": ["Invoices"],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InvoiceInput"}}}
+        },
+        "responses": {
+          "201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Invoice"}}}}
+        }
+      }
+    },
+    "/api/invoices/{id}/": {
+      "get": {
+        "summary": "Get an invoice",
+        "operationId": "getInvoice",
+        "tags": ["Invoices"],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}],
+        "responses": {
+          "200": {"description": "The invoice", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Invoice"}}}},
+          "404": {"description": "No such invoice"}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "InvoiceInput": {
+        "type": "object",
+        "required": ["customer", "amount"],
+        "properties": {
+          "customer": {"type": "string", "description": "The customer's name"},
+          "amount": {"type": "number", "format": "decimal", "description": "The total in EUR"},
+          "due": {"type": "string", "format": "date"}
+        }
+      },
+      "Invoice": {
+        "allOf": [
+          {"$ref": "#/components/schemas/InvoiceInput"},
+          {
+            "type": "object",
+            "required": ["id", "status"],
+            "properties": {"id": {"type": "integer"}, "status": {"type": "string", "enum": ["open", "paid"]}}
+          }
+        ]
+      }
+    }
+  }
+}

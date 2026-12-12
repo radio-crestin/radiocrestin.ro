@@ -1,12 +1,13 @@
 """Emails the team about a new contact message: plain text, Reply-To the sender.
 
-Sent only when CONTACT_NOTIFY_EMAILS (comma separated) is set and Django can send
-mail (RESEND_API_KEY configures it). The admin's address is CONTACT_ADMIN_BASE_URL.
+Sent only when CONTACT_NOTIFY_EMAILS (comma separated) is set, from the email app's default mailbox.
+The admin's address is CONTACT_ADMIN_BASE_URL.
 """
 import os
 
 from django.core.mail import EmailMessage
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from ..models import ContactMessage
 
@@ -29,12 +30,14 @@ def _one_line(text: str) -> str:
     return ' '.join(text.split())
 
 
-def build_email(message: ContactMessage) -> EmailMessage:
-    subject = _one_line(f'[Radio Crestin] {message.get_kind_display()}: {message.subject or message.email}')[:180]
+def summary(message: ContactMessage) -> str:
+    """The message as plain text: who sent it, what they wrote and answered, the admin's link."""
+    source = f'{message.source or "web"} {message.platform} {message.app_version}'.rstrip()
     lines = [
-        f'{message.get_kind_display()} from {message.name or "-"} <{message.email}>',
-        f'Phone: {message.phone or "-"}',
-        f'Source: {message.source or "web"} {message.platform} {message.app_version}'.rstrip(),
+        _('%(kind)s from %(name)s <%(email)s>') % {
+            'kind': message.get_kind_display(), 'name': message.name or '-', 'email': message.email},
+        _('Phone: %(phone)s') % {'phone': message.phone or '-'},
+        _('Source: %(source)s') % {'source': source},
         '',
     ]
     if message.message:
@@ -42,9 +45,14 @@ def build_email(message: ContactMessage) -> EmailMessage:
     lines += [f'{name}: {value}' for name, value in message.details.items()]
     image_count = message.images.count()
     if image_count:
-        lines += ['', f'Images: {image_count}']
-    lines += ['', f'Open in the admin: {admin_url(message)}']
-    return EmailMessage(subject=subject, body='\n'.join(lines), to=recipients(), reply_to=[message.email])
+        lines += ['', _('Images: %(count)d') % {'count': image_count}]
+    lines += ['', _('Open in the admin: %(url)s') % {'url': admin_url(message)}]
+    return '\n'.join(lines)
+
+
+def build_email(message: ContactMessage) -> EmailMessage:
+    subject = _one_line(f'[Radio Creștin] {message.get_kind_display()}: {message.subject or message.email}')[:180]
+    return EmailMessage(subject=subject, body=summary(message), to=recipients(), reply_to=[message.email])
 
 
 def send(message: ContactMessage) -> bool:

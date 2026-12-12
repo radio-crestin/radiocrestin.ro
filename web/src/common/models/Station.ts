@@ -7,6 +7,10 @@ export interface IReview {
   created_at: string;
   updated_at: string;
   verified?: boolean;
+  /** The station's public reply, plain text with its newlines; null without one or when staff hid it. */
+  station_reply?: string | null;
+  /** When the reply was written or last edited (ISO 8601). */
+  station_reply_at?: string | null;
 }
 
 export interface IReviewsStats {
@@ -31,6 +35,8 @@ export interface IStationGroup {
 export interface IStation {
   id: number;
   slug: string;
+  /** Where the station shows (web, ios, android, apple_tv…); the website shows it only with "web". */
+  platforms?: string[];
   order: number;
   title: string;
   website: string;
@@ -46,6 +52,9 @@ export interface IStation {
   description_link: string;
   feature_latest_post: boolean;
   facebook_page_id: string;
+  /** The station's public phone and WhatsApp, as it wrote them; optional (empty or absent). */
+  phone?: string;
+  whatsapp?: string;
   posts: IPost[];
   uptime: IUptime;
   now_playing: INowPlaying;

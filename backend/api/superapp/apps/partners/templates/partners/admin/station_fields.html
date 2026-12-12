@@ -1,0 +1,31 @@
+{% load i18n %}{% comment %}
+A station's fields (views/stations.py StationEditPage): in its review's dialog (station_review.html, all of them), a
+section's dialog (StationSectionPage, station_drawer.html: only that section's; each part shows when its fields are
+there) and on the page without JavaScript (station.html): one column, two where short fields fit side by side
+(forms.STATION_LINES and the lines after them say the same for the skeleton); the theme's own field size.
+{% endcomment %}
+<div class="el-stack">
+    {% if form.name %}{% include "partners/admin/field.html" with field=form.name %}{% endif %}
+    {% if form.logo %}{% include "partners/admin/field.html" with field=form.logo %}{% endif %}
+    {% if form.stream_url %}{% include "partners/admin/field.html" with field=form.stream_url %}{% endif %}
+    {% if form.website %}<div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        {% include "partners/admin/field.html" with field=form.website %}
+        {% include "partners/admin/field.html" with field=form.facebook %}
+    </div>{% endif %}
+    {% if form.public_email %}<div class="el-stack-sm pt-2">
+        <span class="el-label">{% translate "The station's contacts" %}</span>
+        <p class="m-0 text-text-2">{% url 'admin:partners_account' as account_url %}{% with contacts_url=account_url|add:'#contacts' %}{% blocktranslate %}Leave a field empty and we show the owner's public contacts (<a class="el-link" href="{{ contacts_url }}">in My account</a>).{% endblocktranslate %}{% endwith %}</p>
+    </div>
+    {% include "partners/admin/field.html" with field=form.public_email %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        {% include "partners/admin/field.html" with field=form.phone %}
+        {% include "partners/admin/field.html" with field=form.whatsapp %}
+    </div>{% endif %}
+    {% if form.description %}{% include "partners/admin/field.html" with field=form.description %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        {% include "partners/admin/field.html" with field=form.description_action_title %}
+        {% include "partners/admin/field.html" with field=form.description_link %}
+    </div>
+    {% include "partners/admin/field.html" with field=form.rss_feed %}{% endif %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+</div>

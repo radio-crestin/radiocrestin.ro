@@ -217,6 +217,8 @@ type StationNowPlayingType {
   created_at: DateTime!
   updated_at: DateTime!
   timestamp: DateTime!
+  recording_started_at: DateTime
+  recording_rate: Float
   station: DjangoModelType!
   raw_data: JSON!
   error: JSON
@@ -291,6 +293,7 @@ type StationType {
   reviews: [ReviewType!]!
   station_type: String
   playlist_items: [StationPlaylistItemType!]
+  platforms: [String!]
   # Null: no refresh of its own (see Station.playlistRefreshInterval).
   playlist_refresh_seconds: Int
 }

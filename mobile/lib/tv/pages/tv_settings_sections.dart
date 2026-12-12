@@ -256,7 +256,7 @@ String _categoriesFooter(HomeCategories categories) => switch (categories) {
           'principal; posturile lor rămân în celelalte.',
     };
 
-/// The TV says "post", as Apple TV, where the phone says "stație".
+/// The TV's own words for each choice, as Apple TV's.
 extension TvHomeCategoriesWords on HomeCategories {
   String get tvExplanation => switch (this) {
         HomeCategories.all => 'Favorite, Pentru tine și toate categoriile.',
@@ -339,12 +339,12 @@ String _stationsFooter(StationFilter filter) => switch (filter.mode) {
           'afișezi din nou.',
     };
 
-/// The TV says "post", as Apple TV, where the phone says "stație".
+/// The TV's own words for each choice, as Apple TV's.
 extension TvStationFilterModeWords on StationFilterMode {
   String get tvExplanation => switch (this) {
         StationFilterMode.all => 'Se văd toate posturile.',
         StationFilterMode.hideSome => 'Alegi posturile care nu se mai văd.',
-        StationFilterMode.onlySome => 'Alegi singurele posturi care se văd.',
+        StationFilterMode.onlySome => 'Alegi doar posturile care se văd.',
       };
 }
 

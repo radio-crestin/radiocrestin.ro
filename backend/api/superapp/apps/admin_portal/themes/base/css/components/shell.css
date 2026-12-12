@@ -1,0 +1,288 @@
+/* The shell (themes/dashboard/DESIGN_SYSTEM.md §7): the sidebar and its rail, the top bar, the page's frame, the
+ * tooltip and the keyboard shortcuts dialog (admin/base.html, admin/nav_sidebar.html, unfold/helpers/header.html,
+ * ui/shell/*). Every measure is a theme token (--side-*, --nav-*, --top-*, --page-*), so the dashboard and the Unfold
+ * theme draw the same markup their own way. */
+@layer components {
+  /* The frame: the sidebar's column, then the page. Collapsing to the rail or expanding slides the column to its new
+     width (--dur-4; at once with reduced motion) and the page lays itself out again under it; meanwhile the page's
+     column clips sideways (.is-resizing, shell.js), so a chart still drawn at its old width never makes the window
+     scroll, and once it settles shell.js tells the charts to redraw (a window resize). */
+  .el-app { --side-now: var(--side-w); --rail-px: calc((var(--side-w-rail) - 40px) / 2); display: grid; grid-template-columns: var(--side-now) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; transition: grid-template-columns var(--dur-4) var(--ease-ui); }
+  .el-app.is-resizing > .el-main-col { overflow-x: clip; }
+  .el-app-bare { grid-template-columns: minmax(0, 1fr); }
+  /* The page's width (DESIGN_SYSTEM.md §7), as Stripe's: a list (a change list or history, or the table skeleton
+     while one loads) is as wide as the window, --list-max; a record is centred in a --record-max box, every other page in
+     a --page-max one. The top
+     bar takes the same box, so the search starts at the content's left edge and the buttons end at its right one;
+     when the box changes, the page and the top bar's row fade in together (motion.js arrive). The scrollbar's
+     gutter is always kept (base.css), so a short page and a long one centre on the same line. */
+  .el-main-col { --page-cap: var(--page-max); --page-top: var(--page-pt); min-width: 0; }
+  .el-main-col:has(> .el-main > .el-page > :is(.el-dt-page, .el-skel-toolbar)) { --page-cap: var(--list-max); --page-top: var(--list-pt); }
+  /* <html class="el-lists-centred"> (an app's choice per person: ui/layers.py LISTS_CENTRED) puts lists, and the
+     table skeleton while one loads, in the --page-max box of every other page: for people whose lists are a few short
+     rows, so the width doesn't change between their pages. Full width still wins. */
+  html.el-lists-centred:not([data-page-width="full"]) .el-main-col:has(> .el-main > .el-page > :is(.el-dt-page, .el-skel-toolbar)) { --page-cap: var(--page-max); }
+  /* A record page (and its skeleton while it loads: ui/shell/skeletons.html) is a step wider than the overview and
+     settings, --record-max: its main column and its rail both need the room. */
+  html:not([data-page-width="full"]) .el-main-col:has(.el-record, .el-skel-record) { --page-cap: var(--record-max, var(--page-max)); }
+  /* A person who chose Full width (Settings > Appearance, ui/preferences.py) gets every page as wide as a list. */
+  html[data-page-width="full"] .el-main-col { --page-cap: var(--list-max); }
+  .el-main { min-width: 0; outline: none; }
+  .el-main:focus, .el-main:focus-visible { box-shadow: none; outline: none; }
+  .el-page { max-width: var(--page-cap); margin: 0 auto; padding: var(--page-top) max(var(--page-px), env(safe-area-inset-right, 0px)) 64px var(--page-px); display: flex; flex-direction: column; gap: 24px; }
+  .el-page.narrow { max-width: 960px; }
+  .el-skip:not(:focus) { top: -96px; box-shadow: none; }
+
+  /* The sidebar: --side-bg, padding --side-px, and its right edge a 1 px --side-border hairline the window's full
+     height (an inset shadow: it takes no width, and slides with the column). The phone's sheet has --modal instead. */
+  .el-side { position: sticky; top: 0; z-index: 40; height: 100vh; height: 100dvh; min-width: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: calc((var(--top-h) - 40px) / 2) var(--side-px) 12px max(var(--side-px), env(safe-area-inset-left, 0px)); background: var(--side-bg); box-shadow: inset -1px 0 0 var(--side-border); }
+  .el-side-scrim { display: none; }
+  /* Only the links scroll, fading at the edge where more are hidden; a thin scrollbar shows on hover. */
+  .el-side-nav { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 16px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 2px 8px; scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color 200ms ease; }
+  .el-side-nav:hover, .el-side-nav:focus-within { scrollbar-color: var(--border-strong) transparent; }
+  .el-side-nav.more-below { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent); }
+  .el-side-nav.more-above { -webkit-mask-image: linear-gradient(to top, black calc(100% - 32px), transparent); mask-image: linear-gradient(to top, black calc(100% - 32px), transparent); }
+  .el-side-nav.more-above.more-below { -webkit-mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent); }
+  .el-side-nav::-webkit-scrollbar { width: 6px; }
+  .el-side-nav::-webkit-scrollbar-thumb { border-radius: 3px; background: transparent; }
+  .el-side-nav:hover::-webkit-scrollbar-thumb { background: var(--border-strong); }
+
+  /* The account switcher: the site's 24 px mark, its name 14/20 600, the environment 12/16 below, a chevron. */
+  .el-switch { flex: none; }
+  .el-switch-btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 8px 0 4px; border: 0; border-radius: var(--r-card); background: transparent; color: var(--text); text-align: left; cursor: pointer; white-space: nowrap; transition: background-color var(--dur-2) var(--ease-ui), padding var(--dur-4) var(--ease-ui); }
+  .el-switch-btn:hover, .el-switch-btn[aria-expanded="true"] { background: var(--nav-hover-bg); }
+  .el-switch-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--r-control); background: var(--primary); color: var(--on-primary); }
+  .el-switch-logo { background: transparent; }
+  .el-switch-logo img { width: 100%; height: 100%; object-fit: contain; }
+  .el-switch-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; transition: opacity var(--dur-2) var(--ease-ui); }
+  .el-switch-txt b { overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-switch-txt span { overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 16px; color: var(--text-3); }
+  .el-switch-chev { flex: none; color: var(--text-3); }
+  .el-switch-pop { width: 224px; }
+
+  /* Groups: a 12/20 caption label, 26 px tall, 16 px above it (the nav's gap). */
+  .el-nav-group { display: flex; flex-direction: column; gap: 2px; }
+  .el-nav-label { display: flex; align-items: center; height: 26px; padding: 0 8px; overflow: hidden; white-space: nowrap; font-size: 12px; line-height: 20px; font-weight: var(--nav-label-weight); color: var(--nav-label-fg); }
+  /* An item: --nav-h tall, radius 6, a 16 px icon, 12 px gap, the 14/20 label. Hover: a --nav-hover-bg pill.
+     Active: --nav-active-fg text and icon in --nav-active-weight, on --nav-active-bg (none in the dashboard theme). */
+  .el-nav-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: var(--nav-h); padding: 0 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--nav-fg); font: inherit; font-size: 14px; line-height: 20px; font-weight: var(--nav-weight); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-2) var(--ease-ui), color var(--dur-2) var(--ease-ui), padding var(--dur-4) var(--ease-ui); }
+  .el-nav-item > .el-ic { flex: none; color: var(--nav-icon); transition: color var(--dur-2) var(--ease-ui); }
+  .el-nav-item:hover { background: var(--nav-hover-bg); }
+  .el-nav-item[aria-current="page"] { background: var(--nav-active-bg); color: var(--nav-active-fg); font-weight: var(--nav-active-weight); }
+  .el-nav-item[aria-current="page"] > .el-ic { color: var(--nav-active-fg); }
+  .el-nav-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur-2) var(--ease-ui); }
+  /* A link that opens a new tab: the icon right after the title, centred on its letters. */
+  .el-nav-ext { display: inline-block; margin-left: 6px; vertical-align: -1px; color: var(--text-3); }
+  .el-nav-ext svg { display: block; }
+  /* Counts right-aligned in caption grey; a badge (an accent pill) for things waiting. */
+  .el-nav-nums { display: contents; }
+  .el-nav-count { font-size: 12px; color: var(--text-3); font-weight: 400; }
+  .el-nav-badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--primary); color: var(--on-primary); font-size: 11px; line-height: 16px; font-weight: 600; text-align: center; }
+
+  /* Accordions: the chevron (or a parent without a page of its own) opens the sub-items under it, height and fade
+     160 ms; closed they are inert (no focus, not read). */
+  .el-nav-row { position: relative; display: flex; }
+  .el-nav-row > a.el-nav-item { padding-right: 34px; }
+  .el-nav-chev { position: absolute; top: 50%; right: 2px; display: grid; place-items: center; width: 26px; height: 26px; margin-top: -13px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text-3); cursor: pointer; transition: background-color var(--dur-2) var(--ease-ui), color var(--dur-2) var(--ease-ui); }
+  .el-nav-chev:hover { background: var(--nav-hover-bg); color: var(--text); }
+  button.el-nav-item .el-nav-chev-ic { flex: none; margin-left: auto; color: var(--text-3); }
+  .el-nav-chev-ic { transition: transform var(--dur-3) var(--ease-ui); }
+  .el-nav-tree:not(.open) .el-nav-chev-ic { transform: rotate(-90deg); }
+  .el-nav-sub { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows var(--dur-3) var(--ease-ui), opacity var(--dur-3) var(--ease-ui), visibility 0s linear var(--dur-3); }
+  .el-nav-tree.open > .el-nav-sub { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows var(--dur-3) var(--ease-ui), opacity var(--dur-3) var(--ease-ui), visibility 0s; }
+  .el-no-anim .el-nav-sub, .el-no-anim .el-nav-chev-ic { transition: none; }
+  .el-nav-sub-in { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; padding-left: 28px; }
+  .el-nav-sub-in > :first-child { margin-top: 2px; }
+  .el-nav-sub-in > :last-child { margin-bottom: 4px; }
+
+  /* The bottom: the person's account (one line each, cut with an ellipsis). */
+  .el-side-foot { flex: none; display: flex; flex-direction: column; gap: 2px; }
+  /* "All applications" ends the list: its own icon, "…" in the rail. */
+  .el-nav-rail-ic { display: none; }
+
+  /* The rail's handle (Stripe's "Toggle navigation menu"; desktop only): a 40 x 56 target on the sidebar's right
+     edge, in the page's gutter (never wider than it), vertically centred. Its mark is a 2 x 14 bar in --control-edge, 7 px off the edge,
+     that bends into a chevron in --text-3 on hover or focus (100 ms): ‹ to collapse, and › moved 12 px out to
+     expand. It follows the column's edge as it slides. */
+  .el-rail-handle { position: fixed; top: calc(50% - 28px); left: var(--side-now); z-index: 41; width: min(40px, var(--page-px)); height: 56px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; cursor: pointer; transition: left var(--dur-4) var(--ease-ui); }
+  .el-rail-handle-bars { position: absolute; top: 16px; left: 0; width: 16px; height: 24px; transition: transform var(--dur-1) var(--ease-ui); }
+  .el-rail-handle-bars > span { position: absolute; left: 7px; width: 2px; height: 8px; border-radius: 2px; background: var(--control-edge); transition: transform var(--dur-1) var(--ease-ui), background-color var(--dur-1) var(--ease-ui), height var(--dur-1) var(--ease-ui); }
+  .el-rail-handle-bars > span:first-child { top: 5px; }
+  .el-rail-handle-bars > span:last-child { top: 11px; }
+  .el-rail-handle:is(:hover, :focus-visible) .el-rail-handle-bars > span { height: 9px; background: var(--text-3); }
+  .el-rail-handle:is(:hover, :focus-visible) .el-rail-handle-bars > span:first-child { transform: rotate(45deg); }
+  .el-rail-handle:is(:hover, :focus-visible) .el-rail-handle-bars > span:last-child { top: 10px; transform: rotate(-45deg); }
+  .el-rail .el-rail-handle:is(:hover, :focus-visible) .el-rail-handle-bars { transform: translateX(12px); }
+  .el-rail .el-rail-handle:is(:hover, :focus-visible) .el-rail-handle-bars > span:first-child { transform: rotate(-45deg); }
+  .el-rail .el-rail-handle:is(:hover, :focus-visible) .el-rail-handle-bars > span:last-child { transform: rotate(45deg); }
+  .el-rail-handle:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-acct { display: flex; align-items: center; }
+  .el-acct-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 8px 0 4px; border: 0; border-radius: var(--r-card); background: transparent; color: var(--text); text-align: left; cursor: pointer; white-space: nowrap; transition: background-color var(--dur-2) var(--ease-ui), padding var(--dur-4) var(--ease-ui); }
+  .el-acct-btn:hover, .el-acct-btn[aria-expanded="true"] { background: var(--nav-hover-bg); }
+  .el-acct-btn > .el-ic { flex: none; color: var(--text-3); }
+  .el-acct-av { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 9999px; background: var(--brand-bg); color: var(--brand-fg); font-size: 11px; font-weight: 600; }
+  .el-acct-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 16px; transition: opacity var(--dur-2) var(--ease-ui); }
+  .el-acct-txt b { overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 18px; font-weight: 600; }
+  .el-acct-txt span { overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--text-3); }
+  /* Inside the sidebar (which clips): as wide as the account button. */
+  .el-acct-pop { min-width: 0; width: 208px; z-index: 85; }
+  .el-acct-pop form { display: contents; }
+  .el-theme-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px; }
+  .el-theme-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; }
+  .el-theme-seg button:hover { color: var(--text); }
+  .el-theme-seg button[aria-pressed="true"] { background: var(--bg-sub); color: var(--primary-text); }
+  .el-pop-opt.current { color: var(--primary-text); }
+
+  /* The top bar: --top-h tall, sticky, --top-bg; its hairline (--top-border, or --border once the page scrolled
+     under it), the page's box and gutters. */
+  .el-top { position: sticky; top: 0; z-index: 30; height: var(--top-h); background: var(--top-bg); box-shadow: inset 0 -1px 0 var(--top-border); transition: box-shadow var(--dur-2) var(--ease-ui); }
+  .el-top.scrolled { box-shadow: inset 0 -1px 0 var(--border); }
+  .el-top-in { display: flex; align-items: center; gap: 8px; height: 100%; max-width: var(--page-cap); margin: 0 auto; padding: 0 max(var(--page-px), env(safe-area-inset-right, 0px)) 0 var(--page-px); }
+  .el-top-actions { display: flex; align-items: center; gap: 4px; }
+  /* The search field: 360 x 36, --bg-sub, radius 8, no border, the icon 12 px in, the ⌘K hint. */
+  /* Its outline is the top bar's line: none in the dashboard theme, Unfold's grey border in the Unfold theme. */
+  .el-search { display: flex; align-items: center; gap: 8px; width: 360px; min-width: 0; flex: 0 1 360px; height: 36px; padding: 0 8px 0 12px; border: 0; border-radius: var(--r-card); background: var(--bg-sub); box-shadow: inset 0 0 0 1px var(--top-border); color: var(--placeholder); font: inherit; font-size: 14px; text-align: left; cursor: text; transition: box-shadow var(--dur-2) var(--ease-ui); }
+  .el-search:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .el-search > .el-ic { flex: none; color: var(--text-3); }
+  .el-search-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .el-search kbd { flex: none; background: var(--bg); }
+  /* Icon buttons: 32 px, 20 px icons, bare; a tooltip names each (data-tip). */
+  .el-icon-btn { position: relative; flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text-2); font-size: 18px; line-height: 1; text-decoration: none; cursor: pointer; transition: background-color var(--dur-2) var(--ease-ui), color var(--dur-2) var(--ease-ui); }
+  .el-icon-btn:hover { background: var(--bg-sub); color: var(--text); }
+  .el-menu-btn, .el-search-icon { display: none; }
+  /* The create button: a 28 px accent circle with "+", opening the Create menu. */
+  .el-create { display: inline-flex; margin-left: 8px; }
+  .el-create-btn { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 9999px; background: var(--primary); color: var(--on-primary); box-shadow: var(--ring-primary); cursor: pointer; transition: background-color var(--dur-2) var(--ease-ui); }
+  .el-create-btn:hover, .el-create-btn[aria-expanded="true"] { background: var(--primary-hover); }
+  .el-create-btn:active { box-shadow: var(--press); }
+  .el-create-pop { width: 296px; }
+  .el-create-pop .el-pop-list { max-height: min(520px, calc(100dvh - var(--top-h) - 24px)); } /* 8 entries with their lines */
+  .el-create-kbd { display: none; flex: none; }
+  .el-create-pop .has-hotkey .el-create-kbd { display: inline-block; }
+  .el-create-opt .el-opt-main > span:first-child { color: var(--primary-text); font-weight: 500; }
+  .el-create-opt svg.el-opt-ic { color: var(--primary-text); }
+  /* A chord's keys in a menu ("c" "i"), quiet beside the label. */
+  .el-chord { display: inline-flex; flex: none; gap: 3px; margin-left: auto; }
+  .el-chord kbd { min-width: 18px; text-align: center; }
+  @media (hover: none) { .el-chord, .el-create-pop .has-hotkey .el-create-kbd { display: none; } } /* no keyboard */
+  /* The settings gear in the accent on every settings page. */
+  .el-icon-btn.el-top-settings[aria-current="page"] { color: var(--primary-text); }
+
+  /* The rail (desktop only, Stripe's collapsed sidebar): 64 px of centred icons; labels become tooltips, groups are
+     set apart by 24 px of space, the switcher shows its mark, the account its avatar, "All applications" "…".
+     Phones always get the full drawer. */
+  @media (min-width: 900px) {
+    .el-rail { --side-now: var(--side-w-rail); }
+    .el-rail .el-side { padding-right: var(--rail-px); padding-left: var(--rail-px); }
+    .el-rail .el-nav-item { padding-left: 12px; }
+    .el-rail .el-switch-btn, .el-rail .el-acct-btn { padding-left: 8px; }
+    .el-rail .el-nav-text, .el-rail .el-switch-txt, .el-rail .el-acct-txt { opacity: 0; }
+    .el-rail .el-nav-count, .el-rail .el-nav-chev, .el-rail .el-nav-chev-ic, .el-rail .el-switch-chev, .el-rail .el-acct-btn > .el-ic { display: none; }
+    .el-rail .el-nav-sub { display: none; }
+    .el-rail .el-side-nav { gap: 24px; }
+    .el-rail .el-nav-label { display: none; }
+    .el-rail .el-nav-full-ic { display: none; }
+    .el-rail .el-nav-rail-ic { display: block; }
+    /* A badge becomes a dot on the icon. */
+    .el-rail .el-nav-badge { position: absolute; top: 5px; left: 25px; width: 8px; min-width: 0; height: 8px; padding: 0; overflow: hidden; font-size: 0; box-shadow: 0 0 0 2px var(--side-bg); }
+  }
+
+  /* The tooltip (tooltip.js): dark, 12/16, radius 6, after 300 ms, never interactive. */
+  .el-tip { position: fixed; z-index: 1100; max-width: 240px; padding: 4px 8px; border-radius: var(--r-control); background: var(--text); color: var(--bg); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(-2px); transition: opacity var(--dur-2) var(--ease-ui), transform var(--dur-2) var(--ease-ui); }
+  .el-tip.el-tip-right { transform: translateX(-2px); }
+  .el-tip.show { opacity: 1; transform: none; }
+
+  /* The keyboard shortcuts ("?": ui/shell/shortcuts.html in R1's small drawer, or a page): the switch, then the
+     keys by section, a row each. */
+  .el-keys-toggle { padding: 0 0 4px; }
+  .el-keys-sub { margin: 20px 0 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); }
+  .el-keys-page { max-width: 560px; padding: 20px 24px 24px; }
+  .el-keys-list > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; border-bottom: 1px solid var(--border); }
+  .el-keys-list > div:last-child { border-bottom: 0; }
+  .el-keys-list dt { color: var(--text-body); }
+  .el-keys-list dd { display: flex; align-items: center; gap: 4px; margin: 0; }
+  .el-keys-or { font-size: 12px; color: var(--text-3); }
+
+  /* The page skeletons a boosted page change shows (ui/shell/skeletons.html), built of skeleton.css's blocks. */
+  .el-skel-page { gap: 24px; }
+  .el-skel-head { display: flex; flex-direction: column; gap: 12px; }
+  .el-skel-head-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+  .el-skel-btn { width: 120px; height: 32px; border-radius: var(--r-control); }
+  .el-skel-cards, .el-skel-toolbar { display: flex; gap: 8px; overflow: hidden; }
+  .el-skel-count { flex: 0 0 140px; height: 38px; border-radius: var(--r-card); }
+  .el-skel-input { width: 260px; height: 32px; border-radius: var(--r-control); }
+  .el-skel-chip { width: 96px; height: 28px; border-radius: 9999px; }
+  .el-skel-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; }
+  .el-skel-gap { gap: 24px; }
+  .el-skel-section { display: flex; flex-direction: column; gap: 12px; }
+  .el-skel-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .el-skel-chart { height: 220px; border-radius: var(--r-card); }
+  @media (max-width: 899.98px) {
+    .el-skel-split, .el-skel-kpis { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* The search palette (unfold/helpers/command.html). */
+  .el-palette-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: start center; padding: 12vh 16px 16px; }
+  .el-palette { width: min(600px, 100%); display: flex; flex-direction: column; }
+  .el-palette .el-pop-search kbd { flex: none; }
+  .el-palette input::-webkit-search-cancel-button { display: none; }
+  .el-palette-list { height: min(48vh, 420px); max-height: none; }
+  .el-pal-group { display: flex; flex-direction: column; }
+  .el-palette .el-pal-head { padding-top: 10px; color: var(--text); }
+  .el-pal-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; }
+  .el-pal-crumb { color: var(--text-3); }
+  .el-pal-sep { flex: none; color: var(--text-3); }
+  .el-pal-name { color: var(--text); font-weight: 500; }
+  .el-pal-mark { background: transparent; color: var(--text); font-weight: 600; }
+  a.el-pop-opt { color: var(--text); }
+  .el-pal-row.active > .el-pop-opt { background: var(--bg-sub); }
+  .el-palette-note { text-align: right; }
+  #command-submit.htmx-request > .el-ic { visibility: hidden; }
+  #command-submit.htmx-request .el-spinner { display: block; }
+
+  /* Phone (< 900 px): the sidebar is a drawer from the left over the scrim (400 ms), opened by the menu button;
+     search is an icon; touch targets grow. */
+  @media (max-width: 899.98px) {
+    .el-app { grid-template-columns: minmax(0, 1fr); }
+    .el-side { position: fixed; inset: 0 auto 0 0; z-index: 76; width: min(300px, 86vw); height: auto; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); visibility: hidden; transform: translateX(-102%); box-shadow: var(--modal); transition: transform var(--dur-6) var(--ease-out), visibility 0s linear var(--dur-6); }
+    .el-side.open { visibility: visible; transform: none; transition: transform var(--dur-6) var(--ease-out), visibility 0s; }
+    .el-side-scrim { display: block; position: fixed; inset: 0; z-index: 74; background: var(--scrim); }
+    .el-nav-item { height: 40px; }
+    .el-rail-handle { display: none; }
+    .el-menu-btn, .el-search-icon { display: inline-grid; }
+    .el-search { display: none; }
+    .el-top-in { gap: 4px; padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px)); }
+    .el-icon-btn { width: 40px; height: 40px; }
+    .el-create { margin-left: 4px; }
+    .el-create-btn { width: 32px; height: 32px; }
+    .el-page { padding: 20px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px)); gap: 20px; }
+  }
+}
+/* "Confirmed · 4 min left" with "End now" in the top bar, while a
+ * second-factor confirmation counts (header.html, js/components/confirmed.js). */
+@layer components {
+  .el-confirmed { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border-radius: 14px; background: var(--ok-bg); color: var(--ok-fg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .el-confirmed[hidden] { display: none; }
+  .el-confirmed svg { flex: none; }
+  .el-confirmed-text { font-variant-numeric: tabular-nums; }
+  .el-confirmed-end { height: 22px; padding: 0 8px; border: 0; border-radius: 11px; background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .el-confirmed-end:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+  .el-confirmed-short { display: none; font-variant-numeric: tabular-nums; }
+  .el-confirmed-more { display: contents; }
+  .el-confirmed-tap { display: none; }
+  /* A small screen: the short words ("Confirmed · 5 min", 212 X11), never "End now" alone. */
+  @media (max-width: 640px) { .el-confirmed-text { display: none; } .el-confirmed-short { display: inline; } .el-confirmed { padding-left: 8px; } }
+  /* A phone (215 Y1): only a shield with the minutes, so the top bar never
+   * gets wider than the screen; a tap opens the full words and "End now". */
+  @media (max-width: 480px) {
+    .el-confirmed { position: relative; padding: 0; }
+    .el-confirmed-tiny { font-variant-numeric: tabular-nums; }
+    .el-confirmed-tap { display: inline-flex; align-items: center; gap: 4px; height: 28px; min-width: 40px; padding: 0 10px 0 8px; border: 0; border-radius: 14px; background: transparent; color: inherit; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+    .el-confirmed-more { display: none; position: absolute; right: 0; top: calc(100% + 8px); z-index: 85; flex-direction: column; align-items: flex-start; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 12px; border-radius: 8px; background: var(--raised); color: var(--text); box-shadow: var(--pop); font-size: 13px; white-space: normal; }
+    .el-confirmed.open .el-confirmed-more { display: flex; }
+    .el-confirmed-more > svg { display: none; }
+    .el-confirmed-more .el-confirmed-text { display: inline; }
+    .el-confirmed-more .el-confirmed-short { display: none; }
+    .el-confirmed-more .el-confirmed-end { height: 32px; padding: 0 12px; border-radius: 6px; background: var(--raised); color: var(--text); box-shadow: var(--ring); text-decoration: none; }
+  }
+}

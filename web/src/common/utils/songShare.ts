@@ -7,7 +7,7 @@ export const SONG_SEGMENT = "melodie";
 
 // stationTitle() in seo.ts writes every station page's <title> this way;
 // the Worker reads the station's name back from it.
-export const STATION_TITLE_SUFFIX = " Live | Ascultă Radio Creștin Online";
+export const STATION_TITLE_SUFFIX = " live | Ascultă Radio Creștin online";
 
 const GRAPHQL_URL = "https://api.radiocrestin.ro/v1/graphql";
 const SLUG = /^[a-z0-9][a-z0-9-]*$/i;
@@ -111,7 +111,7 @@ export const songShareTitle = (song: SharedSong, stationTitle: string) => {
 };
 
 export const songShareDescription = (stationTitle: string) =>
-  `Melodie auzită pe ${stationTitle || "Radio Creștin"}. Ascultă postul live pe Radio Creștin sau caută melodia pe YouTube.`;
+  `Melodie auzită pe ${stationTitle || "Radio Creștin"}. Ascultă postul în direct pe Radio Creștin sau caută melodia pe YouTube.`;
 
 /** The station's name in its page's <title>, or "" for another title. */
 export const stationTitleFromPageTitle = (pageTitle: string) => {

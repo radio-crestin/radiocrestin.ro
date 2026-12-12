@@ -7,8 +7,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "linistit",
-      "natura"
+      "calm",
+      "nature"
     ]
   },
   {
@@ -19,8 +19,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "natura"
+      "praise",
+      "nature"
     ]
   },
   {
@@ -31,7 +31,7 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "natura"
+      "nature"
     ]
   },
   {
@@ -42,10 +42,10 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "linistit",
-      "speranta",
-      "pasti"
+      "praise",
+      "calm",
+      "hope",
+      "easter"
     ]
   },
   {
@@ -56,9 +56,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "linistit",
-      "cer"
+      "praise",
+      "calm",
+      "heaven"
     ]
   },
   {
@@ -69,8 +69,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "lauda",
-      "rugaciune"
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -81,8 +81,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "speranta"
+      "praise",
+      "hope"
     ]
   },
   {
@@ -93,7 +93,7 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune"
+      "prayer"
     ]
   },
   {
@@ -104,10 +104,10 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "linistit",
-      "speranta",
-      "natura"
+      "praise",
+      "calm",
+      "hope",
+      "nature"
     ]
   },
   {
@@ -118,9 +118,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "linistit",
-      "natura"
+      "prayer",
+      "calm",
+      "nature"
     ]
   },
   {
@@ -131,8 +131,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "linistit",
-      "natura"
+      "calm",
+      "nature"
     ]
   },
   {
@@ -143,9 +143,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "multumire",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -156,9 +156,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "multumire",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -169,9 +169,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "natura",
-      "copii"
+      "praise",
+      "nature",
+      "children"
     ]
   },
   {
@@ -182,9 +182,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "cer",
-      "craciun"
+      "prayer",
+      "heaven",
+      "christmas"
     ]
   },
   {
@@ -195,9 +195,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "natura",
-      "craciun"
+      "praise",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -208,9 +208,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "natura",
-      "craciun"
+      "calm",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -221,8 +221,8 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "natura",
-      "craciun"
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -233,9 +233,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "speranta",
-      "natura",
-      "craciun"
+      "hope",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -246,10 +246,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "speranta",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "hope",
+      "nature"
     ]
   },
   {
@@ -260,9 +260,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "linistit",
-      "natura"
+      "thanksgiving",
+      "calm",
+      "nature"
     ]
   },
   {
@@ -273,8 +273,8 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire"
+      "praise",
+      "thanksgiving"
     ]
   },
   {
@@ -285,9 +285,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -298,8 +298,8 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "natura",
-      "copii"
+      "nature",
+      "children"
     ]
   },
   {
@@ -310,9 +310,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "cer",
-      "craciun"
+      "prayer",
+      "heaven",
+      "christmas"
     ]
   },
   {
@@ -323,8 +323,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "cer"
+      "prayer",
+      "heaven"
     ]
   },
   {
@@ -335,8 +335,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "cer"
+      "prayer",
+      "heaven"
     ]
   },
   {
@@ -347,9 +347,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "cer",
-      "natura"
+      "praise",
+      "heaven",
+      "nature"
     ]
   },
   {
@@ -360,8 +360,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "cer"
+      "praise",
+      "heaven"
     ]
   },
   {
@@ -372,9 +372,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "speranta",
-      "cer",
-      "pasti"
+      "hope",
+      "heaven",
+      "easter"
     ]
   },
   {
@@ -385,8 +385,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "cer"
+      "praise",
+      "heaven"
     ]
   },
   {
@@ -397,10 +397,10 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "speranta",
-      "cer",
-      "pasti"
+      "praise",
+      "hope",
+      "heaven",
+      "easter"
     ]
   },
   {
@@ -411,9 +411,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "speranta",
-      "cer"
+      "praise",
+      "hope",
+      "heaven"
     ]
   },
   {
@@ -424,8 +424,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "linistit"
+      "prayer",
+      "calm"
     ]
   },
   {
@@ -436,9 +436,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "linistit",
-      "natura"
+      "thanksgiving",
+      "calm",
+      "nature"
     ]
   },
   {
@@ -449,9 +449,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "speranta",
-      "natura"
+      "praise",
+      "hope",
+      "nature"
     ]
   },
   {
@@ -462,9 +462,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "linistit",
-      "natura",
-      "craciun"
+      "calm",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -475,9 +475,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "linistit",
-      "natura"
+      "prayer",
+      "calm",
+      "nature"
     ]
   },
   {
@@ -488,8 +488,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "natura"
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -500,9 +500,9 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "linistit",
-      "natura",
-      "copii"
+      "calm",
+      "nature",
+      "children"
     ]
   },
   {
@@ -513,8 +513,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "natura",
-      "copii"
+      "nature",
+      "children"
     ]
   },
   {
@@ -525,9 +525,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "natura",
-      "copii"
+      "heaven",
+      "nature",
+      "children"
     ]
   },
   {
@@ -538,9 +538,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "linistit",
-      "speranta",
-      "cer"
+      "calm",
+      "hope",
+      "heaven"
     ]
   },
   {
@@ -551,9 +551,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "speranta",
-      "cer",
-      "natura"
+      "hope",
+      "heaven",
+      "nature"
     ]
   },
   {
@@ -564,8 +564,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "linistit",
-      "natura"
+      "calm",
+      "nature"
     ]
   },
   {
@@ -576,8 +576,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "natura"
+      "praise",
+      "nature"
     ]
   },
   {
@@ -588,10 +588,10 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "lauda",
-      "linistit",
-      "speranta",
-      "pasti"
+      "praise",
+      "calm",
+      "hope",
+      "easter"
     ]
   },
   {
@@ -602,7 +602,7 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "linistit"
+      "calm"
     ]
   },
   {
@@ -613,7 +613,7 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "natura"
+      "nature"
     ]
   },
   {
@@ -624,8 +624,8 @@
     "time_of_day": "day",
     "season": "any",
     "categories": [
-      "linistit",
-      "natura"
+      "calm",
+      "nature"
     ]
   },
   {
@@ -636,9 +636,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "cer",
-      "natura"
+      "prayer",
+      "heaven",
+      "nature"
     ]
   },
   {
@@ -649,9 +649,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "cer"
+      "praise",
+      "prayer",
+      "heaven"
     ]
   },
   {
@@ -662,10 +662,10 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "linistit",
-      "cer",
-      "natura"
+      "prayer",
+      "calm",
+      "heaven",
+      "nature"
     ]
   },
   {
@@ -676,10 +676,10 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "linistit",
-      "cer",
-      "natura"
+      "prayer",
+      "calm",
+      "heaven",
+      "nature"
     ]
   },
   {
@@ -690,10 +690,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "cer",
-      "natura",
-      "craciun"
+      "prayer",
+      "heaven",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -704,9 +704,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "cer",
-      "craciun"
+      "prayer",
+      "heaven",
+      "christmas"
     ]
   },
   {
@@ -717,10 +717,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "cer",
-      "natura",
-      "craciun"
+      "prayer",
+      "heaven",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -731,10 +731,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "cer",
-      "natura",
-      "craciun"
+      "prayer",
+      "heaven",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -745,8 +745,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "natura"
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -757,9 +757,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "linistit",
-      "natura"
+      "prayer",
+      "calm",
+      "nature"
     ]
   },
   {
@@ -770,8 +770,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "craciun"
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -782,7 +782,7 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune"
+      "prayer"
     ]
   },
   {
@@ -793,10 +793,10 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "linistit",
-      "speranta",
-      "cer",
-      "natura"
+      "calm",
+      "hope",
+      "heaven",
+      "nature"
     ]
   },
   {
@@ -807,9 +807,9 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "linistit",
-      "speranta",
-      "cer"
+      "calm",
+      "hope",
+      "heaven"
     ]
   },
   {
@@ -820,10 +820,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "linistit",
-      "speranta",
-      "cer",
-      "craciun"
+      "calm",
+      "hope",
+      "heaven",
+      "christmas"
     ]
   },
   {
@@ -834,10 +834,10 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "speranta",
-      "cer",
-      "natura",
-      "craciun"
+      "hope",
+      "heaven",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -848,8 +848,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "linistit"
+      "prayer",
+      "calm"
     ]
   },
   {
@@ -860,8 +860,8 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune",
-      "cer"
+      "prayer",
+      "heaven"
     ]
   },
   {
@@ -872,7 +872,7 @@
     "time_of_day": "night",
     "season": "any",
     "categories": [
-      "rugaciune"
+      "prayer"
     ]
   },
   {
@@ -883,9 +883,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "natura",
-      "craciun"
+      "prayer",
+      "nature",
+      "christmas"
     ]
   },
   {
@@ -896,10 +896,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -910,10 +910,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -924,10 +924,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "multumire",
-      "natura"
+      "praise",
+      "heaven",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -938,9 +938,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -951,9 +951,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -964,10 +964,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "multumire",
-      "natura"
+      "praise",
+      "heaven",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -978,9 +978,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "rugaciune",
-      "multumire",
-      "natura"
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -991,9 +991,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "speranta",
-      "multumire",
-      "natura"
+      "hope",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1004,8 +1004,8 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "natura"
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1016,9 +1016,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "cer",
-      "multumire",
-      "natura"
+      "heaven",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1029,10 +1029,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "copii",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "children",
+      "nature"
     ]
   },
   {
@@ -1043,10 +1043,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1057,9 +1057,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1070,9 +1070,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "copii",
-      "natura"
+      "thanksgiving",
+      "children",
+      "nature"
     ]
   },
   {
@@ -1083,9 +1083,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1096,9 +1096,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "copii",
-      "natura"
+      "thanksgiving",
+      "children",
+      "nature"
     ]
   },
   {
@@ -1109,9 +1109,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1122,10 +1122,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "multumire"
+      "calm",
+      "praise",
+      "heaven",
+      "thanksgiving"
     ]
   },
   {
@@ -1136,10 +1136,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "speranta",
-      "lauda",
-      "multumire",
-      "natura"
+      "hope",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1150,10 +1150,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1164,9 +1164,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "cer",
-      "multumire",
-      "natura"
+      "heaven",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1177,10 +1177,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "copii",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "children",
+      "nature"
     ]
   },
   {
@@ -1191,10 +1191,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1205,9 +1205,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "copii",
-      "natura"
+      "thanksgiving",
+      "children",
+      "nature"
     ]
   },
   {
@@ -1218,8 +1218,8 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "natura"
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1230,10 +1230,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "multumire",
-      "copii"
+      "praise",
+      "heaven",
+      "thanksgiving",
+      "children"
     ]
   },
   {
@@ -1244,9 +1244,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1257,9 +1257,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1270,8 +1270,8 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "natura"
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1282,9 +1282,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "copii",
-      "natura"
+      "thanksgiving",
+      "children",
+      "nature"
     ]
   },
   {
@@ -1295,8 +1295,8 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "natura"
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1307,10 +1307,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "cer",
-      "multumire",
-      "copii"
+      "calm",
+      "heaven",
+      "thanksgiving",
+      "children"
     ]
   },
   {
@@ -1321,9 +1321,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1334,9 +1334,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1347,10 +1347,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1361,9 +1361,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1374,9 +1374,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "cer",
-      "multumire",
-      "natura"
+      "heaven",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1387,10 +1387,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1401,9 +1401,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "multumire",
-      "natura"
+      "calm",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1414,10 +1414,10 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "multumire",
-      "natura"
+      "calm",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1428,8 +1428,8 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "multumire",
-      "natura"
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1440,9 +1440,9 @@
     "time_of_day": "day",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "multumire",
-      "natura"
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1453,10 +1453,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1467,8 +1467,8 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "rugaciune",
-      "multumire"
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1479,10 +1479,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "rugaciune"
+      "calm",
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -1493,10 +1493,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "heaven",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1507,10 +1507,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "speranta",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "hope",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1521,10 +1521,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "heaven",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1535,10 +1535,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "heaven",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1549,10 +1549,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "praise",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1563,10 +1563,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "praise",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1577,9 +1577,9 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "rugaciune",
-      "multumire",
-      "natura"
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1590,10 +1590,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "heaven",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1604,10 +1604,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "praise",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1618,10 +1618,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "praise",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1632,10 +1632,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "praise",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1646,10 +1646,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "calm",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1660,10 +1660,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "praise",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1674,10 +1674,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1688,10 +1688,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "praise",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1702,10 +1702,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "praise",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1716,9 +1716,9 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire"
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1729,10 +1729,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "praise",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1743,10 +1743,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "praise",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1757,10 +1757,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "praise",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1771,10 +1771,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "rugaciune"
+      "calm",
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -1785,10 +1785,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "praise",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1799,10 +1799,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "rugaciune"
+      "calm",
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -1813,10 +1813,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "calm",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1827,10 +1827,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "praise",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1841,9 +1841,9 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire"
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1854,10 +1854,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "heaven",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1868,10 +1868,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "praise",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1882,10 +1882,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "calm",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1896,10 +1896,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "praise",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1910,10 +1910,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "rugaciune"
+      "calm",
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -1924,10 +1924,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1938,10 +1938,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "praise",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1952,10 +1952,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "calm",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -1966,10 +1966,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "praise",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1980,10 +1980,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "calm",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -1994,9 +1994,9 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "rugaciune",
-      "multumire",
-      "natura"
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -2007,10 +2007,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "multumire"
+      "praise",
+      "heaven",
+      "prayer",
+      "thanksgiving"
     ]
   },
   {
@@ -2021,10 +2021,10 @@
     "time_of_day": "night",
     "season": "autumn",
     "categories": [
-      "linistit",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "calm",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -2035,10 +2035,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2049,10 +2049,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2063,9 +2063,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2076,9 +2076,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2089,9 +2089,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2102,9 +2102,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2115,10 +2115,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "rugaciune",
-      "copii"
+      "hope",
+      "heaven",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2129,9 +2129,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "natura"
+      "hope",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -2142,10 +2142,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "multumire",
-      "natura"
+      "hope",
+      "praise",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -2156,9 +2156,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2169,10 +2169,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "copii",
-      "natura"
+      "hope",
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2183,10 +2183,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "multumire",
-      "copii"
+      "hope",
+      "praise",
+      "thanksgiving",
+      "children"
     ]
   },
   {
@@ -2197,9 +2197,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "linistit",
-      "speranta",
-      "natura"
+      "calm",
+      "hope",
+      "nature"
     ]
   },
   {
@@ -2210,9 +2210,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2223,9 +2223,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2236,8 +2236,8 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "natura"
+      "hope",
+      "nature"
     ]
   },
   {
@@ -2248,10 +2248,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "copii",
-      "natura"
+      "hope",
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2262,8 +2262,8 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "natura"
+      "hope",
+      "nature"
     ]
   },
   {
@@ -2274,10 +2274,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2288,9 +2288,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2301,10 +2301,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "rugaciune",
-      "copii"
+      "hope",
+      "praise",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2315,9 +2315,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "natura"
+      "hope",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -2328,10 +2328,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "linistit",
-      "speranta",
-      "cer",
-      "copii"
+      "calm",
+      "hope",
+      "heaven",
+      "children"
     ]
   },
   {
@@ -2342,9 +2342,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii"
+      "hope",
+      "heaven",
+      "children"
     ]
   },
   {
@@ -2355,9 +2355,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "linistit",
-      "speranta",
-      "natura"
+      "calm",
+      "hope",
+      "nature"
     ]
   },
   {
@@ -2368,9 +2368,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2381,10 +2381,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2395,8 +2395,8 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "natura"
+      "hope",
+      "nature"
     ]
   },
   {
@@ -2407,9 +2407,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2420,10 +2420,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2434,10 +2434,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "copii",
-      "natura"
+      "hope",
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2448,9 +2448,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2461,9 +2461,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "natura"
+      "hope",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -2474,9 +2474,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2487,9 +2487,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "linistit",
-      "speranta",
-      "natura"
+      "calm",
+      "hope",
+      "nature"
     ]
   },
   {
@@ -2500,10 +2500,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2514,9 +2514,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "natura"
+      "hope",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -2527,10 +2527,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "multumire",
-      "copii",
-      "natura"
+      "hope",
+      "thanksgiving",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2541,10 +2541,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2555,10 +2555,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "copii",
-      "natura"
+      "hope",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2569,9 +2569,9 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "speranta",
-      "copii",
-      "natura"
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2582,10 +2582,10 @@
     "time_of_day": "day",
     "season": "spring",
     "categories": [
-      "linistit",
-      "speranta",
-      "copii",
-      "natura"
+      "calm",
+      "hope",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2596,9 +2596,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii"
+      "heaven",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2609,9 +2609,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "natura"
+      "praise",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2622,10 +2622,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii",
-      "natura"
+      "heaven",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2636,9 +2636,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2649,8 +2649,8 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "speranta",
-      "rugaciune"
+      "hope",
+      "prayer"
     ]
   },
   {
@@ -2661,8 +2661,8 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "rugaciune",
-      "natura"
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2673,10 +2673,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "speranta",
-      "lauda",
-      "rugaciune",
-      "copii"
+      "hope",
+      "praise",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2687,10 +2687,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2701,10 +2701,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "linistit",
-      "rugaciune",
-      "multumire",
-      "natura"
+      "calm",
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -2715,8 +2715,8 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "rugaciune",
-      "copii"
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2727,8 +2727,8 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "rugaciune"
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -2739,10 +2739,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii",
-      "natura"
+      "heaven",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2753,8 +2753,8 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -2765,10 +2765,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "linistit",
-      "speranta",
-      "rugaciune",
-      "copii"
+      "calm",
+      "hope",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2779,10 +2779,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "copii",
-      "natura"
+      "praise",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2793,9 +2793,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "rugaciune",
-      "copii",
-      "natura"
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2806,9 +2806,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune"
+      "calm",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -2819,9 +2819,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "rugaciune",
-      "multumire",
-      "natura"
+      "prayer",
+      "thanksgiving",
+      "nature"
     ]
   },
   {
@@ -2832,9 +2832,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii"
+      "heaven",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2845,7 +2845,7 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "rugaciune"
+      "prayer"
     ]
   },
   {
@@ -2856,10 +2856,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii",
-      "natura"
+      "heaven",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2870,8 +2870,8 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -2882,10 +2882,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "speranta",
-      "cer",
-      "rugaciune",
-      "natura"
+      "hope",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2896,9 +2896,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "natura"
+      "praise",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2909,10 +2909,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "copii"
+      "praise",
+      "heaven",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2923,10 +2923,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "natura"
+      "calm",
+      "praise",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2937,10 +2937,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2951,10 +2951,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii",
-      "natura"
+      "heaven",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -2965,10 +2965,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -2979,10 +2979,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "copii"
+      "praise",
+      "heaven",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -2993,9 +2993,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3006,9 +3006,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune"
+      "calm",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -3019,10 +3019,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "copii",
-      "natura"
+      "praise",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3033,10 +3033,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii",
-      "natura"
+      "heaven",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3047,9 +3047,9 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "natura"
+      "praise",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3060,10 +3060,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3074,10 +3074,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3088,10 +3088,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "copii",
-      "natura"
+      "praise",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3102,10 +3102,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii",
-      "natura"
+      "heaven",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3116,10 +3116,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "linistit",
-      "rugaciune",
-      "copii",
-      "natura"
+      "calm",
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3130,10 +3130,10 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "linistit",
-      "speranta",
-      "cer",
-      "rugaciune"
+      "calm",
+      "hope",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -3144,8 +3144,8 @@
     "time_of_day": "night",
     "season": "spring",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -3156,8 +3156,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "natura"
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3168,8 +3168,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii"
+      "heaven",
+      "children"
     ]
   },
   {
@@ -3180,7 +3180,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "speranta"
+      "hope"
     ]
   },
   {
@@ -3191,10 +3191,10 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "copii",
-      "natura"
+      "praise",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3205,9 +3205,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "natura"
+      "calm",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3218,9 +3218,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "copii",
-      "natura"
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3231,9 +3231,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "natura"
+      "praise",
+      "heaven",
+      "nature"
     ]
   },
   {
@@ -3244,9 +3244,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3257,9 +3257,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "copii",
-      "natura"
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3270,7 +3270,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "natura"
+      "nature"
     ]
   },
   {
@@ -3281,9 +3281,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3294,9 +3294,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "natura"
+      "calm",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3307,8 +3307,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "copii",
-      "natura"
+      "children",
+      "nature"
     ]
   },
   {
@@ -3319,7 +3319,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "natura"
+      "nature"
     ]
   },
   {
@@ -3330,9 +3330,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "copii",
-      "natura"
+      "calm",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3343,7 +3343,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit"
+      "calm"
     ]
   },
   {
@@ -3354,8 +3354,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "copii",
-      "natura"
+      "children",
+      "nature"
     ]
   },
   {
@@ -3366,9 +3366,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "natura"
+      "calm",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3379,8 +3379,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "copii"
+      "praise",
+      "children"
     ]
   },
   {
@@ -3391,10 +3391,10 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "copii",
-      "natura"
+      "calm",
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3405,10 +3405,10 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "copii",
-      "natura"
+      "praise",
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3419,7 +3419,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "natura"
+      "nature"
     ]
   },
   {
@@ -3430,9 +3430,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "copii",
-      "natura"
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3443,9 +3443,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "natura"
+      "calm",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3456,8 +3456,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "copii",
-      "natura"
+      "children",
+      "nature"
     ]
   },
   {
@@ -3468,9 +3468,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3481,9 +3481,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3494,8 +3494,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer"
+      "calm",
+      "heaven"
     ]
   },
   {
@@ -3506,9 +3506,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3519,9 +3519,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "natura"
+      "calm",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3532,8 +3532,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "copii",
-      "natura"
+      "children",
+      "nature"
     ]
   },
   {
@@ -3544,7 +3544,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda"
+      "praise"
     ]
   },
   {
@@ -3555,8 +3555,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "copii",
-      "natura"
+      "children",
+      "nature"
     ]
   },
   {
@@ -3567,7 +3567,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit"
+      "calm"
     ]
   },
   {
@@ -3578,9 +3578,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3591,9 +3591,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "natura"
+      "calm",
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3604,9 +3604,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "rugaciune",
-      "copii",
-      "natura"
+      "prayer",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3617,8 +3617,8 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "lauda",
-      "natura"
+      "praise",
+      "nature"
     ]
   },
   {
@@ -3629,9 +3629,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3642,7 +3642,7 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer"
+      "heaven"
     ]
   },
   {
@@ -3653,9 +3653,9 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "cer",
-      "copii",
-      "natura"
+      "heaven",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3666,10 +3666,10 @@
     "time_of_day": "day",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "copii",
-      "natura"
+      "calm",
+      "praise",
+      "children",
+      "nature"
     ]
   },
   {
@@ -3680,9 +3680,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "copii"
+      "heaven",
+      "prayer",
+      "children"
     ]
   },
   {
@@ -3693,8 +3693,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "rugaciune"
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -3705,8 +3705,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -3717,8 +3717,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -3729,9 +3729,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune"
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -3742,10 +3742,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3756,9 +3756,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3769,10 +3769,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3783,10 +3783,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3797,10 +3797,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3811,8 +3811,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "rugaciune"
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -3823,9 +3823,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3836,10 +3836,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3850,10 +3850,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "speranta",
-      "cer",
-      "rugaciune",
-      "natura"
+      "hope",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3864,8 +3864,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -3876,10 +3876,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3890,9 +3890,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "natura"
+      "praise",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3903,10 +3903,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3917,9 +3917,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "speranta",
-      "rugaciune",
-      "natura"
+      "hope",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3930,9 +3930,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3943,10 +3943,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3957,9 +3957,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3970,9 +3970,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune"
+      "calm",
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -3983,9 +3983,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -3996,9 +3996,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4009,10 +4009,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4023,8 +4023,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "rugaciune",
-      "natura"
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4035,10 +4035,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4049,8 +4049,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "rugaciune"
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -4061,9 +4061,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "natura"
+      "praise",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4074,10 +4074,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4088,9 +4088,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune",
-      "natura"
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4101,10 +4101,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4115,8 +4115,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "rugaciune"
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -4127,10 +4127,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4141,10 +4141,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "natura"
+      "calm",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4155,9 +4155,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "speranta",
-      "rugaciune",
-      "natura"
+      "hope",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4168,10 +4168,10 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "natura"
+      "praise",
+      "heaven",
+      "prayer",
+      "nature"
     ]
   },
   {
@@ -4182,8 +4182,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "rugaciune"
+      "praise",
+      "prayer"
     ]
   },
   {
@@ -4194,8 +4194,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -4206,8 +4206,8 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "cer",
-      "rugaciune"
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -4218,9 +4218,9 @@
     "time_of_day": "night",
     "season": "summer",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune"
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -4231,10 +4231,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "craciun",
-      "natura"
+      "calm",
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4245,9 +4245,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4258,9 +4258,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "craciun",
-      "natura"
+      "calm",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4271,10 +4271,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "craciun",
-      "natura"
+      "calm",
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4285,8 +4285,8 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "craciun",
-      "natura"
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4297,9 +4297,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "speranta",
-      "craciun",
-      "natura"
+      "hope",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4310,9 +4310,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "craciun",
-      "natura"
+      "calm",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4323,9 +4323,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "cer",
-      "craciun",
-      "natura"
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4336,10 +4336,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "craciun",
-      "natura"
+      "praise",
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4350,9 +4350,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "craciun",
-      "natura"
+      "calm",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4363,10 +4363,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "craciun",
-      "natura"
+      "praise",
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4377,10 +4377,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "craciun",
-      "natura"
+      "praise",
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4391,8 +4391,8 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "craciun",
-      "natura"
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4403,9 +4403,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4416,10 +4416,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "craciun",
-      "natura"
+      "calm",
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4430,9 +4430,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4443,8 +4443,8 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "craciun",
-      "natura"
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4455,10 +4455,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "craciun",
-      "natura"
+      "praise",
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4469,10 +4469,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "rugaciune"
+      "calm",
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -4483,10 +4483,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "speranta",
-      "lauda",
-      "craciun",
-      "natura"
+      "hope",
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4497,9 +4497,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "cer",
-      "craciun",
-      "natura"
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4510,10 +4510,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "craciun",
-      "natura"
+      "calm",
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4524,10 +4524,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "craciun",
-      "natura"
+      "praise",
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4538,9 +4538,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "speranta",
-      "craciun",
-      "natura"
+      "hope",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4551,10 +4551,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "craciun",
-      "natura"
+      "calm",
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4565,9 +4565,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "craciun",
-      "natura"
+      "calm",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4578,8 +4578,8 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "craciun",
-      "natura"
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4590,9 +4590,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "cer",
-      "craciun",
-      "natura"
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4603,9 +4603,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4616,10 +4616,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "craciun",
-      "natura"
+      "praise",
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4630,9 +4630,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "craciun",
-      "natura"
+      "calm",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4643,10 +4643,10 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "craciun",
-      "natura"
+      "praise",
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4657,9 +4657,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "craciun",
-      "natura"
+      "calm",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4670,8 +4670,8 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "craciun",
-      "natura"
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4682,9 +4682,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4695,9 +4695,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4708,9 +4708,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "cer",
-      "craciun",
-      "natura"
+      "heaven",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4721,9 +4721,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4734,9 +4734,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "linistit",
-      "craciun",
-      "natura"
+      "calm",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4747,9 +4747,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "speranta",
-      "craciun",
-      "natura"
+      "hope",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4760,9 +4760,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4773,9 +4773,9 @@
     "time_of_day": "day",
     "season": "winter",
     "categories": [
-      "lauda",
-      "craciun",
-      "natura"
+      "praise",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4786,10 +4786,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4800,10 +4800,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "heaven",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4814,10 +4814,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "craciun"
+      "calm",
+      "praise",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4828,10 +4828,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "speranta",
-      "lauda",
-      "rugaciune",
-      "craciun"
+      "hope",
+      "praise",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4842,9 +4842,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4855,9 +4855,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4868,10 +4868,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4882,9 +4882,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun"
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4895,10 +4895,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4909,10 +4909,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4923,10 +4923,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "linistit",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "calm",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4937,10 +4937,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "praise",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4951,10 +4951,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4965,9 +4965,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -4978,9 +4978,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun"
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -4991,10 +4991,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "multumire",
-      "craciun"
+      "heaven",
+      "prayer",
+      "thanksgiving",
+      "christmas"
     ]
   },
   {
@@ -5005,10 +5005,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "heaven",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5019,10 +5019,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "rugaciune",
-      "craciun"
+      "calm",
+      "praise",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5033,10 +5033,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "speranta",
-      "lauda",
-      "rugaciune",
-      "craciun"
+      "hope",
+      "praise",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5047,9 +5047,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5060,10 +5060,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5074,10 +5074,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5088,10 +5088,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "heaven",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5102,10 +5102,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "heaven",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5116,10 +5116,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "praise",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5130,10 +5130,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5144,10 +5144,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "heaven",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5158,10 +5158,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "heaven",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5172,10 +5172,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5186,9 +5186,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5199,10 +5199,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "speranta",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "hope",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5213,9 +5213,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun"
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5226,9 +5226,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5239,10 +5239,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5253,10 +5253,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "praise",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5267,10 +5267,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun",
-      "natura"
+      "heaven",
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5281,9 +5281,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "cer",
-      "rugaciune",
-      "craciun"
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5294,9 +5294,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5307,10 +5307,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "rugaciune"
+      "calm",
+      "praise",
+      "heaven",
+      "prayer"
     ]
   },
   {
@@ -5321,10 +5321,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "lauda",
-      "cer",
-      "rugaciune",
-      "craciun"
+      "praise",
+      "heaven",
+      "prayer",
+      "christmas"
     ]
   },
   {
@@ -5335,9 +5335,9 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "rugaciune",
-      "craciun",
-      "natura"
+      "prayer",
+      "christmas",
+      "nature"
     ]
   },
   {
@@ -5348,10 +5348,10 @@
     "time_of_day": "night",
     "season": "winter",
     "categories": [
-      "linistit",
-      "lauda",
-      "cer",
-      "rugaciune"
+      "calm",
+      "praise",
+      "heaven",
+      "prayer"
     ]
   }
 ]

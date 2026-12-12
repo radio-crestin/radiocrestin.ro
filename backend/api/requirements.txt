@@ -1,16 +1,18 @@
-Django==5.1.*
+# The shared apps (superapp/apps/*/requirements.txt) need Python 3.13+ and Django 6.0: django-unfold 0.111 dropped
+# 5.x, django-celery-beat 2.9 refuses 6.1. Exact versions live in constraints.txt.
+Django==6.0.*
 gunicorn==27.0.*
-uvicorn[standard]==0.34.*
-whitenoise==6.9.*
-django-debug-toolbar==5.0.*
-dj-database-url==2.3.*
-django_superapp==1.*
-redis==5.2.*
+uvicorn[standard]==0.56.*
+whitenoise==6.12.*
+django-debug-toolbar==9.0.*
+dj-database-url==3.1.*
+# The Postgres driver: Django 6.0 imports it as soon as django.contrib.postgres is (the autocomplete's trigram search).
+psycopg2-binary==2.9.*
+django_superapp==1.5.*
+# Celery 5.7 with a Redis broker needs redis-py 6.4+.
+redis==8.2.*
 django-storages[s3]==1.14.*
-boto3==1.37.*
-beautifulsoup4==4.12.*
+boto3==1.44.*
+beautifulsoup4==4.15.*
 django-regex-field==3.1.*
 ffmpeg-python==0.2.*
-# graphql-core 3.3 drops graphql.execution.ExecutionContext, which
-# strawberry-graphql 0.314 imports: the app fails at startup.
-graphql-core>=3.2,<3.3

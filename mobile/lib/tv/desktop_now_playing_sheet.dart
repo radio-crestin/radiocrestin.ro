@@ -27,6 +27,7 @@ import '../widgets/player_video_surface.dart' show AudioOnlyChip;
 import 'desktop/now_playing_about.dart';
 import 'desktop/now_playing_controls.dart';
 import 'desktop/now_playing_history_dialog.dart';
+import 'desktop/now_playing_reviews_dialog.dart';
 import 'desktop/now_playing_layout.dart';
 import 'desktop/now_playing_share_menu.dart';
 import 'desktop/now_playing_sleep_menu.dart';
@@ -361,7 +362,7 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
     }
     if (!mounted) return;
     CopiedToast.show(context,
-        message: 'Melodie copiată', bottom: _toastBottom());
+        message: 'Detalii copiate', bottom: _toastBottom());
   }
 
   /// How far above the window's bottom edge a toast sits inside the
@@ -383,6 +384,15 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
       stationThumbnailUrl: station.thumbnailUrl,
       playedCutoff: () => _stationDataService.playedCutoffFor(station.id),
     ).whenComplete(_refocus);
+  }
+
+  /// Opens the station's reviews, with its replies, from its rating.
+  void _showReviews() {
+    final station = _station;
+    if (station == null) return;
+    _track('station_reviews');
+    showDesktopStationReviews(context, station: station)
+        .whenComplete(_refocus);
   }
 
   /// Fetches the user's personal share link, for the share menu.
@@ -560,6 +570,7 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
               onOpenLink: _openLink,
               onCopyLink: _copyLink,
               onMenuClosed: _refocus,
+              onOpenReviews: _showReviews,
             ),
           );
     if (songs == null && aboutSection == null) return null;
@@ -677,7 +688,7 @@ class _DesktopNowPlayingSheetState extends State<DesktopNowPlayingSheet> {
                       focusNode: focusNode,
                       icon: const Icon(Icons.ios_share_rounded),
                       label: const Text('Trimite'),
-                      tooltip: 'Trimite stația unui prieten',
+                      tooltip: 'Trimite unui prieten linkul postului',
                       labeled: false,
                       quiet: true,
                       onPressed: toggle,
@@ -830,7 +841,7 @@ class _SongBlockState extends State<_SongBlock> {
   String get _title {
     final s = widget.station;
     if (s.songTitle.isNotEmpty) return s.songTitle;
-    return s.isTv ? 'Transmisiune live' : 'Live';
+    return s.isTv ? 'Transmisiune în direct' : 'În direct';
   }
 
   @override
@@ -899,7 +910,7 @@ class _SongBlockState extends State<_SongBlock> {
           style: DesktopMenuTheme.itemStyle(),
           leadingIcon: const Icon(Icons.copy_rounded, size: 18),
           onPressed: widget.onCopy,
-          child: const Text('Copiază melodia'),
+          child: const Text('Copiază detaliile melodiei'),
         ),
         MenuItemButton(
           style: DesktopMenuTheme.itemStyle(),
@@ -915,7 +926,7 @@ class _SongBlockState extends State<_SongBlock> {
       ],
       builder: (context, controller, child) => Tooltip(
         message:
-            active ? '${youtube.label} · clic dreapta pentru mai multe' : '',
+            active ? '${youtube.label} · clic dreapta pentru alte opțiuni' : '',
         waitDuration: DesktopTokens.tooltipWait,
         child: Focus(
           focusNode: _focus,
@@ -1098,7 +1109,7 @@ class _Transport extends StatelessWidget {
         DesktopActionButton(
           icon: const Icon(Icons.skip_previous_rounded, size: 26),
           label: const SizedBox.shrink(),
-          tooltip: 'Stația anterioară (←)',
+          tooltip: 'Postul anterior (←)',
           labeled: false,
           size: 46,
           onPressed: onPrevious,
@@ -1133,7 +1144,7 @@ class _Transport extends StatelessWidget {
         DesktopActionButton(
           icon: const Icon(Icons.skip_next_rounded, size: 26),
           label: const SizedBox.shrink(),
-          tooltip: 'Stația următoare (→)',
+          tooltip: 'Postul următor (→)',
           labeled: false,
           size: 46,
           onPressed: onNext,
@@ -1282,7 +1293,7 @@ class _RecentSongs extends StatelessWidget {
   static const double _rowHeight = 32.0;
 
   static const String noneLabel = 'Nicio altă melodie în ultima oră';
-  static const String failedLabel = 'Melodiile nu s-au putut încărca';
+  static const String failedLabel = 'Melodiile nu s-au încărcat. Încearcă din nou.';
 
   const _RecentSongs({
     required this.songs,
@@ -1349,7 +1360,7 @@ class _ShowAllLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Toate melodiile redate pe această stație',
+      message: 'Vezi melodiile difuzate de acest post',
       waitDuration: DesktopTokens.tooltipWait,
       child: TextButton.icon(
         onPressed: onPressed,

@@ -1,0 +1,10 @@
+{% load i18n ui unfold %}{% comment %}
+A wizard's summary column (body.html; ui.wizard.Wizard.summary): the record, what the change adds ("€1,200.00 payment
+applied"), "Status: Open to Paid" as badges, and rows of what follows ("Unpaid balance €0.00").
+{% endcomment %}<aside class="el-wizard-summary" aria-labelledby="ui-wizard-summary">
+    <h3 id="ui-wizard-summary">{% trans "Summary" %}</h3>
+    {% if summary.title %}<p class="el-wizard-sum-title">{{ summary.title }}</p>{% endif %}
+    {% if summary.events %}<ul class="el-wizard-events">{% for event in summary.events %}<li>{% icon "check_circle" size=14 %}<span>{{ event }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if summary.from and summary.to %}<p class="el-wizard-status">{% trans "Status:" %} {% pill summary.from.0 summary.from.1 %} <span class="el-muted">{% trans "to" %}</span> {% pill summary.to.0 summary.to.1 %}</p>{% endif %}
+    {% if summary.rows %}<dl class="el-wizard-rows">{% for label, value in summary.rows %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+</aside>

@@ -31,6 +31,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from ..models import LyricsSource, Songs, StationsNowPlayingHistory
+from . import song_lyrics_versions
 
 logger = logging.getLogger(__name__)
 
@@ -92,18 +93,18 @@ def fetch(track_name: str, artist_name: str, session: requests.Session) -> Optio
 
 
 def store(song: Songs, record: dict) -> bool:
-    """Saves what LRCLIB answered for the song; True when it brought lyrics."""
+    """Saves what LRCLIB answered for the song as its LRCLIB version, which the song shows unless
+    it has better (services/song_lyrics_versions.py); True when the song then has lyrics."""
     song.lyrics_checked_at = timezone.now()
     fields = ['lyrics_checked_at']
     if record.get('instrumental'):
         song.lyrics_not_needed = True
         fields.append('lyrics_not_needed')
-    elif record.get('plainLyrics') or record.get('syncedLyrics'):
-        song.lyrics = (record.get('plainLyrics') or '').strip()
-        song.synced_lyrics = (record.get('syncedLyrics') or '').strip()
-        song.lyrics_source = LyricsSource.LRCLIB
-        fields += ['lyrics', 'synced_lyrics', 'lyrics_source']
     song.save(update_fields=fields)
+    if not record.get('instrumental') and (record.get('plainLyrics') or record.get('syncedLyrics')):
+        song_lyrics_versions.upsert(song, LyricsSource.LRCLIB, lyrics=record.get('plainLyrics') or '',
+                                    synced_lyrics=record.get('syncedLyrics') or '',
+                                    external_id=str(record.get('id') or ''))
     return song.has_lyrics
 
 

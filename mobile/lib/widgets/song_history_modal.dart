@@ -313,7 +313,7 @@ class _SongHistoryModalState extends State<SongHistoryModal> {
             children: [
               Expanded(
                 child: Text(
-                  'Melodii redate recent',
+                  'Melodii recente',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: 20,
@@ -376,7 +376,7 @@ class _SongHistoryModalState extends State<SongHistoryModal> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Niciun istoric disponibil\npentru această stație.',
+                'Nu avem informații despre melodiile\ndifuzate de acest post.',
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   height: 1.4,
@@ -484,7 +484,7 @@ class _SongHistoryModalState extends State<SongHistoryModal> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.displaySongName ?? 'Necunoscut',
+                      item.displaySongName ?? 'Titlu necunoscut',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(

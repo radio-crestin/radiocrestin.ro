@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}A chart widget while it loads: its title and a "Loading data" pill where the chart goes.{% endcomment %}
+<article class="el-mcard el-wcard" aria-busy="true">
+    <header class="el-mcard-head"><h3 class="el-mcard-title">{{ widget.title }}</h3></header>
+    <div class="el-wcard-body el-wcard-loading"><span class="el-wcard-pill"><span class="el-spinner" aria-hidden="true"></span>{% trans "Loading data" %}</span></div>
+    <footer class="el-mcard-foot">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-24"></span></footer>
+</article>

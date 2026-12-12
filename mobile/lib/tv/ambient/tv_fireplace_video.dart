@@ -313,7 +313,7 @@ class TvFireplaceVideo {
     required bool stream,
   }) async {
     final player = Player(
-      configuration: const PlayerConfiguration(title: 'Radio Crestin'),
+      configuration: const PlayerConfiguration(title: 'Radio Creștin'),
     );
     final controller = VideoController(player);
     await _set(player, {
@@ -433,7 +433,7 @@ class _Incoming {
 /// A muted player looping [file], paused: the fire's crackle.
 Future<Player> tvLoopPlayer(String file) async {
   final player = Player(
-    configuration: const PlayerConfiguration(title: 'Radio Crestin'),
+    configuration: const PlayerConfiguration(title: 'Radio Creștin'),
   );
   await player.setVolume(0);
   await player.setPlaylistMode(PlaylistMode.single);

@@ -1,0 +1,35 @@
+/* Status wizards (ui/wizard.py, themes/base/templates/ui/wizard/; DESIGN_SYSTEM.md §9 "Wizard"): each step is a container frame
+ * (containers.css) in the right drawer: 385 px ("sm"), 730 px ("md") on the step with the summary column, which sits on
+ * --bg-sub to the right of the fields, full height. On a phone the drawer is the whole screen and the summary goes
+ * under the fields. Opened directly: the same in a card. And the pending toast ("Duplicating…"). */
+@layer components {
+  .el-wizard-body { display: flex; flex-direction: column; gap: 24px; }
+  .el-wizard-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .el-wizard-main .el-choice-cards { grid-template-columns: minmax(0, 1fr); }
+  .el-wizard .el-c-body:has(.has-summary) { display: flex; flex-direction: column; padding: 0; }
+  .el-wizard .el-c-body:has(.has-summary) > .el-c-errors { margin: 20px 20px 0; }
+  .el-wizard .el-c-fields:has(> .has-summary) { flex: 1 0 auto; }
+  .el-wizard-body.has-summary { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 345px; gap: 0; }
+  .has-summary > .el-wizard-main { padding: 20px; }
+  .el-wizard-summary {
+    display: flex; flex-direction: column; gap: 12px; padding: 20px;
+    border-left: 1px solid var(--border); background: var(--bg-sub);
+  }
+  .el-wizard-summary h3 { margin: 0; color: var(--text); font-size: 20px; line-height: 28px; font-weight: 700; }
+  .el-wizard-sum-title { margin: 0; color: var(--text); font-weight: 600; }
+  .el-wizard-events { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0 0 0 4px; list-style: none; }
+  .el-wizard-events li { display: flex; align-items: center; gap: 8px; color: var(--text-body); }
+  .el-wizard-events svg { color: var(--ok-dot); }
+  .el-wizard-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--text-body); }
+  .el-wizard-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+  .el-wizard-rows div { display: flex; justify-content: space-between; gap: 12px; }
+  .el-wizard-rows dt { color: var(--text-2); }
+  .el-wizard-rows dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+  .el-c-page.el-wizard { max-width: 760px; padding: 0; overflow: hidden; }
+  .el-toast-pending .el-spinner { color: var(--on-primary); }
+
+  @media (max-width: 639px) {
+    .el-wizard-body.has-summary { display: flex; flex-direction: column; }
+    .el-wizard-summary { border-left: 0; border-top: 1px solid var(--border); }
+  }
+}

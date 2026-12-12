@@ -158,12 +158,13 @@ class NightlyScheduleTests(TestCase):
         self.assertEqual(self.entry['kwargs'], {'nightly': True})
 
     def test_the_beats_database_keeps_it_in_utc(self):
-        # As the beat stores it (DatabaseScheduler), and reads it back with DJANGO_CELERY_BEAT_TZ_AWARE off.
+        # As the beat stores it (DatabaseScheduler) and reads it back: DJANGO_CELERY_BEAT_TZ_AWARE is on (the tasks
+        # app's default since v0.1), so the row's own time zone, UTC, decides when it runs.
         row = CrontabSchedule.from_schedule(self.entry['schedule'])
         row.save()
         row.refresh_from_db()
         self.assertEqual((row.hour, row.minute, str(row.timezone)), ('22,23', '0', 'UTC'))
-        self.assertFalse(settings.DJANGO_CELERY_BEAT_TZ_AWARE)
+        self.assertTrue(settings.DJANGO_CELERY_BEAT_TZ_AWARE)
         self.assertEqual(str(row.schedule.tz), 'UTC')
 
     def test_fetches_once_a_day_at_one_in_romania_all_year(self):

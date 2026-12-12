@@ -4,6 +4,7 @@ Radio Crestin Celery tasks.
 
 # Import focused cleanup tasks
 from .delete_stale_listening_sessions import delete_stale_listening_sessions
+from .forget_old_outages import forget_old_outages
 from .delete_old_anonymous_users import delete_old_anonymous_users
 from .delete_old_now_playing_history import delete_old_now_playing_history
 from .copy_thumbnail import copy_thumbnail
@@ -15,9 +16,18 @@ from .notify_contact_message import notify_contact_message
 from .update_announcement_stat_buckets import update_announcement_stat_buckets
 from .sync_daily_verses import sync_daily_verses
 from .fill_in_song_lyrics import fill_in_song_lyrics
+from .queue_song_recordings import queue_song_recordings
+from .count_song_terms import count_song_terms
+from .dedupe_songs import dedupe_songs
+from .index_song_fingerprints import index_song_fingerprints
+from .update_listening_days import update_listening_days
+from .record_hls_listeners import record_hls_listeners
+from .agreement_emails import send_agreement_answer_emails, send_agreement_request
+from .restore_station_logos import restore_station_logos
 
 __all__ = [
     'delete_stale_listening_sessions',
+    'forget_old_outages',
     'delete_old_anonymous_users',
     'delete_old_now_playing_history',
     'copy_thumbnail',
@@ -31,4 +41,13 @@ __all__ = [
     'update_announcement_stat_buckets',
     'sync_daily_verses',
     'fill_in_song_lyrics',
+    'queue_song_recordings',
+    'count_song_terms',
+    'dedupe_songs',
+    'index_song_fingerprints',
+    'update_listening_days',
+    'record_hls_listeners',
+    'send_agreement_request',
+    'send_agreement_answer_emails',
+    'restore_station_logos',
 ]

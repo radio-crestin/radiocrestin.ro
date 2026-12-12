@@ -206,7 +206,8 @@ struct HomeChrome: View {
             lastControl,
             hasButtons: station != nil,
             hasScrubber: station.map(hasScrubber) ?? false,
-            hasPlaylist: station?.kind == .playlist
+            hasPlaylist: station?.kind == .playlist,
+            hasRatings: showsSongRatings
         )
     }
 
@@ -295,13 +296,21 @@ struct HomeChrome: View {
     private func menuRows(for station: Station?) -> [Control] {
         var rows: [Control] = []
         if let station {
-            rows += [.list, .share, .reviews]
+            // The recent songs, the reviews and a lyrics report need the
+            // API: none under maintenance. A playlist's items come with the
+            // catalog.
+            let hasAPI = appState.maintenance == nil
+            if station.kind == .playlist || hasAPI { rows.append(.list) }
+            rows.append(.share)
+            if hasAPI { rows.append(.reviews) }
             // A video's subtitles, when it has some.
             if !player.subtitles.options.isEmpty { rows.append(.subtitles) }
             // The words on the playing screen; a video rests into itself.
             if station.kind != .tv { rows.append(.lyrics) }
             // Its words are wrong: a report, when the song has some.
-            if station.kind != .tv, LyricsToggle.shows(for: station) { rows.append(.reportLyrics) }
+            if hasAPI, station.kind != .tv, LyricsToggle.shows(for: station) {
+                rows.append(.reportLyrics)
+            }
         }
         if fire.showsButton { rows.append(.fireplace) }
         // Its sound, while it burns.
@@ -422,18 +431,21 @@ struct HomeChrome: View {
                     onCommand(.skip(from: station, by: 1))
                 }
             }
-            // The song's, set apart from playback.
-            let rating = songRatings.rating(of: station)
-            control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
-                    "Apreciază", side: HomeLayout.heroSmallSide,
-                    tint: rating == .liked ? Theme.primary : Theme.textPrimary) {
-                songRatings.press(.liked, for: station)
-            }
-            .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
-            control(.dislike, rating == .disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown",
-                    "Nu îmi place", side: HomeLayout.heroSmallSide,
-                    tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
-                songRatings.press(.disliked, for: station)
+            // The song's, set apart from playback. Not under maintenance:
+            // the API takes no review then.
+            if showsSongRatings {
+                let rating = songRatings.rating(of: station)
+                control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                        "Îmi place", side: HomeLayout.heroSmallSide,
+                        tint: rating == .liked ? Theme.primary : Theme.textPrimary) {
+                    songRatings.press(.liked, for: station)
+                }
+                .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
+                control(.dislike, rating == .disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown",
+                        "Nu-mi place", side: HomeLayout.heroSmallSide,
+                        tint: rating == .disliked ? Theme.primary : Theme.textPrimary) {
+                    songRatings.press(.disliked, for: station)
+                }
             }
             // The station's, set apart from the song's.
             favorite(station)
@@ -542,6 +554,10 @@ struct HomeChrome: View {
         PlayerFocus.shared.set(!control.isInMenu)
         focus.controlsTookFocus()
     }
+
+    /// The song's like and dislike: not while the API is under
+    /// maintenance.
+    private var showsSongRatings: Bool { appState.maintenance == nil }
 }
 
 /// What takes focus at the top of the home screen (`HomeChrome`).
@@ -570,11 +586,13 @@ enum HomeControl: Hashable {
         _ last: HomeControl?,
         hasButtons: Bool,
         hasScrubber: Bool,
-        hasPlaylist: Bool = false
+        hasPlaylist: Bool = false,
+        hasRatings: Bool = true
     ) -> HomeControl {
         guard hasButtons else { return .settings }
         switch last {
         case nil: return .play
+        case .like? where !hasRatings, .dislike? where !hasRatings: return .play
         case .scrubber? where !hasScrubber: return .play
         case .playlist? where !hasPlaylist: return .play
         case let last? where last.isInMenu: return .settings

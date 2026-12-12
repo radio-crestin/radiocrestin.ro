@@ -1,0 +1,30 @@
+{% load i18n ui unfold %}{% comment %}The gallery's feedback and states (DESIGN_SYSTEM.md §9, §13): toasts, empty states, skeletons, spinners, task list, accordion, avatars.{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-feedback">
+    <h2 id="g-feedback" class="el-sec-title">{% trans "Feedback" %}</h2>
+    <div class="el-row">
+        {% component "unfold/components/button.html" with href=toast_url variant="default" icon="check" %}{% trans "Show a toast" %}{% endcomponent %}
+        <span class="el-hint">{% trans "Dark, bottom centre, 4 s (6 s with an action); the pointer on it pauses it." %}</span>
+    </div>
+    <div class="el-gallery-pair">
+        {% component "unfold/components/card.html" with flush=1 %}
+            {% capture as empty_action silent %}{% component "unfold/components/button.html" with icon="plus" %}{% trans "Add customer" %}{% endcomponent %}{% endcapture %}
+            {% component "ui/components/empty_state.html" with icon="users" title=_("No customers yet.") text=_("Customers appear here after their first payment.") learn_more="#g-feedback" action=empty_action %}{% endcomponent %}
+        {% endcomponent %}
+        <div class="el-stack">
+            {% component "ui/components/empty_state.html" with section=1 title=_("No payouts yet.") text=_("Payouts show here once your balance is paid out.") %}{% endcomponent %}
+            <div class="el-card el-card-pad el-stack-sm"><span class="el-strong">{% trans "Loading" %}</span>{% include "ui/components/skeleton.html" with rows=3 %}</div>
+        </div>
+    </div>
+    <div class="el-gallery-pair">
+        <div class="el-card el-card-pad el-stack-sm"><span class="el-strong">{% trans "A table loading" %}</span>{% include "ui/components/skeleton.html" with shape="table" rows=4 %}</div>
+        <div class="el-card el-card-pad el-stack-sm">
+            <span class="el-strong">{% trans "Spinners" %}</span>
+            <div class="el-row">{% include "ui/components/spinner.html" with size="sm" %}{% include "ui/components/spinner.html" %}{% include "ui/components/spinner.html" with size="lg" %}<span class="el-hint">{% trans "Small 12, medium 20, large 32; they show after 200 ms." %}</span></div>
+            <span class="el-strong">{% trans "Avatars" %}</span>
+            <div class="el-row">{% include "ui/components/avatar.html" with name="Jane Diaz" %}{% include "ui/components/avatar.html" with name="Ali Kaya" size=24 %}{% include "ui/components/avatar.html" with name="Acme GmbH" account=1 %}</div>
+        </div>
+    </div>
+    <div class="el-gallery-pair">
+        <div class="el-card el-card-pad el-stack-sm"><span class="el-strong">{% trans "Set up payments" %}</span>{% include "ui/components/task_list.html" with tasks=tasks %}</div>
+        <div class="el-card el-card-pad el-stack-sm"><span class="el-strong">{% trans "Questions" %}</span>{% include "ui/components/accordion.html" with items=faq %}</div>
+    </div>
+</section>

@@ -1,0 +1,4 @@
+{% load i18n ui %}{% comment %}
+The bell's poll when something changed (notifications/views.py poll_view), all out of band: the bell's new state, and a
+toast for each new unread notification (its title, "View" to its page).
+{% endcomment %}{% url "admin:notifications" as page_url %}{% include "notifications/_state.html" with oob=True %}{% if new %}<div id="ui-toasts" hx-swap-oob="beforeend">{% for n in new %}<div class="el-toast" data-ui-toast data-ui-toast-action role="status">{% icon "bell" css="el-toast-info" %}<span>{{ n.title }}</span><a class="el-toast-act" href="{{ n.safe_link|default:page_url }}" data-unread data-notification-read="{% url 'admin:notifications_read' n.pk %}" data-no-prefetch>{% translate "View" %}</a></div>{% endfor %}</div>{% endif %}

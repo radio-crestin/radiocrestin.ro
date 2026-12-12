@@ -1,0 +1,43 @@
+{% load i18n ui %}{% comment %}
+Filters as chips (themes/dashboard/DESIGN_SYSTEM.md §9 "Chip"): a filter not in use is a dashed "⊕ Status"; one in use
+reads "⊗ Status | Succeeded" (the value in the accent colour; ⊗ clears it). Either opens a menu of the filter's
+choices (links: the state stays in the URL). A chip whose filter has no such choices (`sheet`) opens the Filter
+sheet. A lookup no filter covers (`fixed`: ?customer__id__exact=12 from a "View all" link) has only its ⊗.
+"Clear filters" shows only while a filter is in use. Chips wrap.
+Arguments: chips [{title, active, value, choices [{label, href, selected}], more, sheet, fixed, remove}], active (any
+filter in use), clear (the link that clears every filter), swap (links fetch with htmx; the element around them
+names hx-target).
+    {% include "ui/components/filter_chips.html" with chips=cl.ui_filter_chips active=cl.ui_chips clear=cl.ui_clear_filters swap=1 %}
+{% endcomment %}<div class="el-fchips" role="group" aria-label="{% trans 'Filters' %}">
+    {% for chip in chips %}
+        <div class="el-fchip{% if chip.active %} is-active{% endif %}"{% if not chip.sheet and not chip.fixed %} x-data="elChipMenu"{% endif %}>
+            {% if chip.active %}<a class="el-fchip-x" href="{{ chip.remove }}"{% if swap %} hx-get="{{ chip.remove }}"{% endif %} aria-label="{% blocktrans with title=chip.title %}Clear the {{ title }} filter{% endblocktrans %}" title="{% trans 'Clear' %}">{% icon "x" size=9 %}</a>{% endif %}
+            {% if chip.fixed %}<span class="el-fchip-main is-fixed"><span class="el-fchip-title">{{ chip.title }}</span><span class="el-fchip-sep" aria-hidden="true"></span><span class="el-fchip-value">{{ chip.value }}</span></span>{% else %}
+            <button type="button" class="el-fchip-main"{% if chip.sheet %} x-on:click="filterOpen = true" aria-haspopup="dialog"{% else %} x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()"{% endif %}>
+                {% if chip.active %}
+                    <span class="el-fchip-title">{{ chip.title }}</span><span class="el-fchip-sep" aria-hidden="true"></span><span class="el-fchip-value">{{ chip.value }}</span>{% icon "chevdown" size=12 css="el-fchip-caret" %}
+                {% else %}
+                    <span class="el-fchip-plus" aria-hidden="true">{% icon "plus" size=10 %}</span><span class="el-fchip-title">{{ chip.title }}</span>
+                {% endif %}
+            </button>{% endif %}
+            {% if not chip.sheet and not chip.fixed %}
+                <div class="el-pop el-menu-pop el-fchip-pop" role="menu" aria-label="{{ chip.title }}" x-ref="pop" x-cloak x-show="open" x-transition.opacity.duration.100ms x-anchor.bottom-start.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+                    <div class="el-pop-head">{% blocktrans with title=chip.title %}Filter by {{ title }}{% endblocktrans %}</div>
+                    <div class="el-pop-list">
+                        {% for choice in chip.choices %}
+                            <a class="el-pop-opt" role="menuitem" tabindex="-1" href="{{ choice.href }}"{% if swap %} hx-get="{{ choice.href }}"{% endif %}{% if choice.selected %} aria-current="true"{% endif %} x-on:click="close()">
+                                <span class="el-opt-main"><span>{{ choice.label }}</span></span>
+                                {% if choice.selected %}{% icon "check" size=14 css="el-fchip-tick" %}{% endif %}
+                            </a>
+                        {% endfor %}
+                        {% if chip.more %}
+                            <div class="el-pop-sep" role="separator"></div>
+                            <button type="button" class="el-pop-opt" role="menuitem" tabindex="-1" x-on:click="openSheet()">{% icon "filter" size=14 css="el-opt-ic" %}<span class="el-opt-main"><span>{% trans "More in Filter" %}</span></span></button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    {% endfor %}
+    {% if active %}<a class="el-fchips-clear" href="{{ clear }}"{% if swap %} hx-get="{{ clear }}"{% endif %}>{% trans "Clear filters" %}</a>{% endif %}
+</div>

@@ -1,0 +1,31 @@
+{% load i18n ui unfold %}{% comment %}An import's step 2 (import_body.html, import_container.html): how many rows are new, change or stay, the rows left out with their problem, and each row with what happens.{% endcomment %}<div class="el-row" data-import-totals>
+    {% blocktrans asvar new count n=result.totals.new %}{{ n }} new{% plural %}{{ n }} new{% endblocktrans %}{% pill "ok" new %}
+    {% blocktrans asvar update count n=result.totals.update %}{{ n }} to update{% plural %}{{ n }} to update{% endblocktrans %}{% pill "info" update %}
+    {% if result.totals.skip %}{% blocktrans asvar skip count n=result.totals.skip %}{{ n }} unchanged{% plural %}{{ n }} unchanged{% endblocktrans %}{% pill "neutral" skip %}{% endif %}
+    {% if result.totals.delete %}{% blocktrans asvar delete count n=result.totals.delete %}{{ n }} to delete{% plural %}{{ n }} to delete{% endblocktrans %}{% pill "bad" delete %}{% endif %}
+    {% if ui_left_out %}{% blocktrans asvar out count n=ui_left_out|length %}{{ n }} left out{% plural %}{{ n }} left out{% endblocktrans %}{% pill "warn" out %}{% endif %}
+</div>
+{% if ui_ignored_columns %}
+    {% component "ui/components/callout.html" with tone="info" icon="info" %}<span data-import-ignored>{% trans "Not imported (columns this import doesn't take):" %} {{ ui_ignored_columns|join:", " }}</span>{% endcomponent %}
+{% endif %}
+{% if ui_left_out %}
+    {% blocktrans asvar left_heading count n=ui_left_out|length %}{{ n }} row has a problem and is left out. The others can be imported now; fix it in the file and import it later.{% plural %}{{ n }} rows have a problem and are left out. The others can be imported now; fix them in the file and import them later.{% endblocktrans %}
+    {% component "ui/components/callout.html" with tone="warn" icon="alert" heading=left_heading %}
+        {% for row in ui_left_out %}
+            <span data-import-row="{{ row.number }}"><b>{% blocktrans with n=row.number %}Row {{ n }}{% endblocktrans %}:</b>{% for field_name, errors in row.field_specific_errors.items %} {{ field_name }}: {{ errors|join:" " }}{% endfor %}{% for error in row.non_field_specific_errors %} {{ error }}{% endfor %}</span>
+        {% endfor %}
+    {% endcomponent %}
+{% endif %}
+<div class="el-table-wrap el-imp-preview">
+    <table class="el-table" data-no-row-link>
+        <thead><tr><th>{% trans "What happens" %}</th>{% for header in result.diff_headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in result.valid_rows %}
+                <tr data-import-type="{{ row.import_type }}">
+                    <td>{% if row.import_type == "new" %}{% pill "ok" _("New") %}{% elif row.import_type == "update" %}{% pill "info" _("Update") %}{% elif row.import_type == "skip" %}{% pill "neutral" _("Unchanged") %}{% elif row.import_type == "delete" %}{% pill "bad" _("Delete") %}{% endif %}</td>
+                    {% for cell in row.diff %}<td>{{ cell }}</td>{% endfor %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

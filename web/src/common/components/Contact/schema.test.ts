@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEmail, isHttpUrl, validate, withScheme } from "./schema";
+import { FORMS, isEmail, isHttpUrl, NEW_STATION_SECTIONS, validate, validateNewStation, withScheme } from "./schema";
 
 const codes = (errors: ReturnType<typeof validate>) =>
   Object.fromEntries(Object.entries(errors).map(([name, error]) => [name, error.code]));
@@ -53,6 +53,21 @@ describe("validate station", () => {
   it("rejects an unknown denomination and a non-http link", () => {
     const errors = codes(validate("station", { ...station, denomination: "x", facebook_url: "javascript:alert(1)" }));
     expect(errors).toEqual({ denomination: "invalid_choice", facebook_url: "invalid_url" });
+  });
+});
+
+describe("validateNewStation", () => {
+  it("checks a station to add as the new-station form does, without the sender's details", () => {
+    expect(FORMS.station.slice(0, 2)).toEqual(NEW_STATION_SECTIONS);
+    expect(codes(validateNewStation({}))).toEqual({
+      station_name: "required",
+      denomination: "required",
+      listen_url: "need_website_or_listen_url",
+    });
+    expect(validateNewStation({ station_name: "Radio Test", listen_url: "radiotest.ro/live", denomination: "baptist" })).toEqual({});
+    expect(validateNewStation({ station_name: "R", website: "r.ro", denomination: "baptist" }, { logo: 2 })).toEqual({
+      logo: { code: "too_many_files", params: { max: 1 } },
+    });
   });
 });
 

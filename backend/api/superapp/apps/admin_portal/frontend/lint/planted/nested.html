@@ -1,0 +1,4 @@
+{# expect 3: branches nested inside a branch: the inner else, the inner elif, an else two levels down #}
+{% if a %}{% if b %}<b x-show="b">fine</b>{% else %}<b x-show="window.a">inner else</b>{% endif %}{% endif %}
+{% if c %}<i>c</i>{% else %}{% if d %}<i x-show="d">fine</i>{% elif e %}<i x-show="() => e">inner elif</i>{% endif %}{% endif %}
+{% if f %}{% if g %}{% if h %}<u x-show="h">fine</u>{% else %}<u x-show="document.x">deep else</u>{% endif %}{% endif %}{% endif %}

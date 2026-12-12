@@ -1,0 +1,9 @@
+---
+// A station owner's old update link, /actualizare-radio/<slug>/<code>/ (or ?cod=<code>): partners update their
+// details in the admin now, so the Worker redirects to its access page for the code (utils/partnerPortal.ts).
+import { portalRedirect } from "@/utils/partnerPortal";
+
+export const prerender = false;
+
+return portalRedirect(Astro.url);
+---

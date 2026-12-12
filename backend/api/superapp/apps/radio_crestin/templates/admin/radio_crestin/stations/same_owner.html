@@ -1,0 +1,48 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% comment %}
+  Puts the selected stations under one owner: one of their owners, or a new one. Posts back to the stations
+  list's action with confirm=yes. An owner left empty (no station, never answered, no notes) is removed.
+  A form page of the theme (the card of an edit page: its body, then Cancel and the primary in the footer).
+{% endcomment %}
+
+{% block breadcrumbs %}{% endblock %}
+{% block page_title %}{% endblock %}
+
+{% block content %}
+    <div class="el-page-body">
+        {% translate "They then get one update email and one page, with all of them. Their own email, phone and WhatsApp stay theirs." as summary %}
+        {% component "ui/components/page_header.html" with title=title summary=summary %}{% endcomponent %}
+        <section class="el-card el-c-page">
+            <form class="el-c-form" method="post">
+                {% csrf_token %}
+                <input type="hidden" name="confirm" value="yes">
+                <input type="hidden" name="action" value="{{ action_name }}">
+                {% for id in selected_ids %}<input type="hidden" name="_selected_action" value="{{ id }}">{% endfor %}
+
+                <div class="el-c-body flex flex-col gap-4">
+                    <ul class="flex flex-col gap-1">
+                        {% for station in stations %}
+                            <li>{{ station.title }} <span class="el-muted">({% if station.owner %}{{ station.owner }}{% else %}{% translate "no owner" %}{% endif %}{% if station.email %} · {{ station.email }}{% endif %})</span></li>
+                        {% endfor %}
+                    </ul>
+
+                    <fieldset class="flex flex-col gap-2">
+                        <legend class="font-semibold mb-2">{% translate "Their owner" %}</legend>
+                        {% for owner in owners %}
+                            <label class="flex items-center gap-2"><input type="radio" name="owner" value="{{ owner.pk }}"{% if choice == owner.pk|stringformat:"s" %} checked{% endif %}> {{ owner }}{% if owner.email %} <span class="el-muted">({{ owner.email }})</span>{% endif %}</label>
+                        {% endfor %}
+                        <label class="flex items-center gap-2"><input type="radio" name="owner" value="{{ new_owner }}"{% if choice == new_owner %} checked{% endif %}> {% translate "A new owner, named:" %}</label>
+                        <input class="el-input" type="text" name="name" value="{{ name }}" maxlength="200" aria-label="{% translate 'The new owner’s name' %}">
+                    </fieldset>
+                </div>
+
+                <footer class="el-c-foot">
+                    <a class="el-btn el-btn-sm" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
+                    <button type="submit" class="el-btn el-btn-sm el-btn-primary">{% translate "Put them under this owner" %}</button>
+                </footer>
+            </form>
+        </section>
+    </div>
+{% endblock %}

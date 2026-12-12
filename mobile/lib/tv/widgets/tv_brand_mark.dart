@@ -46,7 +46,7 @@ class TvBrandMark extends StatelessWidget {
         ),
         const SizedBox(width: 9),
         const Text(
-          'Radio Crestin',
+          'Radio Creștin',
           style: TextStyle(
             color: Colors.white,
             fontSize: 14,

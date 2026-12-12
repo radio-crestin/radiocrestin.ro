@@ -79,6 +79,7 @@ make createsuperuser          # then sign in at http://localhost:8080/portal/
 | `make web-logs`, `make worker-logs` | Follow the API's or the workers' logs |
 | `make makemigrations`, `make migrate` | Create and apply database migrations |
 | `make run-all-scrapers` (in `api/`) | Scrape every station's song once, to test scrapers |
+| `make messages`, `make compilemessages` (in `api/`) | List the admin's texts left to translate; build its Romanian catalogues (`start-docker` and `manage.py runserver` build them too): [docs/admin-romanian.md](docs/admin-romanian.md) |
 | `make dev-stream` | Run one station's live-streaming pod and open its dev player |
 | `make dev-stream-test` | The same, then run the end-to-end HLS tests against it |
 
@@ -103,6 +104,12 @@ python -m pytest -q tests --ignore=tests/test_hls_stream.py --ignore=tests/test_
 ```
 
 The two ignored files test a running stream: `make dev-stream-test`.
+
+### Dependencies and the shared apps
+
+`api/constraints.txt` pins every Python package; `make lock` (in `api/`) moves them to the newest versions the
+requirements allow and checks them with pip-audit. How to update the shared apps from superapp-labs, and the
+rules their admin sets (Content Security Policy, POST-only actions, request body limits): [CLAUDE.md](CLAUDE.md#shared-apps-superapp-labs).
 
 ## 🗂️ Project structure
 

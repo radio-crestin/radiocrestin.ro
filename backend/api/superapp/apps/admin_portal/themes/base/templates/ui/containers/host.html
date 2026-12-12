@@ -1,0 +1,28 @@
+{% load i18n %}{% comment %}
+The containers over every page (ui/containers.py, js/components/containers.js; DESIGN_SYSTEM.md §9 "Drawer and
+dialog"), once, after Unfold's modal: the right drawer, the small dialog over it, and their unsaved-changes question
+("Your progress will be lost": Cancel focused, Exit red; dirty_form.js asks in it). A view's answer goes into a
+container's slot (data-ui-slot); every request from inside one says which (X-UI-Container).
+{% endcomment %}
+<div class="el-chost el-chost-drawer" data-ui-host="drawer" hidden data-close="{% translate 'Close' %}" data-cancel="{% translate 'Cancel' %}" data-loading="{% translate 'Loading…' %}" data-failed="{% translate "This didn't load. Check your connection and try again." %}" data-retry="{% translate 'Try again' %}">
+    <div class="el-cscrim" data-ui-scrim></div>
+    <aside class="el-cpanel el-cdrawer" data-ui-panel role="dialog" aria-modal="true" aria-labelledby="ui-drawer-title" tabindex="-1">
+        <div id="ui-drawer-slot" class="el-cslot" data-ui-slot hx-headers='{"X-UI-Container": "drawer"}'></div>
+    </aside>
+</div>
+<div class="el-chost el-chost-dialog" data-ui-host="dialog" hidden data-close="{% translate 'Close' %}" data-cancel="{% translate 'Cancel' %}" data-loading="{% translate 'Loading…' %}" data-failed="{% translate "This didn't load. Check your connection and try again." %}" data-retry="{% translate 'Try again' %}">
+    <div class="el-cscrim" data-ui-scrim></div>
+    <section class="el-cpanel el-cdialog" data-ui-panel role="dialog" aria-modal="true" aria-labelledby="ui-dialog-title" tabindex="-1">
+        <div id="ui-dialog-slot" class="el-cslot" data-ui-slot hx-headers='{"X-UI-Container": "dialog"}'></div>
+    </section>
+</div>
+<dialog id="ui-container-guard" class="el-leave" aria-labelledby="ui-container-guard-title" aria-describedby="ui-container-guard-text">
+    <div class="el-leave-box">
+        <h2 id="ui-container-guard-title" class="el-leave-title">{% translate "Your progress will be lost" %}</h2>
+        <p id="ui-container-guard-text" class="el-leave-text">{% translate "Are you sure you want to exit? Your progress will not be saved." %}</p>
+        <div class="el-leave-foot">
+            <button type="button" class="el-btn" data-leave-resume autofocus>{% translate "Cancel" %}</button>
+            <button type="button" class="el-btn el-btn-danger" data-leave-confirm>{% translate "Exit" %}</button>
+        </div>
+    </div>
+</dialog>

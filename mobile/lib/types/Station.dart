@@ -7,6 +7,7 @@ import '../queries/getStations.graphql.dart';
 import '../services/image_cache_service.dart';
 import '../utils.dart';
 import 'playlist_item.dart';
+import 'station_platform.dart';
 
 /// The playback kind of a station.
 ///
@@ -110,6 +111,22 @@ class Station {
     return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
   }
 
+  /// When the song's recording, as the lyrics worker found it, started on
+  /// the broadcast timeline: measured by matching the station's audio to
+  /// it, a little after the song starts; null until then.
+  DateTime? get recordingStartedAt {
+    final timestamp = rawStationData.now_playing?.recording_started_at;
+    return timestamp == null ? null : DateTime.tryParse(timestamp)?.toUtc();
+  }
+
+  /// Seconds of that recording the station plays each second (1.008 when
+  /// our copy runs 0.8% slow); 1 until measured, or when out of the range
+  /// a copy's speed can be off by.
+  double get recordingRate {
+    final rate = rawStationData.now_playing?.recording_rate;
+    return rate != null && rate >= 0.95 && rate <= 1.05 ? rate : 1;
+  }
+
   /// The song as the station's row shows it, "Title - Artist", or empty
   /// without a title.
   String get songLine => songTitle.isEmpty
@@ -181,6 +198,16 @@ class Station {
     if (seconds == null || seconds <= 0) return null;
     return Duration(seconds: seconds);
   }
+
+  /// The [StationPlatform.key]s of the platforms the station may show on;
+  /// null when the API doesn't say (an older API, the private stations, the
+  /// bundled list), which means everywhere.
+  List<String>? get platforms => rawStationData.platforms;
+
+  /// Whether the station may show on [platform]. An empty [platforms] means
+  /// nowhere (the API leaves such a station out of its lists).
+  bool isShownOn(StationPlatform platform) =>
+      platforms?.contains(platform.key) ?? true;
 
   /// Whether this station is a live TV channel.
   bool get isTv => stationType == StationMediaType.tv;

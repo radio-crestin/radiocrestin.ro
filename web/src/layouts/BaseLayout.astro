@@ -1,9 +1,7 @@
 ---
-import "public/styles/_all.scss";
+import "../../public/styles/_all.scss";
 import { SITE_URL } from "@/constants/constants";
 import { DEFAULT_SHARE_IMAGE } from "@/utils/seo";
-import { getBuildSnapshot } from "@/services/announcementsBuild";
-import { prepaintScript } from "@/utils/announcementsPrepaintScript";
 
 interface Props {
   title: string;
@@ -11,6 +9,10 @@ interface Props {
   imageUrl: string;
   fullURL: string;
   noindex?: boolean;
+  // Off on a page whose URL is a secret: no analytics see it.
+  analytics?: boolean;
+  // Off on a page rendered on demand (on the Worker): it shows no announcements, as the list is fetched at build.
+  announcements?: boolean;
   // "summary" fits the square logos used by most pages; pages with a wide
   // share image (screenshots) pass "summary_large_image".
   twitterCard?: "summary" | "summary_large_image";
@@ -23,6 +25,8 @@ const {
   imageUrl,
   fullURL,
   noindex = false,
+  analytics = true,
+  announcements = true,
   twitterCard = "summary",
   extraHead,
 } = Astro.props;
@@ -37,7 +41,15 @@ const knownImageSize = imageUrl === DEFAULT_SHARE_IMAGE
     : imageUrl.includes("/station-thumbnails/")
       ? "256"
       : null;
-const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params.station_slug));
+// Build-time code (the API's list, esbuild): imported only when used, so a page rendered on the Worker never loads it.
+async function announcementsPrepaintScript(stationSlug?: string): Promise<string> {
+  const [{ getBuildSnapshot }, { prepaintScript }] = await Promise.all([
+    import("@/services/announcementsBuild"),
+    import("@/utils/announcementsPrepaintScript"),
+  ]);
+  return prepaintScript(await getBuildSnapshot(stationSlug));
+}
+const announcementsPrepaint = announcements ? await announcementsPrepaintScript(Astro.params.station_slug) : "";
 ---
 
 <!doctype html>
@@ -81,7 +93,7 @@ const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params
          @font-face lives in base.scss; crossorigin is required on font preloads -->
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/InterVariable-subset.ce602498.woff2" />
 
-    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+    {analytics && <link rel="dns-prefetch" href="https://www.googletagmanager.com" />}
     <link rel="preconnect" href="https://api.radiocrestin.ro" crossorigin />
     <!-- cdn serves plain <img> loads (song artwork) — no crossorigin, else the warmed socket lands in the wrong (CORS) pool -->
     <link rel="preconnect" href="https://cdn.radiocrestin.ro" />
@@ -154,7 +166,7 @@ const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params
     {announcementsPrepaint && <script is:inline set:html={announcementsPrepaint} />}
 
     <!-- Google Analytics — deferred until after page is interactive -->
-    <script is:inline>
+    {analytics && <script is:inline>
       window.addEventListener('load', function() {
         setTimeout(function() {
           var gs = document.createElement('script');
@@ -167,7 +179,7 @@ const announcementsPrepaint = prepaintScript(await getBuildSnapshot(Astro.params
           gtag('config', 'G-CKRHS296W2');
         }, 2500);
       });
-    </script>
+    </script>}
   </head>
   <body>
     <main style="font-family: 'Inter', 'Inter Fallback', sans-serif;">

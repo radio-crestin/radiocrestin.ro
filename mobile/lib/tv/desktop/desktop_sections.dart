@@ -101,7 +101,7 @@ class _SectionTitle extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Text(
-          romanianCount(count, one: 'stație', many: 'stații'),
+          romanianCount(count, one: 'post', many: 'posturi'),
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w500,

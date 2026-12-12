@@ -28,14 +28,14 @@ class SessionRecordingConfig(models.Model):
         verbose_name=_("Sample rate"),
         help_text=_("PostHog sample rate (0.0-1.0) within recorded sessions. Usually 1.0."),
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    modified_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+    modified_at = models.DateTimeField(_("Modified at"), auto_now=True)
 
     class Meta:
         managed = True
         db_table = 'session_recording_config'
-        verbose_name = _("Session Recording Config")
-        verbose_name_plural = _("Session Recording Config")
+        verbose_name = _("session recording settings")
+        verbose_name_plural = _("session recording settings")
 
     def __str__(self):
         state = 'on' if self.enabled else 'off'
@@ -66,14 +66,14 @@ class SessionRecordingOverride(models.Model):
         default="",
         verbose_name=_("Note"),
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    modified_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+    modified_at = models.DateTimeField(_("Modified at"), auto_now=True)
 
     class Meta:
         managed = True
         db_table = 'session_recording_override'
-        verbose_name = _("Session Recording Override")
-        verbose_name_plural = _("Session Recording Overrides")
+        verbose_name = _("session recording override")
+        verbose_name_plural = _("session recording overrides")
 
     def __str__(self):
         state = 'on' if self.enabled else 'off'

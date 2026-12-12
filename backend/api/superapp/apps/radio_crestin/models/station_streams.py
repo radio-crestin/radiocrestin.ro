@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from ..utils.apps_order import keep_apps_order
+
 
 class StationStreams(models.Model):
     STREAM_TYPES = [
@@ -20,15 +22,15 @@ class StationStreams(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Stream")
-        verbose_name_plural = _("Station Streams")
+        verbose_name = _("stream")
+        verbose_name_plural = _("streams")
         db_table = 'station_streams'
         unique_together = (('station', 'stream_url'),)
         ordering = ('station', 'station_stream_order',)
 
     def __str__(self):
-        return f"{self.station}->{self.stream_url}"
+        return f"{self.station} · {self.stream_url}"
 
     def save(self, *args, **kwargs):
-        self.order = round(self.station_stream_order) if self.station_stream_order is not None else 0
+        keep_apps_order(self, 'station_stream_order', kwargs)
         super().save(*args, **kwargs)

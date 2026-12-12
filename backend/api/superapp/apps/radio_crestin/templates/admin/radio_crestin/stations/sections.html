@@ -1,0 +1,4 @@
+{% comment %}
+A station's page under its header (StationsAdmin.change_form_before_template; admin/station_sections.py): its
+sections in order, each with its tables. Nothing on the add and edit forms.
+{% endcomment %}{% if ui_record %}<div class="flex flex-col gap-6">{% for section in ui_station_sections %}{% include "admin/radio_crestin/stations/section.html" %}{% endfor %}</div>{% endif %}

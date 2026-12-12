@@ -1,0 +1,10 @@
+{% comment %}A skeleton while content loads (themes/base/css/components/skeleton.css): shape="lines" (rows= lines of
+varied width, default 3), "card", "table" (rows= table rows, default 8), "kpis" (count= metric cards, default 4).
+aria-busy and a label for screen readers; nothing to focus.
+    {% include "ui/components/skeleton.html" with shape="table" rows=8 %}{% endcomment %}{% load i18n %}
+<div class="el-skel-wrap" aria-busy="true" role="status"><span class="el-sr">{% trans "Loading…" %}</span>
+{% if shape == "card" %}<div class="el-skel el-skel-card"></div>
+{% elif shape == "kpis" %}{% with n=count|default:4 %}<div class="grid gap-2 grid-cols-2 lg:grid-cols-4">{% for _ in "123456789012"|make_list|slice:n %}<div class="el-skel el-skel-card"></div>{% endfor %}</div>{% endwith %}
+{% elif shape == "table" %}{% with n=rows|default:8 %}<div>{% for _ in "123456789012345678901234"|make_list|slice:n %}<div class="el-skel-row"><span class="el-skel el-skel-line w-24"></span><span class="el-skel el-skel-line w-16"></span><span class="el-skel el-skel-line flex-1 max-w-64"></span><span class="el-skel el-skel-line w-28 ml-auto"></span></div>{% endfor %}</div>{% endwith %}
+{% else %}{% with n=rows|default:3 %}<div class="el-skel-stack">{% for _ in "123456789012"|make_list|slice:n %}<span class="el-skel el-skel-line {% cycle 'w-11/12' 'w-3/4' 'w-5/6' 'w-2/3' %}"></span>{% endfor %}</div>{% endwith %}
+{% endif %}</div>

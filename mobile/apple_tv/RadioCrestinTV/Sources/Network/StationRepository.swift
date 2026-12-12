@@ -34,7 +34,7 @@ final class StationRepository {
         }
         components.queryItems = [URLQueryItem(name: "timestamp", value: "\(ts)")]
         guard let url = components.url else { throw APIError.invalidURL }
-        return try await client.get(url, as: StationsEnvelope.self).data
+        return try await fetchStations(url)
     }
 
     // MARK: - Private stations
@@ -58,8 +58,17 @@ final class StationRepository {
                          value: "\(roundedTimestamp(step: 60))")
         ]
         guard let url = components.url else { throw APIError.invalidURL }
-        let envelope = try await client.get(url, as: StationsEnvelope.self)
-        return envelope.data.stations
+        return try await fetchStations(url).stations
+    }
+
+    /// The stations `/stations` or `/private-stations` sends at `url`,
+    /// without those the Apple TV app may not show (App Store guideline
+    /// 5.2.3). Every station the app lists comes from here, so a hidden
+    /// one shows nowhere: not in the rows, the favorites, the recents nor
+    /// a link to it, and `/stations-metadata` only updates the stations
+    /// listed, never adds one.
+    private func fetchStations(_ url: URL) async throws -> StationCatalog {
+        try await client.get(url, as: StationsEnvelope.self).data.shownOnAppleTV
     }
 
     // MARK: - Per-station song history
@@ -224,6 +233,9 @@ struct NowPlayingMetadata: Decodable {
     let timestamp: String?
     let listeners: Int?
     let song: Song?
+    /// See `NowPlaying.recordingStartedAt` and `recordingRate`.
+    var recording_started_at: String?
+    var recording_rate: Double?
 }
 
 // MARK: - Song history wire types

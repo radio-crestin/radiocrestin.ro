@@ -10,11 +10,14 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 import os
+import sys
 from os import environ
 from pathlib import Path
 
 import dj_database_url
 from django.core.management.utils import get_random_secret_key
+from django.templatetags.static import static
+from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -40,6 +43,8 @@ CSRF_TRUSTED_ORIGINS = environ.get(
     "CSRF_TRUSTED_ORIGINS", ""
 ).split(",") + ['http://localhost:8080', 'http://localhost:3000']
 CSRF_TRUSTED_ORIGINS = [host for host in CSRF_TRUSTED_ORIGINS if host.strip()]
+# A refused form gets the admin's page, in its language (handlers 400-500: superapp/urls.py).
+CSRF_FAILURE_VIEW = "superapp.apps.admin_portal.errors.csrf_failure"
 
 ######################################################################
 # Apps
@@ -108,10 +113,13 @@ TEMPLATES = [
 WSGI_APPLICATION = 'superapp.wsgi.application'
 
 # Database
-# https://docs.djangoproject.com/en/5.0/ref/settings/#databases
+# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
+# Production reaches Postgres through PgBouncer (the "-pooler-rw" service); "direct" bypasses it.
+DATABASE_DIRECT_URL = os.environ.get('DATABASE_DIRECT_URL') or DATABASE_URL.replace('-pooler-rw', '-rw')
 DATABASES = {
     "default": {
-        **dj_database_url.config(default=os.environ.get('DATABASE_URL')),
+        **dj_database_url.config(default=DATABASE_URL),
         "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", 0)),
         "CONN_HEALTH_CHECKS": True,
         # Production reaches Postgres through PgBouncer in transaction mode, where a
@@ -119,23 +127,23 @@ DATABASES = {
         # and fail with InvalidCursorName. Client-side cursors still stream in chunks.
         "DISABLE_SERVER_SIDE_CURSORS": True,
     },
-    # Direct connection bypassing PgBouncer - required for operations that use
-    # server-side cursors (e.g. dumpdata), which are incompatible with
-    # PgBouncer's transaction pooling mode.
-    "direct": {
-        **dj_database_url.parse(
-            os.environ.get('DATABASE_DIRECT_URL')
-            or os.environ.get('DATABASE_URL', '').replace('-pooler-rw', '-rw')
-        ),
-        "CONN_MAX_AGE": 0,
-        "CONN_HEALTH_CHECKS": True,
-    },
-} if os.environ.get('DATABASE_URL', '') != '' else {
+} if DATABASE_URL else {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
     }
 }
+if DATABASE_URL and DATABASE_DIRECT_URL != DATABASE_URL:
+    # Direct connection bypassing PgBouncer - required for operations that use
+    # server-side cursors (e.g. dumpdata), which are incompatible with
+    # PgBouncer's transaction pooling mode. Only where it is another connection:
+    # elsewhere it would be the same database under a second name (the health
+    # checks would probe it twice, and tests would have to allow it).
+    DATABASES["direct"] = {
+        **dj_database_url.parse(DATABASE_DIRECT_URL),
+        "CONN_MAX_AGE": 0,
+        "CONN_HEALTH_CHECKS": True,
+    }
 
 ######################################################################
 # Caches
@@ -153,6 +161,13 @@ CACHES = {
         'TIMEOUT': 3600,
     }
 }
+
+# `manage.py test`, its parallel processes included: each process its own in-memory cache. A test's counters
+# (sign-in limits), cached counts and cache.clear() (a flush of the whole Redis database) then never reach another
+# process's, nor a dev server's sharing the Redis.
+if sys.argv[1:2] == ['test']:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'tests',
+                          'TIMEOUT': 3600}}
 
 # Always log to console
 LOGGING = {
@@ -223,21 +238,26 @@ LOGGING = {
 ######################################################################
 # Localization
 ######################################################################
-LANGUAGE_CODE = "en"
+# The admin, the account pages and everything made outside a request (emails, notifications) are in Romanian, for
+# everyone: no other language to choose. The public API keeps answering in the client's language, English by default
+# (radio_crestin/middleware.py PublicApiLanguageMiddleware). The catalogue and its commands: docs/admin-romanian.md.
+LANGUAGE_CODE = "ro"
 
-TIME_ZONE = "Europe/Berlin"
+# Romania's: the admin's dates and times, its "today" and the Overview's days. Celery beat doesn't follow it: the
+# schedules run on UTC (CELERY_TIMEZONE, tasks/celery_entrypoint.py), so each task keeps its UTC time.
+TIME_ZONE = "Europe/Bucharest"
 
 USE_I18N = True
 USE_L10N = True
 USE_TZ = True
 
-LANGUAGES = (
-    ("en", _("English")),
-    ("ro", _("Română")),
-    ("de", _("German")),
-)
+LANGUAGES = [("ro", "Română")]
 LOCALE_PATHS = [os.path.join(BASE_DIR, 'locale')]
 LANGUAGE_COOKIE_NAME = 'django_language'
+# Romanian dates in the theme's way ("15 oct 2026, 11:21"); English and German from the theme.
+FORMAT_MODULE_PATH = ["superapp.formats", "superapp.apps.admin_portal.ui.formats"]
+# Tests assert the English source text: they run in English (superapp/test_runner.py).
+TEST_RUNNER = "superapp.test_runner.EnglishTestRunner"
 
 ######################################################################
 # Static
@@ -308,6 +328,99 @@ else:
 CDN_SIGNING_SECRET = environ.get('CDN_SIGNING_SECRET', '')
 
 ######################################################################
+# Shared apps (superapp-labs): this project's choices
+######################################################################
+SUPERAPP_SITE_NAME = "Radio Creștin"
+# The admin theme's accent: the red of radiocrestin.ro's logo (its favicon tile, #FF0057), as saturated as the logo;
+# the theme keeps white text readable on it (buttons #E80E50) in light and dark.
+SUPERAPP_THEME_ACCENT = "#FF0057"
+# The admin's Settings opens from the top bar's gear (and g then ","): no sidebar entry repeating it.
+SUPERAPP_SETTINGS_SIDEBAR_GROUP = None
+# The sidebar lists only the navigation the apps configure (radio_crestin/sidebar.py), not every model. The home
+# page (/portal/) is Radio Creștin's Overview, a dashboard of widgets (radio_crestin/views/overview.py).
+# The site's mark and favicons are radiocrestin.ro's own (web/public/favicon/, copied to radio_crestin/static/
+# radio_crestin/brand/): the white fish on its red tile, in the sidebar, on the sign-in card and in the browser tab.
+
+
+def _brand(name):
+    return lambda request: static(f"radio_crestin/brand/{name}")
+
+
+UNFOLD = {
+    "SIDEBAR": {"show_all_applications": False},
+    # Romanian only: no language switch in the account menu.
+    "SHOW_LANGUAGES": False,
+    "DASHBOARD_CALLBACK": "superapp.apps.radio_crestin.views.overview.dashboard_callback",
+    "SITE_ICON": {"light": _brand("android-chrome-192x192.png"), "dark": _brand("android-chrome-192x192.png")},
+    "SITE_FAVICONS": [
+        {"rel": "icon", "type": "image/png", "sizes": "32x32", "href": _brand("favicon-32x32.png")},
+        {"rel": "icon", "type": "image/png", "sizes": "16x16", "href": _brand("favicon-16x16.png")},
+        {"rel": "apple-touch-icon", "sizes": "180x180", "href": _brand("apple-touch-icon.png")},
+    ],
+    "SITE_SYMBOL": "wave",  # only where an image can't go (the theme's fallbacks)
+    # ⌘K: stations, groups, owners, songs, artists and app users first, then admin_portal's pages and actions.
+    "COMMAND": {"search_callback": "superapp.apps.radio_crestin.search.search_callback"},
+    # The account menu: the password change opens in the theme's dialog, for staff and partners (the user: "changing
+    # the password should be also in a modal"; the authentication app's PasswordChangeInDialog answers it).
+    "ACCOUNT": {"navigation": [
+        {"title": _("Change password"), "icon": "key", "link": reverse_lazy("account_change_password"), "dialog": True},
+    ]},
+}
+
+# Staff sign in with email and password: no emailed sign-in codes, no Google sign-in.
+ACCOUNT_LOGIN_BY_CODE_ENABLED = False
+SOCIALACCOUNT_PROVIDERS = {}
+# A second factor (passkey or authenticator app) is each account's choice (/accounts/2fa/), not required of staff.
+SUPERAPP_SECOND_FACTOR_REQUIRED = False
+# Staff and partners stay signed in: a year without a visit, a year at most since signing in (the user, 2026-12-12:
+# "to be very friendly, like 1 year and inactivitate 1 year"). The session cookie lives as long, or the browser would
+# drop it after Django's two weeks.
+ONE_YEAR = 365 * 24 * 3600
+SUPERAPP_SESSION_IDLE_SECONDS = ONE_YEAR
+SUPERAPP_SESSION_ABSOLUTE_SECONDS = ONE_YEAR
+SESSION_COOKIE_AGE = ONE_YEAR
+# The authentication app's adapter, plus the partner portal's sign-in redirect and Romanian account emails; its
+# account mail goes out private through the email app's mailboxes (partners/adapters.py).
+ACCOUNT_ADAPTER = "superapp.apps.partners.adapters.PartnerAccountAdapter"
+ACCOUNT_USER_DISPLAY = "superapp.apps.partners.adapters.user_display"
+
+# Administration > API documentation (the api_docs app): the public REST API's OpenAPI document.
+SUPERAPP_API_DOCS_DOCUMENTS = [{"slug": "v1", "title": "API v1", "url_name": "api_schema"}]
+
+# Backup archives go to the private bucket (the backups app's storage reads this).
+S3_BACKUPS = {
+    "access_key": environ.get("AWS_PRIVATE_ACCESS_KEY_ID", ""),
+    "secret_key": environ.get("AWS_PRIVATE_SECRET_ACCESS_KEY", ""),
+    "bucket_name": environ.get("AWS_PRIVATE_STORAGE_BUCKET_NAME", ""),
+    "endpoint_url": environ.get("AWS_PRIVATE_ENDPOINT_URL", ""),
+    "region_name": environ.get("AWS_PRIVATE_S3_REGION_NAME", "fsn1"),
+    "signature_version": environ.get("AWS_PRIVATE_S3_SIGNATURE_VERSION", "s3v4"),
+    "addressing_style": "path",
+    # The names of the archives already made are relative to this folder.
+    "location": "backups/",
+}
+
+# Request bodies (admin_portal's body_limit.py): a request without a session (the apps, the website, the streaming
+# pods) may send 64 KB, unless its path is listed here; the first matching path wins. The views keep their own,
+# smaller checks. The graphql app adds /graphql and /v1/graphql itself.
+MB = 1024 * 1024
+SUPERAPP_BODY_LIMITS = {
+    "api": [
+        (r"/api/v1/contact/", 32 * MB + 64 * 1024),  # contact_api.MAX_BODY_BYTES, attachments included
+        (r"/api/v1/agreements/[^/]+/", 30 * MB + 64 * 1024),  # agreements_api.MAX_UPLOAD_BODY_BYTES (new logos)
+        (r"/api/v1/station-playlist/update", 2 * MB),  # up to 500 items (playlist_update_api.MAX_ITEMS)
+        # The lyrics worker's uploads with local storage (S3 gets them directly): lyrics_worker_api.MAX_LOCAL_UPLOAD_BYTES
+        (r"/api/v1/lyrics-worker/files/[^/]+/", 200 * MB),
+        (r"/api/v1/.*", 1 * MB),  # every other JSON endpoint (events, form answers, reviews, pod health)
+        (r"/email/webhooks/telnyx/", 256 * 1024),  # Telnyx's inbound mail (telnyx_webhook.MAX_BODY_BYTES)
+    ],
+    # Every request reaches Django from the proxy's address (Cloudflare, then Traefik), so shares "per client
+    # address" would hold all clients to one; Cloudflare buffers request bodies before they reach us.
+    "places": None,
+    "anonymous_seconds": 30.0,
+}
+
+######################################################################
 # SUPERAPP dynamic settings and urls
 ######################################################################
 from django_superapp.settings import extend_superapp_settings
@@ -317,3 +430,46 @@ extend_superapp_settings(
     main_settings=globals(),
     superapp_apps=superapp_apps
 )
+
+# The shared apps' own sidebar groups (users, backups, Celery) go under Administration, after Radio Creștin's work.
+from superapp.apps.radio_crestin.sidebar import drop_user_type_tabs, fold_shared_groups
+
+fold_shared_groups(globals())
+drop_user_type_tabs(globals())
+
+# The public API keeps the language it had (radio_crestin/middleware.py says why): right after LocaleMiddleware.
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.middleware.locale.LocaleMiddleware") + 1,
+    "superapp.apps.radio_crestin.middleware.PublicApiLanguageMiddleware",
+)
+
+# Every email goes through the daily limit (EMAIL_DAILY_LIMIT, 200): radio_crestin/mail/capped_backend.py.
+from superapp.apps.radio_crestin.mail import cap_daily_mail
+
+cap_daily_mail(globals())
+
+# Password resets name an address anyone can type, and each one sends an email (to an unknown address too: "no
+# account with that address"): fewer than allauth's default 20/m/ip, 5/m/key, so they can't use up the day's account
+# mail (mail/capped_backend.py). allauth keeps its defaults for the other actions.
+ACCOUNT_RATE_LIMITS = {"reset_password": "10/h/ip,3/h/key"}
+
+# The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
+MIDDLEWARE = [
+    "superapp.apps.radio_crestin.middleware.SignedInTimeZoneMiddleware"
+    if name == "superapp.apps.admin_portal.settings_groups.general.TimeZoneMiddleware" else name
+    for name in MIDDLEWARE
+]
+
+# admin_portal's Content Security Policy (SECURE_CSP), with images from any https host: the admin shows station and
+# song artwork from the CDN, presigned private-bucket links and some remote thumbnails. Scripts stay this site's own
+# (or its static bucket's) and nonce'd.
+SECURE_CSP["img-src"] = [*SECURE_CSP["img-src"], "https:"]
+# In production the storage app serves static files from the public bucket (STATIC_URL is its address there): the
+# admin's scripts, styles and fonts come from it. Audio and video previews (background videos from the CDN, song
+# recordings through presigned private-bucket links) play from any https host, as images show.
+if STATIC_URL.startswith(("https://", "http://")):
+    for _directive in ("script-src", "style-src", "font-src"):
+        SECURE_CSP[_directive] = [*SECURE_CSP[_directive], STATIC_URL]
+SECURE_CSP["media-src"] = ["'self'", "https:"]
+# The pages that check a station's stream address in the browser (radio_crestin/widgets/stream.py) add https fetches
+# and blob: media for hls.js to this policy themselves (stream_check_policy); every other page keeps it as it is.

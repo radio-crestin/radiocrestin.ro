@@ -1,0 +1,55 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui %}
+{% comment %}
+  What an owner's latest answer changes: its public contacts, then each station's details, next to the current
+  values, ticked. Posting applies the ticked ones and closes the review (the unticked are dismissed).
+{% endcomment %}
+{% block page %}
+    <form method="post" class="el-stack">
+        {% csrf_token %}
+        <input type="hidden" name="answer" value="{{ answer.pk }}">
+        {% if changes %}
+            <div class="el-card el-table-wrap">
+                <table class="el-table">
+                    <thead>
+                        <tr>
+                            <th scope="col"><span class="sr-only">{% trans "Apply" %}</span></th>
+                            <th scope="col">{% trans "Field" %}</th>
+                            <th scope="col">{% trans "Now" %}</th>
+                            <th scope="col">{% trans "Proposed" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for change, picture in changes %}
+                            {% ifchanged change.target %}
+                                <tr>
+                                    <th colspan="4" scope="rowgroup" class="text-text font-semibold">{{ change.group }}{% if change.target == "owner" %} <span class="font-normal text-text-3">({% trans "the owner's public contacts, for its stations without their own" %})</span>{% endif %}</th>
+                                </tr>
+                            {% endifchanged %}
+                            <tr class="align-top">
+                                <td>{% if change.can_apply %}<input type="checkbox" name="apply" value="{{ change.key }}" checked id="apply-{{ forloop.counter }}" class="el-check">{% endif %}</td>
+                                <td class="font-medium">
+                                    <label for="apply-{{ forloop.counter }}">{{ change.label }}</label>
+                                    {% if not change.can_apply %}<div class="el-hint">{% trans "Change it by hand, in the station's streams" %}</div>{% endif %}
+                                </td>
+                                {% if picture %}
+                                    <td>{% if change.current %}<img src="{{ change.current }}" alt="{% trans 'Current logo' %}" width="96" height="96" class="rounded-card object-cover bg-bg-sub">{% else %}—{% endif %}</td>
+                                    <td><img src="{{ picture }}" alt="{% trans 'Proposed logo' %}" width="96" height="96" class="rounded-card object-cover bg-bg-sub"></td>
+                                {% else %}
+                                    <td class="whitespace-pre-line wrap-anywhere">{{ change.current|default:"—" }}</td>
+                                    <td class="whitespace-pre-line wrap-anywhere">{{ change.proposed|default:"—" }}</td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            {% include "ui/components/callout.html" with text=_("Nothing to change: the stations already have these details.") %}
+        {% endif %}
+        <div class="el-row">
+            <button type="submit" class="el-btn el-btn-primary">{% icon "check" size=14 %}{% trans "Apply ticked changes" %}</button>
+            <a class="el-btn" href="{{ cancel_url }}">{% trans "Cancel" %}</a>
+        </div>
+    </form>
+{% endblock %}

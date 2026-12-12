@@ -1,0 +1,177 @@
+/* The containers (ui/containers/host.html, frame.html; js/components/containers.js; DESIGN_SYSTEM.md §9 "Drawer and
+ * dialog"): the drawer, a centred modal since radiocrestin.ro's change below (720 px; sm 496, md 800, lg 896), and the
+ * centred dialog (496 px, at most
+ * 80 % of the height; sm 368, md 648, lg 944), each over a light slate scrim, the dialog above the drawer. The drawer
+ * slides in 240 ms ease-out while the scrim fades, out in 200 ms; the dialog fades and scales .95 → 1 in 120 ms, out
+ * in 200 ms. On a phone the drawer is a full-screen sheet and the dialog a sheet from the bottom. Nothing moves with
+ * reduced motion. A container's body: a header (20/28 title in the drawer; "Open as page" on an admin's form; ×), a body that scrolls, a footer that
+ * stays (a divider once the body scrolls under it). A dialog follows Stripe's: a white header with a 16/24 600 title
+ * and a divider, the body of a form on --bg-sub (data-body="sub"), a white footer with a divider; a short
+ * confirmation all white without dividers (data-body="plain"). On a phone the drawer is a full-screen sheet with
+ * its title centred, × at the right and one full-width 48 px primary at the bottom. */
+@layer components {
+  .el-chost { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+  .el-chost[hidden] { display: none; }
+  /* One column no wider than the screen: wide content (an import preview) scrolls inside the panel, never off-centre. */
+  .el-chost-dialog { z-index: 88; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; }
+  .el-cscrim {
+    position: absolute; inset: 0; background: var(--scrim); opacity: 0; pointer-events: auto;
+    transition: opacity var(--dur-4) var(--ease-out);
+  }
+  .el-chost[data-state="open"] .el-cscrim { opacity: 1; }
+  .el-chost[data-state="closing"] .el-cscrim { transition: opacity 200ms cubic-bezier(0.4, 0, 1, 1); }
+  .el-cpanel {
+    position: relative; display: flex; flex-direction: column; min-height: 0; pointer-events: auto;
+    background: var(--raised); color: var(--text-body); box-shadow: var(--modal); outline: none;
+  }
+
+  /* The drawer, as a centred modal. radiocrestin.ro, for upstream (the user: "you can replace all the drawers with
+   * modals"): every add and edit form opens in the middle of the screen, the dialog's look, wider (720 px; sm 496,
+   * md 800, lg 896: 56rem at most) and as tall as the screen allows; its address (?drawer=), Back and everything
+   * else stay the drawer's. On a phone it is still the full-screen sheet. */
+  .el-chost-drawer { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; }
+  .el-cdrawer {
+    width: min(720px, 100%); max-height: calc(100dvh - 48px); border-radius: 12px; opacity: 0; transform: scale(0.95);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .el-cdrawer[data-size="sm"] { width: min(496px, 100%); }
+  .el-cdrawer[data-size="md"] { width: min(800px, 100%); }
+  .el-cdrawer[data-size="lg"] { width: min(896px, 100%); }
+  .el-chost[data-state="open"] .el-cdrawer { opacity: 1; transform: none; }
+  .el-chost[data-state="closing"] .el-cdrawer {
+    transition: opacity 200ms cubic-bezier(0.4, 0, 1, 1), transform 200ms cubic-bezier(0.4, 0, 1, 1);
+  }
+  .el-cdrawer[inert] { filter: saturate(0.9); }
+
+  /* The dialog */
+  .el-cdialog {
+    width: min(496px, 100%); max-height: 80vh; border-radius: 12px; opacity: 0; transform: scale(0.95);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .el-cdialog[data-size="sm"] { width: min(368px, 100%); }
+  .el-cdialog[data-size="md"] { width: min(648px, 100%); }
+  .el-cdialog[data-size="lg"] { width: min(944px, 100%); }
+  .el-chost[data-state="open"] .el-cdialog { opacity: 1; transform: none; }
+  .el-chost[data-state="closing"] .el-cdialog {
+    transition: opacity 200ms cubic-bezier(0.4, 0, 1, 1), transform 200ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  /* A container's body (frame.html) */
+  .el-cslot, .el-c, .el-c > .el-c-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  :is(.el-cdialog, .el-cdrawer) :is(.el-cslot, .el-c, .el-c > .el-c-form) { flex: 0 1 auto; }
+  .el-c-head {
+    display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 64px; padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--divider);
+  }
+  :is(.el-cdialog, .el-cdrawer) .el-c-head { min-height: 0; align-items: center; padding: 14px 14px 14px 20px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="plain"] .el-c-head { padding-bottom: 4px; border-bottom: 0; }
+  .el-c-heading { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+  .el-c-eyebrow { color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .el-c-title { color: var(--text); font-size: 20px; line-height: 28px; font-weight: 700; overflow-wrap: anywhere; }
+  :is(.el-cdialog, .el-cdrawer) .el-c-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+  .el-c-summary { color: var(--text-3); font-size: 14px; line-height: 20px; }
+  .el-c-x { flex: none; margin: 0 -6px 0 0; }
+  /* "Open as page" (an admin's form): a ghost icon just before ×; none on a phone, where the sheet is the screen. Not
+     .el-c-page: that is the card of the form as a page (ui/containers/admin_page.html), which a phone must show. */
+  .el-c-open-page { flex: none; margin: 0 -8px 0 0; }
+  .el-c-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c-body { padding: 20px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="sub"] .el-c-body { background: var(--bg-inset); }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="plain"] .el-c-body { padding: 12px 20px 16px; }
+  .el-c[data-body="plain"] .el-c-fields { gap: 12px; }
+  .el-c-fields { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 24px; }
+  .el-c-fields:disabled { opacity: 0.6; }
+  .el-c-errors { margin-bottom: 16px; }
+  .el-c-view { display: flex; flex-direction: column; gap: 24px; }
+  .el-c-view[hidden] { display: none; }
+  [data-ui-frame] .el-c-subhead { display: none; }
+  .el-c-foot {
+    display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;
+    padding: 12px 20px; border-top: 1px solid transparent; background: var(--raised);
+    border-radius: 0 0 0 var(--r-card); transition: border-color var(--dur-2) var(--ease-ui);
+  }
+  :is(.el-cdialog, .el-cdrawer) .el-c-foot { border-radius: 0 0 12px 12px; }
+  :is(.el-cdialog, .el-cdrawer) .el-c[data-body="sub"] .el-c-foot { border-top-color: var(--divider); }
+  .el-c[data-overflow] .el-c-foot { border-top-color: var(--divider); }
+  .el-c-foot-start { margin-right: auto; display: flex; align-items: center; gap: 8px; color: var(--text-3); }
+  .el-c-foot [hidden] { display: none; }
+  /* The ⌘↵ hint in the primary (or danger) button: the button's own text colour on a translucent chip of it, none of
+   * the page kbd's grey text and border (base.css). */
+  .el-c-kbd {
+    display: inline-flex; align-items: center; height: 16px; min-width: 0; padding: 0 4px; margin-left: 2px;
+    border-radius: 4px; color: inherit; background: color-mix(in srgb, currentColor 20%, transparent); box-shadow: none;
+    font: 500 11px/16px var(--font); opacity: 0.8;
+  }
+  .el-c-wait { display: grid; place-items: center; min-height: 160px; }
+  /* Loading: a skeleton of the form (containers.js shell, from ui/containers.py skeleton), its parts as the form's
+   * (forms.css): rows of fields 16 px apart (a 20 px label line over its box, as tall as the field), a section's 24 px
+   * heading, a closed section's line, the locked strip (its own classes), a section after another under a divider
+   * 24 px on; a confirmation's two lines; the primary's place in the footer. */
+  .el-c-skeleton { display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .el-c-skeleton > * { flex: none; }
+  .el-c-skel-field { display: flex; flex-direction: column; gap: 8px; }
+  .el-c-skel-label { width: 34%; margin-top: 4px; }
+  .el-c-skel-field:nth-of-type(3n + 2) .el-c-skel-label { width: 46%; }
+  .el-c-skel-field:nth-of-type(3n) .el-c-skel-label { width: 24%; }
+  .el-c-skel-input { flex: 1 1 auto; min-height: 0; border-radius: 6px; }
+  .el-c-skel-head, .el-c-skel-disc { display: flex; align-items: center; }
+  .el-c-skel-head { height: 24px; }
+  .el-c-skel-head > .el-skel { width: 38%; height: 14px; }
+  .el-c-skel-disc { height: 20px; }
+  .el-c-skel-disc > .el-skel { width: 26%; }
+  .el-c-skel-after { box-sizing: content-box; margin-top: 8px; padding-top: 24px; border-top: 1px solid var(--divider); }
+  .el-c-body.el-c-skeleton > .el-c-skel-locked { margin-bottom: 8px; }
+  .el-c-skel-dt { width: 64px; height: 12px; margin: 2px 0; }
+  .el-c-skel-dd { width: 96px; height: 14px; margin: 3px 0; }
+  .el-c-skel-text { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+  .el-c-skel-text > :last-child { width: 62%; }
+  .el-c-skel-submit { width: 112px; height: 28px; border-radius: 6px; }
+  /* A dialog at a height of its own (the one its form last took, or the one it had while the next one swaps in): its
+   * body fills it, the footer at the bottom. The height moves to the form's own in 180 ms (containers.js fit). */
+  .el-cpanel.el-c-pinned :is(.el-cslot, .el-c, .el-c > .el-c-form) { flex: 1 1 auto; }
+  .el-cpanel.el-c-fitting {
+    transition: height 180ms var(--ease-out), opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .el-c-failed { margin-bottom: 12px; text-align: center; }
+  .el-c-wait:has(.el-c-failed) { place-items: center; align-content: center; gap: 4px; }
+
+  /* A form of the container opened as a page (admin_page.html) */
+  .el-c-page { max-width: 720px; padding: 0; }
+  .el-c-page .el-c-foot { position: sticky; bottom: 0; border-top-color: var(--divider); border-radius: 0 0 var(--r-card) var(--r-card); }
+
+  @media (max-width: 639.98px) {
+    .el-drawer, .el-drawer.wide { inset: 0; width: 100%; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+    .el-chost-drawer { place-items: stretch; padding: 0; }
+    .el-cdrawer, .el-cdrawer[data-size] {
+      width: 100%; height: 100dvh; max-height: none; border-radius: 0; opacity: 1; transform: translateY(100%);
+      padding-top: env(safe-area-inset-top, 0px);
+      transition: transform var(--dur-4) var(--ease-out);
+    }
+    .el-chost[data-state="closing"] .el-cdrawer { transition: transform 200ms cubic-bezier(0.4, 0, 1, 1); }
+    .el-chost-dialog { place-items: end stretch; padding: 0; }
+    .el-cdialog, .el-cdialog[data-size] {
+      width: 100%; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+      border-radius: 16px 16px 0 0; transform: translateY(24px);
+    }
+    .el-c-foot, .el-cdialog .el-c-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-radius: 0; }
+    .el-c-foot :is(.el-btn, .el-c-skel-submit) { flex: 1 1 0; height: 48px; font-size: 16px; }
+    .el-c-foot .el-c-foot-start { flex-basis: 100%; }
+    /* The drawer as a sheet (Stripe's app): the title centred, × at the right, no dividers, and the primary alone
+     * at the bottom (× closes; Back stays for a row's form). */
+    .el-cdrawer .el-c-head { position: relative; justify-content: center; min-height: 56px; padding: 16px 52px; border-bottom: 0; }
+    .el-cdrawer .el-c-heading { align-items: center; text-align: center; }
+    .el-cdrawer .el-c-title { font-size: 17px; line-height: 24px; font-weight: 600; }
+    .el-cdrawer .el-c-x { position: absolute; top: 12px; right: 12px; margin: 0; width: 32px; height: 32px; }
+    .el-c-open-page { display: none; }
+    .el-cdrawer .el-c-body { padding: 8px 16px 16px; }
+    .el-cdrawer .el-c-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-top-color: transparent; }
+    .el-cdrawer .el-c-foot [data-ui-cancel] { display: none; }
+    .el-c-kbd { display: none; }
+    .el-c :is(input, select, textarea) { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .el-cscrim, .el-cdrawer, .el-cdialog, .el-chost[data-state] :is(.el-cscrim, .el-cdrawer, .el-cdialog),
+    .el-cpanel.el-c-fitting { transition: none; }
+  }
+  html[data-motion="reduced"] :is(.el-cscrim, .el-cdrawer, .el-cdialog, .el-cpanel.el-c-fitting) { transition: none; }
+}

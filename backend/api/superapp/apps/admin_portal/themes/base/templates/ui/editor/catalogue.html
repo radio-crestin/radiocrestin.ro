@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}
+"Find or add an item"'s catalogue matches (ui/editor.py catalogue_view; lines.html puts them under its first option):
+each an option with its label, a hint (the price) and the line's starting values (data-values, JSON).
+{% endcomment %}{% for item in items %}<li role="option" class="el-ed-opt" id="ui-ed-match-{{ forloop.counter }}" aria-selected="false" data-values="{{ item.values_json }}"><span class="el-ed-opt-label">{{ item.label }}</span>{% if item.hint %}<span class="el-ed-opt-hint">{{ item.hint }}</span>{% endif %}</li>{% endfor %}

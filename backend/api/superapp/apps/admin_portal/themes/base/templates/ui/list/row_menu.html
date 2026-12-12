@@ -1,0 +1,5 @@
+{% comment %}
+A list row's "…" menu, sent when it opens (ui/record_views.py row_menu; js/components/row_menu.js takes its list into
+the list's one shared menu): the record's object actions (ui/record/actions_menu.html), else the list's own menu
+(ui/components/menu.html). Context: actions (MenuSection) or items (MenuItem), title.
+{% endcomment %}{% if actions %}{% include "ui/record/actions_menu.html" with sections=actions title=title size="sm" ghost=True %}{% elif items %}{% include "ui/components/menu.html" with items=items title=title size="sm" ghost=1 %}{% endif %}

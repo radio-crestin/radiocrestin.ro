@@ -26,6 +26,7 @@ import '../types/Station.dart';
 import '../utils.dart';
 import '../utils/station_search.dart';
 import '../widgets/animated_play_button.dart';
+import '../widgets/maintenance_notice.dart';
 import 'desktop/desktop_browse_model.dart';
 import 'desktop/desktop_category_bar.dart';
 import 'desktop/desktop_mini_player.dart';
@@ -1364,6 +1365,17 @@ class _DesktopShellState extends State<DesktopShell> {
                   controller: _scroll,
                   slivers: [
                     const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                    if (!_searching)
+                      const SliverToBoxAdapter(
+                        child: MaintenanceNoticeSlot(
+                          margin: EdgeInsets.fromLTRB(
+                            DesktopTokens.gutter,
+                            8,
+                            DesktopTokens.gutter,
+                            8,
+                          ),
+                        ),
+                      ),
                     if (_searching)
                       ..._searchSlivers()
                     else
@@ -1414,7 +1426,7 @@ class _DesktopShellState extends State<DesktopShell> {
           hasScrollBody: false,
           child: DesktopMessage(
             icon: Icons.radio_rounded,
-            title: 'Se încarcă stațiile…',
+            title: 'Se încarcă posturile…',
             loading: true,
           ),
         ),
@@ -1426,9 +1438,9 @@ class _DesktopShellState extends State<DesktopShell> {
           hasScrollBody: false,
           child: DesktopMessage(
             icon: Icons.visibility_off_outlined,
-            title: 'Ai ascuns toate stațiile',
-            body: 'Le poți readuce din Setări → Stații afișate.',
-            actionLabel: 'Deschide Setările',
+            title: 'Ai ascuns toate posturile',
+            body: 'Le poți readuce din Setări → Posturi afișate.',
+            actionLabel: 'Deschide setările',
             onAction: _openSettings,
           ),
         ),
@@ -1481,8 +1493,8 @@ class _DesktopShellState extends State<DesktopShell> {
               SliverToBoxAdapter(
                 child: DesktopMessage(
                   icon: Icons.radio_rounded,
-                  title: 'Nicio stație în această categorie',
-                  actionLabel: 'Arată toate stațiile',
+                  title: 'Niciun post în această categorie',
+                  actionLabel: 'Arată toate posturile',
                   onAction: () => _onCategorySelected(null),
                 ),
               )
@@ -1726,7 +1738,7 @@ class _SearchScopeBar extends StatelessWidget {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'În toate stațiile, după nume sau după melodia de acum',
+              'Caută după numele postului sau după melodia difuzată acum',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, color: TvColors.textSecondary),

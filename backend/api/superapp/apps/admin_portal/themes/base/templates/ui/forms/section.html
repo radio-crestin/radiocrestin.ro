@@ -1,0 +1,14 @@
+{% load ui %}{% comment %}
+A fieldset of a container's form (ui/containers.py Section): a 16/24 heading (none for an untitled one) and its
+description, then its fields. A fieldset with classes=("collapse",) is a "<Name> ▾" disclosure in the accent colour,
+closed until it is opened or one of its fields has an error (as in Django's admin).
+    {% include "ui/forms/section.html" with section=section mixed=mixed %}
+{% endcomment %}{% if section.collapse %}<details class="el-fsec el-fsec-disc"{% if section.open %} open{% endif %}>
+    <summary class="el-fdisc"><span>{{ section.name }}</span>{% icon "chevdown" size=14 css="el-fdisc-ic" %}</summary>
+    {% if section.description %}<p class="el-fsec-desc">{{ section.description|safe }}</p>{% endif %}
+    <div class="el-fsec-fields">{% include "ui/forms/lines.html" with lines=section.lines %}</div>
+</details>{% else %}<section class="el-fsec">
+    {% if section.name %}<h3 class="el-fsec-title">{{ section.name }}</h3>{% endif %}
+    {% if section.description %}<p class="el-fsec-desc">{{ section.description|safe }}</p>{% endif %}
+    <div class="el-fsec-fields">{% include "ui/forms/lines.html" with lines=section.lines %}</div>
+</section>{% endif %}

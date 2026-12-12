@@ -178,6 +178,7 @@ the value pasted into the `notesPlain` field):
 **One-time setup**:
 ```bash
 brew install 1password-cli      # if you don't already have op
+brew install ruby               # fastlane needs Ruby 3.2+; macOS's own Ruby 2.6 can't run it
 cd ios     && bundle install    # installs fastlane gem
 cd android && bundle install    # installs fastlane gem
 ```
@@ -208,6 +209,25 @@ The tvOS app is a separate native SwiftUI Xcode project, not a Flutter target.
 `method=development` — adjust to `ad-hoc` or `app-store` when ready to
 distribute beyond registered dev devices. `make release-apple-tv` is included
 in `make release-mac-platforms` and `make release`.
+
+### The station list the TV app ships
+`apple_tv/RadioCrestinTV/Resources/bundled-catalog.json` is the last resort
+when the API does not answer and the Apple TV has no catalog saved from an
+earlier launch (a first launch during a server maintenance): live API, then
+the saved catalog, then this file, which is never saved over the cache. It
+holds the stations the Apple TV may show, their streams, logos, playlists
+and categories; no songs, listeners or reviews. Refresh it before each TV
+release, and commit it:
+
+```bash
+python3 apple_tv/scripts/update_bundled_catalog.py            # from the API
+python3 apple_tv/scripts/update_bundled_catalog.py --check    # exit 1 if stale
+```
+
+While the API is down, `--from <file>` takes a saved `/api/v1/stations`
+answer or the catalog the app saved (`Library/Caches/station-catalog.json`
+in its simulator container). `BundledCatalogTests` checks that it decodes
+and that every station has something to play.
 
 ## Disabling Xcode Cloud
 This repo does **not** use Xcode Cloud (no `ci_scripts/` or `.xcode-cloud/`).

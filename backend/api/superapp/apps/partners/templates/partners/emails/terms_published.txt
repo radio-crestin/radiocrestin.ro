@@ -1,0 +1,20 @@
+{% autoescape off %}Bună ziua,
+
+Am actualizat termenii pentru {% if is_station %}stațiile din Radio Creștin{% else %}producătorii de muzică din Radio Creștin{% endif %}. Noua versiune ({{ version.title }}) se aplică din {{ effective_on }}.
+{% if summary %}
+Ce se schimbă:
+{{ summary }}
+{% endif %}
+Textul complet: {{ terms_url }}
+
+Puteți citi și accepta noii termeni aici:
+{{ link }}
+
+Dacă nu primim un răspuns până pe {{ effective_on }}, vom considera că ați acceptat noii termeni. Dacă nu sunteți de acord, vă puteți șterge contul până atunci din secțiunea „Contul meu”. După ștergerea contului, {% if is_station %}stațiile dumneavoastră nu vor mai apărea pe site și în aplicații{% else %}melodiile dumneavoastră nu vor mai apărea în aplicații{% endif %}. Păstrăm doar evidența acordului.
+
+Dacă aveți întrebări, îmi puteți răspunde direct la acest e-mail.
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

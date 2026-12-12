@@ -242,6 +242,19 @@ final class AudioPlayer: ObservableObject {
     /// setting, applied by `setSeekMode(_:)`.
     private(set) var seekMode: SeekMode = .default
 
+    /// True while the API is under maintenance (`AppState.maintenance`),
+    /// set by `PlaybackCoordinator`: the HLS hosts then answer every
+    /// playlist with 404, so a station starts on its other streams at
+    /// once (`Station.liveStreams(skippingHls:)`). Takes effect at the next
+    /// play, or the next round of one waiting to retry: a stream that
+    /// plays is kept, also once the maintenance ends.
+    var skipsHls = false {
+        didSet {
+            guard skipsHls != oldValue else { return }
+            adoptStreamsWhileWaiting()
+        }
+    }
+
     /// The HLS origin's hosts (`HlsStartVariant.hosts`): only their radio
     /// streams have start variants and load through the hold proxy.
     private let originHosts: Set<String>
@@ -483,12 +496,12 @@ final class AudioPlayer: ObservableObject {
             // stream fallback walk; TV just happens to carry picture.
             playbackMode = .stream
             isVideoContent = (station.kind == .tv)
-            streams = Self.resolvedStreams(of: station)
+            streams = Self.resolvedStreams(of: station, skippingHls: skipsHls)
             guard !streams.isEmpty else {
                 // No usable stream URL: retrying cannot fix that, so it is
                 // the one terminal failure for a live station. Worded as
                 // on the phone's CarPlay screen.
-                state = .failed("Nu s-a putut conecta la post")
+                state = .failed("Postul nu este disponibil. Alege alt post.")
                 return
             }
             state = .connecting(station.title)
@@ -1050,7 +1063,7 @@ final class AudioPlayer: ObservableObject {
               supervisor.isWaitingToRetry,
               let station = currentStation
         else { return }
-        let fresh = Self.resolvedStreams(of: station)
+        let fresh = Self.resolvedStreams(of: station, skippingHls: skipsHls)
         guard fresh.map(\.source) != streams.map(\.source),
               supervisor.replaceStreams(count: fresh.count)
         else { return }
@@ -1267,6 +1280,16 @@ final class AudioPlayer: ObservableObject {
         loadLiveItem(attempt: attempt)
     }
 
+    /// Whether the origin's answer to the attempt is its maintenance
+    /// notice: the API says so (`skipsHls`), or the origin itself did,
+    /// through the hold proxy. A direct load of the origin (the proxy off)
+    /// knows only the API's word.
+    private var originIsUnderMaintenance: Bool {
+        if skipsHls { return true }
+        guard let session = liveLoad?.proxySession else { return false }
+        return holdProxy.originSaidMaintenance(session: session)
+    }
+
     /// The hold proxy session the attempt's item loads through, unless the
     /// device is known to be offline: no load works then, through the proxy
     /// or not, so a failure says nothing about the proxy.
@@ -1311,7 +1334,11 @@ final class AudioPlayer: ObservableObject {
             sampleLivePlayback()
             followSongBoundaries()
         case .failed(let error):
-            if liveLoad?.isStartVariant == true, Self.isNotFound(error) {
+            // Only an origin that lacks the variant is asked for the
+            // stream's own playlist: under maintenance every playlist is
+            // "not found", and the next stream loads at once instead.
+            if liveLoad?.isStartVariant == true, Self.isNotFound(error),
+               !originIsUnderMaintenance {
                 loadOwnPlaylist(attempt: attempt)
                 return
             }
@@ -1622,7 +1649,7 @@ final class AudioPlayer: ObservableObject {
         if dueToError {
             consecutivePlaylistErrors += 1
             if consecutivePlaylistErrors >= playlistItems.count {
-                state = .failed("Nu am putut reda playlistul")
+                state = .failed("Nu am putut reda playlistul. Încearcă din nou mai târziu.")
                 itemObserver?.cancel()
                 itemObserver = nil
                 removeTimeObserver()
@@ -1716,11 +1743,13 @@ final class AudioPlayer: ObservableObject {
         if songBoundaries.reach(heard) { onAudioReachedSongChange?() }
     }
 
-    /// The station's live streams that have a usable URL, in API order.
+    /// The station's live streams that have a usable URL, in API order,
+    /// without HLS when `skippingHls` allows it.
     private static func resolvedStreams(
-        of station: Station
+        of station: Station,
+        skippingHls: Bool
     ) -> [ResolvedStream] {
-        station.orderedStreams.compactMap { stream in
+        station.liveStreams(skippingHls: skippingHls).compactMap { stream in
             trackedURL(for: stream.streamUrl).map {
                 ResolvedStream(source: stream, url: $0)
             }

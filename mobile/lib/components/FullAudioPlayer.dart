@@ -14,7 +14,9 @@ import 'package:radio_crestin/widgets/share_sheet.dart';
 import 'package:radio_crestin/services/song_like_service.dart';
 import 'package:radio_crestin/widgets/review_modal.dart';
 import 'package:radio_crestin/widgets/song_history_modal.dart';
+import 'package:radio_crestin/widgets/station_reviews_modal.dart';
 import '../services/analytics_service.dart';
+import '../services/api_maintenance.dart';
 import '../services/playlist_controller.dart';
 import '../services/song_lyrics_service.dart';
 import '../utils.dart';
@@ -276,6 +278,10 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
 
   bool get _isPlaylist => currentStation?.isPlaylist ?? false;
 
+  /// While the API is in maintenance ([ApiMaintenance]) the actions that
+  /// need it are hidden: rating the song, its history, the reviews.
+  bool _inMaintenance = ApiMaintenance.instance.isActive;
+
   /// Whether a playlist's YouTube clip takes the artwork's place.
   bool get _showsYoutube => _isPlaylist && _playlist.isYoutube;
 
@@ -384,6 +390,14 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         // Starting a station is one of the actions that make the tip due,
         // so it can come due as the player shows the new station.
         if (stationChanged && !_songSearchTipDue) _checkSongSearchTip();
+      }
+    }));
+
+    _subscriptions.add(ApiMaintenance.instance.active.stream
+        .distinct()
+        .listen((inMaintenance) {
+      if (mounted && inMaintenance != _inMaintenance) {
+        setState(() => _inMaintenance = inMaintenance);
       }
     }));
 
@@ -916,10 +930,11 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           ),
         ),
         const SizedBox(width: 16),
-        // A playlist's items are not songs to rate; their room stays, so
-        // the title wraps as a song's does.
+        // A playlist's items are not songs to rate, and nothing is rated
+        // while the API is in maintenance; their room stays, so the title
+        // wraps as a song's does.
         Visibility(
-          visible: !_isPlaylist,
+          visible: !_isPlaylist && !_inMaintenance,
           maintainSize: true,
           maintainAnimation: true,
           maintainState: true,
@@ -968,7 +983,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       children: <Widget>[
         SongSearchTipTapRegion(
           child: IconButton(
-            tooltip: _isPlaylist ? 'Elementul anterior' : 'Stația anterioară',
+            tooltip: _isPlaylist ? 'Elementul anterior' : 'Postul anterior',
             iconSize: skipIconSize,
             color: glyphColor,
             onPressed: () {
@@ -990,7 +1005,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         SizedBox(width: skipSpacing),
         SongSearchTipTapRegion(
           child: IconButton(
-            tooltip: _isPlaylist ? 'Elementul următor' : 'Stația următoare',
+            tooltip: _isPlaylist ? 'Elementul următor' : 'Postul următor',
             iconSize: skipIconSize,
             color: glyphColor,
             onPressed: () {
@@ -1028,26 +1043,39 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       _buildActionButton(
         context,
         icon: _shareIcon(context),
-        label: 'trimite',
+        label: 'Trimite',
         onTap: () {
           AnalyticsService.instance.capture('button_clicked', {'button_name': 'share', 'station_id': currentStation?.id, 'station_slug': currentStation?.slug, 'song_id': currentStation?.songId});
           _showShareSheet(context);
         },
       ),
       // A radio's recent songs; a playlist's items, as Apple TV has them.
-      _isPlaylist
-          ? _buildActionButton(
-              context,
-              icon: Icons.queue_music_rounded,
-              label: 'listă',
-              onTap: () => _showPlaylistItems(context),
-            )
-          : _buildActionButton(
-              context,
-              icon: Icons.history,
-              label: 'istoric',
-              onTap: () => _showSongHistory(context),
-            ),
+      // The songs and the reviews come from the API: none while it is in
+      // maintenance.
+      if (_isPlaylist)
+        _buildActionButton(
+          context,
+          icon: Icons.queue_music_rounded,
+          label: 'Listă',
+          onTap: () => _showPlaylistItems(context),
+        )
+      else if (!_inMaintenance)
+        _buildActionButton(
+          context,
+          icon: Icons.history,
+          label: 'Istoric',
+          onTap: () => _showSongHistory(context),
+        ),
+      if (!_inMaintenance)
+        _buildActionButton(
+          context,
+          icon: Icons.star_rounded,
+          iconColor: (currentStation?.averageRating ?? 0) > 0
+              ? AppColors.rating
+              : null,
+          label: 'Recenzii',
+          onTap: () => _showReviews(context),
+        ),
     ];
 
     // Keyed here: withClampedTextScaling drops the key it is given.
@@ -1121,7 +1149,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
                 ),
               ),
             ),
-            const _ActionLabel('favorit'),
+            const _ActionLabel('Favorit'),
           ],
         ),
       ),
@@ -1327,11 +1355,14 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
       };
 
   /// An icon over its label, for the action rows at the bottom.
+  /// One of the actions under the controls; [iconColor] defaults to the
+  /// text color.
   Widget _buildActionButton(
     BuildContext context, {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    Color? iconColor,
   }) {
     return InkWell(
       customBorder: const CircleBorder(),
@@ -1341,7 +1372,11 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 24, color: Theme.of(context).colorScheme.onSurface),
+            Icon(
+              icon,
+              size: 24,
+              color: iconColor ?? Theme.of(context).colorScheme.onSurface,
+            ),
             _ActionLabel(label),
           ],
         ),
@@ -1410,6 +1445,24 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     );
   }
 
+  /// Opens the station's reviews, with the station's replies under them.
+  void _showReviews(BuildContext context) {
+    final station = currentStation;
+    if (station == null) return;
+    AnalyticsService.instance.capture('button_clicked', {
+      'button_name': 'station_reviews',
+      'station_id': station.id,
+      'station_slug': station.slug,
+    });
+    StationReviewsModal.show(
+      context,
+      stationId: station.id,
+      stationTitle: station.displayTitle,
+      averageRating: station.averageRating,
+      reviewCount: station.reviewCount,
+    );
+  }
+
   /// Opens the playing song on YouTube, in the YouTube app when it is
   /// installed: its own video when it has one, else a search for it.
   Future<void> _openSongOnYoutube() async {
@@ -1455,7 +1508,7 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     if (await _systemConfirmsCopies() || !mounted) return;
     CopiedToast.show(
       context,
-      message: 'Melodie copiată',
+      message: 'Detalii copiate',
       bottom: _aboveActionRow(),
     );
   }

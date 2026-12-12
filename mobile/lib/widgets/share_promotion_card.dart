@@ -105,9 +105,9 @@ class SharePromotionCardState extends State<SharePromotionCard> {
                 Text(
                   data.shareSectionMessage.isNotEmpty
                       ? data.shareSectionMessage
-                      : 'Ajută la răspândirea Evangheliei prin intermediul '
-                          'radioului creștin. Apasă aici pentru a trimite '
-                          'această aplicație prietenilor tăi.',
+                      : 'Ajută-ne să răspândim Evanghelia prin radio. '
+                          'Trimite-le prietenilor tăi '
+                          'linkul aplicației.',
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.5,
@@ -366,7 +366,7 @@ class _ShareActions extends StatelessWidget {
                 size: 18,
               ),
               label: const Text(
-                'Distribuie link-ul',
+                'Distribuie linkul',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

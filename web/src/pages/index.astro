@@ -11,7 +11,7 @@ import { SITE_URL } from "@/constants/constants";
 import type { IStation } from "@/models/Station";
 import { getRadioBuildSnapshot } from "@/services/announcementsBuild";
 
-const { stations: rawStations } = await getStations();
+const { stations: rawStations, maintenance } = await getStations();
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 // Pre-sort by the "Pentru tine" score before cleaning zeroes total_listeners,
 // so the static grid (and its ItemList JSON-LD) ships in recommended order.
@@ -20,7 +20,7 @@ const stations = cleanStationsMetadata(sortStationsByRecommendedScore(rawStation
 const stationListSchema = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "ItemList",
-  name: "Radiouri Creștine Online",
+  name: "Posturi de radio creștine online",
   numberOfItems: stations.length,
   itemListElement: stations.map((station: IStation, index: number) => ({
     "@type": "ListItem",
@@ -35,7 +35,7 @@ const announcements = await getRadioBuildSnapshot();
 
 <BaseLayout {...SEO_DEFAULT}>
   <script type="application/ld+json" set:html={stationListSchema} slot="head" />
-  <RadioApp client:load announcements={announcements} stations={toIslandStations(stations)} />
+  <RadioApp client:load announcements={announcements} stations={toIslandStations(stations)} maintenance={maintenance} />
   <FavoritesPrepaint stations={stations} />
   <PinStations />
 </BaseLayout>

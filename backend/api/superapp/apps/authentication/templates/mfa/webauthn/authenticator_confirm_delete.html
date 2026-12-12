@@ -1,0 +1,20 @@
+{% extends "mfa/webauthn/authenticator_confirm_delete.html" %}
+{% load i18n %}
+{% load allauth_ui %}
+{% block content %}
+    {% translate "Remove Security Key" as heading %}
+    {% blocktranslate asvar subheading %}Are you sure you want to remove this security key?{% endblocktranslate %}
+    {% #container heading=heading subheading=subheading %}
+    <p class="mt-3 font-semibold text-font-important-light dark:text-font-important-dark">{{ authenticator }}</p>
+    {% url 'mfa_remove_webauthn' pk=authenticator.pk as action_url %}
+    {% #form url=action_url render_fields="false" use_default_button="false" %}
+    {% csrf_token %}
+    <button type="submit"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-default border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 shadow-xs hover:bg-red-50 dark:border-red-500/40 dark:bg-base-900">
+        <span class="material-symbols-outlined">delete</span>
+        {% translate "Remove" %}
+    </button>
+    <a href="{% url "mfa_list_webauthn" %}" class="mt-3 block text-center text-sm text-base-500">{% translate "Cancel" %}</a>
+    {% /form %}
+    {% /container %}
+{% endblock content %}

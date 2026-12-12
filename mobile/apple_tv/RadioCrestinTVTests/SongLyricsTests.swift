@@ -125,6 +125,106 @@ final class SongLyricsTests: XCTestCase {
         XCTAssertNil(LyricsTiming.elapsed(songStart: nil, heardClock: .behindLive(0), at: now))
     }
 
+    // MARK: - Lines timed on the recording
+
+    func test_lines_timed_on_the_recording_say_so() throws {
+        let timed = try decode("""
+        {"lyrics": "Har", "synced": [{"time": 3, "text": "Har"}], "synced_to_recording": true}
+        """, as: SongLyrics.self)
+        let older = try decode(#"{"lyrics": "Har", "synced": null}"#, as: SongLyrics.self)
+
+        XCTAssertEqual(timed.syncedToRecording, true)
+        XCTAssertNil(older.syncedToRecording)
+    }
+
+    /// The station's audio matched the recording 2.3 s after the title
+    /// changed: lines timed on that recording count from there.
+    func test_lines_timed_on_the_recording_count_from_its_start_on_the_station() throws {
+        let songStart = Date().addingTimeInterval(-60)
+        let recordingStart = songStart.addingTimeInterval(2.3)
+        let measured = playing(songStart: songStart, recordingStart: recordingStart)
+        let timed = SongLyrics(lyrics: "Har", synced: lines, syncedToRecording: true)
+
+        XCTAssertEqual(try XCTUnwrap(LyricsTiming.songStart(of: timed, on: measured)).timeIntervalSince(recordingStart),
+                       0, accuracy: 0.001)
+        // Lines timed on another version, or a recording not matched yet: the title's start.
+        for (lyrics, station) in [(SongLyrics(lyrics: "Har", synced: lines), measured),
+                                  (timed, playing(songStart: songStart, recordingStart: nil))] {
+            XCTAssertEqual(try XCTUnwrap(LyricsTiming.songStart(of: lyrics, on: station)).timeIntervalSince(songStart),
+                           0, accuracy: 0.001)
+        }
+    }
+
+    /// The recording's start is measured after the song starts: the payload
+    /// at the audio's moment, fetched before, lacks it; the live one has it.
+    func test_a_plays_recording_start_comes_from_the_source_that_has_it() throws {
+        let start = "2026-12-08T11:24:51.037560+00:00"
+        let song = Song(id: 29217, name: "Mai este har", thumbnailUrl: nil, artist: nil)
+        let heardAt = try XCTUnwrap(SongTimestamp.date(from: start)).addingTimeInterval(60)
+
+        let merged = StationMetadataMerge.audibleSong(
+            shown: nil,
+            catalog: nil,
+            live: NowPlayingMetadata(timestamp: start, listeners: 3, song: song,
+                                     recording_started_at: "2026-12-08T11:24:53.310+00:00"),
+            offset: NowPlayingMetadata(timestamp: start, listeners: 3, song: song),
+            heardAt: heardAt
+        )
+
+        XCTAssertEqual(merged?.recordingStartedAt, "2026-12-08T11:24:53.310+00:00")
+    }
+
+    /// A re-upload of "Păstorul meu" ran 0.8% slower than the station:
+    /// lines timed on it run at the measured rate.
+    func test_lines_timed_on_a_copy_played_faster_follow_its_rate() throws {
+        let now = Date()
+        let recordingStart = now.addingTimeInterval(-100)
+        let station = playing(songStart: recordingStart, recordingStart: recordingStart, rate: 1.008)
+        let timed = SongLyrics(lyrics: "Har", synced: lines, syncedToRecording: true)
+
+        let rate = LyricsTiming.rate(of: timed, on: station)
+        XCTAssertEqual(rate, 1.008, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(LyricsTiming.elapsed(songStart: recordingStart, heardClock: .behindLive(0),
+                                                          at: now, rate: rate)), 100.8, accuracy: 0.01)
+        XCTAssertEqual(LyricsTiming.rate(of: SongLyrics(lyrics: "Har", synced: lines), on: station), 1)
+        XCTAssertEqual(playing(songStart: now, recordingStart: now, rate: 1.4).recordingRate, 1)
+    }
+
+    func test_a_plays_rate_comes_with_the_start_from_the_source_that_measured_it() throws {
+        let start = "2026-12-08T11:24:51.037560+00:00"
+        let song = Song(id: 29217, name: "Mai este har", thumbnailUrl: nil, artist: nil)
+        let merged = StationMetadataMerge.audibleSong(
+            shown: nil,
+            catalog: nil,
+            live: NowPlayingMetadata(timestamp: start, listeners: 3, song: song,
+                                     recording_started_at: "2026-12-08T11:24:53.101+00:00", recording_rate: 1.008),
+            offset: NowPlayingMetadata(timestamp: start, listeners: 3, song: song,
+                                       recording_started_at: "2026-12-08T11:24:53.310+00:00"),
+            heardAt: try XCTUnwrap(SongTimestamp.date(from: start)).addingTimeInterval(160)
+        )
+
+        XCTAssertEqual(merged?.recordingStartedAt, "2026-12-08T11:24:53.101+00:00")
+        XCTAssertEqual(merged?.recordingRate, 1.008)
+    }
+
+    private func playing(songStart: Date, recordingStart: Date?, rate: Double? = nil) -> Station {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return Station(
+            id: 1, slug: "eldad", title: "Eldad", order: 0, thumbnailUrl: nil, totalListeners: 10,
+            stationStreams: [StationStream(order: 0, type: "HLS", streamUrl: "https://x/eldad/index.m3u8")],
+            uptime: Uptime(isUp: true, timestamp: nil),
+            nowPlaying: NowPlaying(
+                id: 1,
+                timestamp: formatter.string(from: songStart),
+                song: Song(id: 5, name: "Har", thumbnailUrl: nil, artist: nil),
+                recordingStartedAt: recordingStart.map(formatter.string(from:)),
+                recordingRate: rate
+            ),
+            reviewsStats: nil, stationType: nil, playlistItems: nil, hlsDvrStreamUrl: nil
+        )
+    }
+
     // MARK: - The flag through the history
 
     /// A song shown from the history (the audio's clock) keeps its lyrics

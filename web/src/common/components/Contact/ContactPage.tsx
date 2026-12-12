@@ -10,6 +10,8 @@ interface ContactPageProps {
   hero: ReactNode;
   /** What follows the heading: the hub's options or a form. */
   children?: ReactNode;
+  /** Off for a page whose URL is a secret: PostHog never starts there. */
+  analytics?: boolean;
 }
 
 /**
@@ -17,10 +19,10 @@ interface ContactPageProps {
  * with the logo and settings menu, then a single centered column holding the
  * heading and the page's content, then the footer.
  */
-export default function ContactPage({ hero, children }: ContactPageProps) {
+export default function ContactPage({ hero, children, analytics = true }: ContactPageProps) {
   useEffect(() => {
-    initPostHog();
-  }, []);
+    if (analytics) initPostHog();
+  }, [analytics]);
 
   return (
     <ContextProvider initialState={{ stations: [], favouriteStations: [] }}>
@@ -28,7 +30,7 @@ export default function ContactPage({ hero, children }: ContactPageProps) {
         <div className={styles.panel_decor} aria-hidden="true" />
         <nav className={styles.nav}>
           <a href="/" className={styles.logo}>
-            <img src="/images/radiocrestin_logo.png" alt="Logo Radio Creștin" width={40} height={40} />
+            <img src="/images/radiocrestin_logo.png" alt="Sigla Radio Creștin" width={40} height={40} />
             <span>Radio Creștin</span>
           </a>
           <NavMenu contactActive />

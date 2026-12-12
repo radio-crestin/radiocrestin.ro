@@ -21,7 +21,7 @@ struct VerseText: View {
 
     private var lines: some View {
         VStack(spacing: Theme.Spacing.xl) {
-            Text("VERSETUL ZILEI")
+            Text("Versetul zilei")
                 .font(.system(size: 22, weight: .bold))
                 .tracking(4)
                 .foregroundStyle(.white.opacity(0.75))
@@ -41,7 +41,7 @@ struct VerseText: View {
     }
 
     private var accessibilityText: String {
-        let verse = "Versetul zilei: \(verse.text), \(verse.reference)"
+        let verse = "Versetul zilei, \(verse.reference). \(verse.text)"
         guard let station else { return verse }
         return "\(verse). Apasă pentru a asculta \(station.title)"
     }

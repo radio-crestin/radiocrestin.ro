@@ -1,0 +1,32 @@
+{% load i18n %}{% comment %}
+Who owns it and who represents it, inside a form: two cards on a page, plain in My account's dialog (`in_dialog`,
+views/pages.py SectionDialogMixin: the dialog's title names it). A person is its own representative: the
+representative's part hides for one, and the chosen type's card is drawn selected (admin.js "partnerOwnerForm";
+without scripts the representative shows and is ignored for a person, and the radio itself shows the choice).
+{% endcomment %}
+<div class="el-stack-lg" x-data="partnerOwnerForm('{{ form.owner_type.value|default:'' }}')" x-on:change="pick" data-owner-wording="{{ form.owner_wording }}">
+    <section class="{% if not in_dialog %}el-card{% endif %}">
+        {% if not in_dialog %}<div class="el-card-head"><h2>{% translate "Owner" %}</h2></div>{% endif %}
+        <div class="{% if not in_dialog %}el-card-body {% endif %}el-stack">
+            {% include "partners/admin/owner_type.html" %}
+            {% include "partners/admin/field.html" with field=form.legal_name %}
+            <div class="el-stack" x-show="isEntity">
+                {% include "partners/admin/field.html" with field=form.tax_id %}
+                {% include "partners/admin/field.html" with field=form.registration_number %}
+            </div>
+            {% include "partners/admin/field.html" with field=form.address %}
+            {% include "partners/admin/field.html" with field=form.country %}
+            {% include "partners/admin/field.html" with field=form.representative_phone %}
+            {% include "partners/admin/field.html" with field=form.rights_info %}
+            <p class="el-hint m-0">{% translate "These details are not published. We use them only for the broadcasting agreement." %}</p>
+        </div>
+    </section>
+    <section class="{% if not in_dialog %}el-card{% endif %}" x-show="isEntity">
+        {% if in_dialog %}<span class="el-label">{% translate "Representative" %}</span>{% else %}<div class="el-card-head"><h2>{% translate "Representative" %}</h2></div>{% endif %}
+        <div class="{% if not in_dialog %}el-card-body {% endif %}el-stack">
+            <p class="m-0 text-text-2">{% translate "The person who agrees on behalf of the organization. For an individual, the owner is also the representative." %}</p>
+            {% include "partners/admin/field.html" with field=form.representative_name %}
+            {% include "partners/admin/field.html" with field=form.representative_role %}
+        </div>
+    </section>
+</div>

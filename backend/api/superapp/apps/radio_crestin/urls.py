@@ -5,8 +5,12 @@ from .views import (
     AnnouncementListView, AnnouncementDetailView, AnnouncementEventsView,
     FormPageView, FormResultsView, FormSubmitView, ContactMessageView, BackgroundImageListView,
     BackgroundVideoListView,
-    DailyVerseView, SongLyricsView, LyricsReportView,
+    DailyVerseView, SongLyricsView, LyricsReportView, PodAudioSignatureView,
+    LyricsWorkerClaimView, LyricsWorkerFileView, LyricsWorkerRecordedView, LyricsWorkerResultView,
+    LyricsWorkerUploadView,
+    AgreementView, AgreementArtworkView,
 )
+from .views.review_email_stop import ReviewEmailStopView
 
 # App-specific URL patterns
 app_name = 'radio_crestin'
@@ -28,6 +32,18 @@ def extend_superapp_urlpatterns(main_urlpatterns):
         path('api/v1/docs/', api_docs_view, name='api_docs'),
         # Pod health reporting API (for streaming pods)
         path('api/v1/pod-health/', PodHealthReportView.as_view(), name='api_v1_pod_health'),
+        # Streaming pods: audio fingerprints of what they publish, to time lyrics (services/audio_sync.py)
+        path('api/v1/pod-audio-signature/', PodAudioSignatureView.as_view(), name='api_v1_pod_audio_signature'),
+        # The lyrics worker (backend/lyrics_worker/)
+        path('api/v1/lyrics-worker/claim/', LyricsWorkerClaimView.as_view(), name='api_v1_lyrics_worker_claim'),
+        path('api/v1/lyrics-worker/songs/<int:song_id>/upload/', LyricsWorkerUploadView.as_view(),
+             name='api_v1_lyrics_worker_upload'),
+        path('api/v1/lyrics-worker/songs/<int:song_id>/recorded/', LyricsWorkerRecordedView.as_view(),
+             name='api_v1_lyrics_worker_recorded'),
+        path('api/v1/lyrics-worker/songs/<int:song_id>/result/', LyricsWorkerResultView.as_view(),
+             name='api_v1_lyrics_worker_result'),
+        path('api/v1/lyrics-worker/files/<str:token>/', LyricsWorkerFileView.as_view(),
+             name='api_v1_lyrics_worker_file'),
         # Per-device session replay (screen recording) decision for the app
         path('api/v1/session-recording/<str:device_id>/', SessionRecordingView.as_view(), name='api_v1_session_recording'),
         # Device/client registration upsert (called by the app on every launch)
@@ -55,4 +71,21 @@ def extend_superapp_urlpatterns(main_urlpatterns):
              name='api_v1_song_lyrics_report'),
         # Contact forms on the website: general message, new station, announcement request
         path('api/v1/contact/', ContactMessageView.as_view(), name='api_v1_contact'),
+        # An agreement's page on the website (/actualizare-radio/…, /actualizare-producator/…): read and answer
+        path('api/v1/agreements/<str:code>/', AgreementView.as_view(), name='api_v1_agreement'),
+        path('api/v1/agreements/<str:code>/artwork/', AgreementArtworkView.as_view(),
+             name='api_v1_agreement_artwork'),
+        # The reply email's "not me / stop" link: takes the reviewer's address off the review
+        path('api/v1/reviews/email/<str:token>/', ReviewEmailStopView.as_view(), name='api_v1_review_email_stop'),
     ])
+
+
+def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
+    """Admin pages. While DEBUG is on, a page to try the partner widgets by hand (views/partner_widgets_demo.py)."""
+    from django.conf import settings
+
+    if settings.DEBUG:
+        from superapp.apps.admin_portal.ui.views import ui_page
+        from .views.partner_widgets_demo import PartnerWidgetsDemoPage
+
+        main_admin_urlpatterns += [ui_page(PartnerWidgetsDemoPage, 'dev/partner-widgets/', 'dev_partner_widgets')]

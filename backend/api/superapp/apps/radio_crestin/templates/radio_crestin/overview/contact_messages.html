@@ -1,0 +1,12 @@
+{% load i18n ui %}{% comment %}
+"Open messages" (overview_widgets.py): the messages still to handle, the new ones first, then those in progress, each
+the longest waiting first: its subject (a link to it), who sent it, when, and its state when it is in progress, with
+its kind as a badge. Context: data (services/overview.py Rows of ContactMessage; none: services/all_clear.py
+AllClear, a check).
+{% endcomment %}{% if data.all_clear %}{% include "radio_crestin/overview/_all_clear.html" %}{% else %}<ul class="el-wlist">{% for message in data %}<li>
+    <span class="el-wlist-main">
+        <a href="{% url 'admin:radio_crestin_contactmessage_change' message.pk %}">{{ message.subject|default:message.email }}</a>
+        <span class="el-wlist-sub">{{ message.name|default:message.email }} · {{ message.created_at|ui_short_date }}{% if message.status != "new" %} · {{ message.get_status_display }}{% endif %}</span>
+    </span>
+    <span class="el-wlist-end">{% if message.kind == "station" %}{% pill "brand" message.get_kind_display %}{% elif message.kind == "report" %}{% pill "warn" message.get_kind_display %}{% else %}{% pill "neutral" message.get_kind_display %}{% endif %}</span>
+</li>{% endfor %}</ul>{% endif %}

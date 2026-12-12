@@ -1,0 +1,50 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+  Before the request emails go out: who gets one, who has no address, and the email itself.
+  Posts back to the same URL (the list's action or the agreement's detail action) with confirm=yes.
+{% endcomment %}
+{% block page %}
+    <form method="post" class="el-stack max-w-3xl">
+        {% csrf_token %}
+        <input type="hidden" name="confirm" value="yes">
+        <input type="hidden" name="action" value="{{ action_name }}">
+        {% for id in selected_ids %}<input type="hidden" name="_selected_action" value="{{ id }}">{% endfor %}
+        <section class="el-card">
+            <div class="el-card-head"><h2>{% blocktrans count total=with_address|length %}{{ total }} recipient{% plural %}{{ total }} recipients{% endblocktrans %}</h2></div>
+            <div class="el-card-body el-stack-sm">
+                <p class="m-0 text-text-2">{% trans "Those that already got one receive it again as a reminder. Each gets its own link to the partner portal; an owner gets one email for all its stations." %}</p>
+                {% if with_address %}
+                    <ul class="el-stack-sm m-0 p-0">
+                        {% for agreement in with_address %}
+                            <li class="flex flex-wrap items-center gap-2">
+                                <span class="text-text font-medium">{{ agreement }}</span>
+                                <span class="text-text-3">{{ agreement.recipient }}</span>
+                                {% if agreement.station_titles|length > 1 %}<span class="text-text-3">({{ agreement.station_titles|join:", " }})</span>{% endif %}
+                                {% if agreement.sent_count %}<span class="el-pill el-p-neutral">{% blocktrans count n=agreement.sent_count %}Sent once{% plural %}Sent {{ n }} times{% endblocktrans %}</span>{% endif %}
+                                {% if agreement.status == "accepted" %}<span class="el-pill el-p-warn">{% trans "Already accepted" %}</span>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        </section>
+        {% if without_address %}
+            {% capture as missing silent %}{% for agreement in without_address %}{{ agreement }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endcapture %}
+            {% include "ui/components/callout.html" with tone="warn" heading=_("No email address, so nothing is sent to these") text=missing %}
+        {% endif %}
+        {% if preview %}
+            <section class="el-card">
+                <div class="el-card-head"><h2>{% blocktrans with name=with_address.0 %}The email {{ name }} gets{% endblocktrans %}</h2></div>
+                <div class="el-card-body el-stack-sm">
+                    <p class="m-0 font-semibold text-text">{{ preview.subject }}</p>
+                    <p class="m-0 whitespace-pre-line text-text-2">{{ preview.body }}</p>
+                </div>
+            </section>
+        {% endif %}
+        <div class="el-row">
+            {% if with_address %}<button type="submit" class="el-btn el-btn-primary">{% icon "send" size=14 %}{% trans "Send emails" %}</button>{% endif %}
+            <a class="el-btn" href="{{ cancel_url }}">{% trans "Cancel" %}</a>
+        </div>
+    </form>
+{% endblock %}

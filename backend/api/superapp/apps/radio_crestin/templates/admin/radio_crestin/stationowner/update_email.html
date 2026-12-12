@@ -1,0 +1,51 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui static %}
+{% comment %}
+  A station owner's update email: its link to the partner portal (one for all its stations), the email as it goes
+  out, and three ways to send it: from here (Resend), from the admin's own mail app, or copied by hand and then
+  counted as sent. Sent, it counts for the owner, so for every one of its stations.
+{% endcomment %}
+{% block page %}
+    <form method="post" class="el-stack max-w-3xl">
+        {% csrf_token %}
+        <input type="hidden" name="back" value="{{ back }}">
+        <section class="el-card">
+            <div class="el-card-body el-stack">
+                <div class="flex flex-wrap items-center gap-2">
+                    {{ status }}
+                    {% if agreement.sent_count %}<span class="text-text-3">{% blocktrans count n=agreement.sent_count with when=last_sent %}Sent once, on {{ when }}.{% plural %}Sent {{ n }} times, last on {{ when }}.{% endblocktrans %}</span>{% endif %}
+                </div>
+                <div class="el-stack-sm">
+                    <span class="el-label">{% blocktrans count n=stations|length %}Its station{% plural %}Its {{ n }} stations, all in one login{% endblocktrans %}</span>
+                    <div class="flex flex-wrap gap-2">
+                        {% for station in stations %}<a class="el-btn el-btn-sm" href="{% url 'admin:radio_crestin_stations_change' station.pk %}">{{ station.title }}</a>{% empty %}<span class="text-text-3">{% trans "No stations yet: put some under this owner first." %}</span>{% endfor %}
+                    </div>
+                </div>
+                <div class="el-stack-sm">
+                    <span class="el-label">{% trans "Its link to the partner portal" %}</span>
+                    <div class="flex flex-wrap items-center gap-2"><span class="el-mono wrap-anywhere">{{ page_url }}</span>{{ copy_link }}</div>
+                </div>
+                <div class="el-field">
+                    <label for="update-email-to">{% trans "To (the owner's email, kept for the next ones)" %}</label>
+                    <input type="email" name="to" value="{{ to }}" required id="update-email-to" class="el-input max-w-md"{% if error %} aria-invalid="true" aria-describedby="update-email-to-error"{% endif %}>
+                    {% if error %}<span class="el-err" id="update-email-to-error">{{ error }}</span>{% endif %}
+                </div>
+            </div>
+        </section>
+        <section class="el-card">
+            <div class="el-card-head"><h2>{{ email.subject }}</h2>{{ copy_subject }}</div>
+            <div class="el-card-body el-stack-sm">
+                <p class="m-0 whitespace-pre-line text-text-2">{{ email.body }}</p>
+                <div>{{ copy_body }}</div>
+            </div>
+        </section>
+        <div class="el-row flex-wrap">
+            <button type="submit" name="do" value="send" class="el-btn el-btn-primary">{% icon "send" size=14 %}{% trans "Send email" %}</button>
+            <a href="{{ mailto }}" id="update-email-mailto" data-subject="{{ email.subject }}" data-body="{{ email.body }}" class="el-btn">{% icon "mail" size=14 %}{% trans "Open in my email app" %}</a>
+            <button type="submit" name="do" value="mark_sent" class="el-btn">{% trans "Count as sent" %}</button>
+            <a class="el-btn el-btn-ghost" href="{{ back }}">{% trans "Back" %}</a>
+        </div>
+        <p class="m-0 el-hint">{% trans "\"Count as sent\": you sent it yourself. Each email sent counts as a reminder from then on: its subject starts with \"Reamintire\"." %}</p>
+    </form>
+    <script src="{% static 'radio_crestin/admin/update_email.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% load static %}{% comment %}Strawberry's GraphiQL page (strawberry-graphql 0.343.3, strawberry/static/graphiql.html), which Strawberry's
+Django view renders from this template when one exists: the same versions of React, GraphiQL and the explorer
+plugin, from this app's static files (vendor.json) instead of unpkg.com, and its inline start script as
+static/graphql/graphiql.js. Nothing is loaded from another host, so GraphiQL works without internet access and under
+the project's Content Security Policy unchanged. Keep in step with Strawberry's page when strawberry-graphql is
+upgraded.{% endcomment %}<!doctype html>
+<html>
+  <head>
+    <title>Strawberry GraphiQL</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>&#x1f353;</text></svg>">
+    <link rel="stylesheet" href="{% static 'graphql/vendor/graphiql/graphiql.min.css' %}">
+    <link rel="stylesheet" href="{% static 'graphql/vendor/graphiql/plugin-explorer.css' %}">
+    <link rel="stylesheet" href="{% static 'graphql/graphiql.css' %}">
+    <script src="{% static 'graphql/vendor/graphiql/react.production.min.js' %}"></script>
+    <script src="{% static 'graphql/vendor/graphiql/react-dom.production.min.js' %}"></script>
+  </head>
+  <body>
+    <div id="graphiql" class="graphiql-container" data-csrf-token="{{ csrf_token }}">Loading...</div>
+    <script src="{% static 'graphql/vendor/graphiql/graphiql.min.js' %}"></script>
+    <script src="{% static 'graphql/vendor/graphiql/plugin-explorer.umd.js' %}"></script>
+    <script src="{% static 'graphql/graphiql.js' %}"></script>
+  </body>
+</html>

@@ -4,37 +4,39 @@
 {% load i18n %}
 {% block content %}
     {% trans "Two-Factor Authentication" as heading %}
-    {% blocktranslate asvar subheading %}Your account is protected by two-factor authentication. Please enter an authenticator code:{% endblocktranslate %}
-    {% url 'mfa_authenticate' as action_url %}
-    {% #container heading=heading subheading=subheading %}
-    {% translate "Activate" as button_text %}
-    {% trans "Sign In" as button_text %}
-    {% #form form=form url=action_url button_text=button_text %}
-    {% csrf_token %}
-    {% /form %}
-    {% if "webauthn" in MFA_SUPPORTED_TYPES %}
+    {# The account's default method first (second_factor.default_kind, chosen on Personal details), the other after it. #}
+    {% with passkey_first=form.user|second_factor_default %}
+    {% if passkey_first == "webauthn" and "webauthn" in MFA_SUPPORTED_TYPES %}
+        {% blocktranslate asvar subheading %}Your account is protected by two-factor authentication. Confirm it's you with your passkey:{% endblocktranslate %}
+        {% #container heading=heading subheading=subheading %}
+        {% include "mfa/_authenticate_passkey.html" with primary=True %}
         <div class="divider"></div>
         <h2 class="my-3 text-lg">{% translate "Alternative options" %}</h2>
-        {% #form form=webauthn_form url=action_url use_default_button="false" %}
-        <button type="submit" class="btn btn-neutral">
-            {% trans "Use a security key" %}
-        </button>
-        <a href="{% url "account_login" %}" class="btn btn-accent">{% trans "Cancel" %}</a>
-        {% csrf_token %}
-        {% /form %}
+        {% include "mfa/_authenticate_code.html" %}
+        <a href="{% url "account_login" %}" class="mt-3 block text-center text-sm text-base-500">{% trans "Cancel" %}</a>
+        {% /container %}
+    {% else %}
+        {% blocktranslate asvar subheading %}Your account is protected by two-factor authentication. Please enter an authenticator code:{% endblocktranslate %}
+        {% #container heading=heading subheading=subheading %}
+        {% include "mfa/_authenticate_code.html" %}
+        {% if "webauthn" in MFA_SUPPORTED_TYPES %}
+            <div class="divider"></div>
+            <h2 class="my-3 text-lg">{% translate "Alternative options" %}</h2>
+            {% include "mfa/_authenticate_passkey.html" %}
+            <a href="{% url "account_login" %}" class="mt-3 block text-center text-sm text-base-500">{% trans "Cancel" %}</a>
+        {% endif %}
+        {% /container %}
     {% endif %}
-    {% /container %}
+    {% endwith %}
     {{ js_data|json_script:"js_data" }}
     {% include "mfa/webauthn/snippets/scripts.html" %}
-    {# djlint:off #}
-<script type="text/javascript">
-allauth.webauthn.forms.authenticateForm({
-  ids: {
-    authenticate: "mfa_webauthn_authenticate",
-    credential: "{{ webauthn_form.credential.auto_id }}"
-  },
-  data: JSON.parse(document.getElementById('js_data').textContent)
-})
-</script>
-    {# djlint:on #}
+    {# allauth's onload.js starts the passkey button from this data block: no inline script (the CSP blocks those). #}
+    <script data-allauth-onload="allauth.webauthn.forms.authenticateForm" type="application/json">{
+    "ids": {
+        "authenticate": "mfa_webauthn_authenticate",
+        "credential": "{{ webauthn_form.credential.auto_id }}",
+        "data": "js_data"
+    }
+}
+    </script>
 {% endblock content %}

@@ -93,6 +93,10 @@ struct NowPlayingView: View {
     /// `backgroundArtwork`).
     @Environment(\.displayScale) private var displayScale
 
+    /// While the API is under maintenance the song's like and dislike and
+    /// "Melodii recente", which need it, do not show.
+    @Environment(\.maintenanceNotice) private var maintenance
+
     var body: some View {
         ZStack {
             if station.hasOnlyUnplayableItems
@@ -105,7 +109,9 @@ struct NowPlayingView: View {
                 // leaves only clips lists them, not an empty playlist.
                 unavailableLayout(
                     icon: "play.rectangle.on.rectangle",
-                    message: "Clipurile YouTube nu pot fi redate aici. Alege unul ca să-l deschizi în aplicația YouTube, sau scanează codul cu telefonul.",
+                    message: youTubeItems.isEmpty
+                        ? "Acest playlist nu poate fi redat aici. Alege alt post."
+                        : "Aceste clipuri se deschid în YouTube. Alege un clip sau scanează codul QR cu telefonul.",
                     phoneURL: shareURL,
                     youTubeItems: youTubeItems
                 )
@@ -697,7 +703,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 if player.playlistCount > 0 {
-                    Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+                    Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -932,42 +938,51 @@ struct NowPlayingView: View {
                     action: goToNextStation
                 )
                 .focused($controlFocus, equals: .next)
-                .onMoveCommand(perform: controlMoved)
+                // The last button under maintenance, without the song's.
+                .onMoveCommand(perform: maintenance == nil ? controlMoved : lastControlMoved)
             }
-            Color.clear.frame(width: Self.groupGap - CircleControl.gap, height: 1)
-            controlSlot(width: Self.smallSide) {
-                CircleControl(
-                    icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
-                    tint: liked ? Theme.primary : Theme.textPrimary,
-                    isSelected: liked,
-                    label: "Apreciază",
-                    size: Self.smallSide,
-                    onFocusChange: controlFocusChanged
-                ) {
-                    songRatings.press(.liked, for: station)
-                }
-                .onMoveCommand(perform: controlMoved)
-            }
-            controlSlot(width: Self.smallSide) {
-                CircleControl(
-                    icon: disliked
-                        ? "hand.thumbsdown.fill"
-                        : "hand.thumbsdown",
-                    tint: disliked ? Theme.primary : Theme.textPrimary,
-                    isSelected: disliked,
-                    label: "Nu îmi place",
-                    size: Self.smallSide,
-                    onFocusChange: controlFocusChanged
-                ) {
-                    songRatings.press(.disliked, for: station)
-                }
-                .onMoveCommand(perform: lastControlMoved)
+            if maintenance == nil {
+                Color.clear.frame(width: Self.groupGap - CircleControl.gap, height: 1)
+                ratingControls(liked: liked, disliked: disliked)
             }
         }
         // The words of the song heard, ready for the playing screen; their
         // switch is in the station page's Settings menu.
         .task(id: station.songId) {
             await LyricsToggle.preload(for: station)
+        }
+    }
+
+    /// The shown song's like and dislike.
+    @ViewBuilder
+    private func ratingControls(liked: Bool, disliked: Bool) -> some View {
+        controlSlot(width: Self.smallSide) {
+            CircleControl(
+                icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                tint: liked ? Theme.primary : Theme.textPrimary,
+                isSelected: liked,
+                label: "Îmi place",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) {
+                songRatings.press(.liked, for: station)
+            }
+            .onMoveCommand(perform: controlMoved)
+        }
+        controlSlot(width: Self.smallSide) {
+            CircleControl(
+                icon: disliked
+                    ? "hand.thumbsdown.fill"
+                    : "hand.thumbsdown",
+                tint: disliked ? Theme.primary : Theme.textPrimary,
+                isSelected: disliked,
+                label: "Nu-mi place",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) {
+                songRatings.press(.disliked, for: station)
+            }
+            .onMoveCommand(perform: lastControlMoved)
         }
     }
 
@@ -1048,7 +1063,7 @@ struct NowPlayingView: View {
             in: songHistory.entries(for: station.slug)
         )
         return Group {
-            if !entries.isEmpty {
+            if !entries.isEmpty, maintenance == nil {
                 // The times count back from what the listener hears, where
                 // the title's clock puts the audio: in the 2 and 5 minute
                 // modes a song they have just reached aired minutes ago.
@@ -1077,7 +1092,7 @@ enum YouTubeOpenStatus {
     var message: String {
         switch self {
         case .opening: "Se deschide în YouTube…"
-        case .failed: "Nu am putut deschide YouTube. Instalează aplicația YouTube din App Store sau scanează codul."
+        case .failed: "Nu am putut deschide YouTube. Instalează aplicația din App Store sau scanează codul QR."
         }
     }
 }
@@ -1129,7 +1144,7 @@ private extension AudioPlayer {
     /// failed, the engine waits before the next round (`isRetrying`):
     /// saying so explains why the spinner lasts longer than a connection.
     var connectingMessage: String {
-        isRetrying ? "Se reîncearcă…" : "Se conectează…"
+        isRetrying ? "Încercăm din nou…" : "Se conectează…"
     }
 }
 
@@ -1644,7 +1659,7 @@ private struct VideoNowPlaying: View {
     private var livePill: some View {
         HStack(spacing: 6) {
             Image(systemName: "dot.radiowaves.left.and.right")
-            Text("LIVE")
+            Text("În direct")
         }
         .font(.system(size: 18, weight: .heavy))
         .foregroundStyle(.white)
@@ -1654,7 +1669,7 @@ private struct VideoNowPlaying: View {
     }
 
     private var countPill: some View {
-        Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+        Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 14)

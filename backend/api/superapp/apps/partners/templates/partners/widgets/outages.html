@@ -1,0 +1,11 @@
+{% load i18n ui %}{% comment %}
+"Latest outages" on a station owner's home (dashboard_widgets.py): when each of its stations went down over the chosen
+dates, the latest first, and for how long ("Still down" while it is). Context: data (radio_crestin services/uptime.py
+Rows of OutageRow; none: services/all_clear.py AllClear, a check).
+{% endcomment %}{% if data.all_clear %}{% include "radio_crestin/overview/_all_clear.html" %}{% else %}<ul class="el-wlist">{% for outage in data %}<li>
+    <span class="el-wlist-main">
+        <span>{{ outage.station }}</span>
+        <span class="el-wlist-sub">{% blocktrans with when=outage.started_at|ui_short_date %}Down at {{ when }}{% endblocktrans %}</span>
+    </span>
+    <span class="el-wlist-end">{% if outage.ended_at %}{{ outage.lasted }}{% else %}{% pill "bad" _("Still down") %}{% endif %}</span>
+</li>{% endfor %}</ul>{% endif %}

@@ -1,0 +1,67 @@
+/* Small shared elements (DESIGN_SYSTEM.md §9): tabs, avatar, spinner, task list, accordion. Their templates are in
+ * themes/base/templates/ui/components/ (avatar.html, spinner.html, task_list.html, accordion.html); tabs are a class on a nav. */
+@layer components {
+  /* Tabs: 14 500 labels 20 px apart, the current one 600 in the accent over a 2 px underline that grows in (240 ms),
+     a 1 px divider under all; scrolls sideways on a phone.
+       <nav class="el-tabs" aria-label="…"><a href="…" aria-current="page">Overview</a><a href="…">Payments</a></nav> */
+  .el-tabs { display: flex; gap: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .el-tabs::-webkit-scrollbar { display: none; }
+  .el-tabs > :is(a, button) {
+    position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; padding: 0; border: 0;
+    background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; cursor: pointer;
+  }
+  .el-tabs > :is(a, button):hover { color: var(--text); }
+  .el-tabs > :is(a, button)::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--primary); transform: scaleX(0); transition: transform var(--dur-4) var(--ease-out); }
+  .el-tabs > :is([aria-current="page"], [aria-selected="true"]) { color: var(--primary-text); font-weight: 600; }
+  .el-tabs > :is([aria-current="page"], [aria-selected="true"])::after { transform: scaleX(1); }
+  .el-tabs > :is(a, button):focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus); }
+  .el-tabs .el-num { color: var(--text-3); font-weight: 500; }
+
+  /* Avatar: initials on --brand-bg, 24 or 32 px, round for people, radius 6 for accounts. */
+  .el-av { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-bg); color: var(--brand-fg); font-size: 13px; font-weight: 600; line-height: 1; text-transform: uppercase; user-select: none; }
+  .el-av.is-sm { width: 24px; height: 24px; font-size: 11px; }
+  .el-av.is-account { border-radius: var(--r-control); }
+
+  /* Spinner: small 12, medium 20, large 32; it shows only after 200 ms, so a quick answer never flashes one. */
+  .el-spin { display: inline-block; flex: none; width: 20px; height: 20px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; color: var(--text-3); vertical-align: middle; animation: spin 0.7s linear infinite, el-spin-in 1ms linear 200ms both; }
+  .el-spin.is-sm { width: 12px; height: 12px; border-width: 1.5px; }
+  .el-spin.is-lg { width: 32px; height: 32px; border-width: 3px; }
+  @keyframes el-spin-in { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Task list: a status circle (not started, in progress, blocked, complete), the title, sub-tasks indented. */
+  .el-tasks { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .el-tasks .el-tasks { margin-left: 30px; }
+  .el-task > .el-task-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; }
+  .el-task-mark { display: block; flex: none; width: 20px; height: 20px; overflow: visible; }
+  .el-task-mark .el-tm-ring { fill: none; stroke: var(--border-strong); stroke-width: 1.5; }
+  .el-task-mark .el-tm-arc { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; }
+  .el-task-mark .el-tm-fill { fill: var(--primary); }
+  .el-task-mark .el-tm-tick { fill: none; stroke: var(--on-primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .el-task.is-blocked > .el-task-row .el-tm-ring { stroke: var(--bad-dot); stroke-width: 2; }
+  .el-task-mark .el-tm-bang { fill: var(--bad-dot); }
+  .el-task-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .el-task-title { color: var(--text); font-weight: 500; }
+  a.el-task-title:hover { color: var(--primary-text); }
+  .el-task.is-done > .el-task-row .el-task-title { color: var(--text-3); font-weight: 400; }
+  .el-task-sub { font-size: 12px; line-height: 16px; color: var(--text-3); }
+  .el-task.is-blocked > .el-task-row .el-task-sub { color: var(--bad-fg); }
+
+  /* Accordion: rows of chevron + 14 600 title divided by lines; a row opens with its height and a fade. */
+  .el-acc { display: flex; flex-direction: column; border-top: 1px solid var(--border); interpolate-size: allow-keywords; }
+  .el-acc-item { border-bottom: 1px solid var(--border); }
+  .el-acc-item > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 0; color: var(--text); font-weight: 600; list-style: none; cursor: pointer; }
+  .el-acc-item > summary::-webkit-details-marker { display: none; }
+  .el-acc-item > summary > svg { flex: none; color: var(--text-3); transition: transform var(--dur-3) var(--ease-ui); }
+  .el-acc-item[open] > summary > svg { transform: rotate(90deg); }
+  .el-acc-item > summary:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus); }
+  .el-acc-item::details-content { height: 0; overflow: clip; opacity: 0; transition: height var(--dur-3) var(--ease-ui), opacity var(--dur-3) var(--ease-ui), content-visibility var(--dur-3) allow-discrete; }
+  .el-acc-item[open]::details-content { height: auto; opacity: 1; }
+  .el-acc-body { padding: 0 0 14px 24px; color: var(--text-body); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .el-tabs > :is(a, button)::after, .el-acc-item::details-content, .el-acc-item > summary > svg { transition: none; }
+  }
+  html[data-motion="reduced"] :is(.el-tabs > a, .el-tabs > button)::after,
+  html[data-motion="reduced"] .el-acc-item::details-content,
+  html[data-motion="reduced"] .el-acc-item > summary > svg { transition: none; }
+}

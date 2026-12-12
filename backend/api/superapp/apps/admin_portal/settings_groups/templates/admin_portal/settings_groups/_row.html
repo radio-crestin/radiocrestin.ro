@@ -1,0 +1,14 @@
+{% load ui %}{% comment %}
+One row of a settings section (DESIGN_SYSTEM.md §15): the label on the left (a 340 px column; above the control on a
+phone), the control on the right (the children) with its hint or its error under it; rows are divided by hairlines.
+Arguments: label, for (the control's id: the label is a <label> for it), label_id (the label's own id, e.g. for a
+radio group's aria-labelledby), hint, hint_id (the hint's id, for the
+control's aria-describedby), errors (a list: shown in the hint's place, with their sign), locked (why the control
+can't be changed: its tooltip, on the control's side of the row).
+{% endcomment %}<div class="el-set-row{% if errors %} el-set-row-bad{% endif %}">
+    <div class="el-set-row-label">{% if for %}<label class="el-set-label" for="{{ for }}">{{ label|capfirst }}</label>{% else %}<span class="el-set-label"{% if label_id %} id="{{ label_id }}"{% endif %}>{{ label|capfirst }}</span>{% endif %}</div>
+    <div class="el-set-row-control"{% if locked %} data-tip="{{ locked }}"{% endif %}>
+        {{ children }}
+        {% if errors %}<span class="el-set-err" role="alert" data-dirty-errors>{% icon "error" size=14 %}<span>{% for error in errors %}{{ error }} {% endfor %}</span></span>{% elif hint %}<span class="el-hint"{% if hint_id %} id="{{ hint_id }}"{% endif %}>{{ hint }}</span>{% endif %}
+    </div>
+</div>

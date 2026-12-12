@@ -1,0 +1,7 @@
+{% load i18n unfold ui ui_table %}{% comment %}
+Our version of Unfold's row actions (pinned, ui/lint/unfold_pins.py), on Unfold's own list (an admin with
+ui_list = False): every row ends in the theme's "…" menu (ui/components/row_menu.html, ui/table.py row_menu):
+Open, the admin's actions_row (else its actions_detail, destructive ones in red, dialogs open in the dialog),
+Copy ID, History, Delete. `ui_row_menu = False` on the admin leaves the cell empty.
+{% endcomment %}{% ui_table_row_menu cl result.instance as row_items %}
+<td class="el-row-menu-cell">{% include "ui/components/row_menu.html" with items=row_items name=result.instance %}</td>

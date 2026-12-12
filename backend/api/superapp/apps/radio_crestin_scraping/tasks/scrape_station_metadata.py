@@ -13,7 +13,7 @@ from .utils import run_scraper, merge_metadata_results
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='radio_crestin_scraping.scrape_station_metadata', time_limit=30)
+@shared_task(name='radio_crestin_scraping.scrape_station_metadata', time_limit=30, soft_time_limit=30)
 def scrape_station_metadata(station_id: int) -> Dict[str, Any]:
     """
     Scrape metadata for a single station.

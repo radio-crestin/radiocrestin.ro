@@ -38,7 +38,8 @@ COUNTER_FIELD_BY_EVENT_TYPE = {
 class AnnouncementEvent(models.Model):
     """One raw event reported by a client. Deleted after 180 days; totals stay on the announcement."""
 
-    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name='events')
+    announcement = models.ForeignKey(
+        Announcement, on_delete=models.CASCADE, related_name='events', verbose_name=_("Announcement"))
     type = models.CharField(_("Type"), max_length=32, choices=AnnouncementEventType.choices)
     device_id = models.CharField(_("Device ID"), max_length=512, blank=True, default='')
     platform = models.CharField(_("Platform"), max_length=32, blank=True, default='')
@@ -63,8 +64,8 @@ class AnnouncementEvent(models.Model):
         managed = True
         db_table = 'announcement_events'
         ordering = ('-created_at',)
-        verbose_name = _("Announcement Event")
-        verbose_name_plural = _("Announcement Events")
+        verbose_name = _("announcement event")
+        verbose_name_plural = _("announcement events")
         indexes = [
             models.Index(fields=['announcement', 'created_at'], name='announcement_event_ann_idx'),
             models.Index(fields=['created_at'], name='announcement_event_time_idx'),

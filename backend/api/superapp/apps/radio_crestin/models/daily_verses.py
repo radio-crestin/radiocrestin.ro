@@ -56,8 +56,8 @@ class DailyVerse(models.Model):
                 name='daily_verses_undated_reference_unique',
             ),
         ]
-        verbose_name = _("Daily verse")
-        verbose_name_plural = _("Daily verses")
+        verbose_name = _("daily verse")
+        verbose_name_plural = _("daily verses")
 
     def __str__(self):
         return self.reference

@@ -39,6 +39,7 @@ final class PlaybackCoordinator: ObservableObject {
     private var stationChange: AnyCancellable?
     private var stationUpdate: AnyCancellable?
     private var seekModeChange: AnyCancellable?
+    private var maintenanceChange: AnyCancellable?
     private var pauseChange: AnyCancellable?
     private var connectingChange: AnyCancellable?
     private var playingChange: AnyCancellable?
@@ -73,6 +74,12 @@ final class PlaybackCoordinator: ObservableObject {
         seekModeChange = appState.$seekMode
             .removeDuplicates()
             .sink { [weak self] mode in self?.player.setSeekMode(mode) }
+        // Under maintenance the stations start on their own streams, HLS
+        // being down (see `AudioPlayer.skipsHls`).
+        maintenanceChange = appState.$maintenance
+            .map { $0 != nil }
+            .removeDuplicates()
+            .sink { [weak self] skips in self?.player.skipsHls = skips }
         // The engine publishes often during on-demand playback; the rows
         // only need to know whether the current station is paused.
         pauseChange = player.$state

@@ -15,7 +15,12 @@ struct Station: Codable, Identifiable, Hashable {
     let stationStreams: [StationStream]
     var uptime: Uptime?
     var nowPlaying: NowPlaying?
-    let reviewsStats: ReviewsStats?
+    var reviewsStats: ReviewsStats?
+
+    /// The platforms the station may show on ("web", "ios", "apple_tv"…),
+    /// as it allowed (App Store guideline 5.2.3). Nil before the API sent
+    /// it: the station then shows, as it always did.
+    var platforms: [String]? = nil
 
     /// Backend-provided station kind. Optional so older API responses that
     /// predate the field still decode — a missing/null value means radio.
@@ -49,7 +54,7 @@ struct Station: Codable, Identifiable, Hashable {
     var playlistRefreshSeconds: Int? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, slug, title, order
+        case id, slug, title, order, platforms
         case thumbnailUrl = "thumbnail_url"
         case totalListeners = "total_listeners"
         case stationStreams = "station_streams"
@@ -70,6 +75,10 @@ struct Station: Codable, Identifiable, Hashable {
     /// and shows no warning. Only an explicit `is_up == false` marks a
     /// station as unavailable.
     var isUp: Bool { uptime?.isUp ?? true }
+
+    /// Whether the Apple TV app may show the station: its `platforms`
+    /// list `apple_tv`, or the API sent none.
+    var showsOnAppleTV: Bool { platforms?.contains("apple_tv") ?? true }
 
     /// How this station should be played. Parsed case-insensitively;
     /// anything unrecognized (or absent) falls back to `.radio`.
@@ -121,6 +130,30 @@ struct Station: Codable, Identifiable, Hashable {
         return copy
     }
 
+    /// The station as the screens show it while the API is under
+    /// maintenance (`MaintenanceNotice`): without what only the API keeps
+    /// current, its song, its uptime, its listeners and its reviews. Its
+    /// name, logo, streams and playlist, from the catalog saved last, stay.
+    var withoutLiveData: Station {
+        var copy = withoutSong
+        copy.uptime = nil
+        copy.totalListeners = nil
+        copy.reviewsStats = nil
+        return copy
+    }
+
+    /// The streams the player walks, in API order. While the origin's HLS
+    /// is skipped (`skippingHls`: the API is under maintenance, and the
+    /// HLS hosts answer every playlist with 404) the station starts on its
+    /// other streams at once; a station with HLS alone keeps it, the only
+    /// way it can play once the maintenance ends.
+    func liveStreams(skippingHls: Bool) -> [StationStream] {
+        let streams = orderedStreams
+        guard skippingHls else { return streams }
+        let others = streams.filter { !$0.isHls }
+        return others.isEmpty ? streams : others
+    }
+
     /// The station without a song that started longer ago than any song
     /// runs (`SongTimestamp.longestPlay`). Stations that report no songs
     /// keep one fixed label dated when it was set: RVE Sibiu showed
@@ -158,13 +191,12 @@ struct Station: Codable, Identifiable, Hashable {
         case .radio:
             return songTitle.isEmpty ? title : songTitle
         case .tv:
-            return "Transmisiune live"
+            return "Transmisie în direct"
         case .playlist:
-            let count = playableItems.count
-            guard count > 0 else { return "Listă de redare" }
-            return count == 1
-                ? "Listă de redare · o piesă"
-                : "Listă de redare · \(count) piese"
+            let itemCount = playableItems.count
+            guard itemCount > 0 else { return "Playlist" }
+            let count = RomanianCount.phrase(itemCount, one: "clip", many: "clipuri")
+            return "Playlist · \(count)"
         }
     }
 
@@ -207,7 +239,9 @@ struct Station: Codable, Identifiable, Hashable {
             copy.nowPlaying = NowPlaying(
                 id: nowPlaying?.id ?? 0,
                 timestamp: np.timestamp,
-                song: np.song
+                song: np.song,
+                recordingStartedAt: np.recording_started_at,
+                recordingRate: np.recording_rate
             )
             copy.totalListeners = liveListeners ?? np.listeners ?? totalListeners
         }
@@ -300,6 +334,20 @@ struct NowPlaying: Codable, Hashable {
     let id: Int
     let timestamp: String?
     let song: Song?
+    /// When the song's recording, as the lyrics worker found it on YouTube,
+    /// started on the station's audio: measured by matching the station's
+    /// sound to the recording, a little after the song starts. Synced
+    /// lyrics timed on that recording count from it (`LyricsTiming`).
+    var recordingStartedAt: String?
+    /// Seconds of that recording the station plays each second (1.008 when
+    /// our copy runs 0.8% slow), measured a little later; nil means 1.
+    var recordingRate: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case id, timestamp, song
+        case recordingStartedAt = "recording_started_at"
+        case recordingRate = "recording_rate"
+    }
 }
 
 struct Song: Codable, Hashable {

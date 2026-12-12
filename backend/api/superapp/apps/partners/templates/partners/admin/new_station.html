@@ -1,0 +1,14 @@
+{% extends "partners/admin/form.html" %}
+{% load i18n ui unfold %}
+{% comment %}A station to add (views/details.py NewStationPage): the requests in review, then the form.{% endcomment %}
+{% block before %}
+    {% if open_requests %}
+    <section class="el-card">
+        <div class="el-card-head"><h2>{% translate "In review" %}</h2></div>
+        <ul class="el-card-body el-stack-sm m-0">
+            {% for message in open_requests %}<li class="flex items-center justify-between gap-3"><span class="text-text">{{ message.subject }}</span><span class="el-pill el-p-info">{% translate "In review" %}</span></li>{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+    {% if not can_add %}{% component "ui/components/callout.html" with tone="warn" %}<span>{% blocktranslate with count=max_new %}You can have at most {{ count }} requests in review. For more, write to us at contact@radiocrestin.ro.{% endblocktranslate %}</span>{% endcomponent %}{% endif %}
+{% endblock %}

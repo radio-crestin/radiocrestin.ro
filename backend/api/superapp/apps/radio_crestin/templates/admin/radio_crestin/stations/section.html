@@ -1,0 +1,64 @@
+{% load i18n ui ui_record %}{% comment %}
+One section of a station's page as a card (admin/station_sections.py Section): its title with its links and its
+pencil (the section's fields in the drawer); labels on the left, values on the right ("—" for none, a copy button, a
+line under the value); a long description folded after four lines; then its tables, each under a small heading with
+its "+" (the theme's related tables: five rows, each row's "…", "N results"). A folded section (Technical) is a
+disclosure, closed. Context: section.
+{% endcomment %}<section class="el-card" id="ui-{{ section.key }}" aria-labelledby="ui-{{ section.key }}-title">
+    {% if section.folded %}<details class="group">
+        <summary class="el-card-head border-b-0 group-open:border-b cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <span class="inline-flex items-center gap-2"><span class="inline-flex transition-transform group-open:rotate-90">{% icon "chevron" size=14 %}</span><h2 id="ui-{{ section.key }}-title">{{ section.title }}</h2></span>
+        </summary>
+    {% else %}
+        <div class="el-card-head flex-wrap">
+            <h2 id="ui-{{ section.key }}-title">{{ section.title }}</h2>
+            <span class="inline-flex items-center gap-2 ml-auto">
+                {% for link in section.links %}<a class="el-btn el-btn-sm" href="{{ link.href }}"{% if link.drawer %} data-ui-drawer data-no-prefetch{% endif %}>{{ link.label }}</a>{% endfor %}
+                {% if section.edit %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ section.edit }}" {% if section.edit_container == "drawer" %}data-ui-drawer{% else %}data-ui-dialog data-ui-size="md"{% endif %}{% if section.edit_rows %} data-ui-rows="{{ section.edit_rows }}"{% endif %} data-no-prefetch aria-label="{{ section.edit_label|capfirst }}" data-tip="{{ section.edit_label|capfirst }}">{% icon "edit" size=14 %}</a>{% endif %}
+            </span>
+        </div>
+    {% endif %}
+    {% if section.rows or section.description %}
+        <div class="el-card-body">
+            <dl class="el-dl grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)]">
+                {% for row in section.rows %}<div class="flex flex-col gap-0.5 sm:contents">
+                    <dt>{{ row.label }}</dt>
+                    <dd>{% if row.value is None or row.value == "" %}<span class="el-muted">—</span>{% else %}{{ row.value }}{% if row.copy %} <button type="button" class="el-copy" data-copy="{{ row.copy }}" data-copied="{% translate 'Copied' %}" aria-label="{% blocktranslate with label=row.label %}Copy {{ label }}{% endblocktranslate %}" data-tip="{% translate 'Copy' %}">{% icon "clipboard" size=13 %}</button>{% endif %}{% endif %}{% if row.hint %}<div class="el-hint">{{ row.hint }}</div>{% endif %}</dd>
+                </div>{% endfor %}
+                {% if section.description %}<div class="flex flex-col gap-0.5 sm:contents">
+                    <dt>{% translate "Description" %}</dt>
+                    <dd x-data="elPropertyList">{% with long=section.description|length %}<p class="m-0 whitespace-pre-line"{% if long > 280 %} x-bind:class="{ 'line-clamp-4': !more }"{% endif %}>{{ section.description }}</p>{% if long > 280 %}<button type="button" class="el-linkish mt-1" x-on:click="toggle()" x-bind:aria-expanded="more"><span x-show="!more">{% translate "Show more" %}</span><span x-cloak x-show="more">{% translate "Show less" %}</span></button>{% endif %}{% endwith %}</dd>
+                </div>{% endif %}
+            </dl>
+        </div>
+    {% elif section.empty %}
+        <div class="el-card-body"><p class="m-0 el-muted">{{ section.empty }}</p></div>
+    {% endif %}
+    {% for module in section.tables %}
+        <div class="el-card-body border-t border-border" id="ui-{{ module.key }}">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 class="m-0 text-sm font-semibold" id="ui-{{ module.key }}-title">{{ module.title }}</h3>
+                {% if module.add %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.add }}"{% if module.add_container != "page" %} data-ui-{{ module.add_container }}{% endif %} data-no-prefetch aria-label="{{ module.add_label|capfirst }}" data-tip="{{ module.add_label|capfirst }}">{% icon "plus" size=14 %}</a>{% endif %}
+            </div>
+            {% if module.rows %}
+                <div class="el-dt-scroll" data-dt-scroll data-no-row-link>
+                    <table class="el-dt el-dt-mini el-dt-related" aria-labelledby="ui-{{ module.key }}-title">
+                        <thead><tr>{% for column, numeric in module.heads %}<th scope="col"{% if numeric %} class="el-dt-num"{% endif %}>{{ column }}</th>{% endfor %}{% if module.menus %}<th scope="col" class="el-dt-menu"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}</tr></thead>
+                        <tbody>
+                            {% for row, cells in module.body %}
+                                <tr{% if row.href %} class="has-link"{% endif %}>
+                                    {% for cell, numeric in cells %}<td{% if numeric %} class="el-dt-num"{% endif %}>{% if forloop.first and row.href %}<a class="el-row-link" href="{{ row.href }}"{% if row.container %} data-ui-{{ row.container }} data-no-prefetch{% endif %}>{{ cell }}</a>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
+                                    {% if module.menus %}<td class="el-dt-menu">{% if row.obj %}{% object_actions_menu row.obj %}{% endif %}</td>{% endif %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if module.more %}<a class="el-module-more" href="{{ module.more }}">{{ module.more_label }}</a>{% endif %}
+            {% else %}
+                <p class="m-0 el-muted">{{ module.empty|capfirst }}</p>
+            {% endif %}
+        </div>
+    {% endfor %}
+    {% if section.folded %}{% if section.edit %}<div class="el-card-body pt-0"><a class="el-btn el-btn-sm" href="{{ section.edit }}" {% if section.edit_container == "drawer" %}data-ui-drawer{% else %}data-ui-dialog data-ui-size="md"{% endif %}{% if section.edit_rows %} data-ui-rows="{{ section.edit_rows }}"{% endif %} data-no-prefetch>{% icon "edit" size=14 %}{{ section.edit_label|capfirst }}</a></div>{% endif %}</details>{% endif %}
+</section>

@@ -1,0 +1,19 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}Archiving a record opened as a page (no JavaScript, a new tab): the same question in a card.{% endcomment %}
+{% block page_title %}{% endblock %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_archive.title %}{% endcomponent %}
+        <section class="el-card el-c-page">
+            <form class="el-c-form" method="post" action="{{ ui_archive.action }}">
+                {% csrf_token %}
+                <div class="el-c-body"><p>{{ ui_archive.text }}</p></div>
+                <footer class="el-c-foot">
+                    <a class="el-btn el-btn-sm" href="{{ ui_archive.back }}">{% translate "Cancel" %}</a>
+                    {% include "ui/containers/_primary.html" with label=ui_archive.submit %}
+                </footer>
+            </form>
+        </section>
+    </div>
+{% endblock %}

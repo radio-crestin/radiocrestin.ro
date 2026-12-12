@@ -2,6 +2,7 @@
 Storage configuration for different storage types.
 Provides centralized configuration for private, public, and static file storage.
 """
+from functools import cache
 from os import environ
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
@@ -182,6 +183,25 @@ class StaticS3Storage(S3Storage):
     @property
     def default_acl(self):
         return "public-read"
+
+    def url(self, name, parameters=None, expire=None, http_method=None):
+        """The file's address with `?v=` and its content's hash: the bucket keeps a file's name across releases
+        and sends no Cache-Control, so a browser would otherwise keep running an old Unfold or Alpine script
+        next to the new templates."""
+        url = super().url(name, parameters, expire, http_method)
+        digest = content_version(name)
+        if not digest or "v=" in url:
+            return url
+        return f"{url}{'&' if '?' in url else '?'}v={digest}"
+
+
+@cache
+def content_version(name):
+    """First 12 hex digits of the static file's SHA-256, from the copy in the image ("" when there is none).
+    Kept for the process: the image's files never change while it runs."""
+    from superapp.apps.admin_portal.ui.assets import version
+
+    return version(name.split("?", 1)[0].split("#", 1)[0])
 
 
 class StorageConfig:

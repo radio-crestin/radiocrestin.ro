@@ -39,6 +39,7 @@ import 'services/tv_channel_service.dart';
 import 'services/tv_watch_next_service.dart';
 import 'package:flutter_airplay/flutter_airplay.dart' as flutter_airplay;
 import 'services/analytics_service.dart';
+import 'services/api_maintenance.dart';
 import 'services/announcements_service.dart';
 import 'services/anr_reporter.dart';
 import 'services/android_renderer.dart';
@@ -252,9 +253,17 @@ Future<void> runRadioCrestin([
     prefs.setString('_reviewStatus', json.encode(defaultReviewStatus));
   }
 
+  // One client for the API's calls: the station list then reuses the
+  // connections the 60 s metadata tick keeps open, instead of a handshake.
+  // It also tells ApiMaintenance whether the API answers from its
+  // maintenance page, a POST's 405 included.
+  final apiHttpClient =
+      MaintenanceAwareClient(StationDataService.createHttpClient());
+
   // GraphQL client setup (doesn't need Firebase)
   final HttpLink httpLink = HttpLink(
     CONSTANTS.GRAPHQL_ENDPOINT,
+    httpClient: apiHttpClient,
   );
 
   final AuthLink authLink = AuthLink(
@@ -262,10 +271,6 @@ Future<void> runRadioCrestin([
   );
 
   final queryToRestMap = createGraphQLToRestMappings();
-
-  // One client for the API's REST calls: the station list then reuses the
-  // connections the 60 s metadata tick keeps open, instead of a handshake.
-  final apiHttpClient = StationDataService.createHttpClient();
 
   final graphqlToRestInterceptor = GraphQLToRestInterceptorLink(
     queryToRestMap: queryToRestMap,
@@ -894,7 +899,7 @@ class RadioCrestinApp extends StatelessWidget {
       return MaterialApp(
         navigatorKey: globals.navigatorKey,
         navigatorObservers: [PosthogScreenObserver()],
-        title: 'Radio Crestin',
+        title: 'Radio Creștin',
         debugShowCheckedModeBanner: false,
         theme: TvPlatform.isDesktop ? desktopTheme : tvTheme,
         darkTheme: TvPlatform.isDesktop ? desktopTheme : tvTheme,
@@ -913,7 +918,7 @@ class RadioCrestinApp extends StatelessWidget {
         return MaterialApp(
           navigatorKey: globals.navigatorKey,
           navigatorObservers: [PosthogScreenObserver()],
-          title: 'Radio Crestin',
+          title: 'Radio Creștin',
           debugShowCheckedModeBanner: false,
           theme: lightTheme,
           darkTheme: darkTheme,

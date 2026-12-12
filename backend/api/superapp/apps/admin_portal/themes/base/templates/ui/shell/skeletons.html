@@ -1,0 +1,30 @@
+{% load i18n %}{% comment %}
+The skeletons a boosted page change shows in the content while the next page loads (over 120 ms: motion.js), one
+per kind of page: a link says which with data-skeleton="table|detail|overview" (the sidebar sets it from the page
+its link opens: ui_skeleton_for), anything else gets "page". Inert <template>s, drawn with the skeleton classes
+(themes/base/css/components/skeleton.css), shaped like the page that comes; a record's as wide as the record
+(.el-skel-record: shell.css --record-max), so the page doesn't widen when it arrives.
+{% endcomment %}{% trans "Loading…" as loading %}
+<template id="ui-skel-page"><div class="el-page el-skel-page" aria-busy="true" role="status"><span class="el-sr">{{ loading }}</span>
+    <div class="el-skel-head"><span class="el-skel el-skel-line w-24"></span><span class="el-skel el-skel-title"></span></div>
+    <div class="el-skel-stack"><span class="el-skel el-skel-line w-11/12"></span><span class="el-skel el-skel-line w-3/4"></span><span class="el-skel el-skel-line w-5/6"></span></div>
+    <div class="el-skel el-skel-card"></div>
+</div></template>
+<template id="ui-skel-table"><div class="el-page el-skel-page" aria-busy="true" role="status"><span class="el-sr">{{ loading }}</span>
+    <div class="el-skel-head el-skel-head-row"><span class="el-skel el-skel-title"></span><span class="el-skel el-skel-btn"></span></div>
+    <div class="el-skel-cards">{% for _ in "1234" %}<span class="el-skel el-skel-count"></span>{% endfor %}</div>
+    <div class="el-skel-toolbar"><span class="el-skel el-skel-input"></span><span class="el-skel el-skel-chip"></span><span class="el-skel el-skel-chip"></span></div>
+    <div>{% for _ in "12345678" %}<div class="el-skel-row"><span class="el-skel el-skel-line w-28"></span><span class="el-skel el-skel-line w-16"></span><span class="el-skel el-skel-line flex-1 max-w-64"></span><span class="el-skel el-skel-line w-24 ml-auto"></span></div>{% endfor %}</div>
+</div></template>
+<template id="ui-skel-detail"><div class="el-page el-skel-page el-skel-record" aria-busy="true" role="status"><span class="el-sr">{{ loading }}</span>
+    <div class="el-skel-head"><span class="el-skel el-skel-line w-20"></span><div class="el-skel-head-row"><span class="el-skel el-skel-title"></span><span class="el-skel el-skel-btn"></span></div></div>
+    <div class="el-skel-split">
+        <div class="el-skel-stack el-skel-gap">{% for _ in "123" %}<div class="el-skel-section"><span class="el-skel el-skel-line w-32"></span><span class="el-skel el-skel-card"></span></div>{% endfor %}</div>
+        <div class="el-skel-stack">{% for _ in "123456" %}<span class="el-skel el-skel-line w-20"></span><span class="el-skel el-skel-line w-36"></span>{% endfor %}</div>
+    </div>
+</div></template>
+<template id="ui-skel-overview"><div class="el-page el-skel-page" aria-busy="true" role="status"><span class="el-sr">{{ loading }}</span>
+    <div class="el-skel-head el-skel-head-row"><span class="el-skel el-skel-title"></span><span class="el-skel el-skel-btn"></span></div>
+    <div class="el-skel-kpis">{% for _ in "1234" %}<span class="el-skel el-skel-card"></span>{% endfor %}</div>
+    <div class="el-skel-split"><span class="el-skel el-skel-chart"></span><span class="el-skel el-skel-chart"></span></div>
+</div></template>

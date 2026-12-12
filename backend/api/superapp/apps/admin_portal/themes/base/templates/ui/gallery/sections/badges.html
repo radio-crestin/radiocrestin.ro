@@ -1,0 +1,20 @@
+{% load i18n ui %}{% comment %}The gallery's badges (DESIGN_SYSTEM.md §9 Badge).{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-badges">
+    <h2 id="g-badges" class="el-sec-title">{% trans "Badges" %}</h2>
+    <p class="el-muted">{% trans "A word in a tinted chip with a border of the same colour, never colour alone; sentence case; one per row." %}</p>
+    <div class="el-row">
+        {% pill "positive" _("Succeeded") %} {% pill "negative" _("Failed") %} {% pill "warning" _("Needs review") %}
+        {% pill "urgent" _("Action required") %} {% pill "info" _("Pending") %} {% pill "neutral" _("Draft") %} {% pill "brand" _("New") %}
+    </div>
+    <p class="el-hint">{% trans "With an icon after the word, when an admin sets ui_status_icons:" %}</p>
+    <div class="el-row">
+        {% include "ui/components/badge.html" with tone="positive" text=_("Succeeded") icon="check" %}
+        {% include "ui/components/badge.html" with tone="negative" text=_("Failed") icon="x" %}
+        {% include "ui/components/badge.html" with tone="info" text=_("Pending") icon="clock" %}
+        {% include "ui/components/badge.html" with tone="neutral" text=_("Refunded") icon="undo" %}
+        {% include "ui/components/badge.html" with tone="warning" text=_("Disputed") icon="alert" %}
+    </div>
+    <div class="el-row">
+        {% for type in label_types %}{% include "unfold/helpers/label.html" with text=type|default:"default"|capfirst type=type %}{% endfor %}
+        <span class="el-hint">{% trans "Unfold's labels (@display(label=...)) look the same." %}</span>
+    </div>
+</section>

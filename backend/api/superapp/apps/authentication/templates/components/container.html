@@ -1,9 +1,22 @@
 {% load i18n %}
+{% load allauth_ui %}
 <div class="flex min-h-screen" id="page">
     <div class="flex flex-grow items-center justify-center mx-auto px-4 relative">
         <div class="w-full sm:w-96">
+            {# The way back to admin-portal's Personal details, which lists these pages' settings (profile_links.py). #}
+            {% profile_back_url as back %}
+            {% if back %}<a href="{{ back }}" id="profile_back" class="mb-4 inline-flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-500"><span class="material-symbols-outlined text-lg">arrow_back</span>{% translate "Personal details" %}</a>{% endif %}
             <h1 class="mb-3 text-2xl">{{ heading }}</h1>
             {% if subheading %}<div>{{ subheading }}</div>{% endif %}
+            {# Messages: why a page was opened (second-factor setup, an expired session, a sign-in lock). #}
+            {% page_messages as page_messages_list %}
+            {% if page_messages_list %}
+                <ul class="flex flex-col gap-3 mt-3 mb-1">
+                    {% for message in page_messages_list %}
+                        <li class="*:mb-0!">{% include "unfold/helpers/messages/"|add:message.level_tag|add:".html" with message=message %}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
             {{ children }}
         </div>
     </div>

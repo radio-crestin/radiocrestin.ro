@@ -1,0 +1,18 @@
+{% load i18n ui %}{% comment %}
+A banner or note in the flow of the page (DESIGN_SYSTEM.md §9 Banner): heading (14 600, optional), the text (text= or
+children: one <span> each, they stack), an optional action at the end (captured HTML). tone: neutral (default; also
+"default") | info | warn ("caution": needs a look) | bad ("critical": something is broken) | ok | brand | promo (on
+--bg-sub with a sparkle: a suggestion with a link). dismiss: a × that hides it (in this page view). Also: icon
+("none": no icon), size (the icon's, default 16), id, role, css (more classes, e.g. "mb-4"), tag
+("div"; "blockquote" for words someone wrote), extra_attrs (captured attributes), action_top (the action at the top).
+For one problem with one fix; a guided setup is setup_banner.html.
+{% endcomment %}{% firstof tone "neutral" as given %}{% if given == "caution" %}{% firstof "warn" as kind %}{% elif given == "critical" %}{% firstof "bad" as kind %}{% elif given == "default" %}{% firstof "neutral" as kind %}{% elif given == "positive" %}{% firstof "ok" as kind %}{% else %}{% firstof given as kind %}{% endif %}<{{ tag|default:"div" }} class="el-note{% if kind != "neutral" %} el-{{ kind }}{% endif %}{% if css %} {{ css }}{% endif %}"{% if id %} id="{{ id }}"{% endif %}{% if role %} role="{{ role }}"{% endif %}{% if dismiss %} x-data="{ gone: false }" x-show="!gone"{% endif %}{% if extra_attrs %} {{ extra_attrs }}{% endif %}>
+    {% if icon != "none" %}{% if kind == "promo" and not icon %}{% icon "sparkle" size=size|default:16 %}{% else %}{% icon icon|default:"info" size=size|default:16 %}{% endif %}{% endif %}
+    <div class="el-note-text">
+        {% if heading %}<b>{{ heading }}</b>{% endif %}
+        {% if text %}<span>{{ text }}</span>{% endif %}
+        {{ children }}
+    </div>
+    {% if action %}<div class="el-note-action{% if action_top %} self-start{% endif %}">{{ action }}</div>{% endif %}
+    {% if dismiss %}<button type="button" class="el-note-x" hidden x-bind:hidden="false" x-on:click="gone = true" aria-label="{% trans 'Dismiss' %}">{% icon "x" size=14 %}</button>{% endif %}
+</{{ tag|default:"div" }}>

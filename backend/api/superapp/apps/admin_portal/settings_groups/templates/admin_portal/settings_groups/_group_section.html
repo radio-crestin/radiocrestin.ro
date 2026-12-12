@@ -1,0 +1,20 @@
+{% load i18n ui %}{% comment %}
+One section of a settings group's page (views.py SettingsGroupPage; DESIGN_SYSTEM.md §15), a form of its own: its
+heading and description (not for the one section of a group without fieldsets), a row per field, then Cancel and Save, which save only this section's fields. With htmx the
+Save swaps only this section (the others keep what was typed in them): the answer to an htmx request whose target is
+this section's id is this template alone, with the toasts out of band. Who may only see the group gets the values
+read only (each with a tooltip saying why), no buttons. Arguments: section (views.Section), group, may_change,
+locked, section_only.
+{% endcomment %}<form id="{{ section.id }}" class="el-set-section" method="post" action="{% url 'admin:settings_group' group.key %}" novalidate{% if section.titled %} aria-labelledby="{{ section.id }}-title"{% else %} aria-label="{{ section.heading }}"{% endif %}{% if may_change %} data-dirty-guard x-data="elDirtyForm" hx-post="{% url 'admin:settings_group' group.key %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find [data-dirty-save]"{% if section.failed %} data-dirty-start{% endif %}{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="_section" value="{{ section.number }}">
+    {% if section.titled %}<div class="el-set-head">
+        <h2 id="{{ section.id }}-title" class="el-set-heading">{{ section.heading }}</h2>
+        {% if section.description %}<p class="el-set-desc">{{ section.description }}</p>{% endif %}
+    </div>{% endif %}
+    {% if section.shows_errors and section.form.non_field_errors %}<div class="el-note el-bad" role="alert" data-dirty-errors>{% icon "error" size=16 %}<span>{% for error in section.form.non_field_errors %}{{ error }} {% endfor %}</span></div>{% endif %}
+    <div class="el-set-rows">
+        {% for row in section.rows %}{% include "admin_portal/settings_groups/_field.html" with field=row.field clear=row.clear %}{% endfor %}
+    </div>
+    {% if may_change %}{% include "admin_portal/settings_groups/_section_actions.html" with failed=section.failed %}{% endif %}
+</form>{% if section_only %}{% include "ui/shell/toasts_oob.html" %}{% endif %}

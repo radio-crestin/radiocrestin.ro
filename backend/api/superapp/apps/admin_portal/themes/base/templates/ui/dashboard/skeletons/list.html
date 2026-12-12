@@ -1,0 +1,6 @@
+{% comment %}A list widget while it loads: its title, a strip and rows of a short bar left and right.{% endcomment %}
+<article class="el-mcard el-wcard" aria-busy="true">
+    <header class="el-mcard-head"><h3 class="el-mcard-title">{{ widget.title }}</h3></header>
+    <div class="el-wcard-body el-wlist-skel">{% for _ in "12345" %}<div class="el-wlist-row"><span class="el-skel el-skel-line w-28"></span><span class="el-skel el-skel-line w-16"></span></div>{% endfor %}</div>
+    <footer class="el-mcard-foot">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-24"></span></footer>
+</article>

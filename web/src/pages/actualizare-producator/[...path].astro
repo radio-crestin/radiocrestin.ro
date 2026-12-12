@@ -1,0 +1,8 @@
+---
+// A music producer's old update link, /actualizare-producator/<slug>/<code>/: redirected like /actualizare-radio/.
+import { portalRedirect } from "@/utils/partnerPortal";
+
+export const prerender = false;
+
+return portalRedirect(Astro.url);
+---

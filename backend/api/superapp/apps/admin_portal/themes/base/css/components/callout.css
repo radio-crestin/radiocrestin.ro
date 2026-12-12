@@ -1,0 +1,65 @@
+/* Callouts and the next step (callout.html, next_step.html). */
+@layer components {
+  .el-note-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .el-note-action { flex: none; align-self: center; }
+  .el-note.el-ok { background: var(--ok-bg); color: var(--text); }
+  .el-note.el-ok > .el-ic { color: var(--ok-fg); }
+  .el-note.el-brand { background: var(--primary-soft); color: var(--text); }
+  .el-note.el-brand > .el-ic { color: var(--primary-text); }
+  .el-messages { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .el-next-step {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px;
+    background: var(--raised); box-shadow: var(--ring);
+  }
+  .el-next-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; flex: none; background: var(--primary-soft); color: var(--primary-text); }
+  /* A warning is a note in amber, its action at the end. */
+  .el-next-warn { background: var(--warn-bg); box-shadow: none; }
+  .el-next-warn .el-next-ic { background: transparent; color: var(--warn-fg); width: 20px; }
+  .el-next-bad .el-next-ic { background: var(--bad-bg); color: var(--bad-fg); }
+  .el-next-ok .el-next-ic { background: var(--ok-bg); color: var(--ok-fg); }
+  .el-next-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+  .el-next-text b { color: var(--text); font-weight: 600; }
+  .el-next-text span { color: var(--text-2); }
+  /* One step of several: how far along (a bar and "3 of 5 stations checked") under its words. */
+  .el-next-text .el-next-progress { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--text-2); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+  .el-next-bar { display: block; flex: 0 1 160px; min-width: 64px; height: 6px; border-radius: 3px; }
+  .el-next-track { fill: var(--border); }
+  .el-next-progress > span { white-space: nowrap; }
+  /* The next step right under the header, before the key facts (UIDetailMixin.ui_next_step_first). */
+  .el-next-first { margin: 0 0 32px; }
+  .el-empty-action { margin-top: 8px; }
+}
+@media (max-width: 640px) {
+  .el-next-step { flex-wrap: wrap; }
+  .el-next-step > .el-btn { margin-left: 40px; }
+  /* A banner on a phone: the text takes the row beside its icon, the action (and its ×) goes under it, lined up with
+   * the text, instead of squeezing the text into a column of single words. */
+  .el-note { flex-wrap: wrap; }
+  .el-note-action { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .el-note:has(> svg) .el-note-action { padding-left: 28px; }
+}
+/* Banner parts (callout.html): the × of a dismissible banner, a promo banner (on --bg-sub, a link), the dark setup
+ * banner (setup_banner.html: --text behind --bg text, the icon in a circle, "Next up", Dismiss, "View all"). */
+@layer components {
+  .el-note-x { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin: -2px -6px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
+  .el-note-x:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+  .el-note-x:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-note.el-promo { background: var(--bg-sub); color: var(--text); }
+  .el-note.el-promo > .el-ic { color: var(--primary-text); }
+  .el-note-text > b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); }
+  .el-setup-banner {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border-radius: var(--r-card);
+    background: var(--text); color: var(--bg);
+  }
+  .el-setup-ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--bg) 14%, transparent); }
+  .el-setup-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; min-width: 0; }
+  .el-setup-text b { font-weight: 600; }
+  .el-setup-text span { color: color-mix(in srgb, var(--bg) 72%, var(--text)); }
+  .el-setup-text a { color: var(--bg); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .el-setup-acts { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+  .el-setup-dismiss { padding: 0; border: 0; background: none; color: color-mix(in srgb, var(--bg) 80%, var(--text)); font: inherit; font-weight: 500; cursor: pointer; }
+  .el-setup-dismiss:hover { color: var(--bg); text-decoration: underline; }
+  .el-setup-banner .el-btn { background: var(--bg); color: var(--text); box-shadow: none; }
+  .el-setup-banner .el-btn svg { color: currentColor; }
+  .el-setup-banner :is(a, button):focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; box-shadow: none; }
+}

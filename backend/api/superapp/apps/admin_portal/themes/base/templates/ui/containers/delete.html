@@ -1,0 +1,19 @@
+{% load i18n ui unfold %}{% comment %}
+Deleting a record in a small dialog (ui/containers.py UIContainersMixin; Django's delete view; DESIGN_SYSTEM.md §13
+Confirm): "Delete customer Ava Patel?", what else goes ("This also deletes 3 invoices."), "This can't be undone.", then
+Cancel (focused) and the red "Delete customer"; after it, the list. When it can't be deleted the dialog says why and
+offers what can be done instead (Archive, for an archivable admin).
+{% endcomment %}{% blocktranslate with kind=object_name name=object asvar title %}Delete {{ kind }} {{ name }}?{% endblocktranslate %}{% capture as foot silent %}<button type="button" class="el-btn el-btn-sm" data-ui-cancel data-autofocus>{% translate "Cancel" %}</button>{% if perms_lacking or protected or ui_blocked %}{% if ui_archive %}<a class="el-btn el-btn-sm el-btn-primary" href="{{ ui_archive }}" data-ui-dialog data-ui-size="sm">{% blocktranslate with kind=object_name %}Archive {{ kind }}{% endblocktranslate %}</a>{% endif %}{% else %}{% blocktranslate with kind=object_name asvar submit %}Delete {{ kind }}{% endblocktranslate %}{% include "ui/containers/_primary.html" with label=submit danger=True name="post" value="yes" %}{% endif %}{% endcapture %}
+{% component "ui/containers/frame.html" with title=title size="sm" action=request.get_full_path guard=False foot=foot css="el-c-confirm" %}
+    {% if perms_lacking %}
+        <p>{% translate "Other records go with it that you may not delete:" %} {{ perms_lacking|join:", " }}.</p>
+    {% elif ui_blocked %}
+        <p>{{ ui_blocked }}</p>
+    {% elif protected %}
+        <p>{% translate "Other records still use it; remove those first:" %} {% for item in protected|slice:":5" %}{{ item|striptags }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if protected|length > 5 %} …{% endif %}</p>
+    {% else %}
+        <input type="hidden" name="post" value="yes">
+        {% if ui_impact %}<p>{{ ui_impact }}</p>{% endif %}
+        <p>{% translate "This can't be undone." %}</p>
+    {% endif %}
+{% endcomponent %}

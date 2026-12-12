@@ -358,3 +358,11 @@ pyrightconfig.json
 .env
 .env.local
 superapp_fork
+
+### The example project (example/README.md) ###
+example/.venv/
+example/staticfiles/
+example/superapp/static/
+
+### Lighthouse reports a local run writes into the working folder ###
+*.report.html

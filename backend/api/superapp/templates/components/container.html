@@ -1,0 +1,37 @@
+{% load i18n allauth_ui ui %}
+{% comment %}
+The account pages (sign in, password reset, second factor, invitations: the authentication app's allauth pages) in
+the admin theme's sign-in card, as admin_portal/layouts/auth.html draws it: the site's mark and name above one card on
+the soft page. Overrides the authentication app's component of the same name (project templates come first).
+{% endcomment %}
+<div class="el-auth-wrap bg-bg-sub" id="page">
+    <main class="el-auth-col">
+        {% project_name as project_fallback %}
+        {% unfold_site_context as unfold %}
+        <a class="el-auth-brand" href="{% url 'admin:index' %}">
+            {# radiocrestin.ro's own mark (UNFOLD["SITE_ICON"]), as the admin's sidebar and auth.html show it #}
+            {% if unfold.site_icon %}<span class="el-auth-mark el-auth-logo"><img src="{{ unfold.site_icon.light|default:unfold.site_icon }}" alt="" width="32" height="32"></span>{% else %}<span class="el-auth-mark" aria-hidden="true">{% icon "wave" size=16 %}</span>{% endif %}
+            <span class="el-auth-name">{{ project_fallback }}</span>
+        </a>
+        <div class="el-auth-card">
+            <div>
+                <h1 class="el-auth-title">{{ heading }}</h1>
+                {% if subheading %}<p class="el-auth-text mt-1">{{ subheading }}</p>{% endif %}
+            </div>
+            {# Why a page was opened (second-factor setup, an expired session, a sign-in lock). #}
+            {% page_messages as page_messages_list %}
+            {% for message in page_messages_list %}
+                <p class="{% if message.level_tag == 'error' %}el-auth-err{% else %}el-auth-note{% endif %}" role="status">{{ message }}</p>
+            {% endfor %}
+            {{ children }}
+        </div>
+        {# The way back: to the sign-in (signed out, on any other account page), or to Personal details, which lists these #}
+        {# pages' settings (signed in, for whoever may open the admin: the authentication app's profile_links.py); and #}
+        {# whom to write to. #}
+        <p class="el-auth-links">
+            {% if not request.user.is_authenticated and request.resolver_match.url_name != "account_login" %}<a class="el-link" href="{% url 'account_login' %}">{% translate "Back to sign in" %}</a>{% endif %}
+            {% profile_back_url as back %}{% if back %}<a class="el-link" href="{{ back }}" id="profile_back">← {% translate "Personal details" %}</a>{% endif %}
+            <span>{% translate "Need help?" %} <a class="el-link" href="mailto:contact@radiocrestin.ro">contact@radiocrestin.ro</a></span>
+        </p>
+    </main>
+</div>

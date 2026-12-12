@@ -1,0 +1,6 @@
+{% load ui %}{% comment %}
+A section's form in the dialog (or its page without scripts; personal_pages.py edit_context): its fields, then the
+section's other changes, each a button to its own flow (profile.py dialog_actions: "Change password", "Change email"),
+which asks who is asking on its way. Context: form, actions.
+{% endcomment %}{% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}{% include "ui/forms/field.html" with field=field %}{% endif %}{% endfor %}
+{% if actions %}<div class="el-pro-edit-actions">{% for action in actions %}{% include "ui/components/action.html" with size="sm" %}{% endfor %}</div>{% endif %}

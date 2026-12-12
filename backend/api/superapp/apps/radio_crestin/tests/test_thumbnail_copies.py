@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from PIL import Image
 
-from ..models import Songs, SongThumbnailChecks, StationPlaylistItems, Stations, StationsNowPlaying
+from ..models import Songs, SongThumbnailChecks, StationPlaylistItems, StationsNowPlaying
 from ..services.thumbnail_copies import MAX_SIDE, compress
 from ..utils.cdn_proxy import metadata_song_thumbnail_url, proxy_image_url
 from .helpers import BUCKET_URL, OurBucket, make_station, report
@@ -202,8 +202,7 @@ class CopyThumbnailsCommandTests(OurBucket, TestCase):
 
         out = io.StringIO()
         with patch.object(copy_task, '_download', side_effect=download):
-            with patch('superapp.apps.radio_crestin.management.commands.copy_thumbnails._download',
-                       side_effect=download):
+            with patch('superapp.apps.radio_crestin.services.station_logos._download', side_effect=download):
                 call_command('copy_thumbnails', workers=1, stdout=out, stderr=io.StringIO())
         return out.getvalue()
 
@@ -225,7 +224,6 @@ class CopyThumbnailsCommandTests(OurBucket, TestCase):
         old_url = 'https://fsn1.your-objectstorage.com/old-bucket/public/stations/unison.png'
         logo = picture(size=(256, 256))
         station = make_station('radio-unison', thumbnail='stations/unison.png', thumbnail_url=old_url)
-        Stations.objects.filter(pk=station.pk).update(thumbnail_url=old_url)  # save() would correct it
         self._run({old_url: logo}.get)
         station.refresh_from_db()
         self.assertEqual(station.thumbnail_url, f'{BUCKET_URL}stations/unison.png')

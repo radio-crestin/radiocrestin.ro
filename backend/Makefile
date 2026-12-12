@@ -6,7 +6,9 @@ export $(shell sed 's/=.*//' .env)
 PATH := $(shell sed -n 's/^PATH=//p' .env):$(PATH):/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin
 endif
 
+# The stack mounts api/ over the image's /app, hiding the image's compiled catalogues: build them in api/ first.
 start-docker:
+	$(MAKE) -C api compilemessages
 	docker-compose --env-file .env  up --build --force-recreate -d
 
 stop-docker:
@@ -38,7 +40,7 @@ makemigrations:
 	docker-compose run web python3 manage.py makemigrations
 
 migrate:
-	docker-compose run web python3 manage.py migrate
+	docker-compose run web sh -c "python3 manage.py adopt_authentication_migrations && python3 manage.py migrate"
 
 createsuperuser:
 	docker-compose run web python3 manage.py createsuperuser

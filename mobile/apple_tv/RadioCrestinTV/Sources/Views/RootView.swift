@@ -192,6 +192,8 @@ struct RootView: View {
         .onChange(of: ambient.pictureInterval) { _, interval in
             gallery.rotate(every: interval)
         }
+        // Outermost, so the full-screen covers get it too.
+        .environment(\.maintenanceNotice, appState.maintenance)
     }
 
     /// The home screen shows: not the loading or the error screen.
@@ -754,7 +756,7 @@ private struct ErrorState: View {
             Button(action: onRetry) {
                 // Padded like the sheets' "Închide": the `.card` style
                 // adds none, so the bare title touched the platter's edges.
-                Text("Reîncearcă")
+                Text("Încearcă din nou")
                     .font(.system(size: 26, weight: .semibold))
                     .padding(.horizontal, Theme.Spacing.xl)
                     .padding(.vertical, Theme.Spacing.sm)
@@ -776,7 +778,7 @@ struct BrandMark: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 60, height: 60)
-            Text("Radio Crestin")
+            Text("Radio Creștin")
                 .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
         }
@@ -792,13 +794,13 @@ extension View {
 
     /// The brand in the top left corner, where the main screen shows it:
     /// the resting screens keep it in its place, so they read as the app's.
+    /// The maintenance notice follows it while there is one.
     func brandInCorner(isShown: Bool = true) -> some View {
         overlay(alignment: .topLeading) {
-            BrandMark()
+            BrandLine()
                 .padding(.leading, HomeLayout.margin)
                 .padding(.top, HomeLayout.topBarTop + 10)
                 .opacity(isShown ? 1 : 0)
-                .accessibilityHidden(true)
         }
     }
 
@@ -811,6 +813,27 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// The brand, then the maintenance notice while the API is under
+/// maintenance (`MaintenanceBanner`).
+private struct BrandLine: View {
+    @Environment(\.maintenanceNotice) private var notice
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.xl) {
+            BrandMark()
+                .accessibilityHidden(true)
+            if let notice {
+                MaintenanceBanner()
+                    .transition(.opacity)
+            }
+        }
+        // The brand's height: a notice of two lines stands around its
+        // middle, and the brand stays where it is.
+        .frame(height: 60)
+        .animation(.easeInOut(duration: 0.25), value: notice)
     }
 }
 

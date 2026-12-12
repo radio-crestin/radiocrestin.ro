@@ -64,13 +64,17 @@ execFileSync(
     "sourcemap",
     "process",
     "--directory",
-    "./dist/_astro",
+    "./dist/client/_astro",
     "--release-name",
     "radiocrestin.ro",
     "--release-version",
     sha,
     "--skip-release-on-fail",
     "--delete-after",
+    // posthog-cli 0.18 made `event` the default; keep binding the release to
+    // the uploaded symbol sets, as every upload before it did.
+    "--release-mode",
+    "symbol-set",
   ],
   {
     stdio: "inherit",

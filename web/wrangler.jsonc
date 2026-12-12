@@ -1,27 +1,35 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Static assets, served from Cloudflare's asset store and edge cache with no Worker
-  // invocation or CPU time. The Worker (`main`) runs only for the song links that
-  // `run_worker_first` lists, to give their previews the song (worker/index.ts).
+  // The site is static assets served from Cloudflare's asset store and edge cache, with no Worker
+  // invocation or CPU time, plus a small Worker (Astro's Cloudflare adapter) that only redirects the old
+  // secret update links (`run_worker_first` below) to the partner portal, admin.radiocrestin.ro/parteneri/.
+  // `astro build` writes the assets to dist/client/ and the Worker, with the config wrangler deploys
+  // (this file, completed), to dist/server/; `.wrangler/deploy/config.json` points wrangler there.
   // Workers Builds runs `npm run build`, then `npx wrangler deploy` (root: web/); for a
   // pull request's branch it runs `npx wrangler preview` instead (see `previews`).
   "name": "radiocrestin-ro",
   "account_id": "c53124cf4d8c039271e3d52917a56b96",
   "compatibility_date": "2026-11-23",
+  "main": "@astrojs/cloudflare/entrypoints/server",
   // www's proxied DNS record (managed in bringes-infrastructure) stays as it is; this
   // route sends its requests here. Remove the route to fall back to that record's origin.
   // Keep the workers.dev URL and per-version preview URLs (pull request previews).
   "workers_dev": true,
   "preview_urls": true,
   "routes": [{ "pattern": "www.radiocrestin.ro/*", "zone_name": "radiocrestin.ro" }],
-  "main": "./worker/index.ts",
   "assets": {
-    "directory": "./dist/",
     "binding": "ASSETS",
-    // A song shared from the apps: /<station-slug>/melodie/<song-id>/. Everything else
-    // stays assets-only (free); keep this list narrow.
-    "run_worker_first": ["/*/melodie/*"],
-    // dist/404.html, with a 404 status, for any path without a file.
+    // Only the update links reach the Worker; every other request is an asset (or the 404 page).
+    // Their slashless URLs stay with the assets, where dist/client/_redirects 308s them to the slash.
+    "run_worker_first": [
+      "/actualizare-radio/",
+      "/actualizare-radio/*/",
+      "/actualizare-producator/",
+      "/actualizare-producator/*/",
+      "/*/actualizare-date/",
+      "/*/actualizare-date/*/"
+    ],
+    // dist/client/404.html, with a 404 status, for any other path without a file.
     "not_found_handling": "404-page",
     // /radio-gosen -> 308 -> /radio-gosen/, as the canonical URLs and sitemap expect.
     "html_handling": "auto-trailing-slash"

@@ -1,0 +1,135 @@
+/* Notifications (themes/dashboard/DESIGN_SYSTEM.md §14): the bell in the top bar and its dot (ui/shell/notifications.html,
+ * notifications/_state.html), its 450 px panel (a sheet under the top bar on a phone), the count cards, the rows
+ * (notifications/_row.html) and the Notifications page. Motion (§6): the panel fades in with a 4 px slide, the bell
+ * swings once when something arrives, an unread row's tint fades once it is seen; none with reduced motion. */
+@layer components {
+  .el-bell { position: relative; display: inline-flex; flex: none; }
+  .el-bell-state { display: contents; }
+  .el-bell-dot {
+    position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 9999px;
+    background: var(--primary); box-shadow: 0 0 0 2px var(--top-bg, var(--bg));
+    animation: el-bell-dot-in var(--dur-4) var(--ease-out);
+  }
+  .el-bell-ic { display: inline-grid; place-items: center; transform-origin: 50% 2px; }
+  .el-bell-ic.is-ringing { animation: el-bell-swing 1s var(--ease-ui); }
+
+  .el-bell-pop {
+    position: absolute; z-index: 85; top: calc(100% + 8px); right: 0;
+    display: flex; flex-direction: column; width: 450px; max-width: calc(100vw - 32px);
+    max-height: min(640px, calc(100dvh - var(--top-h, 60px) - 24px));
+    background: var(--raised); border-radius: var(--r-card); box-shadow: var(--pop); overflow: hidden;
+  }
+  .el-bell-pop:focus-visible { box-shadow: var(--pop), var(--focus); }
+  .el-notif-sample { position: static; max-height: none; }  /* the gallery: the panel as it opens */
+  .el-bell-enter { transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out); }
+  .el-bell-leave { transition: opacity var(--dur-2) ease-in, transform var(--dur-2) ease-in; }
+  .el-bell-from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+
+  .el-notif-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+  .el-notif-panel > .el-skel-wrap { padding: 8px 24px 24px; }
+  .el-notif-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 12px; }
+  .el-notif-heading { margin: 0; font-size: 18px; line-height: 28px; font-weight: 600; }
+  .el-notif-all { padding: 4px 0; border: 0; background: none; font-size: 14px; line-height: 20px; cursor: pointer; white-space: nowrap; }
+  .el-notif-filter { padding: 0 24px 16px; border-bottom: 1px solid var(--border); }
+  .el-notif-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .el-notif-foot { flex: none; padding: 12px 24px; border-top: 1px solid var(--border); text-align: center; }
+
+  /* Count cards: All · Action required · Updates; the chosen one has a 2 px accent border. They scroll sideways in
+     one row when there is no room. */
+  .el-ncards { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .el-ncards::-webkit-scrollbar { display: none; }
+  .el-ncard {
+    flex: 1 1 0; display: flex; flex-direction: column; gap: 2px; min-width: 96px; padding: 7px 11px;
+    border-radius: var(--r-card); background: var(--raised); color: var(--text); text-decoration: none;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    transition: box-shadow var(--dur-2) var(--ease-ui), background-color var(--dur-2) var(--ease-ui);
+  }
+  .el-ncard:hover { background: var(--bg-sub2); box-shadow: inset 0 0 0 1px var(--border-hover); }
+  .el-ncard[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--primary); }
+  .el-ncard-label { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+  .el-ncard[aria-current="true"] .el-ncard-label { color: var(--primary-text); }
+  .el-ncard-count { font-size: 16px; line-height: 24px; font-weight: 600; }
+
+  /* Rows: the whole row is the link; the accent dot while unread; dividers between rows. */
+  .el-notif-list { list-style: none; margin: 0; padding: 0; }
+  .el-notif-list > li + li { border-top: 1px solid var(--border); }
+  .el-notif-list > li { list-style: none; }
+  .el-notif-row {
+    display: flex; align-items: flex-start; gap: 16px; width: 100%; padding: 16px 24px; border: 0;
+    background: transparent; color: var(--text-body); font: inherit; text-align: left; text-decoration: none;
+    transition: background-color var(--dur-2) var(--ease-ui);
+  }
+  a.el-notif-row, button.el-notif-row { cursor: pointer; }
+  a.el-notif-row:hover, button.el-notif-row:hover { background: var(--bg-sub2); }
+  .el-notif-row:focus-visible { border-radius: 0; box-shadow: inset 0 0 0 2px var(--primary); }
+  .el-notif-row[data-unread] { animation: el-notif-seen 1.2s var(--ease-out) 0.8s backwards; }
+  .el-notif-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .el-notif-title { font-weight: 600; color: var(--text); }
+  .el-notif-body { color: var(--text-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .el-notif-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--text-3); }
+  .el-notif-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 9999px; background: var(--primary); }
+  /* × dismisses a row: shown on hover or focus (the row's grey with it), always on a touch screen; the dot and the
+     words make room for it. */
+  .el-notif-item { position: relative; }
+  .el-notif-item:hover > .el-notif-row { background: var(--bg-sub2); }
+  .el-notif-x-form { position: absolute; top: 12px; right: 16px; margin: 0; }
+  .el-notif-x {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-control);
+    background: transparent; color: var(--text-2); cursor: pointer; opacity: 0;
+    transition: opacity var(--dur-2) var(--ease-ui), background-color var(--dur-2) var(--ease-ui);
+  }
+  .el-notif-x:hover { background: var(--bg-sub); color: var(--text); }
+  .el-notif-x:focus-visible { opacity: 1; box-shadow: var(--focus); }
+  .el-notif-item:hover .el-notif-x, .el-notif-item:focus-within .el-notif-x { opacity: 1; }
+  .el-notif-item:has(.el-notif-x-form) > .el-notif-row { padding-right: 56px; }
+  @media (hover: none) {
+    .el-notif-x { opacity: 1; width: 40px; height: 40px; }
+    .el-notif-x-form { top: 8px; right: 8px; }
+  }
+
+  .el-notif-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 40px 24px; text-align: center; color: var(--text-3); }
+  .el-notif-empty b { color: var(--text); font-weight: 600; }
+  .el-notif-empty-ic { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: var(--r-card); background: var(--bg-sub); color: var(--text-3); }
+
+  /* The Notifications page. */
+  .el-notif-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .el-notif-page .el-ncard { flex: 0 0 auto; min-width: 160px; }
+  .el-notif-card { overflow: hidden; }
+  .el-notif-card .el-notif-row { padding: 16px 20px; }
+  .el-notif-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text-3); }
+  .el-notif-pager b { color: var(--text); font-weight: 600; }
+
+  /* A phone: the panel is a sheet under the top bar, the whole width. */
+  @media (max-width: 639px) {
+    .el-bell-pop {
+      position: fixed; top: var(--top-h, 60px); left: 0; right: 0; width: auto; max-width: none;
+      max-height: calc(100dvh - var(--top-h, 60px)); border-radius: 0 0 16px 16px;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .el-notif-head, .el-notif-filter, .el-notif-foot { padding-left: 16px; padding-right: 16px; }
+    .el-notif-row, .el-notif-card .el-notif-row { padding: 16px; }
+    .el-notif-all { padding: 12px 0; }
+    .el-notif-foot a { display: inline-block; padding: 12px 0; }
+    .el-notif-page .el-ncard { min-width: 128px; }
+  }
+
+  @keyframes el-bell-swing {
+    0% { transform: rotate(0); }
+    10% { transform: rotate(35deg); }
+    25% { transform: rotate(-26deg); }
+    40% { transform: rotate(17deg); }
+    55% { transform: rotate(-10deg); }
+    70% { transform: rotate(5deg); }
+    85% { transform: rotate(-2deg); }
+    100% { transform: rotate(0); }
+  }
+  @keyframes el-bell-dot-in { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes el-notif-seen { from { background-color: var(--bg-sub); } to { background-color: transparent; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .el-bell-ic.is-ringing, .el-bell-dot, .el-notif-row[data-unread] { animation: none; }
+    .el-bell-enter, .el-bell-leave, .el-notif-x { transition: none; }
+  }
+  html[data-motion="reduced"] :is(.el-bell-ic.is-ringing, .el-bell-dot, .el-notif-row[data-unread]) { animation: none; }
+  html[data-motion="reduced"] :is(.el-bell-enter, .el-bell-leave) { transition: none; }
+}

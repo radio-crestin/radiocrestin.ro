@@ -507,7 +507,7 @@ struct SettingsView: View {
         case .seekMode:
             ChoiceSheet(
                 title: "Încărcare în avans",
-                explanation: "Cât de departe în urma transmisiunii live se ascultă radioul.",
+                explanation: "Alege cu cât întârzie redarea față de transmisia radio în direct.",
                 choices: SeekMode.allCases.map {
                     .init(value: $0, label: $0.label, detail: $0.explanation)
                 },
@@ -554,14 +554,14 @@ struct SettingsView: View {
         case .verseDelay:
             delaySheet(
                 "Arată versetul",
-                explanation: "Cât nu se ascultă nimic, după cât timp fără să apeși vreun buton ecranul de redare arată versetul zilei.",
+                explanation: "Când nu asculți nimic, versetul zilei apare dacă nu folosești telecomanda.",
                 choices: AmbientSettings.verseChoices,
                 value: $ambient.verseDelay
             )
         case .verseBackground:
             ChoiceSheet(
                 title: "Fundalul versetului",
-                explanation: "Imaginea din spatele versetului zilei.",
+                explanation: "Alege fundalul pentru versetul zilei.",
                 choices: VerseBackground.allCases.map {
                     .init(value: $0, label: $0.label, detail: $0.explanation)
                 },
@@ -626,7 +626,7 @@ struct SettingsView: View {
         case .pictures:
             delaySheet(
                 "Schimbă imaginea de fundal",
-                explanation: "La ce interval apare treptat o altă imagine.",
+                explanation: "Alege cât de des se schimbă imaginea de fundal.",
                 choices: AmbientSettings.pictureChoices,
                 value: $ambient.pictureInterval
             )

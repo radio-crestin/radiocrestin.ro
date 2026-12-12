@@ -1,0 +1,12 @@
+{% load i18n ui %}{% comment %}
+A record's key facts in one strip under its header (UIDetailMixin.get_ui_key_facts; DESIGN_SYSTEM.md §8 Detail): 3-5
+cells split by hairlines, each a 12/16 label above its 14/20 value (a link, a mono ID with copy). On a phone two per
+row. Argument: facts (ui.pages.DetailRow).
+{% endcomment %}<dl class="el-keyfacts">
+    {% for fact in facts %}
+        <div class="el-keyfact">
+            <dt>{{ fact.label }}</dt>
+            <dd>{% if fact.value is None or fact.value == "" %}<span class="el-muted">—</span>{% else %}{% if fact.href %}<a class="el-link" href="{{ fact.href }}">{% endif %}<span{% if fact.mono %} class="el-mono"{% endif %}>{{ fact.value }}</span>{% if fact.href %}</a>{% endif %}{% if fact.copy %}<button type="button" class="el-copy" data-copy="{{ fact.value|striptags }}" data-copied="{% trans 'Copied' %}" aria-label="{% blocktrans with label=fact.label %}Copy {{ label }}{% endblocktrans %}" data-tip="{% blocktrans with label=fact.label %}Copy {{ label }}{% endblocktrans %}">{% icon "clipboard" size=13 %}</button>{% endif %}{% endif %}</dd>
+        </div>
+    {% endfor %}
+</dl>

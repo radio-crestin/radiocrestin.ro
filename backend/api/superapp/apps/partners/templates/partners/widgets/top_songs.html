@@ -1,0 +1,10 @@
+{% load i18n %}{% comment %}
+"Most played songs" on a station owner's home (dashboard_widgets.py): each song (a link to its page in "Songs"), its
+artist, and its plays on the right. Context: data (services/stats.py Rows of Played).
+{% endcomment %}<ul class="el-wlist">{% for song in data %}<li>
+    <span class="flex items-center gap-3 min-w-0">{% include "radio_crestin/overview/_logo.html" with url=song.thumbnail_url name=song.name %}<span class="el-wlist-main">
+        <a href="{% url 'admin:partners_partnersong_change' song.pk %}">{{ song.name }}</a>
+        {% if song.artist %}<span class="el-wlist-sub">{{ song.artist }}</span>{% endif %}
+    </span></span>
+    <span class="el-wlist-end">{% blocktrans count plays=song.plays %}{{ plays }} play{% plural %}{{ plays }} plays{% endblocktrans %}</span>
+</li>{% endfor %}</ul>

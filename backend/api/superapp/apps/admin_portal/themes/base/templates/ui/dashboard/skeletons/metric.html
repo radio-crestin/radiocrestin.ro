@@ -1,0 +1,8 @@
+{% load ui_charts %}{% comment %}A metric widget while it loads, line for line as its MetricCard draws it.{% endcomment %}
+<article class="el-mcard el-wcard" aria-busy="true">
+    <header class="el-mcard-head"><h3 class="el-mcard-title">{{ widget.title }}</h3></header>
+    <div class="el-mcard-figures"><span class="el-mcard-value">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-28"></span></span></div>
+    <p class="el-mcard-prev">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-32"></span></p>
+    <div class="el-mcard-chart el-wcard-body">{% chart_skeleton 120 %}</div>
+    <footer class="el-mcard-foot">&#8203;<span class="el-skel el-skel-line inline-block align-middle w-24"></span></footer>
+</article>

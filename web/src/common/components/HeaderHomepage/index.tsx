@@ -7,6 +7,7 @@ import HeadphoneIcon from "@/icons/Headphone";
 import PlayIcon from "@/icons/Play";
 import { getValidImageUrl, roPlural, stationThumbSmallImgProps, stepImageFallback } from "@/utils";
 import usePlayer from "@/store/usePlayer";
+import { openStationWindowInGesture } from "@/utils/httpStreamPopup";
 import type { IStation } from "@/models/Station";
 
 const Navigation = () => (
@@ -18,7 +19,7 @@ const Navigation = () => (
           src={"/images/radiocrestin_logo.png"}
           width={40}
           height={40}
-          alt={"Logo Radio Creștin"}
+          alt={"Sigla Radio Creștin"}
         />
         <span>Radio Creștin</span>
       </a>
@@ -45,6 +46,8 @@ const HeaderHomepage = () => {
   // Build data ships with listeners zeroed and song names blanked — until the
   // first client fetch arrives the rows show skeleton placeholders.
   const hasLiveData = totalListeners > 0;
+  // In maintenance no live data comes: the rows say "În direct" instead
+  const showSkeletons = !hasLiveData && !ctx.maintenance;
 
   const liveStations = FEATURED_SLUGS.map((slug) =>
     stations.find((s: IStation) => s.slug === slug),
@@ -63,6 +66,8 @@ const HeaderHomepage = () => {
   const playStation = (station: IStation) => {
     // Hero picks come from the featured trio, not the favourites strip
     usePlayer.getState().setPlaybackSource("all");
+    // Inside the click: a plain-http stream's window may only open now
+    openStationWindowInGesture(station, !!ctx.maintenance);
     setCtx({ selectedStation: station });
     window.history.pushState(null, "", `/${station.slug}/`);
   };
@@ -100,11 +105,11 @@ const HeaderHomepage = () => {
             )}
           </div>
           <h1 className={styles.title}>
-            Ascultă <span className={styles.title_accent}>Radiouri Creștine</span> Online
+            Ascultă <span className={styles.title_accent}>posturi creștine</span> online
           </h1>
           <p className={styles.subtitle}>
-            Muzică creștină, predici și emisiuni pentru toată familia —{" "}
-            <strong>{roPlural(stations.length, "stație", "stații")} gratuite</strong>, într-un
+            Muzică creștină, predici și emisiuni pentru toată familia. Ascultă gratuit{" "}
+            <strong>{roPlural(stations.length, "post de radio", "posturi de radio")}</strong> într-un
             singur loc.
           </p>
           <div className={styles.cta_row}>
@@ -121,7 +126,7 @@ const HeaderHomepage = () => {
               Ascultă acum
             </a>
             <button className={styles.cta_secondary} onClick={scrollToStations}>
-              Vezi toate stațiile
+              Vezi toate posturile
             </button>
           </div>
         </div>
@@ -160,7 +165,7 @@ const HeaderHomepage = () => {
                   <div className={styles.live_item_info}>
                     <p className={styles.live_item_name}>{station.title}</p>
                     <p className={styles.live_item_song}>
-                      {!hasLiveData ? (
+                      {showSkeletons ? (
                         <span className={styles.skeleton_line} />
                       ) : station.now_playing?.song?.name ? (
                         <>
@@ -169,11 +174,11 @@ const HeaderHomepage = () => {
                             ` · ${station.now_playing.song.artist.name}`}
                         </>
                       ) : (
-                        "Transmisiune live"
+                        "În direct"
                       )}
                     </p>
                   </div>
-                  {!hasLiveData ? (
+                  {showSkeletons ? (
                     <span className={styles.skeleton_chip} />
                   ) : (
                     (station.total_listeners || 0) > 0 && (
