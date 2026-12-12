@@ -184,8 +184,10 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         'click_rate_display', 'push_cell', 'category', 'slug', 'starts_at', 'ends_at', 'unique_clickers_display',
         'dismissals', 'push_sent_count',
     ]
+    # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
     default_hidden_columns = (
         'category', 'slug', 'starts_at', 'ends_at', 'unique_clickers_display', 'dismissals', 'push_sent_count',
+        'placement', 'unique_viewers_display', 'push_cell',
     )
     list_select_related = ['category']
     # The apps' order (drag them on the "Change order" page).

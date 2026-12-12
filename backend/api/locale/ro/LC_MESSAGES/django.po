@@ -19526,6 +19526,42 @@ msgstr "Nu s-a autentificat niciodată"
 msgid "The link works. You are signed in as the team, so you don't see the form: only the partner chooses its password. The partner hasn't chosen it yet: the link asks for it."
 msgstr "Linkul funcționează. Sunteți autentificat ca echipă, așa că nu vedeți formularul: doar partenerul își alege parola. Partenerul nu și-a ales-o încă: linkul i-o cere."
 
+msgid "Proxied stream"
+msgstr "Flux prin proxy"
+
+msgid "Direct stream"
+msgstr "Flux direct"
+
+msgid "No transcoding"
+msgstr "Fără transcodare"
+
+msgid "Copy the stream URL"
+msgstr "Copiază adresa fluxului"
+
+msgid "Moved up: the apps try it sooner."
+msgstr "Mutat mai sus: aplicațiile îl încearcă mai devreme."
+
+msgid "Moved down: the apps try it later."
+msgstr "Mutat mai jos: aplicațiile îl încearcă mai târziu."
+
+msgid "Played at"
+msgstr "Redat la"
+
+msgid "%(count)d scraper answered"
+msgid_plural "%(count)d scrapers answered"
+msgstr[0] "A răspuns %(count)d colector"
+msgstr[1] "Au răspuns %(count)d colectori"
+msgstr[2] "Au răspuns %(count)d de colectori"
+
+msgid "Its streaming pod reads the titles in the stream."
+msgstr "Pod-ul de streaming al stației citește titlurile din flux."
+
+msgid "Raw metadata"
+msgstr "Metadate brute"
+
+msgid "What the station sent"
+msgstr "Ce a trimis stația"
+
 #: superapp/apps/radio_crestin/admin/station_platform_settings.py
 msgid "Where a station shows while its owner hasn't accepted its agreement yet."
 msgstr "Unde apare o stație cât timp proprietarul ei nu a acceptat încă acordul."

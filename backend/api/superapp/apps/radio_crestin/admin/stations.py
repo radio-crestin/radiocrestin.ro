@@ -181,7 +181,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
 
     list_display = ['station_cell', 'status_badge', 'type_cell', 'groups_cell', 'now_playing_cell',
                     'order_cell', 'website', 'updated_at']
-    default_hidden_columns = ('website', 'updated_at')
+    # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
+    default_hidden_columns = ('website', 'updated_at', 'groups_cell')
     ui_status_column = 'status_badge'
     list_filter = [
         UpdateEmailFilter, 'disabled', 'is_public',
@@ -249,9 +250,11 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             'title': _("Metadata scrapers"),
             'columns': ('category_cell', 'url_cell', 'priority'),
         }),
+        # Edited only here (its list redirects to the station): every stream, each row opening its form.
         ('station_streams', {
             'title': _("Streams"),
-            'columns': ('stream_cell', 'type', 'order_cell', 'enabled_badge'),
+            'columns': ('type_cell', 'url_cell', 'order_cell', 'health_cell'),
+            'rows': 20, 'more': False, 'open': 'edit',
         }),
         ('playlist_items', {
             'title': _("Playlist items"),
@@ -259,8 +262,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         }),
         ('now_playing_history', {
             'title': _("History"),
-            'columns': ('song_cell', 'started_cell', 'listeners'),
-            'add': False,
+            'columns': ('song_cell', 'played_cell', 'listeners', 'source_cell'),
+            'add': False, 'rows': 20,
         }),
         ('station_to_station_groups', {
             'title': _("Groups"),

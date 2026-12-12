@@ -5,10 +5,12 @@ song playing. Then one section per question, each a module with a list of labels
 section's fields in the drawer), its tables right under it:
 
     Listening        the stream, live transcoding, the HLS playlists and the player, the volume, the uptime check's
-                     latency and problem; the streams (and a playlist station's API and items)
+                     latency and problem; the streams (type, URL, order, health: edited, moved and added here) and a
+                     playlist station's API and items
     Public details   what listeners see: site, contacts (else the owner's), Facebook, description, posts, logo
     Owner            who owns it, the agreement and what waits for review, the update link
-    Metadata         how songs are detected and when the last report came; the scrapers and the history
+    Metadata         how songs are detected; the last report: when, what sent it, the title received, everything it
+                     sent (folded); the scrapers and the last 20 songs
     Platforms        visibility, where it shows and where it is hidden, its order; the groups
     Reviews          the rating, how many, the newest
     Technical        IDs and versions, folded
@@ -22,6 +24,7 @@ Statistics (a link to their numbers); no owner, metadata, platforms or technical
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -177,7 +180,8 @@ def now_playing_of(station):
 
 
 def key_facts(model_admin, request, station):
-    """The strip under the header: who listens now and what plays (with how fresh it is)."""
+    """The strip under the header: who listens now and what plays (with how fresh it is); Metadata says what reported
+    it and what it sent."""
     now_playing = now_playing_of(station)
     song = now_playing.song if now_playing is not None else None
     listeners = now_playing.listeners if now_playing is not None else None
@@ -192,7 +196,7 @@ def key_facts(model_admin, request, station):
     elif now_playing is not None:
         playing = format_html('<span class="el-muted">{}</span>', _("No song information"))
     started = show.ago(now_playing.timestamp) if song is not None else None
-    url = record.related_link(model_admin, request, now_playing) if now_playing is not None else ''
+    url = record.related_link(model_admin, request, song) if song is not None else ''  # the song's page
     return [
         DetailRow(_("Listeners now"), number_format(listeners, force_grouping=True) if listeners is not None else None),
         DetailRow(_("Now playing"), playing, href=url),
@@ -306,30 +310,61 @@ def owner(model_admin, request, station, can_view_agreements, update_page):
 
 
 def metadata(model_admin, request, station):
+    """How songs are detected, then the latest report: when, its state, what sent it, the title as received, its error
+    and everything it sent (folded). The song, its listeners and when it started are the header's; the songs before
+    it are the History table under it."""
     rows = [Row(_("Song changes detected by"), station.get_metadata_timestamp_source_display())]
     if station.metadata_timestamp_source == MetadataTimestampSource.SCRAPER:
         rows.append(Row(_("Scraped every"), seconds(station.metadata_scrape_interval)))
     rows.append(Row(_("Title offset"), seconds(station.id3_metadata_delay_offset),
                     hint=_("Positive: titles arrive late; negative: early.")))
     now_playing = now_playing_of(station)
-    links = []
     if now_playing is None:
         rows.append(Row(_("Last report"), None, hint=_("Its scraper or stream sends what plays.")))
-    else:
-        key, words = show.now_playing_status(now_playing)
-        rows.append(Row(_("Last report"), format_html('{} {}', show.ago(now_playing.updated_at),
-                                                      pill(show.NOW_PLAYING_LABELS[key], words))))
-        raw = now_playing.raw_data if isinstance(now_playing.raw_data, dict) else {}
-        if now_playing.song_id is None and raw.get('raw_title'):
-            rows.append(Row(_("Title received"), raw['raw_title']))
-        if now_playing.error:
-            rows.append(Row(_("Error"), format_html('<span class="el-mono whitespace-pre-wrap">{}</span>',
-                                                    Truncator(str(now_playing.error)).chars(400))))
-        url = record.related_link(model_admin, request, now_playing)
-        if url:
-            links.append(Link(_("View details"), url))
-    return Section('metadata', METADATA, rows, edit=pencil(model_admin, request, station, METADATA), links=links,
-                   empty='')
+        return Section('metadata', METADATA, rows, edit=pencil(model_admin, request, station, METADATA))
+    key, words = show.now_playing_status(now_playing)
+    rows.append(Row(_("Last report"), format_html('{} {}', show.ago(now_playing.updated_at),
+                                                  pill(show.NOW_PLAYING_LABELS[key], words))))
+    raw = now_playing.raw_data
+    source, answered = report_source(raw)
+    if source:
+        rows.append(Row(_("Source"), source, hint=answered))
+    title = raw.get('raw_title') if isinstance(raw, dict) else None
+    if title:
+        rows.append(Row(_("Title received"), title, copy=title))
+    if now_playing.error:
+        rows.append(Row(_("Error"), format_html('<span class="el-mono whitespace-pre-wrap">{}</span>',
+                                                Truncator(str(now_playing.error)).chars(400))))
+    if raw:
+        rows.append(Row(_("Raw metadata"), folded_json(raw, _("What the station sent"))))
+    return Section('metadata', METADATA, rows, edit=pencil(model_admin, request, station, METADATA))
+
+
+def report_source(raw):
+    """(what sent the latest report, a line under it): the stream's titles (its streaming pod reads them) or the
+    station's scrapers (how many answered); (None, '') when the report doesn't say."""
+    if isinstance(raw, dict) and isinstance(raw.get('results'), list):
+        count = len(raw['results'])
+        return _("Scrapers"), ngettext('%(count)d scraper answered', '%(count)d scrapers answered', count) % {
+            'count': count}
+    if isinstance(raw, dict) and 'raw_title' in raw:
+        return _("Stream title"), _("Its streaming pod reads the titles in the stream.")
+    return None, ''
+
+
+RAW_SHOWN = 4000  # characters of a report's raw data; a scraper's can be long
+
+
+def folded_json(value, summary):
+    """JSON, indented, in a disclosure (closed) that scrolls past 320 px."""
+    text = json.dumps(value, indent=2, ensure_ascii=False, default=str)
+    if len(text) > RAW_SHOWN:
+        text = f'{text[:RAW_SHOWN]}\n…'
+    return format_html(
+        '<details class="group"><summary class="inline-flex items-center gap-1 cursor-pointer list-none el-linkish '
+        '[&::-webkit-details-marker]:hidden"><span class="inline-flex transition-transform group-open:rotate-90">{}'
+        '</span>{}</summary><pre class="el-log-pre mt-2" tabindex="0">{}</pre></details>',
+        icon('chevron', size=14), summary, text)
 
 
 def platforms(model_admin, request, station):

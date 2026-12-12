@@ -1,16 +1,7 @@
-/* The partners' "Reviews" (partners/admin/partner_reviews.py loads it as the admin's Media). The list: the review column
-   takes the room the other columns leave (they keep their natural width, on one line; the station's name is cut
-   shorter) and its text wraps to at most
-   3 lines; the whole review is on its page. On a phone card the review stays the card's main line, wrapped the same.
-   No colours of its own: the theme's tokens and classes do the rest. */
-.el-dt .field-review_cell {
-  white-space: normal;
-}
-.el-dt .field-review_cell .el-dt-clip {
-  display: block;
-  max-width: none;
-  overflow: visible;
-}
+/* The partners' "Reviews" (partners/admin/partner_reviews.py loads it as the admin's Media). The list's review column
+   is the table's primary one (admin_portal: it takes the room the other columns leave, ui_primary_lines = 4: the
+   stars and the song on one line, the message on at most 3); here only what is inside the cell. On a phone card the
+   review stays the card's main line, wrapped the same. No colours of its own: the theme's tokens and classes. */
 .partner-review-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -23,37 +14,12 @@
 .partner-review-text.is-unopened {
   font-weight: 600;
 }
-@media (min-width: 640px) {
-  .el-dt .column-review_cell,
-  .el-dt .field-review_cell {
-    width: 100%;
-    min-width: 20rem;
-  }
-  .el-dt .field-review_cell {
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-  /* The row's "…" column otherwise takes what is left (list.css). */
-  .el-dt:has(.field-review_cell) .el-dt-menu {
-    width: auto;
-  }
-}
-@media (min-width: 1200px) {
-  .el-dt .column-review_cell,
-  .el-dt .field-review_cell {
-    min-width: 28rem;
-  }
-}
 /* The stars and the song on one line, cut with "…" (the whole review is the cell's title). */
 .partner-review-meta {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The station's name gives way to the review: cut shorter, with "…" and the whole name as the cell's title. */
-.el-dt .field-station_name .el-dt-clip {
-  max-width: 12rem;
 }
 @media (max-width: 639.98px) {
   .el-dt:not(.el-dt-mini) tbody > tr > .field-review_cell[data-role] {
