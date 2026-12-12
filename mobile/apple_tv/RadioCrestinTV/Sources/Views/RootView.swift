@@ -43,8 +43,11 @@ struct RootView: View {
     @State private var restSoon = 0
     /// Changed when a card tunes a station in: the player takes the focus.
     @State private var playFocus: UUID?
+    /// Changed when a card opened a playlist: its items show at once.
+    @State private var listRequest: UUID?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.displayScale) private var displayScale
 
     @State private var isNowPlayingPresented = false
     /// The full-screen page closes onto the station page of what plays:
@@ -76,18 +79,19 @@ struct RootView: View {
             content
             SystemScreensaverGuard(player: playback.player, nightModes: nightModes)
             HomeScreensaver(
-                appState: appState,
                 playback: playback,
                 ambient: ambient,
-                gallery: gallery,
                 verses: verses,
                 player: playback.player,
-                nightModes: nightModes,
-                // Now Playing has its own idle mode; Settings none.
-                isEnabled: !isNowPlayingPresented && !isSettingsPresented,
+                // Now Playing has its own idle mode; Settings none. It rests
+                // into the home screen's playing screen: not over the
+                // loading or error screen, where nothing plays.
+                isEnabled: !isNowPlayingPresented && !isSettingsPresented && showsHome,
+                clipsStation: clipsStation,
                 showRequest: restNow,
                 restSoonRequest: restSoon,
-                onWake: wakeFromScreensaver
+                onWake: wakeFromScreensaver,
+                onOpenClips: { present(from: nil, $0) }
             )
             NightCurtain(
                 modes: nightModes,
@@ -137,18 +141,40 @@ struct RootView: View {
         .task {
             // The window exists once the first view shows.
             ActivityMonitor.shared.installOnAllWindows()
-            ChannelButtonRecognizer.installOnAllWindows { step in
-                playback.step(by: step)
-                // The new station's page, not the resting screen.
-                ActivityMonitor.shared.wake()
-            }
+            // The resting screen rests on, with the new station.
+            ChannelButtonRecognizer.installOnAllWindows { playback.step(by: $0) }
             playback.start(appState: appState, songRatings: songRatings)
             fireplace.follow(playback.player)
             topShelf.follow(appState)
+            StationLogos.shared.follow(appState, scale: displayScale)
             gallery.rotate(every: ambient.pictureInterval)
             verses.keepCurrent()
             #if DEBUG
             if let link = DebugLaunch.stationLink { open(link) }
+            if let delay = DebugLaunch.clickAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    await DebugLaunch.click()
+                }
+            }
+            if let delay = DebugLaunch.pauseAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    playback.togglePlayback()
+                }
+            }
+            for delay in DebugLaunch.nextAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    playback.step(by: 1)
+                }
+            }
+            if let delay = DebugLaunch.wakeAfter {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    ActivityMonitor.shared.wake()
+                }
+            }
             #endif
             async let pictures: Void = gallery.refresh()
             async let videos: Void = fireplace.refresh()
@@ -170,11 +196,16 @@ struct RootView: View {
         .environment(\.maintenanceNotice, appState.maintenance)
     }
 
+    /// The home screen shows: not the loading or the error screen.
+    private var showsHome: Bool {
+        !(appState.stations.isEmpty && (appState.isLoading || appState.loadError != nil))
+    }
+
     @ViewBuilder
     private var content: some View {
         if appState.stations.isEmpty && appState.isLoading {
             LoadingState()
-        } else if let error = appState.loadError, appState.stations.isEmpty {
+        } else if appState.stations.isEmpty, let error = appState.loadError {
             ErrorState(message: error) {
                 Task { await appState.loadStations() }
             }
@@ -184,18 +215,20 @@ struct RootView: View {
                 focusRequest: focusRequest,
                 refocus: homeRefocus,
                 playFocus: playFocus,
+                listRequest: listRequest,
                 player: playback.player,
                 songRatings: songRatings,
                 nightModes: nightModes,
                 ambient: ambient,
                 gallery: gallery,
+                verses: verses,
                 onCommand: handle,
                 onOpenSettings: { isSettingsPresented = true }
             )
             // Siri Remote Play/Pause anywhere on the home screen toggles
             // the current station. Now Playing is modal, so it never
             // fires together with the handler there.
-            .onPlayPauseCommand { playPause { playback.togglePlayback() } }
+            .onPlayPauseCommand(perform: playPauseOrOpenClips)
         }
     }
 
@@ -232,8 +265,6 @@ struct RootView: View {
         case let .openPlayer(station):
             tuneIn(station)
             present(from: nil, station)
-        case .restNow:
-            restNow += 1
         }
     }
 
@@ -264,31 +295,38 @@ struct RootView: View {
         if next.showsFullScreen { present(from: nil, next) }
     }
 
-    /// A press on the card of `station`, in `shelf`: the row as it is
-    /// shown, whose order previous / next walk from then on.
+    /// A press on the card of `station`, in `shelf`: previous / next walk
+    /// the home screen as it is shown from then on (`homeOrder`).
     private func pressed(_ station: Station, in shelf: StationShelf) {
-        let wasCurrent = tuneIn(station, order: shelf.stations.map(\.id))
+        let wasCurrent = tuneIn(station, order: appState.homeOrder)
         switch StationPress.action(
             showsFullScreen: station.showsFullScreen,
             isCurrent: wasCurrent,
             wantsToPlay: playback.wantsToPlay,
             showsVideo: playback.player.isVideoContent
         ) {
-        case .tuneIn: settleOnPlayer()
+        case .tuneIn: settleOnPlayer(station)
         case .resume:
             playback.resume()
-            settleOnPlayer()
-        case .watch: restNow += 1
+            settleOnPlayer(station)
+        case .watch:
+            if station.kind == .playlist { settleOnPlayer(station) } else { restNow += 1 }
         case .openPlayer: present(from: shelf, station)
         }
     }
 
     /// After a tune-in from a card: the station page opens, play in focus;
     /// with nothing pressed for a few seconds, the screen rests (the video
-    /// alone, or the radio's resting screen).
-    private func settleOnPlayer() {
+    /// alone, or the radio's resting screen). A playlist's items show at
+    /// once, to pick one (the user: "when there is a playlist, open it
+    /// directly … that should be the default behaviour").
+    private func settleOnPlayer(_ station: Station) {
         playFocus = UUID()
-        restSoon += 1
+        if station.kind == .playlist {
+            listRequest = UUID()
+        } else {
+            restSoon += 1
+        }
     }
 
     /// A `radiocrestin://<slug>` link, from the Top Shelf: the app opens,
@@ -318,7 +356,9 @@ struct RootView: View {
         }
         // Opened from the Apple TV's home screen to listen or watch: the
         // playing screen at once (the video alone, or the radio's), once
-        // the press above has settled the focus on the player.
+        // the press above has settled the focus on the player. A
+        // playlist's items show instead, to pick one.
+        guard linked.station.kind != .playlist else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(400))
             restNow += 1
@@ -331,8 +371,8 @@ struct RootView: View {
     /// Tuning in counts a play: once per station, not again for the
     /// press that opens Now Playing on it or pauses it.
     ///
-    /// - Parameter order: the row the station's card was pressed in,
-    ///   which previous / next walk from then on. Nil for the hero's
+    /// - Parameter order: the home screen as shown when the station's
+    ///   card was pressed, which previous / next walk from then on. Nil for the hero's
     ///   buttons, which keep the order there is, as Now Playing's do.
     @discardableResult
     private func tuneIn(_ station: Station, order: [Int]? = nil) -> Bool {
@@ -348,6 +388,29 @@ struct RootView: View {
 
     /// Opens Now Playing. `shelf` is the row of the card that was
     /// pressed, nil for one of the hero's buttons.
+    /// Play/Pause on the home screen: the station tuned in plays or pauses;
+    /// a playlist of YouTube clips, which never plays here, opens its clips
+    /// to pick one (the user: "the play button should open the video
+    /// selector").
+    private func playPauseOrOpenClips() {
+        if let clipsStation {
+            present(from: nil, clipsStation)
+        } else {
+            playPause { playback.togglePlayback() }
+        }
+    }
+
+    /// The station tuned in when it is a playlist of YouTube clips, which
+    /// never plays here: the home screen rests into its clips' page, not
+    /// onto its logo, which looked like a playback stuck (the user: "test
+    /// bcev live still freeze the playback while in screen saver";
+    /// "display that playlist so i can pick the video").
+    private var clipsStation: Station? {
+        guard let station = appState.currentStation, station.showsFullScreen,
+              !playback.wantsToPlay else { return nil }
+        return station
+    }
+
     private func present(from shelf: StationShelf?, _ station: Station) {
         openedCard = shelf.map { shelf in
             OpenedCard(
@@ -361,8 +424,16 @@ struct RootView: View {
 
     /// The screensaver ends on the station page of what plays, from where
     /// Back goes to the list. The press that woke it does nothing else, so
-    /// what plays goes on.
+    /// what plays goes on; over a paused station a click plays it again
+    /// (`AudioPlayer.restWoken`).
     private func wakeFromScreensaver() {
+        let byClick = ActivityMonitor.shared.wokeByClick
+        if byClick, PlayerScreenModel.shared.wokeFrom == .verse,
+           let station = appState.homeHero(in: appState.homeShelves)?.station {
+            playFromVerse(station)
+        } else {
+            playback.player.restWoken(byClick: byClick)
+        }
         // On the station page, play in focus, whatever woke it (the user:
         // "when coming back from the screen saver or from the video, focus
         // on the play button all the time"); the list with nothing to show.
@@ -370,6 +441,18 @@ struct RootView: View {
             playFocus = UUID()
         } else {
             homeRefocus = UUID()
+        }
+    }
+
+    /// A click on the verse of the day: the station in its corner, the one
+    /// the station page shows, starts, as its play button starts it; paused,
+    /// it plays on. A playlist of YouTube clips opens its own page.
+    private func playFromVerse(_ station: Station) {
+        let wasCurrent = tuneIn(station)
+        if station.showsFullScreen {
+            present(from: nil, station)
+        } else if wasCurrent, !playback.wantsToPlay {
+            playback.resume()
         }
     }
 
@@ -555,117 +638,110 @@ private struct NowPlayingScreen: View {
 
 // MARK: - Screensaver
 
-/// The home screen's screensaver: once nothing has been pressed for the
-/// set time while a station plays, the idle screen covers the home screen
-/// until the next press. It observes the settings and the remote's use by
-/// itself, so the home screen is not redrawn for them.
+/// The home screen's resting timer: once nothing has been pressed for the
+/// set time while a station plays or is paused, the home screen's playing
+/// screen rests (`PlayerScreen`: Rest, Verse, Video alone) until the next
+/// press, which this catches. It observes the settings and the remote's use
+/// by itself, so the home screen is not redrawn for them.
 private struct HomeScreensaver: View {
-    let appState: AppState
     let playback: PlaybackCoordinator
     @ObservedObject var ambient: AmbientSettings
-    let gallery: BackgroundGallery
     @ObservedObject var verses: DailyVerseStore
     /// Observed: playing or not decides what it rests into.
     @ObservedObject var player: AudioPlayer
-    let nightModes: NightModes
     let isEnabled: Bool
+    /// A playlist of YouTube clips tuned in: the rest opens its page, which
+    /// lists them to pick one, and does not rest itself.
+    let clipsStation: Station?
     let showRequest: Int
     let restSoonRequest: Int
     let onWake: () -> Void
+    let onOpenClips: (Station) -> Void
+
+    @ObservedObject private var screen = PlayerScreenModel.shared
 
     var body: some View {
-        let isPlaying = player.wantsToPlay
+        let rest = HomeRest.plan(isPlaying: player.wantsToPlay, isPaused: player.isPaused,
+                                 screensaverDelay: ambient.screensaverDelay,
+                                 verseDelay: ambient.verseDelay,
+                                 hasClips: clipsStation != nil)
         IdleOverlay(
-            // While nothing plays the app does not rest into the playing
-            // screen: the verse of the day comes, after its own delay.
-            delay: isPlaying ? ambient.screensaverDelay : ambient.verseDelay,
-            isEnabled: isEnabled,
+            delay: rest.delay,
+            isEnabled: isEnabled && !screen.showsList,
             showRequest: showRequest,
             restSoonRequest: restSoonRequest,
-            restsSoonOnPlayer: isPlaying,
-            isVideo: isPlaying && player.isVideoContent,
-            condition: { player.wantsToPlay || verses.verse != nil },
-            onWake: onWake
+            restsSoonOnPlayer: rest.soonOnPlayer,
+            condition: {
+                player.wantsToPlay || player.isPaused || clipsStation != nil || verses.verse != nil
+            },
+            onWake: onWake,
+            onRest: rested
         ) {
-            HomeAmbient(appState: appState, player: playback.player,
-                        gallery: gallery, ambient: ambient, verses: verses)
-                .nightDimmed(by: nightModes)
+            // The home screen's playing screen rests itself (`PlayerScreen`):
+            // this one only counts down and catches the press that wakes it.
+            Color.clear
         }
         // Its focus catcher holds the focus, out of the home screen's
-        // handler: Play/Pause plays or pauses, and the station's page
-        // comes back to show it (the user: "when pausing or resuming
-        // playback" display the radio page, not the screensaver).
+        // handler: Play/Pause plays or pauses and the screen rests on,
+        // marked paused (the user: "when pressing the play/pause button
+        // from screen saver don't go into the station page"). A playlist
+        // of YouTube clips opens its clips instead, from the verse too
+        // (the user: "it's on Bible verse screen and on BCEV Live and
+        // nothing is happening").
         .onPlayPauseCommand {
-            playback.togglePlayback()
-            ActivityMonitor.shared.wake()
+            if let clipsStation {
+                onOpenClips(clipsStation)
+            } else {
+                playback.togglePlayback()
+            }
+        }
+    }
+
+    private func rested(_ phase: RestPhase) {
+        if phase == .resting, let clipsStation {
+            onOpenClips(clipsStation)
+        } else {
+            PlayerScreenModel.shared.rest(phase)
         }
     }
 }
 
-/// The idle screen, mounted only while it shows: the playing screen (the
-/// video alone, or the radio's picture and song, also paused), or the
-/// verse of the day once nothing has played for its delay.
-private struct HomeAmbient: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var player: AudioPlayer
-    let gallery: BackgroundGallery
-    @ObservedObject var ambient: AmbientSettings
-    @ObservedObject var verses: DailyVerseStore
-
-    @ObservedObject private var activity = ActivityMonitor.shared
-    @State private var showsVerse = false
-
-    var body: some View {
-        ZStack {
-            if player.isVideoContent {
-                // Resting over a video: the video alone, full screen.
-                VideoSurfaceView(player: player.avPlayer)
-                    .ignoresSafeArea()
-                    .overlay { NowPlayingFlash(station: appState.currentStation, player: player) }
-                    .transition(.opacity)
-            } else if showsVerse, let verse = verses.verse {
-                DailyVerseView(verse: verse, gallery: gallery,
-                               background: ambient.verseBackground)
-                    .transition(.opacity)
-            } else {
-                AmbientView(
-                    // Paused, it stays, marked paused, until the verse comes.
-                    station: player.wantsToPlay || appState.isPlaybackPaused
-                        ? appState.currentStation : nil,
-                    player: player,
-                    gallery: gallery,
-                    lyrics: AmbientLyricsSource(heardClock: appState.heardClock,
-                                                showsWords: ambient.showsRestingLyrics)
-                )
-                .transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 1.2), value: showsVerse)
-        // The verse once nothing has been pressed and nothing has played
-        // for its delay: a pause shows the paused station first.
-        .task(id: VerseWait(since: activity.lastActivity,
-                            stoppedAt: player.stoppedPlayingAt,
-                            isPlaying: player.wantsToPlay)) {
-            // A press wakes the whole idle screen: the verse stays while it
-            // goes, so the station's page comes straight from the verse, not
-            // through the playing screen (the user: "from Bible verse, don't
-            // go through screen saver … go directly to station page"). Only
-            // a station that starts playing takes the verse's place.
-            if player.wantsToPlay { showsVerse = false }
-            guard ambient.verseDelay > 0, !player.wantsToPlay, !showsVerse else { return }
-            let restingSince = max(activity.lastActivity, player.stoppedPlayingAt)
-            let left = restingSince
-                .addingTimeInterval(ambient.verseDelay).timeIntervalSinceNow
-            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
-            guard !Task.isCancelled else { return }
-            showsVerse = true
-        }
+/// When the home screen rests, by what plays.
+enum HomeRest {
+    /// Playing: the listener's screensaver delay, `RestDelay.soon` on the
+    /// player. Paused: the same, into the paused station's playing screen
+    /// (the user: "while being on pause, the screen saver is not
+    /// displayed.. it should be displayed after 3s"), or sooner when the
+    /// verse's delay is shorter; the verse takes its place after its own
+    /// delay. A playlist of YouTube clips: its clips' page, after the
+    /// screensaver delay. Nothing tuned in, or the screensaver off: the
+    /// verse, after its delay.
+    static func plan(isPlaying: Bool, isPaused: Bool, screensaverDelay: TimeInterval,
+                     verseDelay: TimeInterval,
+                     hasClips: Bool = false) -> (delay: TimeInterval, soonOnPlayer: Bool) {
+        if isPlaying { return (screensaverDelay, true) }
+        if hasClips, screensaverDelay > 0 { return (screensaverDelay, false) }
+        guard isPaused, screensaverDelay > 0 else { return (verseDelay, false) }
+        let delay = verseDelay > 0 ? min(screensaverDelay, verseDelay) : screensaverDelay
+        return (delay, true)
     }
+}
 
-    private struct VerseWait: Equatable {
-        let since: Date
-        let stoppedAt: Date
-        let isPlaying: Bool
+/// What a screen resting over a video shows.
+enum VideoRest {
+    /// The video alone once it shows a picture: playing, or stalled after
+    /// it played. While it loads, or when a channel never starts (its
+    /// stream gone: the test TV channel's answered 404), it was a black
+    /// screen: the station and its spinner rest instead. Paused, the
+    /// station rests marked paused, not a still frame that looks stuck.
+    static func showsVideoAlone(isVideo: Bool, state: AudioPlayer.PlaybackState,
+                                hasPlayed: Bool) -> Bool {
+        guard isVideo else { return false }
+        switch state {
+        case .playing: return true
+        case .paused: return false
+        case .connecting, .failed, .idle: return hasPlayed
+        }
     }
 }
 
@@ -781,11 +857,23 @@ extension View {
     /// The brand in the top left corner, where the main screen shows it:
     /// the resting screens keep it in its place, so they read as the app's.
     /// The maintenance notice follows it while there is one.
-    func brandInCorner() -> some View {
+    func brandInCorner(isShown: Bool = true) -> some View {
         overlay(alignment: .topLeading) {
             BrandLine()
                 .padding(.leading, HomeLayout.margin)
                 .padding(.top, HomeLayout.topBarTop + 10)
+                .opacity(isShown ? 1 : 0)
+        }
+    }
+
+    /// One of the shapes that turn into each other between the Verse and
+    /// the Banner (`PlayerScreen`); itself without a namespace.
+    @ViewBuilder
+    func matchedGlass(_ id: GlassID, in namespace: Namespace.ID?) -> some View {
+        if let namespace {
+            matchedGeometryEffect(id: id, in: namespace)
+        } else {
+            self
         }
     }
 }

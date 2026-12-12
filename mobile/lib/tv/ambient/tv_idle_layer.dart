@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../widgets/snapshot_page_transitions.dart';
 import '../tv_media_keys.dart';
+import '../widgets/tv_focusable.dart';
 import 'tv_activity.dart';
 import 'tv_ambient_settings.dart';
 import 'tv_resting_screens.dart';
@@ -58,7 +59,9 @@ class TvIdleInputs {
 /// pauses under it, next, previous and the channel keys change the
 /// station, and Play/Pause and the channel keys wake it after acting; any
 /// press wakes it on the station page, play in focus ([onWoke]), and the
-/// presses of the next half second do nothing ([TvActivity.woke]). While it shows, the
+/// presses of the next half second do nothing ([TvActivity.woke]). On the
+/// verse OK plays the station heard last instead ([onPlayLast]), whose
+/// playing screen then takes the verse's place. While it shows, the
 /// TV's own screensaver is kept away, except after an hour with nothing
 /// playing, when the TV may sleep as usual.
 class TvIdleLayer extends StatefulWidget {
@@ -70,14 +73,20 @@ class TvIdleLayer extends StatefulWidget {
     required this.onRestChanged,
     required this.onFocusGone,
     required this.onWoke,
+    required this.onPlayLast,
     required this.child,
   });
 
   /// After a tune-in, or with the focus on the station page's buttons, a
-  /// station rests after a minute, not sooner (the user: "display the
-  /// screensaver in 60s and not that fast"); after "Pornește după" when
-  /// that is shorter.
-  static const onPlayerDelay = Duration(seconds: 60);
+  /// station rests after 5 s, as Apple TV's `RestDelay.onPlayer` (the
+  /// user: "by default after 5s display it if the user is not moving the
+  /// cursor and not interacting"); after "Pornește după" when that is
+  /// shorter. The corner, its menu and the list keep "Pornește după".
+  static const onPlayerRest = Duration(seconds: 5);
+
+  /// [onPlayerRest]; the e2e harness lengthens it, so a test can wait on
+  /// the page, and the tests of the rest put it back.
+  static Duration onPlayerDelay = onPlayerRest;
 
   /// A video's page rests into the video alone after 3 s, after a
   /// tune-in or a press on its buttons (the user: "for videos, decrease the
@@ -101,6 +110,10 @@ class TvIdleLayer extends StatefulWidget {
   /// A press woke the screen: the page shows what plays and gives the
   /// focus to its play button, true; false leaves the focus where it was.
   final bool Function() onWoke;
+
+  /// OK on the verse: the station heard last ([TvIdleInputs.nowPlaying])
+  /// plays, and the screen rests on.
+  final VoidCallback onPlayLast;
   final Widget child;
 
   @override
@@ -209,6 +222,7 @@ class _TvIdleLayerState extends State<TvIdleLayer>
         (_activity.lastKey == null || _activity.lastKeyActsWhileResting)) {
       return;
     }
+    if (_playsLastOn(_activity.lastKey)) return;
     final caught = _catching;
     if (caught) _activity.woke();
     _wakeOnPage(caught: caught);
@@ -231,6 +245,16 @@ class _TvIdleLayerState extends State<TvIdleLayer>
 
   /// Whether a press now only wakes the screen.
   bool get _catching => _catcher.hasFocus;
+
+  /// Whether [key] is OK on the verse with the station heard last on it
+  /// ([TvVerseScreen]), which it plays. Not under the night's curtain: a
+  /// press lifts it first.
+  bool _playsLastOn(LogicalKeyboardKey? key) =>
+      key != null &&
+      TvFocusable.selectKeys.contains(key) &&
+      _rest == TvRest.verse &&
+      !_night.isAsleep &&
+      widget.inputs().nowPlaying != null;
 
   /// Takes the focus, so the next press only wakes the screen.
   void _catch() {
@@ -292,7 +316,8 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     if (video == _wasVideo) return;
     _wasVideo = video;
     _videoGone?.cancel();
-    if (video && _rest == TvRest.picture) {
+    // From the verse too: its station, played there, is a video.
+    if (video && (_rest == TvRest.picture || _rest == TvRest.verse)) {
       _rest = TvRest.chromeHidden;
       widget.onRestChanged(TvRest.chromeHidden);
       _verseDue?.cancel();
@@ -439,8 +464,13 @@ class _TvIdleLayerState extends State<TvIdleLayer>
     // Play/Pause (both ways), next, previous and the channel keys act
     // here, where the focus is, without waking the screen; the other media
     // keys still act; Back goes on to the page, which does nothing more
-    // with the press that woke the screen ([TvActivity.justWoke]); any
-    // other key only wakes the screen.
+    // with the press that woke the screen ([TvActivity.justWoke]); OK on
+    // the verse plays the station heard last; any other key only wakes the
+    // screen.
+    if (_playsLastOn(event.logicalKey)) {
+      if (event is KeyDownEvent) widget.onPlayLast();
+      return KeyEventResult.handled;
+    }
     if (TvActivity.restingKeys.contains(event.logicalKey)) {
       final result = TvMediaKeys.handle(event);
       // The new station's page, or the paused one's, not the resting
@@ -506,7 +536,10 @@ class _TvIdleLayerState extends State<TvIdleLayer>
               ),
               child: _shown == TvRest.verse
                   ? TvVerseScreen(
-                      key: const ValueKey(TvRest.verse), appear: _appear)
+                      key: const ValueKey(TvRest.verse),
+                      appear: _appear,
+                      lastStation: inputs.nowPlaying?.station,
+                      onPlayLast: widget.onPlayLast)
                   : TvRestingScreen(
                       key: const ValueKey(TvRest.picture),
                       appear: _appear,

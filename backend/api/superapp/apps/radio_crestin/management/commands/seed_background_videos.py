@@ -1,11 +1,11 @@
 """Loads the TV apps' looping background videos (seed_background_videos.json): one fireplace.
 
-The video is from Pexels (Pexels License: free in an app, no attribution needed, may be modified); its
-sound, a fire crackling, is a Creative Commons 0 recording from Freesound. Each entry names its sources and
-its license.
+The video is from Pexels (Pexels License: free in an app, no attribution needed, may be modified). It has
+no sound: the fire's crackle, played under the radio, was taken away on 2026-12-12 (the user: "stop it's
+audio, remove it from the app and from the video"). Each entry names its sources and its license.
 
 Our own copies live in the public bucket, in a folder named by their version (the entry's `folder`): the
-seamless 4K loop as HLS in four qualities, its poster and the crackle loop (how they are made and uploaded:
+seamless 4K loop as HLS in four qualities and its poster (how they are made and uploaded:
 backend/tools/background_videos/README.md). With S3 configured (production)
 the rows point there, and the API hands them out through our CDN; locally, without S3, they point at the
 sources' own files (no HLS, no seamless loop, the whole 6-minute recording). --media-base-url names the
@@ -38,7 +38,7 @@ def media(entry: dict, root: str | None) -> dict:
     """The row's file fields: our copies under `root`, or else the sources' (no HLS)."""
     if not root:
         sources = entry['sources']
-        return {'video_url': sources['video'], 'poster_url': sources['poster'], 'sound_url': sources['sound'],
+        return {'video_url': sources['video'], 'poster_url': sources['poster'], 'sound_url': '',
                 'hls_url': '', 'qualities': []}
     folder = root + entry['folder']
     files = entry['files']
@@ -47,7 +47,7 @@ def media(entry: dict, root: str | None) -> dict:
         for quality in entry['qualities']
     ]
     return {'video_url': folder + files['video'], 'poster_url': folder + files['poster'],
-            'sound_url': folder + files['sound'], 'hls_url': folder + files['hls'], 'qualities': qualities}
+            'sound_url': '', 'hls_url': folder + files['hls'], 'qualities': qualities}
 
 
 class Command(BaseCommand):
@@ -73,7 +73,7 @@ class Command(BaseCommand):
                     **media(entry, root),
                     'author': entry['author'],
                     'source_url': entry['source_url'],
-                    'sound_source_url': entry['sound_source_url'],
+                    'sound_source_url': '',
                     'license_note': entry['license_note'],
                 },
             )

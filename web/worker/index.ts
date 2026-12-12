@@ -7,11 +7,10 @@
 // and the page asks the API itself.
 
 import {
+  fetchSharedSong,
   parseSongPath,
   songPageData,
   songPath,
-  songFromResponse,
-  songQueryUrl,
   songShareDescription,
   songShareTitle,
   stationTitleFromPageTitle,
@@ -69,15 +68,19 @@ export default {
 
 async function fetchSong(id: number): Promise<SharedSong | null> {
   try {
-    const response = await fetch(songQueryUrl(id), {
-      signal: AbortSignal.timeout(SONG_TIMEOUT_MS),
-      // Songs don't change: the edge keeps the answer for a day
-      cf: { cacheTtl: SONG_CACHE_SECONDS, cacheEverything: true },
-    } as RequestInit);
-    return response.ok ? songFromResponse(await response.json()) : null;
+    return await fetchSharedSong(id, getJson);
   } catch {
     return null;
   }
+}
+
+async function getJson(url: string): Promise<unknown> {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(SONG_TIMEOUT_MS),
+    // Songs don't change: the edge keeps the answer for a day
+    cf: { cacheTtl: SONG_CACHE_SECONDS, cacheEverything: true },
+  } as RequestInit);
+  return response.ok ? response.json() : null;
 }
 
 /** The station's page, previewing as `song`. */

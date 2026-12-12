@@ -732,6 +732,8 @@ class StationDataService {
 
   /// Final teardown: the service is never used again.
   void dispose() {
+    _displayDefaults.removeListener(_followDisplayDefaults);
+    StationSortService.orderDefault.removeListener(_followOrderDefault);
     _periodicTimer?.cancel();
     _periodicTimer = null;
     for (final subscription in _networkSubscriptions) {
@@ -1489,16 +1491,37 @@ class StationDataService {
         .setString(_homeDisplayKey, json.encode(display.toJson()));
   }
 
+  /// The listener's layout and categories, or PostHog's defaults until
+  /// they pick any, followed as they change.
   void _initHomeDisplay() {
+    _displayDefaults.addListener(_followDisplayDefaults);
+    StationSortService.orderDefault.addListener(_followOrderDefault);
     final stored =
         GetIt.instance<SharedPreferences>().getString(_homeDisplayKey);
-    if (stored == null) return;
+    if (stored == null) return homeDisplay.add(HomeDisplay.byDefault);
     try {
       homeDisplay.add(HomeDisplay.fromJson(
           Map<String, dynamic>.from(json.decode(stored) as Map)));
     } catch (e) {
       _log("Error loading $_homeDisplayKey: $e");
     }
+  }
+
+  final Listenable _displayDefaults = Listenable.merge(
+      [HomeDisplay.layoutDefault, HomeDisplay.categoriesDefault]);
+
+  /// A new default layout or categories, unless the listener chose theirs.
+  void _followDisplayDefaults() {
+    final prefs = GetIt.instance<SharedPreferences>();
+    if (prefs.containsKey(_homeDisplayKey)) return;
+    final display = HomeDisplay.byDefault;
+    if (display != homeDisplay.value) homeDisplay.add(display);
+  }
+
+  /// A new default order, unless the listener chose theirs: the lists are
+  /// sorted again (`sortOrderChanged`).
+  void _followOrderDefault() {
+    if (!StationSortService.hasSavedSort) invalidateSortCache();
   }
 
   List<String> get _catalogSlugs =>
@@ -2055,8 +2078,9 @@ class StationDataService {
 
   /// [song] with what [known], the same song from the live or listening
   /// list, says that [song] doesn't: a song heard from the playlist's tag
-  /// (B14 hint) has no `has_lyrics` or `categories`, and would otherwise
-  /// hide its lyrics button.
+  /// (B14 hint) has no `has_lyrics`, `categories` or `youtube_url`, and
+  /// would otherwise hide its lyrics button and search YouTube in place of
+  /// opening its own video.
   static Map<String, dynamic>? _withKnownDetails(
     Map<String, dynamic>? song,
     Map<String, dynamic>? known,
@@ -2068,7 +2092,14 @@ class StationDataService {
       ...song,
       'has_lyrics': song['has_lyrics'] ?? known['has_lyrics'],
       'categories': song['categories'] ?? known['categories'],
+      'youtube_url': song['youtube_url'] ?? _youtubeUrlOf(known),
     };
+  }
+
+  /// [song]'s own YouTube link, or null when it has none or it isn't text.
+  static String? _youtubeUrlOf(Map<String, dynamic> song) {
+    final url = song['youtube_url'];
+    return url is String ? url : null;
   }
 
   /// GraphQL `SongType` JSON, or null when [song] lacks an id or a name.
@@ -2090,6 +2121,8 @@ class StationDataService {
       'categories': song['categories'] is List
           ? (song['categories'] as List).whereType<String>().toList()
           : null,
+      // And its own video, which its YouTube button opens.
+      'youtube_url': _youtubeUrlOf(song),
       'artist': hasArtist
           ? {
               '__typename': 'ArtistType',

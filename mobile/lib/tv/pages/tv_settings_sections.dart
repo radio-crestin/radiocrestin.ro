@@ -43,8 +43,8 @@ String tvFireplaceLabel(TvFireplaceSettings fireplace) {
       : 'Pornit · ${level.label}';
 }
 
-/// The fireplace's value when it is not simply burning: its button
-/// hidden, the fire out, its files on their way, or their download failed.
+/// The fireplace's value when it is not simply burning: its row hidden,
+/// the fire out, its files on their way, or their download failed.
 String? tvFireplaceState(TvFireplaceSettings fireplace) {
   if (!fireplace.isAvailable) return 'Ascuns';
   if (!fireplace.isOn) return 'Oprit';
@@ -59,20 +59,24 @@ String? tvFireplaceState(TvFireplaceSettings fireplace) {
 
 String _fireplaceFooter(TvFireplaceSettings fireplace) {
   if (!fireplace.isAvailable) {
-    return 'Ascuns, butonul cu flacără nu mai apare în colțul de sus și '
+    return 'Ascuns, șemineul nu mai apare în meniul de sub Setări și '
         'focul rămâne stins.';
   }
-  final files =
-      fireplace.isOn ? TvFireplace.instance.files : TvFireplaceFiles.idle;
+  final fire = TvFireplace.instance;
+  final files = fireplace.isOn ? fire.files : TvFireplaceFiles.idle;
   return switch (files) {
     TvFireplaceFiles.downloading => 'Focul se descarcă o singură dată pe '
         'televizor, apoi pornește de aici, fără internet.',
+    TvFireplaceFiles.streaming => 'Focul vine acum de pe internet și se '
+        'păstrează pe televizor (${tvPercent(fire.downloadProgress)}), '
+        'apoi pornește de aici, fără internet.',
     TvFireplaceFiles.failed => 'Focul nu s-a putut descărca. Încercăm din '
-        'nou peste câteva minute; butonul cu flacără din colțul de sus '
-        'încearcă imediat.',
-    _ => 'Butonul cu flacără din colțul de sus aprinde și stinge un foc de '
-        'șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub '
-        'radio, doar cât cântă radioul.',
+        'nou peste câteva minute; „Reîncearcă șemineul”, în meniul de sub '
+        'Setări, încearcă imediat.',
+    _ => '„Pornește șemineul”, în meniul de sub Setări din colțul de sus, '
+        'aprinde un foc de șemineu în locul imaginilor de fundal, cu '
+        'trosnetul lui încet sub radio, doar cât cântă radioul; „Oprește '
+        'șemineul” îl stinge.',
   };
 }
 
@@ -146,7 +150,7 @@ class _FireplaceGroup extends StatelessWidget {
             footer: _fireplaceFooter(fireplace),
             rows: [
               TvSettingsRow(
-                  'Buton șemineu',
+                  'Șemineu în meniu',
                   Icons.local_fire_department_outlined,
                   fireplace.isAvailable ? 'Afișat' : 'Ascuns',
                   autofocus: true, onPressed: () => _chooseFireplace(context)),
@@ -162,10 +166,11 @@ class _FireplaceGroup extends StatelessWidget {
 
 void _chooseFireplace(BuildContext context) => showTvChoiceSheet<bool>(
       context,
-      title: 'Buton șemineu',
-      explanation: 'Butonul cu flacără din colțul de sus al listei și al '
-          'paginii postului aprinde un foc de șemineu în spatele lor, în '
-          'locul imaginilor de fundal, și îl stinge.',
+      title: 'Șemineu în meniu',
+      explanation: '„Pornește șemineul”, în meniul care se deschide sub '
+          'Setări în colțul de sus al listei și al paginii postului, aprinde '
+          'un foc de șemineu în spatele lor, în locul imaginilor de fundal; '
+          '„Oprește șemineul” îl stinge.',
       selected: TvFireplaceSettings.instance.isAvailable,
       choices: const [TvChoice(true, 'Afișat'), TvChoice(false, 'Ascuns')],
       onChoose: TvFireplaceSettings.instance.setAvailable,

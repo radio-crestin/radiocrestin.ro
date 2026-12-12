@@ -57,6 +57,27 @@ final class HomeDisplayTests: XCTestCase {
 
     // MARK: - In the app
 
+    /// Previous / next walk the whole home screen, "Favorite" first, each
+    /// station once: from the last favorite on to "Pentru tine", not back
+    /// to the first favorite.
+    func test_previous_next_walk_the_home_screen_from_the_favorites_on() async throws {
+        let (appState, _) = try await loadedApp(favorites: ["s3", "s1"])
+        let order = appState.homeOrder
+        XCTAssertEqual(Array(order.prefix(2)), [3, 1])
+        XCTAssertEqual(Set(order), [1, 2, 3, 4])
+        XCTAssertEqual(order.count, 4, "each station once")
+
+        appState.browse(order)
+        let byId = Dictionary(uniqueKeysWithValues: appState.stations.map { ($0.id, $0) })
+        var walked = [3]
+        for _ in 0..<4 {
+            let current = try XCTUnwrap(byId[walked.last!])
+            walked.append(try XCTUnwrap(appState.nextStation(after: current)).id)
+        }
+        XCTAssertEqual(walked, order + [3])
+        XCTAssertEqual(appState.previousStation(before: try XCTUnwrap(byId[3]))?.id, order.last)
+    }
+
     func test_previous_next_keep_to_the_categories_shown() async throws {
         let (appState, defaults) = try await loadedApp(favorites: ["s1", "s3"])
         appState.homeDisplay = HomeDisplay(categories: .favoritesOnly)

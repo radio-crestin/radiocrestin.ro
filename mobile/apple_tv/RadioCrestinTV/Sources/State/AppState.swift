@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 
@@ -75,10 +76,11 @@ final class AppState: ObservableObject {
 
     /// How the home screen lays out its rows and which categories it shows
     /// (Settings' "Aranjare" and "Categorii"), applied after
-    /// `stationFilter` in `homeShelves`.
+    /// `stationFilter` in `homeShelves`: the listener's, or else the
+    /// defaults from PostHog.
     @Published var homeDisplay = HomeDisplay() {
         didSet {
-            guard homeDisplay != oldValue else { return }
+            guard homeDisplay != oldValue, !appliesDefaults else { return }
             HomeDisplayStore(defaults: defaults).save(homeDisplay)
         }
     }
@@ -113,18 +115,26 @@ final class AppState: ObservableObject {
     @Published private(set) var favorites = FavoriteList()
     @Published private(set) var recentSlugs: [String] = []
     @Published private(set) var playCounts: [String: Int] = [:]
-    @Published var sortOption: StationSort = .recommended {
+    /// The listener's order, or else the default from PostHog.
+    @Published var sortOption = StationSort.flagDefault.builtIn {
         didSet {
-            defaults.set(sortOption.rawValue, forKey: Keys.sort)
+            if !appliesDefaults { defaults.set(sortOption.rawValue, forKey: Keys.sort) }
             refreshOrder(of: .all)
         }
     }
 
-    /// How far behind live radio plays ("Încărcare în avans"). The player
+    /// How far behind live radio plays ("Încărcare în avans"): the
+    /// listener's choice, or else the default from PostHog. The player
     /// follows it through `PlaybackCoordinator`.
     @Published var seekMode: SeekMode = .default {
-        didSet { defaults.set(seekMode.rawValue, forKey: Keys.seekMode) }
+        didSet {
+            if !appliesDefaults { defaults.set(seekMode.rawValue, forKey: Keys.seekMode) }
+        }
     }
+
+    /// While the defaults are applied: they are not the listener's choices.
+    private var appliesDefaults = false
+    private var defaultsWatch: AnyCancellable?
 
     @Published var currentStation: Station? {
         didSet { HeardSongCategories.shared.update(from: currentStation) }
@@ -149,10 +159,10 @@ final class AppState: ObservableObject {
     /// (before the first catalog load) shows its live ranking.
     @Published private(set) var listOrders: [StationList: StationOrder] = [:]
 
-    /// Station ids of the row the current station was opened from, in
-    /// the order it showed. "Postul anterior / următor" and the remote's
-    /// previous / next track walk it, so stepping never chases a list
-    /// that re-ranks itself after each play.
+    /// Station ids of the home screen as it showed when the current
+    /// station's card was pressed (`homeOrder`). "Postul anterior /
+    /// următor" and the remote's previous / next track walk it, so
+    /// stepping never chases a list that re-ranks itself after each play.
     private var browsingOrder: [Int] = []
 
     /// Set once the session's first catalog is on screen: the one saved
@@ -376,15 +386,9 @@ final class AppState: ObservableObject {
         )
         self.recentSlugs = defaults.stringArray(forKey: Keys.recents) ?? []
         self.stationFilter = StationFilterStore(defaults: defaults).load()
-        self.homeDisplay = HomeDisplayStore(defaults: defaults).load()
-        if let saved = defaults.string(forKey: Keys.sort),
-           let opt = StationSort(rawValue: saved) {
-            self.sortOption = opt
-        }
-        if let saved = defaults.string(forKey: Keys.seekMode),
-           let mode = SeekMode(rawValue: saved) {
-            self.seekMode = mode
-        }
+        // Not by assignment: here it goes through `didSet`, which would
+        // store the defaults as the listener's choices.
+        followDefaults()
         if let raw = defaults.dictionary(forKey: Keys.playCounts) as? [String: Int] {
             self.playCounts = raw
         }
@@ -406,10 +410,33 @@ final class AppState: ObservableObject {
             stations = withPrivate(catalog.stations)
             firstCatalogShown()
         }
+        defaultsWatch = SettingDefaults.onChange(in: defaults) { [weak self] in
+            self?.followDefaults()
+        }
     }
 
     deinit {
         periodicTask?.cancel()
+    }
+
+    /// Settings' "Valori implicite": "Încărcare în avans" goes back to its
+    /// default; the favorites, the stations shown, the layout and the
+    /// categories stay.
+    func resetToDefaults() {
+        defaults.removeObject(forKey: Keys.seekMode)
+        followDefaults()
+    }
+
+    /// The defaults from PostHog where the listener chose nothing: how far
+    /// behind live radio plays, the order, the layout and the categories.
+    private func followDefaults() {
+        appliesDefaults = true
+        defer { appliesDefaults = false }
+        let seekMode = SeekMode.flagDefault.value(storedAt: Keys.seekMode, in: defaults)
+        if seekMode != self.seekMode { self.seekMode = seekMode }
+        let sortOption = StationSort.flagDefault.value(storedAt: Keys.sort, in: defaults)
+        if sortOption != self.sortOption { self.sortOption = sortOption }
+        homeDisplay = HomeDisplayStore(defaults: defaults).load()
     }
 
     // MARK: - Public API — every refresh path funnels through enqueueSync.
@@ -910,6 +937,7 @@ final class AppState: ObservableObject {
                 thumbnailUrl: station.songThumbnailUrl,
                 hasLyrics: station.songHasLyrics,
                 categories: station.songCategories,
+                youtubeUrl: station.songYoutubeUrl,
                 for: station.slug
             )
         }
@@ -938,6 +966,7 @@ final class AppState: ObservableObject {
             thumbnailUrl: station.songThumbnailUrl,
             hasLyrics: station.songHasLyrics,
             categories: station.songCategories,
+            youtubeUrl: station.songYoutubeUrl,
             heardAt: songClock(for: station).heardAt,
             for: station.slug
         )
@@ -1254,6 +1283,9 @@ final class AppState: ObservableObject {
                 // The lyrics button: a payload can bring the lyrics of a
                 // song shown from the history, or ones added meanwhile.
                 o.songHasLyrics != n.songHasLyrics ||
+                // The song's YouTube video, which its row in "Melodii
+                // recente" opens: the API can add it while the song plays.
+                o.songYoutubeUrl != n.songYoutubeUrl ||
                 o.totalListeners != n.totalListeners ||
                 o.isUp != n.isUp ||
                 // Private stations refresh wholesale from the private
@@ -1271,8 +1303,8 @@ final class AppState: ObservableObject {
     /// and switches sources accordingly. Triggers a full refresh so the
     /// playing station's now-playing is fresh before audio starts.
     ///
-    /// - Parameter browsingOrder: ids of the row the station was opened
-    ///   from, as shown; previous / next walk it. Nil when stepping
+    /// - Parameter browsingOrder: ids of the home screen as shown
+    ///   (`homeOrder`); previous / next walk it. Nil when stepping
     ///   (Now Playing, remote commands) keeps the current one.
     func selectStation(_ picked: Station, browsingOrder: [Int]? = nil) {
         // The list's own copy: the screens hand over the one they show,
@@ -1291,6 +1323,22 @@ final class AppState: ObservableObject {
         // read as the picture getting lost. From the card's song on, the
         // station's song follows its audio (`tunedInPlay`). The station
         // already playing keeps its value, which every merge keeps fresh.
+        // The screen changes to the new station as a cut (`StationChange`).
+        StationChange.cut {
+            tuneIn(to: station, after: previous)
+        }
+
+        // Once the frame that shows the station is drawn: started here,
+        // the fetches' first steps ran before it and drew the screen
+        // again, and the analytics events took their time too.
+        RunLoopFrame.afterCommit { [weak self] in
+            self?.fetchAfterTuningIn(to: station)
+            self?.reportListening(previous, station)
+        }
+    }
+
+    /// The state that makes `station` the current one, after `previous`.
+    private func tuneIn(to station: Station, after previous: Station?) {
         if station.id != previous?.id {
             // The audio fetches' cursor is the station before's moment: a
             // diff from it leaves out this station, whose song has not
@@ -1315,14 +1363,6 @@ final class AppState: ObservableObject {
         recordShownSong()
         recordRecent(slug: station.slug)
         playCountTracker.stationPicked(station.slug)
-
-        // Once the frame that shows the station is drawn: started here,
-        // the fetches' first steps ran before it and drew the screen
-        // again, and the analytics events took their time too.
-        RunLoopFrame.afterCommit { [weak self] in
-            self?.fetchAfterTuningIn(to: station)
-            self?.reportListening(previous, station)
-        }
     }
 
     /// What a tune-in to `station` fetches.
@@ -1462,13 +1502,14 @@ final class AppState: ObservableObject {
                 timestamp: item.date,
                 thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl,
                 hasLyrics: song.hasLyrics,
-                categories: song.categories
+                categories: song.categories,
+                youtubeUrl: song.youtubeUrl
             )
         }
     }
 
     /// Loads the song histories of the stations after and before
-    /// `station` in the row it was opened from. Radio only: TV and
+    /// `station` (see `nextStation`). Radio only: TV and
     /// playlist stations show no songs.
     ///
     /// Each once: in a row of two both are the other station. Not one
@@ -1530,42 +1571,47 @@ final class AppState: ObservableObject {
         )
     }
 
-    /// The station after `station` in the row it was opened from,
-    /// wrapping around at the end. Used by "Postul următor" in Now
-    /// Playing and by the remote's next-track command.
+    /// The station after `station` on the home screen, wrapping around
+    /// at the end. Used by "Postul următor" in Now Playing and by the
+    /// remote's next-track command.
     func nextStation(after station: Station) -> Station? {
         adjacentStation(to: station, step: 1)
     }
 
-    /// The station before `station` in the row it was opened from,
-    /// wrapping around at the beginning.
+    /// The station before `station` on the home screen, wrapping around
+    /// at the beginning.
     func previousStation(before station: Station) -> Station? {
         adjacentStation(to: station, step: -1)
     }
 
     /// Walks the browsing snapshot; a station outside it (e.g. reached
-    /// some other way), or alone in it, walks every station in the
-    /// chosen sort's order instead. Ids of stations that left the catalog,
-    /// or that the listener hid, are skipped; `station` itself keeps its
-    /// place, so stepping from a station hidden while it plays goes on
-    /// from where it stood.
+    /// some other way), or alone in it, walks the home screen as it is
+    /// now. Ids of stations that left the catalog, or that the listener
+    /// hid, are skipped; `station` itself keeps its place, so stepping
+    /// from a station hidden while it plays goes on from where it stood.
     private func adjacentStation(to station: Station, step: Int) -> Station? {
         let byId = Dictionary(
             shownStations.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        // The fallback keeps to the stations the home screen's categories
-        // show (`homeDisplay`).
-        let onHome = Set(homeShelves.flatMap { $0.stations.map(\.id) })
         guard let id = StationOrder.neighbor(
             of: station.id,
             step: step,
             in: browsingOrder.filter { byId[$0] != nil || $0 == station.id },
-            orElseIn: displayedStations(in: .all).map(\.id).filter {
-                onHome.contains($0) || $0 == station.id
-            }
+            orElseIn: homeOrder
         ) else { return nil }
         return byId[id]
+    }
+
+    /// Every station on the home screen, in the order its rows show them:
+    /// "Favorite" first, then each row, a station at its first place.
+    /// Previous / next walk it (the user: "go through all the stations
+    /// like they are on the homepage, starting with favorite and so on");
+    /// they walked the row the station was opened from, three stations
+    /// for three favorites.
+    var homeOrder: [Int] {
+        var seen = Set<Int>()
+        return homeShelves.flatMap(\.stations).map(\.id).filter { seen.insert($0).inserted }
     }
 
     // MARK: - On-screen order
@@ -1987,7 +2033,8 @@ private extension NowPlaying {
                     ? nil
                     : Artist(id: 0, name: play.artist, thumbnailUrl: nil),
                 hasLyrics: play.hasLyrics,
-                categories: play.categories
+                categories: play.categories,
+                youtubeUrl: play.youtubeUrl
             )
         )
     }

@@ -12,12 +12,16 @@ class TvRecentSong {
     required this.artist,
     required this.startedAt,
     this.thumbnailUrl,
+    this.youtubeUrl,
   });
 
   final String title;
   final String artist;
   final DateTime startedAt;
   final String? thumbnailUrl;
+
+  /// The song's own YouTube video; null for most songs.
+  final String? youtubeUrl;
 }
 
 /// A station's songs before the one heard, newest first, for "Melodii
@@ -170,6 +174,7 @@ class TvRecentSongs extends ChangeNotifier {
           artist: item.displayArtistName ?? '',
           startedAt: item.dateTime,
           thumbnailUrl: item.songThumbnailUrl,
+          youtubeUrl: item.songYoutubeUrl,
         ),
     ];
     notifyListeners();

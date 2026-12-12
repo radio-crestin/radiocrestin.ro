@@ -10,7 +10,13 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from ..management.commands import seed_dev_media_stations as seed
-from ..models import StationPlaylistItems, Stations
+from ..models import (
+    StationMetadataFetchCategories,
+    StationPlaylistItems,
+    Stations,
+    StationsMetadataFetch,
+    StationStreams,
+)
 
 DEVICE_ID = 'seed-test-device'
 
@@ -72,3 +78,27 @@ class SeedPicturesTests(TestCase):
                        .values_list('slug', 'playlist_refresh_seconds'))
         self.assertEqual(refresh.pop('test-bcev-live-dev'), 60)
         self.assertEqual(set(refresh.values()), {None})
+
+
+class SeedFetchesNothingTests(TestCase):
+    """The test stations make prod fetch nothing from another site."""
+
+    def setUp(self):
+        StationMetadataFetchCategories.objects.get_or_create(slug='stream_id3')
+        pictures = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, pictures)
+        call_command('seed_dev_media_stations', device_ids=[DEVICE_ID],
+                     pictures_dir=pictures, stdout=StringIO(), stderr=StringIO())
+
+    def test_no_test_station_keeps_a_stream_id3_fetcher(self):
+        slugs = [spec['slug'] for spec in seed.SEED_STATIONS]
+        fetchers = StationsMetadataFetch.objects.filter(
+            station__slug__in=slugs, station_metadata_fetch_category__slug='stream_id3')
+        self.assertFalse(fetchers.exists())
+
+    def test_the_tv_channel_plays_from_our_cdn(self):
+        station = Stations.objects.get(slug='test-tv-dev')
+        urls = [station.stream_url,
+                *StationStreams.objects.filter(station=station).values_list('stream_url', flat=True)]
+        for url in urls:
+            self.assertTrue(url.startswith('https://cdn.radiocrestin.ro/'), url)

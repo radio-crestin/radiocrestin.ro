@@ -9,8 +9,12 @@ enum Analytics {
     private static let projectKey = "phc_nYXw3QDHsrAMhEGXnvLcMDgyTG3rgKtEK2HaxV97csvy"
     private static let host = "https://k.radiocrestin.ro"
 
+    @MainActor
     static func bootstrap() {
         let config = PostHogConfig(projectToken: projectKey, host: host)
+        // Loaded once `form_factor` is set below, so the first flags
+        // already target the TV.
+        config.preloadFeatureFlags = false
         config.captureApplicationLifecycleEvents = true
         config.captureScreenViews = false   // we'll capture our own screen events
         config.flushAt = 20
@@ -23,6 +27,11 @@ enum Analytics {
         #endif
         PostHogSDK.shared.setup(config)
         HlsHoldProxyFlag.startObserving()
+        SettingDefaults.startObserving()
+        // With every flag request, as the phone app sends its own (`mobile`,
+        // `tv` or `desktop`): a flag such as a default setting can then
+        // target TVs. Loads the flags.
+        PostHogSDK.shared.setPersonPropertiesForFlags(["form_factor": "tv"])
     }
 
     // MARK: - Event helpers — match the Flutter event names so dashboards
@@ -103,6 +112,19 @@ enum Analytics {
             "station_id": stationId,
             "duration_seconds": durationSeconds,
             "reason": reason
+        ])
+    }
+
+    /// The listener's review of a station, sent from its reviews sheet:
+    /// the phone's `review_submitted`.
+    static func reviewSubmitted(
+        stationId: Int, stationName: String, stars: Int, hasMessage: Bool
+    ) {
+        capture("review_submitted", properties: [
+            "station_id": stationId,
+            "station_name": stationName,
+            "stars": stars,
+            "has_message": hasMessage,
         ])
     }
 

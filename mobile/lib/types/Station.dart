@@ -100,6 +100,10 @@ class Station {
   List<String> get songCategories =>
       rawStationData.now_playing?.song?.categories ?? const [];
 
+  /// The song's own YouTube video (`youtube_url`, a watch link); null for
+  /// most songs, whose YouTube button searches for them instead.
+  String? get songYoutubeUrl => rawStationData.now_playing?.song?.youtube_url;
+
   /// When the song started on the station's broadcast timeline; null when
   /// unknown.
   DateTime? get songStartedAt {

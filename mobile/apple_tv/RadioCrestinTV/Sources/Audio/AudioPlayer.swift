@@ -94,11 +94,7 @@ final class AudioPlayer: ObservableObject {
     private let reportError: ErrorReporter
 
     private let player = AVPlayer()
-    private var currentStation: Station?
-
-    /// The start of a station waiting for a run of quick presses to end
-    /// (`play(_:afterSettling:)`); any other command cancels it.
-    private var settlingStart: Task<Void, Never>?
+    private(set) var currentStation: Station?
 
     /// Observes the current item (live attempt or playlist entry). Replaced,
     /// and the old one cancelled, whenever the item changes.
@@ -321,7 +317,7 @@ final class AudioPlayer: ObservableObject {
     /// Periodic time observer feeding `vodPosition` for playlist VOD items.
     private var timeObserver: Any?
     /// The subtitles of the video that plays.
-    let subtitles = SubtitleSelection()
+    let subtitles: SubtitleSelection
     /// Where a seek that has not landed yet goes: the next press of the
     /// remote seeks on from there, so three quick presses jump 30 s, and
     /// the progress bar does not slide back to the old time meanwhile.
@@ -419,9 +415,11 @@ final class AudioPlayer: ObservableObject {
         originHosts: Set<String> = HlsStartVariant.hosts,
         isHoldProxyEnabled: @escaping () -> Bool = {
             HlsHoldProxyFlag.isEnabled
-        }
+        },
+        settings: UserDefaults = .standard
     ) {
         self.repository = repository
+        subtitles = SubtitleSelection(defaults: settings)
         self.reportError = reportError
         self.originHosts = Set(originHosts.map { $0.lowercased() })
         self.isHoldProxyEnabled = isHoldProxyEnabled
@@ -528,31 +526,10 @@ final class AudioPlayer: ObservableObject {
         }
     }
 
-    /// Stops what plays and shows `station` connecting at once, and plays
-    /// it once `seconds` have passed with no other command: a run of quick
-    /// presses of previous / next loads only the station it stops on (see
-    /// `StationLoadSchedule`). A pause, a stop or another station meanwhile
-    /// cancels the wait.
-    func play(_ station: Station, afterSettling seconds: TimeInterval) {
-        StationStartTimeline.shared.began(station.slug)
-        defer { updatePlaylistSync() }
-        stopForStation(station)
-        // Nothing shows until it loads.
-        isVideoContent = false
-        playbackMode = station.kind == .playlist ? .playlist : .stream
-        state = .connecting(station.title)
-        settlingStart = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
-            self?.play(station)
-        }
-    }
-
     /// Makes `station` the current one with nothing playing: whatever
-    /// played before (another station, kind, a pending retry or start)
-    /// stops here, so nothing of it can act on the new station.
+    /// played before (another station, kind or a pending retry) stops
+    /// here, so nothing of it can act on the new station.
     private func stopForStation(_ station: Station) {
-        cancelSettlingStart()
         // Another station is heard at another distance behind live, and
         // was not paused.
         if station.id != currentStation?.id {
@@ -564,11 +541,6 @@ final class AudioPlayer: ObservableObject {
         stopLiveSupervision()
         detachCurrentItem()
         resetPlaylistState()
-    }
-
-    private func cancelSettlingStart() {
-        settlingStart?.cancel()
-        settlingStart = nil
     }
 
     /// Pauses what the listener wants to hear, or resumes what they paused.
@@ -589,8 +561,18 @@ final class AudioPlayer: ObservableObject {
         }
     }
 
+    /// The idle screen over the player was woken (`IdleOverlay`). A click
+    /// over a paused station plays it again, as the play button under the
+    /// screen would have: the screen comes over a paused station after its
+    /// minute and takes the press that wakes it, so the click meant for
+    /// "Reia" only woke it (the user: "after pausing a station, i press
+    /// again the start but it's not working"). A swipe only wakes it.
+    func restWoken(byClick: Bool) {
+        guard byClick, case .paused = state else { return }
+        togglePlayPause()
+    }
+
     func stop() {
-        cancelSettlingStart()
         resumesAfterInterruption = false
         stopLiveSupervision()
         detachCurrentItem()
@@ -658,7 +640,6 @@ final class AudioPlayer: ObservableObject {
 
     private func pausePlayback() {
         guard let station = currentStation else { return }
-        cancelSettlingStart()
         if playbackMode == .playlist {
             // Playlist items are on-demand files — a soft pause keeps
             // the buffered position so resume continues seamlessly.
@@ -1567,6 +1548,8 @@ final class AudioPlayer: ObservableObject {
         dateRangeBridge = nil
         songBoundaries = SongBoundaries()
         player.pause()
+        // Done with it: its pending loads stop now, not when it is freed.
+        player.currentItem?.asset.cancelLoading()
         player.replaceCurrentItem(with: nil)
         subtitles.attach(to: nil)
         currentStreamType = nil
@@ -1807,6 +1790,10 @@ extension AudioPlayer {
     }
     var isConnecting: Bool {
         if case .connecting = state { return true }
+        return false
+    }
+    var isPaused: Bool {
+        if case .paused = state { return true }
         return false
     }
 

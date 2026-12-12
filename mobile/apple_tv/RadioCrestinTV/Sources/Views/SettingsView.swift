@@ -81,7 +81,7 @@ struct SettingsView: View {
         case seekMode, stationFilter, layout, categories, screensaver, pictures, verseDelay, verseBackground
         case restingLyrics
         case nightHours, nightStart, nightEnd, nightDim
-        case fireplace, fireplaceSound
+        case fireplace
         var id: String { rawValue }
     }
 
@@ -310,10 +310,6 @@ struct SettingsView: View {
                              value: fireplace.isAvailable ? "Afișat" : "Ascuns") {
                         openChoice = .fireplace
                     }
-                    if fireplace.isAvailable {
-                        valueRow("Sunet șemineu", icon: "speaker.wave.1",
-                                 value: fireplace.soundLevel.label) { openChoice = .fireplaceSound }
-                    }
                 }
             case .legal:
                 group("Legal") {
@@ -445,18 +441,19 @@ struct SettingsView: View {
             : "Pornește-le ca ecranul să se întunece seara și să apară doar imagini de noapte."
     }
 
-    /// "Pornit · Încet", "Oprit", "Ascuns", "Se descarcă · 40%".
+    /// "Pornit", "Oprit", "Ascuns", "Se descarcă · 40%".
     private var fireplaceLabel: String {
         if let state = Self.fireplaceState(isShown: fireplace.isAvailable, isOn: fireplace.isOn,
                                            files: fireplaceFiles.files) {
             return state
         }
-        return fireplace.soundLevel == .off ? "Pornit" : "Pornit · \(fireplace.soundLevel.label)"
+        return "Pornit"
     }
 
     /// The fireplace's value when it is not simply burning: its button
     /// hidden, the fire out, its files on their way, or their download
-    /// failed.
+    /// failed. From its stream it burns already (the footer says how far
+    /// its copy is).
     static func fireplaceState(
         isShown: Bool, isOn: Bool, files: BackgroundVideoStore.FilesState
     ) -> String? {
@@ -465,7 +462,7 @@ struct SettingsView: View {
         switch files {
         case let .downloading(fraction): return "Se descarcă · \(Int((fraction * 100).rounded()))%"
         case .failed: return "Nu s-a descărcat"
-        case .idle, .ready: return nil
+        case .idle, .streaming, .ready: return nil
         }
     }
 
@@ -476,11 +473,19 @@ struct SettingsView: View {
         switch fireplace.isOn ? fireplaceFiles.files : .idle {
         case .downloading:
             return "Focul se descarcă o singură dată pe Apple TV, apoi pornește de aici, fără internet."
+        case let .streaming(fraction):
+            return Self.streamingFooter(fraction)
         case .failed:
             return "Focul nu s-a putut descărca. Încercăm din nou peste câteva minute; „Reîncearcă șemineul”, în meniul de sub Setări, încearcă imediat."
         case .idle, .ready:
             return "„Pornește șemineul”, în meniul de sub Setări din colțul de sus, aprinde un foc de șemineu în locul imaginilor de fundal, cu trosnetul lui încet sub radio, doar cât cântă radioul; „Oprește șemineul” îl stinge."
         }
+    }
+
+    /// While the fire burns from its stream: where it comes from, and how
+    /// far its copy on this Apple TV is (the same words as on Android TV).
+    static func streamingFooter(_ fraction: Double) -> String {
+        "Focul vine acum de pe internet și se păstrează pe Apple TV (\(Int((fraction * 100).rounded()))%), apoi pornește de aici, fără internet."
     }
 
     static func dimLabel(_ level: Double) -> String {
@@ -585,22 +590,12 @@ struct SettingsView: View {
         case .fireplace:
             ChoiceSheet(
                 title: "Șemineu în meniu",
-                explanation: "„Pornește șemineul”, în meniul care se deschide sub Setări în colțul de sus al listei și al paginii postului, aprinde un foc de șemineu în spatele lor, în locul imaginilor de fundal; „Oprește șemineul” îl stinge.",
+                explanation: "„Pornește șemineul”, în meniul care se deschide din Setări pe pagina postului, aprinde un foc de șemineu în spatele ecranelor, în locul imaginilor de fundal; „Oprește șemineul” îl stinge.",
                 choices: [
                     .init(value: true, label: "Afișat"),
                     .init(value: false, label: "Ascuns"),
                 ],
                 selection: Binding(get: { fireplace.isAvailable }, set: fireplace.setAvailable),
-                onClose: { openChoice = nil }
-            )
-        case .fireplaceSound:
-            ChoiceSheet(
-                title: "Sunet șemineu",
-                explanation: "Cât de tare trosnește focul sub radio. Se aude doar cât cântă radioul.",
-                choices: FireplaceSoundLevel.allCases.map {
-                    .init(value: $0, label: $0.label, detail: $0.explanation)
-                },
-                selection: $fireplace.soundLevel,
                 onClose: { openChoice = nil }
             )
         case .restingLyrics:
@@ -664,7 +659,7 @@ struct SettingsView: View {
 
     private func resetToDefaults() {
         SettingsDefaults.reset()
-        seekMode = .default
+        catalog.resetToDefaults()
         ambient.resetToDefaults()
         nightModes.resetToDefaults()
         fireplace.resetToDefaults()

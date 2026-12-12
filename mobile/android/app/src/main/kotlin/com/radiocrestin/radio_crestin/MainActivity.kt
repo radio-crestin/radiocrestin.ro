@@ -135,6 +135,19 @@ class MainActivity : AudioServiceActivity() {
                             launch(Dispatchers.Main) { result.success(reports) }
                         }
                     }
+                    // Android TV: which quality of the fireplace's video to
+                    // keep (the codec list takes a moment to read).
+                    "videoCapabilities" -> {
+                        tvChannelScope.launch(Dispatchers.Default) {
+                            val answer = runCatching { VideoCapabilities.of(applicationContext) }
+                            launch(Dispatchers.Main) {
+                                answer.fold(
+                                    { result.success(it) },
+                                    { result.error("UNAVAILABLE", it.message, null) },
+                                )
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

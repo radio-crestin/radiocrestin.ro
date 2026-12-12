@@ -219,14 +219,14 @@ class TvPlayerModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether the song heard has lyrics: the lyrics button shows.
+  /// Whether the song heard has lyrics, for the playing screen.
   bool get hasLyrics {
     final s = station;
     return s != null && SongLyricsStore.hasLyrics(s);
   }
 
-  /// Fetches the heard song's lyrics as soon as its button shows, so they
-  /// open at once.
+  /// Fetches the heard song's lyrics while its station page shows, so the
+  /// playing screen has them at once (Apple TV's `LyricsToggle.preload`).
   void _prefetchLyrics() {
     if (hasLyrics) unawaited(SongLyricsStore.instance.load(station!.songId));
   }

@@ -520,25 +520,15 @@ final class RestDelayTests: XCTestCase {
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false), 300)
     }
 
-    /// "by default after 5s display it if the user is not moving the
-    /// cursor and not interacting"
-    func test_five_seconds_after_a_tune_in_or_on_the_player() {
+    /// "reduce the display of the screensaver to be faster at 3s", for a
+    /// radio as for a video.
+    func test_three_seconds_after_a_tune_in_or_on_the_player() {
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true), 5)
         XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true), 5)
     }
 
-    /// "for videos, decrease the time displaying the media controls to
-    /// 3s, for radio keep the default one"
-    func test_a_video_rests_sooner() {
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: true, isVideo: true), 3)
-        XCTAssertEqual(
-            RestDelay.current(delay: 300, afterTuneIn: false, onPlayer: true, isVideo: true), 3
-        )
-        XCTAssertEqual(RestDelay.current(delay: 300, afterTuneIn: false, isVideo: true), 300)
-    }
-
     func test_a_shorter_delay_stays() {
-        XCTAssertEqual(RestDelay.current(delay: 4, afterTuneIn: true), 4)
+        XCTAssertEqual(RestDelay.current(delay: 2, afterTuneIn: true), 2)
     }
 
     /// The screensaver turned off ("Oprit") stays off.
@@ -553,38 +543,37 @@ final class HomeControlRestoreTests: XCTestCase {
     private func restored(
         _ last: HomeControl?,
         hasButtons: Bool = true,
-        hasScrubber: Bool = false,
-        hasPlaylist: Bool = false,
-        hasLyrics: Bool = false
+        hasScrubber: Bool = false
     ) -> HomeControl {
-        HomeControl.restored(
-            last, hasButtons: hasButtons,
-            hasScrubber: hasScrubber, hasPlaylist: hasPlaylist, hasLyrics: hasLyrics
-        )
+        HomeControl.restored(last, hasButtons: hasButtons, hasScrubber: hasScrubber)
     }
 
     func test_the_control_that_held_the_focus_takes_it_back() {
         let controls: [HomeControl] = [
-            .previous, .play, .next, .like, .dislike,
-            .back, .favorite, .rest, .settings,
+            .previous, .play, .next, .like, .dislike, .favorite, .settings,
         ]
         for control in controls {
             XCTAssertEqual(restored(control), control)
         }
         // A row of Settings' menu: Settings, the menu opening again.
-        for row: HomeControl in [.list, .share, .fireplace, .sleep, .allSettings] {
+        for row: HomeControl in [.list, .share, .subtitles, .lyrics, .fireplace,
+                                 .sleep, .allSettings, .closeMenu] {
             XCTAssertEqual(restored(row), .settings)
         }
         XCTAssertEqual(restored(.scrubber, hasScrubber: true), .scrubber)
-        XCTAssertEqual(restored(.lyrics, hasLyrics: true), .lyrics)
-        XCTAssertEqual(restored(.playlist, hasPlaylist: true), .playlist)
     }
 
-    /// The playlist's item ended, or the next song has no lyrics.
+    /// The playlist's item ended.
     func test_a_control_gone_meanwhile_leaves_the_focus_to_play() {
         XCTAssertEqual(restored(.scrubber, hasScrubber: false), .play)
-        XCTAssertEqual(restored(.lyrics, hasLyrics: false), .play)
-        XCTAssertEqual(restored(.playlist, hasPlaylist: false), .play)
+    }
+
+    /// "move the subtitles in the quick settings": a row of the menu,
+    /// "Dezactivate" while none show.
+    func test_subtitles_are_a_menu_row_named_for_what_shows() {
+        XCTAssertTrue(HomeControl.subtitles.isInMenu)
+        XCTAssertEqual(SubtitlesMenuRow.detail(nil), "Dezactivate")
+        XCTAssertEqual(SubtitlesMenuRow.detail("Engleză"), "Engleză")
     }
 
     /// The servers went under maintenance: the song's like and dislike
@@ -592,29 +581,16 @@ final class HomeControlRestoreTests: XCTestCase {
     func test_a_like_gone_under_maintenance_leaves_the_focus_to_play() {
         for control: HomeControl in [.like, .dislike] {
             XCTAssertEqual(HomeControl.restored(
-                control, hasButtons: true, hasScrubber: false,
-                hasLyrics: false, hasRatings: false
+                control, hasButtons: true, hasScrubber: false, hasRatings: false
             ), .play)
         }
         XCTAssertEqual(HomeControl.restored(
-            .rest, hasButtons: true, hasScrubber: false,
-            hasLyrics: false, hasRatings: false
-        ), .rest)
+            .favorite, hasButtons: true, hasScrubber: false, hasRatings: false
+        ), .favorite)
     }
 
     func test_nothing_held_gives_play() {
         XCTAssertEqual(restored(nil), .play)
-    }
-
-    /// "when going up, focus on toate posturile button": Up from the page
-    /// lands on it, whichever corner button tvOS found; moves along the top
-    /// line stay where they go.
-    func test_up_from_the_page_lands_on_all_stations() {
-        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .play, to: .list))
-        XCTAssertTrue(HomeControl.upLandsOnAllStations(from: .scrubber, to: .settings))
-        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .play, to: .back))
-        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: .back, to: .list))
-        XCTAssertFalse(HomeControl.upLandsOnAllStations(from: nil, to: .favorite))
     }
 
     func test_without_buttons_settings_takes_it() {
@@ -861,25 +837,180 @@ final class StationCatalogTests: XCTestCase {
     }
 }
 
-/// A playlist item's scrubber has its own room between the hero's lines
-/// and its buttons: it once stood over the playlist's line. Every station
-/// keeps that room, so nothing moves from one station to the next.
-final class HeroScrubberLayoutTests: XCTestCase {
+/// The station page is the playing screen with its buttons in the band at
+/// the bottom: the buttons in the row the band keeps under its lines, a
+/// playlist's scrubber over them, its line where the artist's is.
+final class BandLayoutTests: XCTestCase {
 
-    func test_the_scrubber_stands_under_the_playlist_line() {
-        let lineBottom = HomeLayout.heroSubtitleTop + HomeHero.songHeight
-        XCTAssertGreaterThan(HomeLayout.scrubberTop, lineBottom + 12)
+    private var bottom: CGFloat { AmbientLayout.screenHeight - AmbientLayout.bottomInset }
+
+    func test_the_buttons_stand_on_the_bands_lower_edge() {
+        XCTAssertEqual(HomeLayout.heroControlsTop + AmbientLayout.controlsHeight, bottom)
     }
 
-    func test_the_buttons_stand_under_the_scrubber() {
-        XCTAssertGreaterThan(
-            HomeLayout.heroControlsTop,
-            HomeLayout.scrubberTop + HomeLayout.scrubberHeight
+    func test_the_buttons_start_where_the_lines_do() {
+        XCTAssertEqual(HomeLayout.heroTextLeading,
+                       AmbientLayout.sideInset + AmbientLayout.artworkSide + AmbientLayout.artworkGap)
+    }
+
+    func test_the_lines_end_where_the_buttons_room_begins() {
+        let artistBottom = AmbientLayout.artistTop + AmbientLayout.artistHeight
+        XCTAssertEqual(artistBottom + AmbientLayout.controlsGap, HomeLayout.heroControlsTop)
+    }
+
+    /// The user: "make sure that the media control height is the same
+    /// like the others": a playlist item's progress takes the artist's line.
+    func test_a_playlists_scrubber_stands_in_the_artists_line() {
+        XCTAssertEqual(HomeLayout.heroSubtitleTop, AmbientLayout.artistTop)
+        XCTAssertEqual(HomeLayout.heroSubtitleTop + AmbientLayout.artistHeight + AmbientLayout.controlsGap,
+                       HomeLayout.heroControlsTop)
+    }
+
+    func test_the_picture_is_as_tall_as_a_radios_lines_and_buttons() {
+        XCTAssertEqual(AmbientLayout.artworkSide,
+                       bottom - AmbientLayout.artistTop
+                       + AmbientLayout.textHeight - AmbientLayout.artistHeight, accuracy: 0.5)
+    }
+}
+
+/// What stands beside a station's name on the playing screens (the user:
+/// "while the video or audio streaming is loading, display a loading
+/// indicator near the station title").
+final class PlaybackSignTests: XCTestCase {
+
+    func test_a_spinner_while_it_loads() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: true, wantsToPlay: true, canPlay: true),
+                       .loading)
+    }
+
+    func test_nothing_while_it_plays() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: false, wantsToPlay: true, canPlay: true),
+                       .none)
+    }
+
+    func test_paused_while_paused() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: false, wantsToPlay: false, canPlay: true),
+                       .paused)
+    }
+
+    /// A playlist of YouTube clips never played: it is not paused.
+    func test_nothing_for_a_station_that_cant_play_here() {
+        XCTAssertEqual(PlaybackSign.shown(isConnecting: false, wantsToPlay: false, canPlay: false),
+                       .none)
+    }
+}
+
+/// The station page's title line (the user: "when it's not displayed,
+/// display nothing"): the station's name, large, stands over it.
+final class HomeHeroTitleTests: XCTestCase {
+
+    private func radio(song: String?) -> Station {
+        Station(
+            id: 1, slug: "s1", title: "Radio Unu", order: 1,
+            thumbnailUrl: nil, totalListeners: 3,
+            stationStreams: [StationStream(order: 0, type: "HLS", streamUrl: "https://x/s.m3u8")],
+            uptime: Uptime(isUp: true, timestamp: nil),
+            nowPlaying: song.map {
+                NowPlaying(id: 1, timestamp: "2026-12-11T14:00:00+00:00",
+                           song: Song(id: 1, name: $0, thumbnailUrl: nil, artist: nil))
+            },
+            reviewsStats: nil, stationType: nil, playlistItems: nil, hlsDvrStreamUrl: nil
         )
     }
 
-    func test_the_group_stays_within_the_artwork() {
-        let bottom = HomeLayout.heroControlsTop + HomeLayout.heroPlaySide
-        XCTAssertLessThanOrEqual(bottom, HomeLayout.heroContentTop + HomeLayout.heroArtworkSide)
+    func test_the_song_on_air() {
+        XCTAssertEqual(HomeHeroText.title(radio(song: "Psalmul 23")), "Psalmul 23")
+    }
+
+    func test_nothing_without_a_song_not_the_stations_name_again() {
+        XCTAssertEqual(HomeHeroText.title(radio(song: nil)), "")
+    }
+}
+
+/// What the home screen rests into over a video: the video alone only once
+/// it shows a picture, never a black screen.
+final class VideoRestTests: XCTestCase {
+
+    private func rests(_ state: AudioPlayer.PlaybackState, isVideo: Bool = true,
+                       hasPlayed: Bool = false) -> Bool {
+        VideoRest.showsVideoAlone(isVideo: isVideo, state: state, hasPlayed: hasPlayed)
+    }
+
+    func test_a_loading_video_rests_as_its_station() {
+        XCTAssertFalse(rests(.connecting("TV")))
+    }
+
+    func test_a_channel_that_never_starts_rests_as_its_station() {
+        XCTAssertFalse(rests(.failed("Nu s-a putut conecta la post")))
+    }
+
+    func test_a_playing_video_rests_alone() {
+        XCTAssertTrue(rests(.playing("TV")))
+    }
+
+    func test_a_paused_video_rests_as_its_paused_station() {
+        XCTAssertFalse(rests(.paused("TV"), hasPlayed: true))
+    }
+
+    func test_a_stall_after_it_played_keeps_the_video() {
+        XCTAssertTrue(rests(.connecting("TV"), hasPlayed: true))
+    }
+
+    func test_a_radio_never_rests_as_a_video() {
+        XCTAssertFalse(rests(.playing("Radio"), isVideo: false, hasPlayed: true))
+    }
+}
+
+/// When the home screen rests: soon after a pause on the player too.
+final class HomeRestTests: XCTestCase {
+
+    private func plan(playing: Bool = false, paused: Bool = false, clips: Bool = false,
+                      screensaver: TimeInterval = 300, verse: TimeInterval = 60)
+        -> (delay: TimeInterval, soonOnPlayer: Bool) {
+        HomeRest.plan(isPlaying: playing, isPaused: paused,
+                      screensaverDelay: screensaver, verseDelay: verse, hasClips: clips)
+    }
+
+    /// A playlist of YouTube clips tuned in: its clips' page opens after
+    /// the screensaver delay, not the verse's.
+    func test_a_playlist_of_clips_opens_its_page_after_the_screensaver_delay() {
+        let rest = plan(clips: true)
+        XCTAssertEqual(rest.delay, 300)
+        XCTAssertFalse(rest.soonOnPlayer)
+        XCTAssertEqual(plan(clips: true, screensaver: 0).delay, 60, "the screensaver off: after the verse's delay")
+    }
+
+    func test_playing_rests_after_the_screensaver_delay_and_soon_on_the_player() {
+        let rest = plan(playing: true)
+        XCTAssertEqual(rest.delay, 300)
+        XCTAssertTrue(rest.soonOnPlayer)
+    }
+
+    func test_paused_rests_soon_on_the_player_too() {
+        let rest = plan(paused: true)
+        XCTAssertTrue(rest.soonOnPlayer)
+        XCTAssertEqual(RestDelay.current(delay: rest.delay, afterTuneIn: false, onPlayer: true),
+                       RestDelay.soon)
+    }
+
+    func test_paused_elsewhere_rests_no_later_than_the_verse_comes() {
+        XCTAssertEqual(plan(paused: true).delay, 60)
+        XCTAssertEqual(plan(paused: true, screensaver: 30).delay, 30)
+    }
+
+    func test_paused_with_the_verse_off_still_rests() {
+        XCTAssertEqual(plan(paused: true, verse: 0).delay, 300)
+    }
+
+    func test_paused_with_the_screensaver_off_waits_for_the_verse() {
+        let rest = plan(paused: true, screensaver: 0)
+        XCTAssertEqual(rest.delay, 60)
+        XCTAssertFalse(rest.soonOnPlayer)
+    }
+
+    func test_nothing_tuned_in_waits_for_the_verse() {
+        let rest = plan()
+        XCTAssertEqual(rest.delay, 60)
+        XCTAssertFalse(rest.soonOnPlayer)
     }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_focusable.dart';
 import '../widgets/tv_playing_bars.dart';
 import 'tv_home_text.dart';
@@ -52,7 +53,9 @@ class TvStationTile extends StatelessWidget {
       onFocusChange: (focused) {
         if (focused) onFocused();
       },
-      semanticLabel: '${station.title}, ${TvHomeText.cardSubtitle(station)}',
+      semanticLabel: [station.title as String, TvHomeText.cardSubtitle(station)]
+          .where((part) => part.isNotEmpty)
+          .join(', '),
       builder: (context, focused, _) => SizedBox(
         width: TvLook.tileSide,
         child: Column(
@@ -116,7 +119,7 @@ class _Artwork extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          station.displayThumbnail(cacheWidth: 256),
+          TvArtwork(station: station),
           Positioned(top: 5, left: 5, child: _KindBadge(station: station)),
           Positioned(
             top: 5,

@@ -6,6 +6,7 @@ import { getStationSongHistory } from "@/services/getStations";
 import type { ISongHistoryItem } from "@/services/getStations";
 import styles from "./styles.module.scss";
 import { getValidImageUrl, stepImageFallback } from "@/utils";
+import { songYoutubeLink } from "@/utils/songShare";
 
 interface SongHistoryProps {
   stationSlug: string;
@@ -120,11 +121,6 @@ const dedupeByTimestamp = (items: ISongHistoryItem[]): ISongHistoryItem[] => {
   });
 };
 
-const getYouTubeSearchUrl = (songName: string, artistName?: string): string => {
-  const query = artistName ? `${songName} ${artistName}` : songName;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
-};
-
 // Memoized: `grouped` is reference-stable between appends (useMemo below), so
 // spinner/scroll-button state flips skip reconciling the row tree entirely.
 const HistoryGroups = React.memo<{
@@ -143,19 +139,21 @@ const HistoryGroups = React.memo<{
             {hourGroup.songs.map((item, i) => {
               if (!item.song) return null;
               const timeStr = SONG_TIME_FORMAT.format(new Date(item.timestamp));
+              const youtube = songYoutubeLink(
+                item.song.name,
+                item.song.artist?.name || "",
+                item.song.youtube_url
+              );
 
               return (
                 <a
                   key={`${item.song.id}-${item.timestamp}-${i}`}
                   className={styles.song_item}
                   data-timestamp={item.timestamp}
-                  href={getYouTubeSearchUrl(
-                    item.song.name,
-                    item.song.artist?.name || undefined
-                  )}
+                  href={youtube.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Caută melodia pe YouTube"
+                  title={youtube.isVideo ? "Deschide melodia pe YouTube" : "Caută melodia pe YouTube"}
                 >
                   <span className={styles.song_thumbnail_wrap}>
                     <img

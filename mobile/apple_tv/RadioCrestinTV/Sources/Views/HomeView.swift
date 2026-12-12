@@ -8,56 +8,21 @@ enum HomeLayout {
     /// ignores the safe area, so the rows scroll to the screen's edges.
     static let margin: CGFloat = 80
 
-    // The station page: the station that plays, full screen.
+    // The station page: the playing screen, its band at the bottom
+    // (`AmbientLayout`), the buttons in the band's row.
     /// The station page's height: the screen.
-    static let heroHeight: CGFloat = 1080
+    static let heroHeight: CGFloat = AmbientLayout.screenHeight
     /// From the top of the screen to the brand mark's line.
     static let topBarTop: CGFloat = 70
-    /// From the top of the screen to the station page's artwork: in the
-    /// middle of the room between the corner's buttons and the screen's
-    /// lower edge.
-    static let heroContentTop: CGFloat = {
-        let top = topBarTop + cornerButtonSide
-        return ((top + heroHeight) / 2 - heroArtworkSide / 2).rounded()
-    }()
-    /// As large as on the player it replaced.
-    static let heroArtworkSide: CGFloat = 440
-    static let heroGap: CGFloat = 72
-    /// The artwork, the lines and the buttons stand as one group in the
-    /// middle of the screen's width.
-    static let heroLeading: CGFloat =
-        ((screenWidth - heroArtworkSide - heroGap - heroLinesWidth) / 2).rounded()
-    /// From the screen's left edge to the hero's lines and buttons.
-    static let heroTextLeading: CGFloat = heroLeading + heroArtworkSide + heroGap
-    /// The player's lines: a long title slides within them.
+    /// From the screen's left edge to the band's lines and buttons.
+    static let heroTextLeading: CGFloat = AmbientLayout.textLeading
+    /// A playlist item's scrubber's width.
     static let heroLinesWidth: CGFloat = 820
-    // The lines and the buttons, one group in the middle of the artwork's
-    // height, with the room of a playlist item's scrubber between them
-    // for every station: from one station to the next, nothing moves (the
-    // user: "when i press next, there is no layout shift keep the station
-    // name, listeners, song title and so on the same"). A radio leaves
-    // that room empty. The same golden spacing around each piece.
-    static let goldenRatio: CGFloat = 1.618
-    /// The scrubber's height (`VodProgressBar`): its dot's box, then the
-    /// times under it.
-    static let scrubberHeight: CGFloat = 36 + 4 + 22
-    private static var groupRoom: CGFloat {
-        heroArtworkSide - HomeHero.linesHeight - scrubberHeight - heroPlaySide
-    }
-    /// From the artwork's top to the station's line.
-    static let heroLinesInset: CGFloat =
-        (groupRoom / (2 + 2 / goldenRatio)).rounded()
-    private static let groupGap: CGFloat = (heroLinesInset / goldenRatio).rounded()
-    /// From the top of the screen to a playlist item's scrubber.
-    static let scrubberTop: CGFloat =
-        heroContentTop + heroLinesInset + HomeHero.linesHeight + groupGap
-    /// From the top of the screen to the hero's buttons.
-    static let heroControlsTop: CGFloat = scrubberTop + scrubberHeight + groupGap
-    /// From the top of the screen to the line under the title: a
-    /// playlist's, which opens its items (`HomeChrome`).
-    static let heroSubtitleTop: CGFloat =
-        heroContentTop + heroLinesInset
-            + HomeHero.statusHeight + HomeHero.titleGap + HomeHero.titleHeight + 6
+    /// From the top of the screen to the buttons.
+    static let heroControlsTop: CGFloat = AmbientLayout.controlsTop
+    /// From the top of the screen to the artist's line, where a playlist
+    /// item's scrubber stands (`HomeChrome`).
+    static let heroSubtitleTop: CGFloat = AmbientLayout.artistTop
 
     /// The play button, larger than the buttons beside it. A little
     /// smaller than Now Playing's, in the measure of the station page's
@@ -195,9 +160,6 @@ enum HomeCommand {
     case skip(from: Station, by: Int)
     /// Opens the full-screen player: a video or TV station.
     case openPlayer(Station)
-    /// The resting screen at once: the corner's screensaver button, or
-    /// Back while a station plays (see `HomeBack`).
-    case restNow
 }
 
 /// The home screen: the list of all the stations, in rows that scroll
@@ -232,6 +194,8 @@ struct HomeView: View {
     /// Changed when a card tuned a station in, or Back woke the playing
     /// screen: the station page opens, its play button in focus.
     var playFocus: UUID? = nil
+    /// Changed when a card opened a playlist: its items show at once.
+    var listRequest: UUID? = nil
 
     /// The current station's audio, for a playlist's items.
     let player: AudioPlayer
@@ -241,6 +205,8 @@ struct HomeView: View {
     let ambient: AmbientSettings
     /// The landscape pictures behind the screen.
     let gallery: BackgroundGallery
+    /// The verse of the day, for the playing screen's Verse.
+    let verses: DailyVerseStore
 
     /// A card was pressed, or one of the station page's buttons.
     let onCommand: (HomeCommand) -> Void
@@ -271,6 +237,9 @@ struct HomeView: View {
     @State private var openedFromHeader = false
     /// Play takes the focus: the station page opened.
     @State private var chromePlayFocus: UUID?
+    /// One of the page's controls holds the focus: until then the card that
+    /// opened it keeps it (see `openStationPage`).
+    @State private var pageHoldsFocus = false
     /// What plays, over the rows, holds the focus.
     @FocusState private var nowPlayingFocused: Bool
     /// What last held the focus over the rows: it takes it back.
@@ -291,10 +260,12 @@ struct HomeView: View {
             .opacity(showsStationPage ? 0 : 1)
             // Out of the focus's reach under the page; it keeps its
             // scroll and its cards' focus memory.
-            .disabled(showsStationPage)
-            stationPage(shelves)
-                .opacity(showsStationPage ? 1 : 0)
-                .allowsHitTesting(showsStationPage)
+            .disabled(showsStationPage && pageHoldsFocus)
+            // Also while the screen rests over the List: it rests into the
+            // playing screen.
+            PlayerScreenLayer(isPageShown: showsStationPage) {
+                stationPage(shelves)
+            }
         }
         .animation(.easeInOut(duration: Self.pageFade), value: showsStationPage)
         .background {
@@ -304,8 +275,6 @@ struct HomeView: View {
                 // As dark as the picture's dim (0.62) leaves a bright
                 // landscape: the fire itself is dark.
                 FireplaceBackdrop(dim: 0.45)
-                VideoBackdrop(player: player)
-                    .opacity(showsStationPage ? 1 : 0)
                 PlayerShade()
             }
         }
@@ -318,6 +287,9 @@ struct HomeView: View {
             toTop: { backToTop(first) }
         ))
         .onChange(of: playFocus) { _, _ in openStationPage() }
+        .onChange(of: showsStationPage, initial: true) { _, shown in
+            PlayerScreenModel.shared.pageShown(shown)
+        }
         .onChange(of: first?.id, initial: true) { _, id in
             top.firstRow(is: id)
         }
@@ -341,8 +313,9 @@ struct HomeView: View {
 
     private func stationPage(_ shelves: [StationShelf]) -> some View {
         ZStack(alignment: .top) {
-            PlayingStationHero(appState: appState, player: player, shelves: shelves)
-                .frame(height: HomeLayout.heroHeight, alignment: .top)
+            PlayerScreen(appState: appState, player: player, gallery: gallery,
+                         ambient: ambient, verses: verses, nightModes: nightModes,
+                         shelves: shelves)
             HomeChrome(
                 appState: appState,
                 focus: focus,
@@ -355,9 +328,10 @@ struct HomeView: View {
                 ambient: ambient,
                 onOpenSettings: onOpenSettings,
                 onCommand: onCommand,
-                onBack: closeStationPage,
                 refocus: showsStationPage ? refocus : nil,
                 playFocus: chromePlayFocus,
+                listRequest: listRequest,
+                onTookFocus: { pageHoldsFocus = true },
                 focusScope: focusScope
             )
         }
@@ -365,11 +339,26 @@ struct HomeView: View {
 
     /// The station page opens over the list, play in focus. The card that
     /// held the focus is remembered (`HomeFocus.lastCard`).
+    ///
+    /// The list stays within the focus's reach until play takes it, so the
+    /// focus goes from the card straight to play: taken from the card at
+    /// once, it was nowhere for a moment, and an Apple TV 4K busy tuning in
+    /// gave it to "Postul anterior", the line's first button, before play
+    /// took it (the user: "i don't want to see the focus change after
+    /// rendering").
     private func openStationPage() {
         guard appState.homeHero(in: appState.homeShelves) != nil else { return }
-        if !showsStationPage { openedFromHeader = !focus.isOnCard }
+        if !showsStationPage {
+            openedFromHeader = !focus.isOnCard
+            pageHoldsFocus = false
+        }
         showsStationPage = true
         chromePlayFocus = UUID()
+        Task { @MainActor in
+            // Out of reach all the same, should play never take it.
+            try? await Task.sleep(for: .seconds(3))
+            if showsStationPage { pageHoldsFocus = true }
+        }
     }
 
     /// Back on the station page: the list, the focus back on the card it
@@ -413,7 +402,9 @@ struct HomeView: View {
             )
             HomeTopFade(top: top)
         }
-        .animation(.easeInOut(duration: 0.35), value: playing?.id)
+        // What plays comes and goes with a fade; one station after
+        // another is a cut (`StationChange`).
+        .animation(.easeInOut(duration: 0.35), value: playing != nil)
     }
 
     /// What plays, over the rows (`NowPlayingOverlay`).
@@ -787,96 +778,6 @@ final class HomeTop: ObservableObject {
     }
 }
 
-/// The hero for the station that plays (see `HomeHeroStation`). A view
-/// of its own, so that a new song or listener count redraws the hero and
-/// not the rows.
-private struct PlayingStationHero: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var player: AudioPlayer
-    let shelves: [StationShelf]
-
-    /// The station has been connecting for long enough to say so (see
-    /// `connectingGrace`).
-    @State private var saysConnecting = false
-
-    var body: some View {
-        let hero = appState.homeHero(in: shelves)
-        let connecting = Connecting(
-            stationId: hero?.station.id,
-            isOn: hero?.reason == .current && appState.isPlaybackConnecting
-        )
-        Group {
-            if let hero {
-                let station = hero.station
-                let isCurrent = hero.reason == .current
-                HomeHero(
-                    station: station,
-                    playback: .init(
-                        isCurrent: isCurrent,
-                        isPaused: appState.isPlaybackPaused
-                    ),
-                    isConnecting: connecting.isOn && saysConnecting,
-                    wasHeardLast: hero.reason == .heardLast,
-                    isFavorite: appState.isFavorite(station),
-                    itemTitle: isCurrent ? player.currentPlaylistItem?.title : nil,
-                    showsVideo: isCurrent && player.isVideoContent,
-                    subtitleIsButton: station.kind == .playlist
-                )
-            } else {
-                Color.clear
-            }
-        }
-        // Another station's lines replace the last one's at once, in the
-        // same places (see `HomeHero`); its picture fades in over the
-        // last one's, from memory (`prefetchNeighbours`).
-        .task(id: hero?.station.id) { await prefetchNeighbours(of: hero?.station) }
-        .task(id: connecting) {
-            saysConnecting = false
-            guard connecting.isOn else { return }
-            try? await Task.sleep(for: Self.connectingGrace)
-            guard !Task.isCancelled else { return }
-            saysConnecting = true
-        }
-    }
-
-    /// A station that is connecting, to tell one station's wait from the
-    /// next one's.
-    private struct Connecting: Equatable {
-        let stationId: Int?
-        let isOn: Bool
-    }
-
-    /// How long a station connects before the hero says so. A station
-    /// usually plays within a second: "SE CONECTEAZĂ" came and went at
-    /// every change of station, a line flashing over the name. The hero
-    /// says "SE AUDE ACUM" from the press, as the phone's play button
-    /// shows the listener's intent at once, and names the wait only once
-    /// there is one (the phone's grace, 3 s).
-    private static let connectingGrace: Duration = .seconds(3)
-
-    /// The app's content-change fade.
-    @Environment(\.displayScale) private var displayScale
-
-    /// The pictures of the stations before and after, as this page asks
-    /// for them: previous / next shows the new station's on the first
-    /// frame (the user: "optimize to have low latency, make sure that you
-    /// display it very fast").
-    private func prefetchNeighbours(of station: Station?) async {
-        guard let station else { return }
-        let neighbours = [
-            appState.nextStation(after: station),
-            appState.previousStation(before: station),
-        ].compactMap { $0 }
-        let requests = neighbours.map {
-            StationArtwork.urls(for: $0, width: HomeLayout.tilePictureWidth, scale: displayScale)
-        }
-        await withTaskGroup(of: Void.self) { group in
-            for urls in requests {
-                group.addTask { @MainActor in _ = await ArtworkLoader.shared.image(for: urls) }
-            }
-        }
-    }
-}
 
 /// Content that SwiftUI leaves as it is while it does not show: the list
 /// under the station page. It is drawn again, with what changed meanwhile,
@@ -899,26 +800,6 @@ private struct UpdatedWhileShown<Content: View>: View, Equatable {
     }
 }
 
-/// The video of the station that plays, a TV or a playlist's video, behind
-/// the whole screen, darkened under the player's lines and the rows.
-private struct VideoBackdrop: View {
-    @ObservedObject var player: AudioPlayer
-
-    var body: some View {
-        ZStack {
-            if player.isVideoContent {
-                VideoSurfaceView(player: player.avPlayer)
-                LinearGradient(
-                    colors: [.black.opacity(0.8), .black.opacity(0.35), .black.opacity(0.9)],
-                    startPoint: .top, endPoint: .bottom
-                )
-            }
-        }
-        .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.6), value: player.isVideoContent)
-        .accessibilityHidden(true)
-    }
-}
 
 /// The landscape picture of the hour behind the whole screen, darkened so
 /// the grey captions keep their contrast, as behind the player before.
@@ -973,5 +854,21 @@ private struct NoFavoritesNote: View {
         .padding(.horizontal, HomeLayout.margin)
         .padding(.top, Theme.Spacing.lg)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The station page's layer: shown with the page, and while the screen
+/// rests over the List, from the rest until it has gone (`PlayerScreenModel`).
+/// A view of its own, so that resting and waking redraw it, not the rows.
+private struct PlayerScreenLayer<Content: View>: View {
+    let isPageShown: Bool
+    @ViewBuilder let content: () -> Content
+
+    @ObservedObject private var model = PlayerScreenModel.shared
+
+    var body: some View {
+        content()
+            .opacity(isPageShown || model.isUp ? 1 : 0)
+            .allowsHitTesting(isPageShown)
     }
 }

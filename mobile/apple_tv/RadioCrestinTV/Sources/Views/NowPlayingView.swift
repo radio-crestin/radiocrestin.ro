@@ -40,7 +40,8 @@ struct NowPlayingView: View {
     /// Whether the playlist's items held the focus last, not the controls.
     @State private var focusWasInList = false
     @State private var listRefocus = 0
-    /// A song of "Melodii recente" whose YouTube search shows as a code.
+    /// A song of "Melodii recente" whose YouTube link (its video, or the
+    /// search for it) shows as a code.
     @State private var songOnYouTube: SongEntry?
     @State private var youTubeStatus: YouTubeOpenStatus?
     /// Left or right in a playlist's list moved to another station; its
@@ -64,6 +65,9 @@ struct NowPlayingView: View {
     /// `FocusState` set in `.task` deterministically wins.
     enum ControlFocus: Hashable {
         case play
+        /// "Postul următor": where the focus lands on a station reached
+        /// with it (`arrivedByNext`).
+        case next
         /// The favorite, in the top-right corner.
         case favorite
         case nightModes
@@ -73,6 +77,13 @@ struct NowPlayingView: View {
         case share
     }
     @FocusState private var controlFocus: ControlFocus?
+    /// "Postul următor" on the page of a station that can't play here.
+    @FocusState private var nextStationFocused: Bool
+    /// This station was reached with "Postul următor": its page opens with
+    /// the focus on its own "next" (the user: "when i press on the next
+    /// station, make sure that the next station page is focused also on
+    /// the next button").
+    @State private var arrivedByNext = false
 
     /// Drives the live playlist sync: poll only while this screen is
     /// visible AND the scene is active.
@@ -131,8 +142,9 @@ struct NowPlayingView: View {
         .onExitCommand {
             if isSharing { closeShareSheet() } else { onBack() }
         }
+        .onChange(of: station.id) { _, _ in focusNextAfterStep() }
         .fullScreenCover(item: $songOnYouTube) { song in
-            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
+            SongOnYouTubeSheet(song: song, onDismiss: { songOnYouTube = nil })
                 .presentationBackground(.clear)
         }
         // Live playlist sync: the engine polls a playlist while this
@@ -250,7 +262,8 @@ struct NowPlayingView: View {
 
     /// Why nothing plays, beside a code that opens the station on the
     /// phone (`phoneURL`), where YouTube plays. The first clip holds the
-    /// focus, under "Postul următor". Back returns to the list, on the card
+    /// focus; "Următorul post" stands right of the clips' heading. Back
+    /// returns to the list, on the card
     /// this page was opened from, and the remote's channel keys move to
     /// the station before or after.
     private func unavailableLayout(
@@ -262,36 +275,38 @@ struct NowPlayingView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             backgroundArtwork.ignoresSafeArea()
-            HStack(alignment: .center, spacing: 96) {
-                unavailableExplanation(
-                    icon: icon,
-                    message: message,
-                    youTubeItems: youTubeItems
-                )
-                if let phoneURL {
-                    phoneCode(for: phoneURL, clip: shownClip(of: youTubeItems))
+            // The way back stands over the icon, on the column's edge, and
+            // the whole page sits lower, clear of it (the user: "the inapoi
+            // la posturi is not over the icon, move the entire things a bit
+            // lower so that everything is nicely arranged on the screen").
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                backButton
+                HStack(alignment: .center, spacing: 96) {
+                    unavailableExplanation(
+                        icon: icon,
+                        message: message,
+                        youTubeItems: youTubeItems
+                    )
+                    if let phoneURL {
+                        phoneCode(for: phoneURL, clip: shownClip(of: youTubeItems))
+                    }
                 }
             }
             .padding(Theme.Spacing.xxl)
+            .padding(.top, Theme.Spacing.xl)
             .focusSection()
-            VStack {
-                HStack {
-                    backButton
-                    Spacer()
-                }
-                .focusSection()
-                Spacer()
-            }
-            .padding(Theme.Spacing.lg)
         }
-        // Again for each station the channel keys bring here: the clips
-        // of the one before went with it.
+        // Again for each station the channel keys bring here: the first
+        // clip (the user: "focus directly on the first video, not on the
+        // next button"), else "Următorul post", else the way back.
         .task(id: station.id) {
-            if youTubeItems.isEmpty {
-                try? await Task.sleep(nanoseconds: 50_000_000)
-                backButtonFocused = true
-            } else {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            if !youTubeItems.isEmpty {
                 clipsFocus += 1
+            } else if nextStation != nil {
+                nextStationFocused = true
+            } else {
+                backButtonFocused = true
             }
         }
     }
@@ -315,14 +330,20 @@ struct NowPlayingView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .lineSpacing(8)
                 .fixedSize(horizontal: false, vertical: true)
-            if let nextStation {
-                // Above the clips (the user: "add also a button above the
-                // playlist to continue to the next station").
-                NextStationButton(station: nextStation, action: onNext)
+            // Right of the clips' heading (the user: "replace Postul
+            // următor RVE.. with just Urmatorul post > and aligned to right
+            // in that section").
+            HStack(alignment: .center) {
+                if !youTubeItems.isEmpty { PlaylistHeading(text: "Clipuri") }
+                Spacer(minLength: Theme.Spacing.lg)
+                if let nextStation {
+                    NextStationButton(station: nextStation, action: goToNextStation)
+                        .focused($nextStationFocused)
+                }
             }
             if !youTubeItems.isEmpty {
                 PlaylistItemsList(
-                    heading: "Clipuri",
+                    heading: nil,
                     stationId: station.id,
                     items: youTubeItems,
                     currentIndex: -1,
@@ -414,6 +435,28 @@ struct NowPlayingView: View {
             .focused($backButtonFocused)
     }
 
+    /// The station after, its page opening on its own "next".
+    private func goToNextStation() {
+        arrivedByNext = true
+        onNext()
+    }
+
+    /// The station reached with "Postul următor" shows: the focus goes to
+    /// its "next" once its layout is up, the next-station button of a page
+    /// that can't play, or the player's next.
+    private func focusNextAfterStep() {
+        guard arrivedByNext else { return }
+        arrivedByNext = false
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            if station.hasOnlyUnplayableItems, player.currentPlaylistItem == nil {
+                nextStationFocused = true
+            } else if !player.isVideoContent {
+                controlFocus = .next
+            }
+        }
+    }
+
     /// Left from the first button reaches the back button, which stands
     /// up and to the left, where the focus engine looks for nothing.
     private func goBackButton(_ direction: MoveCommandDirection) {
@@ -450,7 +493,7 @@ struct NowPlayingView: View {
             shareButton
                 .onMoveCommand(perform: cornerMoved)
             CircleControl(
-                icon: "sparkles.tv",
+                icon: "xmark",
                 label: "Ascunde butoanele",
                 size: Self.smallSide,
                 onFocusChange: controlFocusChanged
@@ -542,7 +585,9 @@ struct NowPlayingView: View {
                         for: station,
                         width: Self.artworkSide,
                         scale: displayScale
-                    )
+                    ),
+                    standIns: StationArtwork.standIns(for: station, scale: displayScale),
+                    station: station.id
                 )
             }
             // Opaque because the picture is now cropped to the screen: a
@@ -569,25 +614,29 @@ struct NowPlayingView: View {
 
     private var radioMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            // Room for a song, its title line and an artist, with the song
-            // at its top: the station line and the title stay where they
-            // are whatever comes next, an artist or none, the station's
-            // name until its song arrives, and the controls under the room
-            // keep their place. One title line: room for a second one left
-            // a gap over the controls for most songs.
+            // The station's name, large, at the column's top (the user: "in
+            // the player page, make the station bigger, with minimal layout
+            // shift"); a new station's comes as a cut.
+            stationLine
+                .cutsOnStationChange(station.id)
+            // Under it, room for a song, its title line and an artist: blank
+            // without a song (its name was the station's before), and the
+            // controls under the room keep their place whatever comes, an
+            // artist or none. One title line: room for a second one left a
+            // gap over the controls for most songs.
             ZStack(alignment: .topLeading) {
-                stationAndSong(title: " ", artist: " ")
+                songLines(title: " ", artist: " ")
                     .hidden()
                     .accessibilityHidden(true)
-                stationAndSong(
-                    title: displaySongTitle,
+                songLines(
+                    title: station.songTitle,
                     artist: station.songArtist
                 )
                 // Added to the last block rather than laid over it while
                 // the two cross (see `compositingGroup` below): what both
-                // show, as the station line between two songs of a
-                // station, stays as it is through the fade. Two layers at
-                // half opacity dimmed it by a quarter halfway, a blink.
+                // show, as an artist with two songs in a row, stays as it
+                // is through the fade. Two layers at half opacity dimmed it
+                // by a quarter halfway, a blink.
                 .blendMode(.plusLighter)
                 // Another song or station fades in over the last as a
                 // whole and in place, as the artwork beside it does. One
@@ -600,8 +649,10 @@ struct NowPlayingView: View {
             // backdrop as usual: added to the backdrop, the grey text
             // would have turned lighter.
             .compositingGroup()
-            // The app's content-change fade.
+            // The app's content-change fade, for a new song: another
+            // station is a cut (`StationChange`).
             .animation(.easeInOut(duration: 0.25), value: shownSong)
+            .cutsOnStationChange(station.id)
 
             // Under the room, which only the longest songs fill.
             controls
@@ -620,27 +671,22 @@ struct NowPlayingView: View {
         .frame(maxWidth: 900, alignment: .leading)
     }
 
-    /// The station line over the song title (one line) and its artist.
-    private func stationAndSong(
-        title: String,
-        artist: String
-    ) -> some View {
-        // The station line close over the title, one heading: 24 pt
-        // apart, the two read as separate blocks.
-        VStack(alignment: .leading, spacing: 12) {
-            stationLine
-            VStack(alignment: .leading, spacing: 8) {
-                // One line at one size: nothing under it or beside it
-                // moves from song to song. A long one slides now and then.
-                MarqueeText(text: title, font: .system(size: 56, weight: .heavy))
-                    .foregroundStyle(Theme.textPrimary)
-                if !artist.isEmpty {
-                    Text(artist)
-                        .font(.system(size: 28))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                }
-            }
+    /// The artist (the user: "show the artist ABOVE the song title") over
+    /// the song title (one line), each blank without one: the title keeps
+    /// its place with an artist or none.
+    private func songLines(title: String, artist: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(artist.isEmpty ? " " : artist)
+                .font(.system(size: 28))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .accessibilityHidden(artist.isEmpty)
+            // One line at one size: nothing under it or beside it moves
+            // from song to song. A long one slides now and then.
+            MarqueeText(text: title.isEmpty ? " " : title,
+                        font: .system(size: 56, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityHidden(title.isEmpty)
         }
     }
 
@@ -648,11 +694,13 @@ struct NowPlayingView: View {
 
     private var playlistMetadataAndControls: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            // The station's name as large as a radio's, and where it loads
+            // or is paused, then which item plays.
             HStack(spacing: Theme.Spacing.md) {
-                Text(station.title.uppercased())
-                    .font(.system(size: 20, weight: .bold))
-                    .tracking(2)
-                    .foregroundStyle(Theme.textSecondary)
+                Text(station.title)
+                    .font(.system(size: Self.stationNameSize, weight: .bold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
                 if player.playlistCount > 0 {
                     Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
@@ -666,7 +714,7 @@ struct NowPlayingView: View {
             // One line: the buttons and the list under it keep their place
             // from item to item. A long one slides now and then.
             MarqueeText(
-                text: player.currentPlaylistItem?.title ?? station.title,
+                text: player.currentPlaylistItem?.title ?? " ",
                 font: .system(size: 52, weight: .heavy)
             )
             .foregroundStyle(Theme.textPrimary)
@@ -752,14 +800,13 @@ struct NowPlayingView: View {
         }
     }
 
-    /// The station's name, listeners and rating, always in the same
-    /// place: without a song the title under it says the name again.
+    /// The station's name, large, listeners and rating, and where it loads
+    /// or is paused, always in the same place.
     private var stationLine: some View {
         ZStack(alignment: .leading) {
-            // The height of the listener count, the line's tallest text,
-            // also on a station without listeners or reviews.
+            // The height of the name, the line's tallest text.
             Text(" ")
-                .font(.system(size: 21))
+                .font(.system(size: Self.stationNameSize, weight: .bold))
                 .hidden()
                 .accessibilityHidden(true)
             stationLineItems
@@ -775,8 +822,13 @@ struct NowPlayingView: View {
     }
 
     private var stationLineItems: some View {
-        StationInfoLine(station: station)
+        HStack(spacing: Theme.Spacing.md) {
+            StationInfoLine(station: station, size: 24, nameSize: Self.stationNameSize)
+        }
     }
+
+    /// The station's name on the page, over the song (the song's is 56).
+    private static let stationNameSize: CGFloat = 40
 
     /// Fixed-height status line that surfaces the connection spinner (or
     /// the wait before another try once every stream failed) or the
@@ -807,16 +859,9 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var hasSong: Bool { !station.songTitle.isEmpty }
-
-    /// The song title; without a song, the station's name.
-    private var displaySongTitle: String {
-        hasSong ? station.songTitle : station.title
-    }
-
     /// What the song block shows, to fade from one to the next.
     private var shownSong: [String] {
-        [station.slug, displaySongTitle, station.songArtist]
+        [station.slug, station.songTitle, station.songArtist]
     }
 
     /// "Pauză" while the listener wants audio, connecting included, so the
@@ -889,27 +934,21 @@ struct NowPlayingView: View {
                     icon: "forward.fill",
                     label: "Postul următor",
                     onFocusChange: controlFocusChanged,
-                    action: onNext
+                    action: goToNextStation
                 )
-                // The last button under maintenance, when no lyrics show.
-                .onMoveCommand(
-                    perform: maintenance != nil && !LyricsButton.shows(for: station)
-                        ? lastControlMoved : controlMoved
-                )
+                .focused($controlFocus, equals: .next)
+                // The last button under maintenance, without the song's.
+                .onMoveCommand(perform: maintenance == nil ? controlMoved : lastControlMoved)
             }
-            Color.clear.frame(width: Self.groupGap - CircleControl.gap, height: 1)
             if maintenance == nil {
+                Color.clear.frame(width: Self.groupGap - CircleControl.gap, height: 1)
                 ratingControls(liked: liked, disliked: disliked)
             }
-            controlSlot(width: Self.smallSide) {
-                LyricsButton(
-                    station: station,
-                    settings: ambient,
-                    size: Self.smallSide,
-                    onFocusChange: controlFocusChanged
-                )
-                .onMoveCommand(perform: lastControlMoved)
-            }
+        }
+        // The words of the song heard, ready for the playing screen; their
+        // switch is in the station page's Settings menu.
+        .task(id: station.songId) {
+            await LyricsToggle.preload(for: station)
         }
     }
 
@@ -942,10 +981,7 @@ struct NowPlayingView: View {
             ) {
                 songRatings.press(.disliked, for: station)
             }
-            .onMoveCommand(
-                perform: LyricsButton.shows(for: station)
-                    ? controlMoved : lastControlMoved
-            )
+            .onMoveCommand(perform: lastControlMoved)
         }
     }
 
@@ -971,6 +1007,8 @@ struct NowPlayingView: View {
     /// The controls are back from the resting screen: the focus goes to
     /// the play button, or to the item that plays when the list held it.
     private func focusAfterRest() {
+        // Over a paused station a click plays it again (`restWoken`).
+        player.restWoken(byClick: ActivityMonitor.shared.wokeByClick)
         if focusWasInList, isPlaylist {
             listRefocus += 1
         } else {
@@ -1122,6 +1160,10 @@ struct VodProgressBar: View {
     /// The remote moves the head: its time rides under it, as in Apple's
     /// player, instead of standing at the start of the bar.
     var isScrubbing = false
+    /// The times beside the bar, on its line, not under it: the station
+    /// page's band keeps a radio's height. The time on the left follows
+    /// the head while the remote moves it.
+    var isInline = false
 
     private static let dotSide: CGFloat = 36
     private static let glowSide: CGFloat = 84
@@ -1134,22 +1176,41 @@ struct VodProgressBar: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.22))
-                        .frame(height: Self.trackHeight)
-                    Capsule()
-                        .fill(Theme.primary)
-                        .frame(width: max(6, geo.size.width * fraction),
-                               height: Self.trackHeight)
-                    focusDot
-                        .offset(x: geo.size.width * fraction - Self.glowSide / 2)
-                }
-                .frame(height: geo.size.height)
+        if isInline { inline } else { stacked }
+    }
+
+    private var inline: some View {
+        HStack(spacing: 18) {
+            Text(PlaybackTime.format(position))
+            track
+            Text(duration > 0 ? PlaybackTime.format(duration) : "–:––")
+        }
+        .font(.system(size: 22, weight: .medium))
+        .foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
+        .monospacedDigit()
+        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isFocused)
+    }
+
+    private var track: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.22))
+                    .frame(height: Self.trackHeight)
+                Capsule()
+                    .fill(Theme.primary)
+                    .frame(width: max(6, geo.size.width * fraction), height: Self.trackHeight)
+                focusDot
+                    .offset(x: geo.size.width * fraction - Self.glowSide / 2)
             }
-            // The dot's box: nothing under the track moves when it shows.
-            .frame(height: Self.dotSide)
+            .frame(height: geo.size.height)
+        }
+        // The dot's box: nothing around the track moves when it shows.
+        .frame(height: Self.dotSide)
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            track
             HStack {
                 Text(PlaybackTime.format(position))
                     .opacity(isScrubbing ? 0 : 1)
@@ -1222,6 +1283,9 @@ enum SeekJump {
 struct VodScrubber: View {
     let position: Double
     let duration: Double
+    /// On one line, as tall as the station page's artist line
+    /// (`VodProgressBar.isInline`).
+    var isInline = false
     /// Where the clip goes once the remote lets go of the head.
     let onSeek: (Double) -> Void
     let onPress: () -> Void
@@ -1242,7 +1306,8 @@ struct VodScrubber: View {
             position: scrub.target ?? position,
             duration: duration,
             isFocused: isFocused,
-            isScrubbing: scrub.isScrubbing
+            isScrubbing: scrub.isScrubbing,
+            isInline: isInline
         )
         .focusable()
         .focused($isFocused)
@@ -1847,37 +1912,29 @@ private struct PlayerMenu: View {
 
 /// The station after this one, named with its logo: a press tunes it in
 /// as the channel key does, on its own page.
+/// "Următorul post ›": the station after, named only for VoiceOver.
 private struct NextStationButton: View {
     let station: Station
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                StationArtwork(
-                    station: station,
-                    cornerRadius: 8,
-                    targetSize: CGSize(width: 44, height: 44)
-                )
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Postul următor")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Text(station.title)
-                        .font(.system(size: 24, weight: .semibold))
-                        .lineLimit(1)
-                }
+            HStack(spacing: 8) {
+                Text("Următorul post")
+                    .font(.system(size: 22, weight: .semibold))
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 22, weight: .bold))
-                    .padding(.leading, 4)
+                    .font(.system(size: 18, weight: .bold))
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 10)
+            .padding(.vertical, 2)
+            .padding(.horizontal, 8)
         }
         .circleButtonStyle()
+        // Lighter than the page's other glass, so the way on reads first
+        // (the user: "it's a bit lighter").
+        .tint(Color.white.opacity(0.3))
         .buttonBorderShape(.capsule)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Postul următor: \(station.title)")
+        .accessibilityLabel("Următorul post: \(station.title)")
         .accessibilityAddTraits(.isButton)
     }
 }
