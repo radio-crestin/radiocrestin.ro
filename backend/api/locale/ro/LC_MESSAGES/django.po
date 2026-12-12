@@ -19487,3 +19487,7 @@ msgid_plural "%(left)d of your %(count)d stations are waiting for your review: c
 msgstr[0] "%(left)d din %(count)d stație așteaptă verificarea dumneavoastră: verificați ce văd ascultătorii."
 msgstr[1] "%(left)d din cele %(count)d stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
 msgstr[2] "%(left)d din cele %(count)d de stații ale dumneavoastră așteaptă verificarea: verificați ce văd ascultătorii la fiecare."
+
+#: superapp/apps/admin_portal/ui/containers.py
+msgid "Changes saved"
+msgstr "Modificări salvate"
