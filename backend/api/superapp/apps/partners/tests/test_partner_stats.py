@@ -44,6 +44,12 @@ def listening_day(station, day, *, average=10, reported_hours=24, peak=None, pla
     )
 
 
+def rollups_from(station, days_ago=30):
+    """The roll-ups' first and last days (another station's): every day between them is filled."""
+    listening_day(station, TODAY - timedelta(days=days_ago), average=9)
+    listening_day(station, TODAY - timedelta(days=1), average=9)
+
+
 def played(station, name, *, day, plays=1, average=None, artist='Corul Exemplu'):
     artist = Artists.objects.get_or_create(name=artist)[0] if artist else None
     song = Songs.objects.filter(name=name, artist=artist).first() or Songs.objects.create(
@@ -85,6 +91,7 @@ class NumbersTests(StatsTestCase):
             listening_day(self.kids, TODAY - timedelta(days=1 + offset), average=kids, reported_hours=12, plays=50)
         listening_day(self.main, TODAY - timedelta(days=8), average=20, plays=300)  # the week before, the same weekday
         listening_day(self.main, TODAY - timedelta(days=7), average=4, plays=10)  # the week before, today's weekday
+        listening_day(self.stranger, TODAY - timedelta(days=13), average=0)  # the roll-ups hold the week before
 
         average = stats.metric([self.main, self.kids], week(), stats.AVERAGE)
         # Each station's time-weighted average, added: (30 + 10) / 2 for one, 5 for the other.
@@ -105,7 +112,7 @@ class NumbersTests(StatsTestCase):
         self.assertTrue(all(hour is None for hour in stats.by_hour([self.main], week())))
 
     def test_a_quiet_station_on_filled_days_is_zeros(self):
-        listening_day(self.stranger, TODAY - timedelta(days=1), average=9)  # the roll-ups filled yesterday
+        rollups_from(self.stranger)
         for kind in (stats.AVERAGE, stats.HOURS, stats.PEAK, stats.PLAYS):
             with self.subTest(kind=kind):
                 metric = stats.metric([self.main], week(), kind)
@@ -115,6 +122,12 @@ class NumbersTests(StatsTestCase):
         self.assertEqual(set(stats.by_hour([self.main], week())), {0})
         today = window_between(TODAY, TODAY, HOUR, NO_COMPARISON, now=NOW)
         self.assertIsNone(stats.metric([self.main], today, stats.AVERAGE).value)  # not counted until tomorrow
+
+    def test_days_before_the_rollups_are_gaps_and_not_compared(self):
+        rollups_from(self.stranger, days_ago=3)
+        metric = stats.metric([self.main], week(), stats.AVERAGE)
+        self.assertEqual([y for _x, y in metric.points], [None] * 3 + [0] * 3 + [None])
+        self.assertEqual((metric.value, metric.previous, metric.compare_points), (0, None, []))
 
     def test_hours_of_the_day_and_hourly_buckets(self):
         listening_day(self.main, TODAY - timedelta(days=1), average=30, hour=8)
@@ -195,7 +208,7 @@ class HomeTests(StatsTestCase):
         self.assertNotContains(page, reverse('admin:ui_dashboard_widget', args=(OVERVIEW, 'stations_live')))
 
     def test_a_quiet_owners_listener_cards_draw_their_zeros(self):
-        listening_day(self.stranger, TODAY - timedelta(days=1), average=9)  # the roll-ups filled yesterday
+        rollups_from(self.stranger)
         dates = {'start': (TODAY - timedelta(days=6)).isoformat(), 'end': TODAY.isoformat()}
         for slug in ('listening_now', 'average_listeners', 'listening_hours', 'peak_listeners', 'busiest_hours'):
             with self.subTest(widget=slug):

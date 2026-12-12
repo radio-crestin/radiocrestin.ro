@@ -126,7 +126,14 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   number as the phone" are radio_crestin's form fields, `radio_crestin/widgets/`). Their script is in the list's
   and the record page's head (scripts in a drawer never run; the list loads fully, `ui_boost = False`) and both
   answer with the stream check's wider policy. Saving closes the drawer; over the list only its rows load again,
-  with the toast. The record page shows what listeners see, with "Change details" (the same drawer) and "Ask to
+  with the toast. The record page opens with the station's numbers (`views/station_stats.py`,
+  `services/station_summary.py`; the user, 2026-12-12: "to the top display the statistics, nicely organized with the
+  most important ones"): a card loaded after the page (a skeleton of its size meanwhile, `<id>/stats/`), with a
+  7 / 30 days switch kept in the page's `?days=` and "View all" (the home for this station and these dates); five
+  numbers, each a link (listening now; average listeners and listening hours against the days before; uptime and
+  the last outage; the rating and the reviews not opened yet), then the average listeners each day and the most
+  played songs. So the strip under the header keeps only the song playing. Below, it shows what listeners see, with
+  "Change details" (the same drawer) and "Ask to
   remove" (a dialog; never the only station); the pencils of "Public details" and "Listening" open only that
   section's fields in a dialog (`views/stations.py` StationSectionPage, `forms.STATION_SECTIONS`; t1's
   `partner_section_url` hook), saved as the whole form is (an answer for staff's review; the station reviewed); the old `<id>/details/` address opens the list with the drawer open.
