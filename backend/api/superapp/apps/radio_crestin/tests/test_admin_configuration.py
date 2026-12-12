@@ -73,6 +73,15 @@ class StationPlatformsPageTests(TestCase):
         add = self.client.get(reverse('admin:radio_crestin_stationplatformsettings_add'))
         self.assertEqual(add.status_code, 403)
 
+    def test_staff_without_its_permission_are_refused(self):
+        self.client.force_login(staff('other@example.com', 'view_stations'))
+        settings = StationPlatformSettings.load()
+        self.assertEqual(self.client.get(PAGE).status_code, 403)
+        self.assertEqual(self.client.post(PAGE, {'permission_required_platforms': ['web']}).status_code, 403)
+        change = reverse('admin:radio_crestin_stationplatformsettings_change', args=(settings.pk,))
+        self.assertEqual(self.client.get(change).status_code, 403)
+        self.assertEqual(StationPlatformSettings.load().permission_required_platforms, [])
+
     def test_who_may_only_view_it_sees_it_read_only(self):
         self.client.force_login(staff('viewer@example.com', 'view_stationplatformsettings'))
         response = self.client.get(PAGE)

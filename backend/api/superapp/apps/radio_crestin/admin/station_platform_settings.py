@@ -38,6 +38,8 @@ class StationPlatformSettingsAdmin(SuperAppModelAdmin):
         return settings_page(self, request)
 
     def change_view(self, request, object_id, form_url='', extra_context=None):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
         return redirect(page_url(self))
 
 
@@ -46,6 +48,9 @@ def page_url(model_admin) -> str:
 
 
 def settings_page(model_admin, request):
+    # Django's own changelist checks this; this page replaces it, so it checks it itself.
+    if not model_admin.has_view_or_change_permission(request):
+        raise PermissionDenied
     settings = StationPlatformSettings.load()
     may_change = model_admin.has_change_permission(request, settings)
     if request.method == 'POST' and not may_change:
