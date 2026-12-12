@@ -1,7 +1,7 @@
 """The addresses the apps play a station from (HLS, proxied, direct), a table on the station's page (Listening): the
-type, the URL to copy, the order the apps try them in and whether each works. The list redirects to the station's page
-(ListOnStationPage). A row opens its form in the drawer; its "…" moves it up or down the order, edits or deletes it;
-the "+" adds one with the station filled in."""
+type, the URL to copy, the order the apps try them in and whether it works (the station's check, on its main stream).
+The list redirects to the station's page (ListOnStationPage). A row opens its form in the drawer; its "…" moves it up
+or down the order, edits or deletes it; the "+" adds one with the station filled in."""
 from django.contrib import admin, messages
 from django.db.models import Q
 from django.shortcuts import redirect
@@ -12,7 +12,7 @@ from unfold.decorators import action, display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from superapp.apps.admin_portal.templatetags.ui import icon
+from superapp.apps.admin_portal.templatetags.ui import icon, pill
 from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 
 from ..management.commands.check_hls_streams import TRANSCODED_HLS_PREFIX
@@ -29,21 +29,18 @@ HEALTH_LABELS = {**show.UPTIME_LABELS, STREAM_OFF: '', NO_TRANSCODING: 'danger'}
 
 
 def stream_health(stream):
-    """(key, words): off when disabled; our HLS for a station we don't transcode is a playlist nobody makes; the
-    station's uptime check for the stream it checks (the station's stream URL), and for our HLS when its streaming
-    pod reported; any other stream is not checked."""
+    """(key, words), or None (a "—") for a stream nothing checks. The uptime check checks only the station's stream URL:
+    its main stream shows that check; a disabled stream says so, and our HLS for a station we don't transcode is a
+    playlist nobody makes (check_hls_streams)."""
     station = stream.station
-    ours = stream.stream_url.startswith(TRANSCODED_HLS_PREFIX)
     if not stream.enabled:
         return STREAM_OFF, _("Disabled")
-    if ours and not station.transcode_enabled:
+    if stream.stream_url.startswith(TRANSCODED_HLS_PREFIX) and not station.transcode_enabled:
         return NO_TRANSCODING, _("No transcoding")
     uptime = station.latest_station_uptime
-    if uptime is not None:
-        uptime.station = station  # no query
-    checked = stream.stream_url == station.stream_url or (ours and uptime is not None and show.pod_reported(uptime))
-    if uptime is None or not checked:
-        return show.NOT_CHECKED, show.UPTIME_WORDS[show.NOT_CHECKED]
+    if uptime is None or stream.stream_url != station.stream_url:
+        return None
+    uptime.station = station  # no query
     return show.uptime_status(uptime)
 
 
@@ -102,9 +99,11 @@ class StationStreamsAdmin(show.ListOnStationPage, show.SearchWords, SuperAppMode
             '</button></span>', obj.stream_url, obj.stream_url, obj.stream_url, _("Copied"), _("Copy the stream URL"),
             _("Copy"), icon('clipboard', size=13))
 
-    @display(description=_("Health"), label=HEALTH_LABELS)
+    @display(description=_("Health"))
     def health_cell(self, obj):
-        return stream_health(obj)
+        """The health's badge; "—" for a stream nothing checks."""
+        found = stream_health(obj)
+        return pill(HEALTH_LABELS[found[0]], found[1]) if found else None
 
     @display(description=_("Station"), ordering='station__title')
     def station_cell(self, obj):

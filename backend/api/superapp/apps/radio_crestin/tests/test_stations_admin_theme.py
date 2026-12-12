@@ -734,8 +734,8 @@ class StreamsOnTheStationPageTests(StationsThemeTestCase):
             self.assertIn(words, streams)
         self.assertIn(f'data-copy="{self.other.stream_url}"', streams)
         self.assertIn(f'title="{self.other.stream_url}"', streams)  # one line, whole on hover
-        self.assertEqual(streams.count('>Up<'), 2)  # the checked stream, and our HLS its pod reported
-        self.assertIn('>Not checked<', streams)  # another host's
+        self.assertEqual(streams.count('>Up<'), 1)  # the station's check, on its main stream only
+        self.assertEqual(streams.count('<td>—</td>'), 2)  # our HLS and another host's: nothing checks them
         self.assertIn('>Disabled<', streams)
         self.assertIn('>No transcoding<', self.streams(self.playlist))  # a playlist nobody makes
 
