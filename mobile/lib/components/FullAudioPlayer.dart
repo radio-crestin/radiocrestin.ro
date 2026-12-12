@@ -16,6 +16,7 @@ import 'package:radio_crestin/widgets/review_modal.dart';
 import 'package:radio_crestin/widgets/song_history_modal.dart';
 import 'package:radio_crestin/widgets/station_reviews_modal.dart';
 import '../services/analytics_service.dart';
+import '../services/api_maintenance.dart';
 import '../services/playlist_controller.dart';
 import '../services/song_lyrics_service.dart';
 import '../utils.dart';
@@ -268,6 +269,10 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
 
   bool get _isPlaylist => currentStation?.isPlaylist ?? false;
 
+  /// While the API is in maintenance ([ApiMaintenance]) the actions that
+  /// need it are hidden: rating the song, its history, the reviews.
+  bool _inMaintenance = ApiMaintenance.instance.isActive;
+
   /// Whether a playlist's YouTube clip takes the artwork's place.
   bool get _showsYoutube => _isPlaylist && _playlist.isYoutube;
 
@@ -376,6 +381,14 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         // Starting a station is one of the actions that make the tip due,
         // so it can come due as the player shows the new station.
         if (stationChanged && !_songSearchTipDue) _checkSongSearchTip();
+      }
+    }));
+
+    _subscriptions.add(ApiMaintenance.instance.active.stream
+        .distinct()
+        .listen((inMaintenance) {
+      if (mounted && inMaintenance != _inMaintenance) {
+        setState(() => _inMaintenance = inMaintenance);
       }
     }));
 
@@ -904,10 +917,11 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
           ),
         ),
         const SizedBox(width: 16),
-        // A playlist's items are not songs to rate; their room stays, so
-        // the title wraps as a song's does.
+        // A playlist's items are not songs to rate, and nothing is rated
+        // while the API is in maintenance; their room stays, so the title
+        // wraps as a song's does.
         Visibility(
-          visible: !_isPlaylist,
+          visible: !_isPlaylist && !_inMaintenance,
           maintainSize: true,
           maintainAnimation: true,
           maintainState: true,
@@ -1023,28 +1037,32 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
         },
       ),
       // A radio's recent songs; a playlist's items, as Apple TV has them.
-      _isPlaylist
-          ? _buildActionButton(
-              context,
-              icon: Icons.queue_music_rounded,
-              label: 'Listă',
-              onTap: () => _showPlaylistItems(context),
-            )
-          : _buildActionButton(
-              context,
-              icon: Icons.history,
-              label: 'Istoric',
-              onTap: () => _showSongHistory(context),
-            ),
-      _buildActionButton(
-        context,
-        icon: Icons.star_rounded,
-        iconColor: (currentStation?.averageRating ?? 0) > 0
-            ? AppColors.rating
-            : null,
-        label: 'Recenzii',
-        onTap: () => _showReviews(context),
-      ),
+      // The songs and the reviews come from the API: none while it is in
+      // maintenance.
+      if (_isPlaylist)
+        _buildActionButton(
+          context,
+          icon: Icons.queue_music_rounded,
+          label: 'Listă',
+          onTap: () => _showPlaylistItems(context),
+        )
+      else if (!_inMaintenance)
+        _buildActionButton(
+          context,
+          icon: Icons.history,
+          label: 'Istoric',
+          onTap: () => _showSongHistory(context),
+        ),
+      if (!_inMaintenance)
+        _buildActionButton(
+          context,
+          icon: Icons.star_rounded,
+          iconColor: (currentStation?.averageRating ?? 0) > 0
+              ? AppColors.rating
+              : null,
+          label: 'Recenzii',
+          onTap: () => _showReviews(context),
+        ),
     ];
 
     // Keyed here: withClampedTextScaling drops the key it is given.

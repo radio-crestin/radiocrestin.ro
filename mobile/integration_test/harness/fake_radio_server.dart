@@ -17,10 +17,12 @@ const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
 
 /// A request the server answered, or tried to.
 class ServedRequest {
-  ServedRequest(this.origin, this.path, this.station, this.at);
+  ServedRequest(this.origin, this.path, this.station, this.at,
+      {this.method = 'GET'});
 
   final Origin origin;
   final String path;
+  final String method;
 
   /// The station whose stream it was for, if any.
   final String? station;
@@ -101,6 +103,38 @@ class FakeRadioServer {
   /// The API's message for a refused email.
   static const refusedEmailMessage =
       'Adresa de e-mail nu este validă. Verificați-o, vă rugăm.';
+
+  /// The maintenance page's text, in Romanian and in English.
+  static const maintenanceMessageRo = 'Serverele Radio Creștin sunt în '
+      'mentenanță. Posturile vor reveni în curând — îți mulțumim pentru '
+      'răbdare.';
+  static const maintenanceMessageEn = "Radio Crestin's servers are under "
+      'maintenance. The stations will be back shortly — thank you for your '
+      'patience.';
+
+  /// The JSON Cloudflare's maintenance page answers a GET with (see
+  /// [Outage.maintenance]).
+  static const maintenanceBody = {
+    'error': 'maintenance',
+    'message': maintenanceMessageRo,
+    'messages': {'ro': maintenanceMessageRo, 'en': maintenanceMessageEn},
+    'retry_after_seconds': 300,
+    'until': null,
+    'data': null,
+    'errors': [
+      {
+        'message': maintenanceMessageRo,
+        'extensions': {
+          'code': 'SERVICE_UNAVAILABLE',
+          'maintenance': true,
+          'retry_after_seconds': 300,
+          'until': null,
+        },
+      },
+    ],
+    'data-maintenance-page': true,
+  };
+
   final Map<String, LiveHlsStream> _hls = {
     for (final station in Stations.published) station.slug: LiveHlsStream(),
   };
@@ -225,7 +259,8 @@ class FakeRadioServer {
     final path = request.uri.path;
     final origin = _originOf(path);
     final served = ServedRequest(origin, path, _stationOf(request.uri, origin),
-        DateTime.now());
+        DateTime.now(),
+        method: request.method);
     requests.add(served);
     served
       ..query = request.uri.queryParameters
@@ -282,6 +317,9 @@ class FakeRadioServer {
           return false;
         case Outage.notFound:
           await connection.status(HttpStatus.notFound);
+          return false;
+        case Outage.maintenance:
+          await connection.maintenance();
           return false;
         case Outage.silent:
           continue;
@@ -634,6 +672,29 @@ class _Connection {
     await _end();
   }
 
+  /// Cloudflare's maintenance answer for the origin (see
+  /// [Outage.maintenance]): the JSON 404 to a GET, an empty 405 to a POST
+  /// or OPTIONS.
+  Future<void> maintenance() async {
+    final headers = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+      'Retry-After': '300',
+      'X-Maintenance': 'radio_crestin_${served.origin.name}',
+    };
+    if (served.method != 'GET' && served.method != 'HEAD') {
+      head(HttpStatus.methodNotAllowed, {...headers, 'Content-Length': '0'});
+      return _end();
+    }
+    final body = utf8.encode(jsonEncode(FakeRadioServer.maintenanceBody));
+    head(HttpStatus.notFound,
+        {...headers, 'Content-Length': '${body.length}'});
+    if (served.method == 'GET') _socket.add(body);
+    await _end();
+  }
+
+
   /// A whole response with [body].
   Future<void> send(
     List<int> body,
@@ -693,6 +754,7 @@ class _Connection {
     304: 'Not Modified',
     400: 'Bad Request',
     404: 'Not Found',
+    405: 'Method Not Allowed',
     503: 'Service Unavailable',
   };
 }

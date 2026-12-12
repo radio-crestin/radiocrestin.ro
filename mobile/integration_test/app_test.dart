@@ -25,6 +25,7 @@ import 'package:radio_crestin/pages/StationFilterPage.dart';
 import 'package:radio_crestin/services/announcement.dart';
 import 'package:radio_crestin/services/announcement_hide_rules.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/home_display.dart';
 import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/theme.dart';
@@ -36,6 +37,7 @@ import 'package:radio_crestin/widgets/animated_play_button.dart';
 import 'package:radio_crestin/widgets/announcement_theme_colors.dart';
 import 'package:radio_crestin/widgets/inline_markdown.dart';
 import 'package:radio_crestin/widgets/lyrics_sheet.dart';
+import 'package:radio_crestin/widgets/maintenance_notice.dart';
 import 'package:radio_crestin/widgets/playlist_player_section.dart';
 import 'package:radio_crestin/widgets/shrink_to_fit_text.dart';
 import 'package:radio_crestin/widgets/review_email_field.dart';
@@ -52,6 +54,7 @@ import 'harness/fake_radio_server.dart';
 import 'harness/network_conditions.dart';
 import 'harness/quick_presses.dart';
 import 'harness/recording_launcher.dart';
+import 'harness/start_timing.dart';
 import 'harness/radio_app.dart';
 import 'harness/station_catalog.dart';
 
@@ -95,8 +98,10 @@ void main() {
     String description,
     Future<void> Function(RadioApp app) body, {
     bool skip = false,
+    Timeout timeout = const Timeout(Duration(minutes: 3)),
   }) =>
-      e2eTest(description, body, server: () => server, skip: skip);
+      e2eTest(description, body,
+          server: () => server, skip: skip, timeout: timeout);
 
   group('Start', () {
     test('shows every station, even when the API answers slowly',
@@ -222,7 +227,7 @@ void main() {
 
       // Taps 100 ms apart, as a quick finger: without drawing a frame in
       // between, which a busy device could make last longer than that.
-      final next = find.byTooltip('Stația următoare').hitTestable();
+      final next = find.byTooltip('Postul următor').hitTestable();
       final presses = QuickPresses();
       for (var press = 0; press < 5; press++) {
         final after = app.audio.stationDataService
@@ -418,7 +423,7 @@ void main() {
     /// Where the full player's song, the line under it, the transport and
     /// the actions are; [lastAction] is the label of the fourth action.
     Map<String, Rect> fullPlayerLayout(RadioApp app,
-        {String lastAction = 'istoric'}) {
+        {String lastAction = 'Istoric'}) {
       Rect at(Finder finder) => app.tester.getRect(finder);
       return {
         'song': rectOf(keyed<ShrinkToFitText>('song-')!),
@@ -426,7 +431,7 @@ void main() {
         'play': at(inFullPlayer(find.byType(AnimatedPlayButton))),
         'previous': at(inFullPlayer(find.byIcon(Icons.fast_rewind_rounded))),
         'next': at(inFullPlayer(find.byIcon(Icons.fast_forward_rounded))),
-        'first action': at(inFullPlayer(find.text('favorit'))),
+        'first action': at(inFullPlayer(find.text('Favorit'))),
         'last action': at(inFullPlayer(find.text(lastAction))),
       };
     }
@@ -540,7 +545,7 @@ void main() {
             reason: '${station.title} in the full player');
         await app.pumpFor(const Duration(seconds: 2));
         layouts[station] = fullPlayerLayout(app,
-            lastAction: station.isPlaylist ? 'listă' : 'istoric');
+            lastAction: station.isPlaylist ? 'Listă' : 'Istoric');
         if (station == Stations.audioPlaylist) {
           expect(inFullPlayer(find.byType(Slider)).hitTestable(),
               findsOneWidget,
@@ -555,7 +560,7 @@ void main() {
       }
     });
 
-    test('a playlist lists its items from "listă", and a tap plays one',
+    test('a playlist lists its items from "Listă", and a tap plays one',
         (app) async {
       const station = Stations.audioPlaylist;
       final playlist = GetIt.instance<PlaylistController>();
@@ -711,6 +716,204 @@ void main() {
         origins: [Origin.api, Origin.images],
       );
       await app.expectAudioAdvances(const Duration(seconds: 30));
+    });
+  });
+
+  group('Maintenance', () {
+    /// Prints [timing], each request it made, and returns it.
+    StartTiming report(StartTiming timing) {
+      debugPrint(timing.summary);
+      timing.trace.forEach(debugPrint);
+      return timing;
+    }
+
+    test('a station whose HLS answers the maintenance page plays its MP3 '
+        'stream at once', (app) async {
+      // A station playing first, as when the listener switches.
+      await app.expectPlaying(Stations.gamma,
+          since: await app.tapStation(Stations.gamma));
+      server.conditions.set(
+        const Link(outage: Outage.maintenance),
+        origins: [Origin.hls],
+      );
+      final tappedAt = await app.tapStation(Stations.alpha);
+      final timing = report(await app.timeStart(
+          'HLS in maintenance', Stations.alpha,
+          since: tappedAt));
+      expect(app.audio.loadedStreamType, isNot('HLS'),
+          reason: 'the audio comes from the MP3 stream');
+      expect(
+        timing.requests.where((r) => r.path.endsWith('/index.m3u8')).length,
+        1,
+        reason: 'index.m3u8 is asked for by the app alone: a refused start '
+            'variant is not loaded again from it',
+      );
+      expect(timing.playing, lessThan(const Duration(seconds: 2)),
+          reason: 'no retry or timer waits on a playlist the origin '
+              'answered with its maintenance page');
+    });
+
+    final notice = find.byType(MaintenanceNoticeCard);
+    final thumbsUp = find
+        .byWidgetPredicate((widget) =>
+            widget is Semantics && widget.properties.label == 'Îmi place')
+        .hitTestable();
+
+    /// Puts the API and the HLS origin behind the maintenance page, and
+    /// waits for the notice: the app's next API request (a pull to
+    /// refresh) meets the page.
+    Future<void> enterMaintenance(RadioApp app) async {
+      server.conditions.set(
+        const Link(outage: Outage.maintenance),
+        origins: [Origin.api, Origin.hls],
+      );
+      await app.pullToRefresh();
+      await app.waitFor(() => app.showsText(MaintenanceCopy.title),
+          reason: 'the maintenance notice to show',
+          timeout: const Duration(seconds: 20));
+    }
+
+    test('while the API is in maintenance a notice shows, a station starts '
+        'on its own server at once, and its song and reviews are hidden',
+        (app) async {
+      await app.showStation(Stations.alpha);
+      expect(find.textContaining(Stations.alpha.songTitle), findsWidgets,
+          reason: 'the song shows before the maintenance');
+
+      await enterMaintenance(app);
+      expect(app.showsText(MaintenanceCopy.body), isTrue,
+          reason: 'the notice says the stations normally keep playing');
+      expect(app.showsText(FakeRadioServer.maintenanceMessageRo), isFalse,
+          reason: "the app's own words, not the page's (\"posturile vor "
+              'reveni"), as the stations play');
+      expect(find.textContaining(Stations.alpha.songTitle), findsNothing,
+          reason: 'no song from the API while it is in maintenance');
+
+      final tappedAt = await app.tapStation(Stations.alpha);
+      final timing = report(await app.timeStart(
+          'API in maintenance', Stations.alpha,
+          since: tappedAt));
+      expect(
+        server.requests
+            .where((r) => r.origin == Origin.hls && !r.at.isBefore(tappedAt)),
+        isEmpty,
+        reason: 'no HLS while the API, and the origin with it, is in '
+            'maintenance',
+      );
+      expect(timing.playing, lessThan(const Duration(seconds: 2)));
+
+      await app.openFullPlayer();
+      expect(find.textContaining(Stations.alpha.songTitle), findsNothing,
+          reason: 'the player shows the station, not an old song');
+      expect(app.showsText('Istoric'), isFalse, reason: 'no song history');
+      expect(app.showsText('Recenzii'), isFalse, reason: 'no reviews');
+      expect(thumbsUp, findsNothing, reason: 'no song to rate');
+      await app.closeFullPlayer();
+    });
+
+    test('a review the API refuses with its maintenance 405 closes the sheet '
+        'and turns maintenance on, not an error', (app) async {
+      // Not Alpha: the Reviews tests like its song, and a second like
+      // would take the first one back instead of opening the sheet.
+      await app.expectPlaying(Stations.delta,
+          since: await app.tapStation(Stations.delta));
+      await app.openFullPlayer();
+      await app.tapSemanticsLabel('Îmi place');
+      await app.waitFor(() => app.showsText('Trimite recenzia'),
+          reason: 'the review sheet to open');
+
+      server.conditions.set(
+        const Link(outage: Outage.maintenance),
+        origins: [Origin.api],
+      );
+      final sentAt = DateTime.now();
+      await app.tapText('Trimite recenzia');
+      await app.waitFor(() => !app.showsText('Trimite recenzia'),
+          reason: 'the sheet to close: there is nothing to correct',
+          timeout: const Duration(seconds: 10));
+      expect(
+        server.requests.any((r) =>
+            r.method == 'POST' &&
+            r.path == '/api/v1/reviews/' &&
+            !r.at.isBefore(sentAt)),
+        isTrue,
+        reason: 'the review was sent, and answered 405',
+      );
+      expect(ApiMaintenance.instance.isActive, isTrue,
+          reason: "the 405's X-Maintenance says maintenance");
+      expect(app.showsText('Recenzii'), isFalse,
+          reason: 'the reviews hide from the player');
+      expect(thumbsUp, findsNothing, reason: 'no song to rate');
+      await app.closeFullPlayer();
+      expect(notice.hitTestable(), findsOneWidget,
+          reason: 'the notice shows on Home');
+    });
+
+    test('the first normal answer ends the maintenance by itself: the songs '
+        'come back, and the next station plays HLS again', (app) async {
+      await enterMaintenance(app);
+      final tappedAt = await app.tapStation(Stations.alpha);
+      await app.expectPlayingFrom(Stations.alpha, Origin.mp3, since: tappedAt);
+
+      server.conditions.restore();
+      // No pull to refresh: the app asks again by itself, every minute.
+      await app.waitFor(() => notice.evaluate().isEmpty,
+          reason: 'the notice to go at the next normal answer',
+          timeout: const Duration(seconds: 75));
+      await app.waitFor(
+          () => find
+              .textContaining(Stations.alpha.songTitle)
+              .evaluate()
+              .isNotEmpty,
+          reason: 'the songs to come back',
+          timeout: const Duration(seconds: 10));
+      expect(app.audio.loadedStreamType, isNot('HLS'),
+          reason: 'the station playing keeps its stream');
+
+      final switchedAt = await app.tapStation(Stations.beta);
+      await app.expectPlayingFrom(Stations.beta, Origin.hls,
+          since: switchedAt);
+    }, timeout: const Timeout(Duration(minutes: 4)));
+
+    test('the notice, once closed, stays closed for the rest of the '
+        'maintenance and comes back with the next one', (app) async {
+      await enterMaintenance(app);
+      await app.tapKey('maintenance-close');
+      await app.waitFor(() => notice.evaluate().isEmpty,
+          reason: 'the notice to close');
+      await app.pullToRefresh();
+      expect(notice, findsNothing,
+          reason: 'still closed while the maintenance goes on');
+
+      server.conditions.restore();
+      await app.pullToRefresh();
+      await app.waitFor(() => !ApiMaintenance.instance.isActive,
+          reason: 'the maintenance to end at the normal answer');
+      await enterMaintenance(app);
+      expect(notice.hitTestable(), findsOneWidget,
+          reason: 'a new maintenance shows the notice again');
+    });
+
+    test('a station playing HLS when the maintenance starts keeps playing',
+        (app) async {
+      await app.expectPlayingFrom(Stations.alpha, Origin.hls,
+          since: await app.tapStation(Stations.alpha));
+      await enterMaintenance(app);
+      // Its forward buffer, then its MP3 stream once the playlist fails.
+      await app.expectAudioAdvances(const Duration(seconds: 40));
+    });
+
+    test('an API that fails with a bare 503 is an outage, not maintenance',
+        (app) async {
+      server.conditions.set(
+        const Link(outage: Outage.serverError),
+        origins: [Origin.api],
+      );
+      await app.pullToRefresh();
+      expect(notice, findsNothing, reason: 'no maintenance page answered');
+      expect(ApiMaintenance.instance.isActive, isFalse);
+      final tappedAt = await app.tapStation(Stations.beta);
+      await app.expectPlayingFrom(Stations.beta, Origin.hls, since: tappedAt);
     });
   });
 

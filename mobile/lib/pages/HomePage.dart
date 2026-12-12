@@ -36,6 +36,7 @@ import '../widgets/floating_sliver_header.dart';
 import '../widgets/keyboard_free_media_query.dart';
 import '../widgets/mini_player_bottom_inset.dart';
 import '../widgets/announcement_card.dart';
+import '../widgets/maintenance_notice.dart';
 import '../widgets/promo_notification_card.dart';
 import '../services/announcement_push.dart';
 import '../services/autoplay_hold.dart';
@@ -1205,6 +1206,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             ),
                           ),
                           // Search results come first.
+                          if (searchResults == null)
+                            const SliverToBoxAdapter(
+                              child: MaintenanceNoticeSlot(
+                                // As wide as the station cards under it.
+                                margin: EdgeInsets.fromLTRB(
+                                  StationsList.cardSideInset,
+                                  12,
+                                  StationsList.cardSideInset,
+                                  4,
+                                ),
+                              ),
+                            ),
                           if (searchResults == null)
                             SliverToBoxAdapter(
                               child: _AnnouncementSlot(
