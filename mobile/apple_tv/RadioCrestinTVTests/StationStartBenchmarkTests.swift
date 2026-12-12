@@ -126,6 +126,76 @@ final class StationStartBenchmarkTests: XCTestCase {
         print("BENCH rapid: last press → \(last.line)")
     }
 
+    // MARK: - Maintenance
+
+    /// Backend radio HLS stations with a direct stream, started while the
+    /// HLS origin answers its maintenance 404 (Cloudflare's static page):
+    /// how soon the direct stream plays, and every item the engine loads on
+    /// the way, timed from the press. The stations come from the catalog
+    /// the app saved last (the API is in maintenance too).
+    func test_maintenance_fallback() async throws {
+        let saved = try XCTUnwrap(
+            StationCatalogCache().load(), "No saved catalog: run the app once"
+        )
+        let stations = saved.stations.filter { station in
+            station.kind == .radio && isBackendHls(station)
+                && station.orderedStreams.contains { !$0.isHls }
+        }.prefix(Self.runs)
+        for holdProxy in [true, false] {
+            let label = holdProxy ? "through the hold proxy" : "direct"
+            let player = AudioPlayer(
+                reportError: { _, _, _ in },
+                isHoldProxyEnabled: { holdProxy }
+            )
+            defer { player.stop() }
+            var samples: [Sample] = []
+            for station in stations {
+                let loads = ItemLog(player.avPlayer)
+                samples.append(try await start(station, on: player, label: label))
+                print("BENCH     loads: \(loads.lines)")
+                try await Task.sleep(for: .seconds(1))
+            }
+            report("maintenance fallback, \(label)", samples)
+        }
+    }
+
+    /// The app as it runs while the live API answers its maintenance
+    /// notice: the catalog it saved, the coordinator's tune-in of backend
+    /// HLS stations, and how soon each plays. With the notice, HLS is left
+    /// out: the first item is the station's own stream.
+    func test_maintenance_app_start() async throws {
+        let suite = "StationStartBenchmarkTests.\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        let appState = AppState(defaults: defaults, reportListening: { _, _ in })
+        defer { appState.stopPeriodicLoop() }
+        let started = Self.now
+        await appState.loadStations()
+        let notice = try XCTUnwrap(appState.maintenance, "The API is not under maintenance")
+        print("BENCH maintenance: notice after \(Self.ms((Self.now - started) * 1000)) ms: \(notice.text)")
+        let playback = PlaybackCoordinator()
+        playback.start(appState: appState, songRatings: SongRatings(defaults: defaults))
+        defer { playback.player.stop() }
+        XCTAssertTrue(playback.player.skipsHls)
+        let stations = appState.stations.filter { station in
+            isBackendHls(station) && station.orderedStreams.contains { !$0.isHls }
+        }.prefix(Self.runs)
+        var samples: [Sample] = []
+        for station in stations {
+            let loads = ItemLog(playback.player.avPlayer)
+            let pressedAt = Self.now
+            appState.selectStation(station, browsingOrder: stations.map(\.id))
+            let sample = try await measure(playback.player, since: pressedAt)
+            print("BENCH   app \(station.slug): \(sample.line); loads \(loads.lines)")
+            XCTAssertNil(appState.currentStation?.totalListeners)
+            samples.append(sample)
+            // Nothing of it left for the next press to measure.
+            playback.player.stop()
+            try await Task.sleep(for: .seconds(1))
+        }
+        report("maintenance, the app's tune-in", samples)
+    }
+
     // MARK: - AVPlayer's knobs
 
     /// One way to start an item on a bare AVPlayer.
@@ -479,6 +549,24 @@ private final class ItemCounter {
         observation = player.observe(\.currentItem, options: [.new]) {
             [weak self] player, _ in
             if player.currentItem != nil { self?.count += 1 }
+        }
+    }
+}
+
+/// The URL of each item a player is given, timed from its creation.
+private final class ItemLog {
+    private(set) var lines: [String] = []
+    private let start = ProcessInfo.processInfo.systemUptime
+    private var observation: NSKeyValueObservation?
+
+    init(_ player: AVPlayer) {
+        observation = player.observe(\.currentItem, options: [.new]) {
+            [weak self] player, _ in
+            guard let self,
+                  let url = (player.currentItem?.asset as? AVURLAsset)?.url
+            else { return }
+            let ms = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+            lines.append("\(ms) ms \(url.host ?? "")\(url.path.suffix(60))")
         }
     }
 }
