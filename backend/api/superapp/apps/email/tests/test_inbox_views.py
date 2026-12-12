@@ -1,11 +1,12 @@
 from contextlib import contextmanager
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import formats, timezone
 
 from superapp.apps.email import tasks
 from superapp.apps.email.connectors import SendResult
@@ -94,6 +95,13 @@ class InboxTests(TestCase):
         self.assertEqual([str(crumb.label) for crumb in page.crumbs], ['Archive'])
         self.assertEqual(page.crumbs[0].href, self.list_url('view=archive'))
         self.assertEqual(page.badges, [('neutral', 'Archived')])
+
+    def test_the_rail_says_when_the_first_email_came(self):
+        # Not when the conversation was stored: a sync stores mail later than it arrived.
+        came = timezone.now() - timedelta(days=3)
+        Email.objects.filter(pk=self.received.pk).update(received_at=came)
+        rows = {str(row.label): row.value for row in self.client.get(self.page_url()).context['ui_details_rows']}
+        self.assertEqual(rows['Started'], formats.date_format(timezone.localtime(came), 'DATETIME_FORMAT'))
 
     def test_the_browser_s_prefetch_does_not_read_a_conversation(self):
         response = self.client.get(self.page_url(), headers={'Sec-Purpose': 'prefetch;prerender'})

@@ -16,6 +16,8 @@ from functools import partial
 
 from django.contrib import admin
 from django.contrib.admin.utils import unquote
+from django.db.models import Min
+from django.db.models.functions import Coalesce
 from django.http import HttpResponse, HttpResponseRedirect
 from django.template.loader import render_to_string
 from django.urls import path, reverse
@@ -423,8 +425,16 @@ class InboxAdmin(SuperAppModelAdmin):
                 'email_contact_change', thread.contact_id, request, 'email.view_contact')))
         if thread.last_message_at:
             rows.append(DetailRow(_('Last email'), inbox.when(thread.last_message_at)))
-        rows.append(DetailRow(_('Started'), inbox.when(thread.created_at)))
+        rows.append(DetailRow(_('Started'), inbox.when(self.started_at(thread))))
         return rows
+
+    @staticmethod
+    def started_at(thread):
+        """When the conversation's first email was received or sent (not when it was stored: synced mail is stored
+        later); a conversation that is only a draft started when the draft was written."""
+        sent = thread.emails.exclude(status=Status.DRAFT).annotate(at=Coalesce('received_at', 'sent_at', 'created_at'))
+        first = sent.order_by('at').values_list('at', flat=True).first()
+        return first or thread.emails.aggregate(first=Min('created_at'))['first'] or thread.created_at
 
     @staticmethod
     def people_rows(thread):
