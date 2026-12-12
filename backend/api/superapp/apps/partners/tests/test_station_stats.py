@@ -34,7 +34,6 @@ class StationStatsTests(StatsTestCase):
         rail = page.content.decode()[page.content.decode().index('class="el-record-rail"'):]
         self.assertIn(f'hx-get="{url}?days=7"', rail)  # in the right column, loaded after the page, a skeleton meanwhile
         self.assertIn('aria-busy="true"', rail)
-        self.assertIn('el-rail-first', rail)  # on a phone, under the header
         self.assertNotIn('statistics', [section.key for section in page.context['ui_station_sections']])
         self.assertNotIn('Listeners now', [str(fact.label) for fact in page.context['ui_key_facts']])
         self.assertContains(self.page(self.main, days=30), f'hx-get="{url}?days=30"')

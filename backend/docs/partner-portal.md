@@ -129,7 +129,7 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
   with the toast. The record page's right column holds the station's numbers (`views/station_stats.py`,
   `services/station_summary.py`; the user, 2026-12-12: "to the top display the statistics, nicely organized with the
   most important ones", then "integrate the statistics on the right side"): a card loaded after the page (a skeleton
-  of its size meanwhile, `<id>/stats/`; on a phone under the header, `.el-rail-first`), with a 7 / 30 days switch kept in the page's `?days=`, five numbers one a row, each a
+  of its size meanwhile, `<id>/stats/`; on a phone under the header, as every record page's rail), with a 7 / 30 days switch kept in the page's `?days=`, five numbers one a row, each a
   link (listening now; average listeners and listening hours against the days before; uptime and the last outage;
   the rating and the reviews not opened yet), then two compact bar charts of the home's "Busiest hours" kind, the
   average listeners each day and at each hour of the day with its busiest four hours in words ("Most listeners:
