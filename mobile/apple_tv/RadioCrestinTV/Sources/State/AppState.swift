@@ -139,10 +139,10 @@ final class AppState: ObservableObject {
     /// (before the first catalog load) shows its live ranking.
     @Published private(set) var listOrders: [StationList: StationOrder] = [:]
 
-    /// Station ids of the row the current station was opened from, in
-    /// the order it showed. "Postul anterior / următor" and the remote's
-    /// previous / next track walk it, so stepping never chases a list
-    /// that re-ranks itself after each play.
+    /// Station ids of the home screen as it showed when the current
+    /// station's card was pressed (`homeOrder`). "Postul anterior /
+    /// următor" and the remote's previous / next track walk it, so
+    /// stepping never chases a list that re-ranks itself after each play.
     private var browsingOrder: [Int] = []
 
     /// Set once the session's first catalog is on screen: the one saved
@@ -1203,8 +1203,8 @@ final class AppState: ObservableObject {
     /// and switches sources accordingly. Triggers a full refresh so the
     /// playing station's now-playing is fresh before audio starts.
     ///
-    /// - Parameter browsingOrder: ids of the row the station was opened
-    ///   from, as shown; previous / next walk it. Nil when stepping
+    /// - Parameter browsingOrder: ids of the home screen as shown
+    ///   (`homeOrder`); previous / next walk it. Nil when stepping
     ///   (Now Playing, remote commands) keeps the current one.
     func selectStation(_ station: Station, browsingOrder: [Int]? = nil) {
         let previous = currentStation
@@ -1397,7 +1397,7 @@ final class AppState: ObservableObject {
     }
 
     /// Loads the song histories of the stations after and before
-    /// `station` in the row it was opened from. Radio only: TV and
+    /// `station` (see `nextStation`). Radio only: TV and
     /// playlist stations show no songs.
     ///
     /// Each once: in a row of two both are the other station. Not one
@@ -1459,25 +1459,24 @@ final class AppState: ObservableObject {
         )
     }
 
-    /// The station after `station` in the row it was opened from,
-    /// wrapping around at the end. Used by "Postul următor" in Now
-    /// Playing and by the remote's next-track command.
+    /// The station after `station` on the home screen, wrapping around
+    /// at the end. Used by "Postul următor" in Now Playing and by the
+    /// remote's next-track command.
     func nextStation(after station: Station) -> Station? {
         adjacentStation(to: station, step: 1)
     }
 
-    /// The station before `station` in the row it was opened from,
-    /// wrapping around at the beginning.
+    /// The station before `station` on the home screen, wrapping around
+    /// at the beginning.
     func previousStation(before station: Station) -> Station? {
         adjacentStation(to: station, step: -1)
     }
 
     /// Walks the browsing snapshot; a station outside it (e.g. reached
-    /// some other way), or alone in it, walks every station in the
-    /// chosen sort's order instead. Ids of stations that left the catalog,
-    /// or that the listener hid, are skipped; `station` itself keeps its
-    /// place, so stepping from a station hidden while it plays goes on
-    /// from where it stood.
+    /// some other way), or alone in it, walks the home screen as it is
+    /// now. Ids of stations that left the catalog, or that the listener
+    /// hid, are skipped; `station` itself keeps its place, so stepping
+    /// from a station hidden while it plays goes on from where it stood.
     private func adjacentStation(to station: Station, step: Int) -> Station? {
         let byId = Dictionary(
             shownStations.map { ($0.id, $0) },
@@ -1487,18 +1486,20 @@ final class AppState: ObservableObject {
             of: station.id,
             step: step,
             in: browsingOrder.filter { byId[$0] != nil || $0 == station.id },
-            orElseIn: stationsOnHome(keeping: station)
+            orElseIn: homeOrder
         ) else { return nil }
         return byId[id]
     }
 
-    /// Every station in its order, kept to those the home screen's
-    /// categories show (`homeDisplay`), and `station`.
-    private func stationsOnHome(keeping station: Station) -> [Int] {
-        let onHome = Set(homeShelves.flatMap { $0.stations.map(\.id) })
-        return displayedStations(in: .all).map(\.id).filter {
-            onHome.contains($0) || $0 == station.id
-        }
+    /// Every station on the home screen, in the order its rows show them:
+    /// "Favorite" first, then each row, a station at its first place.
+    /// Previous / next walk it (the user: "go through all the stations
+    /// like they are on the homepage, starting with favorite and so on");
+    /// they walked the row the station was opened from, three stations
+    /// for three favorites.
+    var homeOrder: [Int] {
+        var seen = Set<Int>()
+        return homeShelves.flatMap(\.stations).map(\.id).filter { seen.insert($0).inserted }
     }
 
     // MARK: - On-screen order
