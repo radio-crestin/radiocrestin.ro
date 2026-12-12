@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import StationOutage
 
+from ..dashboard_widgets import EMPTY_TEXTS
 from .test_partner_stats import TODAY, StatsTestCase, listening_day, played, review, rollups_from
 
 
@@ -84,7 +85,20 @@ class StationStatsTests(StatsTestCase):
         card = self.stats(self.kids)
         self.assertEqual([stat.value for stat in card.context['numbers']][:3], ['0', '—', '—'])
         self.assertContains(card, 'No reviews yet')
-        self.assertContains(card, 'No songs counted on these days yet')
+        self.assertContains(card, EMPTY_TEXTS['top_songs'])
+
+    def test_a_station_that_sends_no_listener_count_says_so(self):
+        rollups_from(self.stranger)
+        listening_day(self.main, TODAY - timedelta(days=2), reported_hours=0)
+        card = self.stats(self.main)
+        numbers = card.context['numbers']
+        self.assertEqual([numbers[1].value, numbers[2].value], ['—', '—'])
+        self.assertEqual(str(numbers[1].context), "The station doesn't report its listener count")
+        self.assertIsNone(card.context['chart'])
+        self.assertContains(card, 'el-chart-ph')
+        listening_day(self.main, TODAY - timedelta(days=3), average=0)  # counted, and nobody listened: 0
+        cache.clear()
+        self.assertEqual(self.stats(self.main).context['numbers'][1].value, '0')
 
     def test_queries_do_not_grow_with_days_songs_or_reviews(self):
         rollups_from(self.stranger)

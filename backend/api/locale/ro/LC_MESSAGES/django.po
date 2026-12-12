@@ -12814,6 +12814,14 @@ msgid "No stream checks for these stations yet"
 msgstr "Încă nu verificăm fluxurile acestor stații"
 
 #: superapp/apps/partners/dashboard_widgets.py
+msgid "The station doesn't report its listener count"
+msgstr "Stația nu raportează numărul de ascultători"
+
+#: superapp/apps/partners/dashboard_widgets.py
+msgid "Your stations don't report their listener counts"
+msgstr "Stațiile dumneavoastră nu raportează numărul de ascultători"
+
+#: superapp/apps/partners/dashboard_widgets.py
 msgid "The apps show the total number of listeners reported by your stations in the last hour plus those listening through Radio Creștin."
 msgstr "În aplicații apar atât ascultătorii raportați de stațiile dumneavoastră în ultima oră, cât și cei care ascultă prin Radio Creștin."
 
@@ -14068,10 +14076,6 @@ msgstr "Statistici"
 #: superapp/apps/partners/views/station_stats.py
 msgid "Average listeners each day"
 msgstr "Ascultători în medie pe zi"
-
-#: superapp/apps/partners/templates/partners/admin/station_stats.html
-msgid "No songs counted on these days yet"
-msgstr "Încă nu am numărat melodii în aceste zile"
 
 #: superapp/apps/partners/templates/partners/admin/stations_guide.html
 msgctxt "verb, stations to review"

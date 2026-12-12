@@ -292,6 +292,12 @@ def metric(stations, window, kind: str) -> Metric:
     return Metric(value, 0 if previous is None else previous, points, compare_points)
 
 
+def reported(stations, window) -> bool:
+    """Whether the stations' servers reported a listener count on any of the window's days (the days metric() reads:
+    no other query). A day with counts and nobody listening reported 0; a station that never sends a count didn't."""
+    return any(day.reported_seconds for day in days_of(stations, *day_range(window.start, window.end)))
+
+
 def _bucket_of(day: Day, interval: str) -> datetime:
     return bucket_start(local_midnight(day.day), interval)
 
@@ -450,7 +456,8 @@ def latest_reviews(song_id: int, stations, shown: int = LISTED) -> Rows:
 
 __all__ = [
     'ALL', 'AVERAGE', 'HOURS', 'PEAK', 'PLAYS', 'busiest', 'by_hour', 'chosen_station', 'days_of',
-    'latest_reviews', 'listening_now', 'metric', 'owned_stations', 'per_station', 'shown_stations', 'song_on_stations',
+    'filled', 'latest_reviews', 'listening_now', 'metric', 'owned_stations', 'per_station', 'reported',
+    'shown_stations', 'song_on_stations',
     'song_period', 'songs_played', 'top_songs', 'total_now',
 ]
 

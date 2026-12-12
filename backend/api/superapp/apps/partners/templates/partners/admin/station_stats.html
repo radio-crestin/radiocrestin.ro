@@ -2,7 +2,8 @@
 The numbers at the top of a station owner's station page (views/station_stats.py): "Statistics", the period switch
 and "View all" (the home, this station, these dates); the strip of five numbers, each a link to where it comes from;
 the average listeners each day, the days before dashed; the most played songs. A period's link loads this card again
-in place and puts ?days= in the page's address (the lazy card reads it). Context: station, summary, numbers (Stat), periods, chart, home_url, songs_url.
+in place and puts ?days= in the page's address (the lazy card reads it). Context: station, summary, numbers (Stat), periods, chart (none while there is nothing to draw: chart_empty over
+the placeholder), home_url, songs_url.
 {% endcomment %}<section id="ui-station-stats" class="el-card mb-6" aria-labelledby="ui-station-stats-title">
     <div class="el-card-head flex-wrap">
         <h2 id="ui-station-stats-title">{% trans "Statistics" %}</h2>
@@ -17,11 +18,11 @@ in place and puts ?days= in the page's address (the lazy card reads it). Context
     <div class="grid gap-6 border-t border-border py-4 px-4 lg:grid-cols-3">
         <figure class="m-0 flex flex-col gap-3 min-w-0 lg:col-span-2">
             <figcaption class="text-[14px] leading-5 font-semibold text-text">{% trans "Average listeners each day" %}</figcaption>
-            {{ chart }}
+            {% if chart %}{{ chart }}{% else %}<div class="el-wcard-empty">{{ placeholder }}<span class="el-wcard-pill">{{ chart_empty }}</span></div>{% endif %}
         </figure>
         <div class="flex flex-col gap-3 min-w-0">
             <div class="flex items-center justify-between gap-2"><h3 class="m-0 text-[14px] leading-5 font-semibold text-text">{% trans "Most played songs" %}</h3>{% if summary.songs %}<a class="el-link text-[14px]" href="{{ songs_url }}">{% trans "View all" %}</a>{% endif %}</div>
-            {% if summary.songs %}{% include "partners/widgets/top_songs.html" with data=summary.songs %}{% else %}<p class="m-0 text-[14px] leading-5 text-text-3">{% trans "No songs counted on these days yet" %}</p>{% endif %}
+            {% if summary.songs %}{% include "partners/widgets/top_songs.html" with data=summary.songs %}{% else %}<p class="m-0 text-[14px] leading-5 text-text-3">{{ songs_empty }}</p>{% endif %}
         </div>
     </div>
 </section>
