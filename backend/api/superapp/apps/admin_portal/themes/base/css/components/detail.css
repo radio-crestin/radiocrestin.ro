@@ -48,7 +48,9 @@
   .el-record-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
   .el-record-main, .el-record-side, .el-record-rail, .el-record-activity { display: flex; flex-direction: column; gap: 48px; min-width: 0; }
   .el-record-side, .el-record-rail, .el-record-activity { gap: 40px; }
-  .el-record-rail:empty, #ui-rail-note:empty, .el-record-rail:not(:has(> *)) { display: none; }
+  /* A rail with nothing to show takes no room, its note's empty slot alone included: below 1200 px it comes first, and
+     an empty one left a 40 px gap over the record (radiocrestin.ro, for upstream). */
+  .el-record-rail:empty, #ui-rail-note:empty, .el-record-rail:not(:has(> :not(#ui-rail-note:empty))) { display: none; }
   @media (min-width: 1200px) {
     .el-record-cols { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 48px; }
     .el-record-main { grid-column: span 9; }
