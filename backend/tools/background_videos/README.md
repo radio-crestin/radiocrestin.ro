@@ -39,7 +39,7 @@ A changed file is a new version folder, never an overwrite: the CDN and the TVs 
 ## Remaking it
 
 Tools: ffmpeg with libx264, VideoToolbox and libvmaf (Homebrew's), Apple's HTTP Live Streaming tools
-(`mediastreamvalidator`), the aws CLI, and the bringes-infrastructure checkout for the bucket's credentials.
+(`mediastreamvalidator`), the aws CLI, and a checkout of the infrastructure repository for the bucket's credentials.
 Downloaded media goes in its own folder; these scripts take paths as arguments.
 
 ```sh

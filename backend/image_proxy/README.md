@@ -2,8 +2,7 @@
 
 Resizes and converts the images the API names, and streams our bucket's media files (the TV
 fireplace's HLS, video and sound), behind Cloudflare's cache. Open it to change how
-cdn.radiocrestin.ro serves an image; it is deployed from bringes-infrastructure
-(`environments/radio_crestin_production/config/image_proxy.yaml`).
+cdn.radiocrestin.ro serves an image; it is deployed from a private infrastructure repository.
 
 Three kinds of URL:
 
