@@ -102,10 +102,11 @@ final class AppState: ObservableObject {
 
     /// What the API said the last time it answered with its maintenance
     /// notice (`MaintenanceNotice`); nil once it answers normally again.
-    /// Meanwhile the screens show the notice, the stations play from the
-    /// catalog saved last on their own streams (`PlaybackCoordinator`
-    /// leaves HLS out), and nothing that needs the API shows: the screens
-    /// get every station `withoutLiveData`. The syncs keep asking, a
+    /// Meanwhile the screens show the app's maintenance notice
+    /// (`MaintenanceBanner`), the stations play from the catalog saved
+    /// last on their own streams (`PlaybackCoordinator` leaves HLS out),
+    /// and nothing that needs the API shows: the screens get every
+    /// station `withoutLiveData`. The syncs keep asking, a
     /// minute apart, and the first normal answer brings it all back.
     @Published private(set) var maintenance: MaintenanceNotice?
 

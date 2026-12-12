@@ -94,7 +94,7 @@ final class AppStateMaintenanceTests: XCTestCase {
     func test_the_saved_stations_stay_and_the_notice_shows() async {
         let appState = await launchUnderMaintenance(saved: [station(1), station(2)])
 
-        XCTAssertEqual(appState.maintenance?.text, MaintenanceNotice.defaultText)
+        XCTAssertNotNil(appState.maintenance)
         XCTAssertEqual(appState.stations.map(\.id), [1, 2])
         XCTAssertFalse(appState.homeShelves.isEmpty)
     }
@@ -114,6 +114,8 @@ final class AppStateMaintenanceTests: XCTestCase {
         XCTAssertEqual(appState.stations.map(\.totalListeners), [10, 10])
     }
 
+    /// Nothing is listed, so nothing plays: the API's own words, that the
+    /// stations will be back, are true there.
     func test_without_a_saved_catalog_the_notice_is_the_error_shown() async {
         StubAPIProtocol.serveMaintenance()
         let appState = launch()

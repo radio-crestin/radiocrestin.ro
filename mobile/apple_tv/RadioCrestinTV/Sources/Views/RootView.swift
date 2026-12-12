@@ -800,7 +800,7 @@ private struct BrandLine: View {
             BrandMark()
                 .accessibilityHidden(true)
             if let notice {
-                MaintenanceBanner(notice: notice)
+                MaintenanceBanner()
                     .transition(.opacity)
             }
         }

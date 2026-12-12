@@ -12,7 +12,10 @@ import Foundation
 /// Only that answer means maintenance: a network failure, a timeout or a
 /// server fault (5xx) without it is an ordinary outage.
 struct MaintenanceNotice: Equatable, Sendable {
-    /// The API's text, in Romanian when it sent one.
+    /// The API's text, in Romanian when it sent one. Shown only where no
+    /// station is listed (the error screen of a launch with no catalog at
+    /// all), where it is true that the stations will be back: the screens
+    /// that list them show the app's own notice (`MaintenanceBanner`).
     let text: String
 
     /// The text the app shows when the API sent none (a 405 has no body):

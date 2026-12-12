@@ -19,6 +19,20 @@ final class MaintenanceNoticeTests: XCTestCase {
         )
     }
 
+    // MARK: - On screen
+
+    /// The owner's words: the API's say the stations will be back, while
+    /// they play on.
+    @MainActor
+    func test_the_screens_show_the_apps_own_notice_not_the_apis() {
+        XCTAssertEqual(MaintenanceBanner.title, "Radio Creștin este în mentenanță")
+        XCTAssertEqual(
+            MaintenanceBanner.message,
+            "De obicei, posturile se aud în continuare, dar unele părți "
+                + "ale aplicației s-ar putea să nu funcționeze o vreme."
+        )
+    }
+
     // MARK: - Detection
 
     func test_the_live_maintenance_answer_is_maintenance_in_romanian() {
