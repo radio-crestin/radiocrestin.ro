@@ -246,16 +246,18 @@
    * its header and nothing stretches. */
   .el-dt .el-dt-menu { width: 100%; min-width: 48px; padding: 0 8px 0 4px; text-align: right; white-space: nowrap; }
   /* With a primary column (ui/table.py primary_index: the record's name, a post's title) it is that column that takes
-   * the rest, from 20rem (28rem from 1600 px, where the other columns leave room), and its text wraps to 2 lines
-   * (el-dt-lines-N), "…" after them, the whole in the cell's title: the table fills the page, no empty band at its
-   * right. A name beside its picture (`truncate`, one line elsewhere) wraps the same. Not on a phone's cards. */
+   * the rest, and its text wraps to 2 lines (el-dt-lines-N), "…" after them, the whole in the cell's title: the table
+   * fills the page, no empty band at its right. It asks for no more than 10rem (less than the 300 px one line it had),
+   * so it never makes a table scroll sideways: a table too wide for its frame is too wide by its other columns
+   * (default_hidden_columns). A name beside its picture (`truncate`, one line elsewhere) wraps the same. Not on a
+   * phone's cards. */
   @media (min-width: 640px) {
     .el-dt.has-primary { --dt-lines: 2; }
     .el-dt.el-dt-lines-1 { --dt-lines: 1; }
     .el-dt.el-dt-lines-3 { --dt-lines: 3; }
     .el-dt.el-dt-lines-4 { --dt-lines: 4; }
     .el-dt.has-primary .el-dt-menu { width: auto; }
-    .el-dt .is-primary { width: 100%; min-width: 20rem; }
+    .el-dt .is-primary { width: 100%; min-width: 10rem; }
     .el-dt tbody > tr > .is-primary { padding-top: 6px; padding-bottom: 6px; white-space: normal; }
     .el-dt:not(.is-wrap) tbody .is-primary :is(.el-dt-clip, .truncate) {
       display: -webkit-box; max-width: none; -webkit-box-orient: vertical; -webkit-line-clamp: var(--dt-lines);
@@ -264,7 +266,6 @@
     }
     .el-dt.is-wrap tbody .is-primary.el-dt-text { max-width: none; }
   }
-  @media (min-width: 1600px) { .el-dt .is-primary { min-width: 28rem; } }
   .el-dt tbody .el-dt-menu .el-btn { color: var(--text-3); }
   .el-dt tbody > tr:hover .el-dt-menu .el-btn { color: var(--text); }
   .el-dt-quick { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }

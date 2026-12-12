@@ -181,7 +181,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
 
     list_display = ['station_cell', 'status_badge', 'type_cell', 'groups_cell', 'now_playing_cell',
                     'order_cell', 'website', 'updated_at']
-    default_hidden_columns = ('website', 'updated_at')
+    # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
+    default_hidden_columns = ('website', 'updated_at', 'groups_cell')
     ui_status_column = 'status_badge'
     list_filter = [
         UpdateEmailFilter, 'disabled', 'is_public',

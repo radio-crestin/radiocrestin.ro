@@ -73,7 +73,8 @@ class ReviewsAdmin(SuperAppModelAdmin):
     list_display = ['stars_display', 'message_preview', 'verified_status', 'reply_state', 'station', 'song',
                     'user_identifier', 'created_at', 'ip_address']
     ui_primary_column = 'message_preview'  # the message takes the width, not the stars
-    default_hidden_columns = ('ip_address',)
+    # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
+    default_hidden_columns = ('ip_address', 'user_identifier', 'song')
     list_filter = [
         'stars',
         'verified',

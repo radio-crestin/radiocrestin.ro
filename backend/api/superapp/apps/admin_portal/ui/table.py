@@ -16,9 +16,10 @@ to every column, read from the field or the `@display` options:
   ellipsis, the whole text on hover (the key column too, unless it is a number).
 
 One column is the table's primary one (`primary_index`: the record's name, a post's title): from 640 px it takes the
-width the other columns leave, at least 20rem (28rem from 1600 px), and wraps to 2 lines (`ui_primary_lines`), the
-rest cut with "…" and the whole in the cell's title; so the table fills the page and no empty band is left at its
-right. An admin names it with `ui_primary_column` (False: none, the row menu's column takes the rest as before).
+width the other columns leave, at least 10rem (less than the 300 px line it had: it makes no table scroll sideways),
+and wraps to 2 lines (`ui_primary_lines`), the rest cut with "…" and the whole in the cell's title; so the table fills
+the page and no empty band is left at its right. An admin names it with `ui_primary_column` (False: none, the row
+menu's column takes the rest as before).
 
 On a phone (< 640 px) the same rows become cards: the key and the status on top, the next two columns
 (`role="fact"`) below, the rest hidden. Every row ends with its "…" button; its menu (`row_menus`) is built when it

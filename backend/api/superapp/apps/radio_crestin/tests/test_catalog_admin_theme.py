@@ -523,6 +523,22 @@ class PrimaryColumnTests(TestCase):
                 self.assertEqual(self.primary(page), column)
         self.assertIn(f'title="{long.strip()}"', self.client.get(admin_url('posts')).content.decode())  # whole
 
+    def test_the_widest_lists_hide_columns_until_chosen(self):
+        """The lead: no list scrolls sideways at 1440 px. The primary asks for 10rem at most (list.css), and the four
+        widest lists show fewer columns by default, so they fit from 1280 px (checked in the browser)."""
+        hidden = {
+            'stations': ('groups_cell',),
+            'reviews': ('user_identifier', 'song'),
+            'announcement': ('placement', 'unique_viewers_display', 'push_cell'),
+            'appusers': ('device_model', 'device_country', 'created_at'),
+        }
+        for model, columns in hidden.items():
+            page = self.client.get(admin_url(model)).content.decode()
+            self.assertIn('class="column-', page)  # the theme's table, its headers named after their columns
+            for column in columns:
+                with self.subTest(model=model, column=column):
+                    self.assertNotIn(f'class="column-{column} ', page)
+
     def test_an_admin_can_name_none(self):
         from ..admin.artists import ArtistsAdmin
 

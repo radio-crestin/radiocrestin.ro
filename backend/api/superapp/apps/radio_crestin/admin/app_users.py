@@ -81,7 +81,8 @@ def kind_of(user):
 class AppUsersAdmin(SuperAppModelAdmin):
     list_display = ['user_cell', 'type_badge', 'platform_cell', 'device_model', 'device_app_version',
                     'device_country', 'device_last_seen_at', 'created_at', 'id', 'is_active']
-    default_hidden_columns = ('id', 'is_active')
+    # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
+    default_hidden_columns = ('id', 'is_active', 'device_model', 'device_country', 'created_at')
     list_filter = ['is_active', PlatformFilter, IsAnonymousFilter, 'device_country', 'device_last_seen_at',
                    'created_at']
     # The table holds every device: don't count it twice per page, and skip the raw JSON on the list.
