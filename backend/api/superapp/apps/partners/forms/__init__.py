@@ -7,7 +7,7 @@ from django import forms
 from django.contrib.auth.forms import SetPasswordForm
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
-from superapp.apps.radio_crestin.models import OwnerType
+from superapp.apps.radio_crestin.models import AgreementKind, OwnerType
 from superapp.apps.radio_crestin.services import agreements as rc, contact_form
 from superapp.apps.radio_crestin.widgets import (
     LogoField, LogoInput, RightsField, StreamUrlField, StreamUrlInput, WhatsAppField,
@@ -150,6 +150,15 @@ OWNER_WORDING = {
 }
 
 
+# What the rights' list is for (radio_crestin widgets/rights.py has each kind's choices).
+RIGHTS_HINTS = {
+    AgreementKind.STATION: _('What lets the owner broadcast its content: tick each licence and write its number. It '
+                             'helps us show that the owner holds the rights needed.'),
+    AgreementKind.PRODUCER: _('What lets you give us the songs: tick each that applies. It helps us show that the '
+                              'rights are held.'),
+}
+
+
 def own_representative(values: dict) -> dict:
     """An individual represents itself: its name, as "Titular"."""
     return {'representative_name': values.get('legal_name', ''), 'representative_role': 'Titular'}
@@ -171,12 +180,12 @@ class OwnerForm(RulesForm):
     address = text(_('Address'), autocomplete='street-address')  # its words: OWNER_WORDING
     country = text(_('Country'), placeholder=_('e.g. Romania'), autocomplete='country-name')
     representative_phone = text(_('Contact phone'), kind='phone', autocomplete='tel')  # its words: OWNER_WORDING
-    rights_info = RightsField(label=_('Rights and licences'),
-                              help_text=_('What lets the owner broadcast its content: tick each licence and write its '
-                                          'number. It helps us show that the owner holds the rights needed.'))
+    rights_info = RightsField(label=_('Rights and licences'))  # its choices and hint: the agreement's kind's
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, kind=AgreementKind.STATION, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['rights_info'].set_kind(kind)
+        self.fields['rights_info'].help_text = RIGHTS_HINTS[kind]
         self.word_for_owner_type(self['owner_type'].value())
 
     def word_for_owner_type(self, owner_type):

@@ -13003,6 +13003,14 @@ msgid "Contact phone (optional)"
 msgstr "Telefon de contact (opțional)"
 
 #: superapp/apps/partners/forms/__init__.py
+msgid "What lets the owner broadcast its content: tick each licence and write its number. It helps us show that the owner holds the rights needed."
+msgstr "Ce îi permite titularului să difuzeze conținutul: bifați fiecare licență și scrieți numărul ei. Ne ajută să arătăm că titularul are drepturile necesare."
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "What lets you give us the songs: tick each that applies. It helps us show that the rights are held."
+msgstr "Ce vă permite să ne dați melodiile: bifați tot ce se potrivește. Ne ajută să arătăm că drepturile sunt deținute."
+
+#: superapp/apps/partners/forms/__init__.py
 msgid "The owner is"
 msgstr "Titularul este"
 
@@ -13035,10 +13043,6 @@ msgstr "ex. România"
 #: superapp/apps/radio_crestin/models/station_owners.py
 msgid "Rights and licences"
 msgstr "Drepturi și licențe"
-
-#: superapp/apps/partners/forms/__init__.py
-msgid "What lets the owner broadcast its content: tick each licence and write its number. It helps us show that the owner holds the rights needed."
-msgstr "Ce îi permite titularului să difuzeze conținutul: bifați fiecare licență și scrieți numărul ei. Ne ajută să arătăm că titularul are drepturile necesare."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "Representative's full name"
@@ -21434,18 +21438,6 @@ msgstr "Verifică formularul"
 msgid "Stream addresses to try"
 msgstr "Adrese de flux de încercat"
 
-#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/rights.html
-msgid "e.g. no. 123/2025"
-msgstr "ex. nr. 123/2025"
-
-#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/rights.html
-msgid "e.g. a contract with each artist we broadcast"
-msgstr "ex. contract cu fiecare artist pe care îl difuzăm"
-
-#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/rights.html
-msgid "Other rights or licences"
-msgstr "Alte drepturi sau licențe"
-
 #: superapp/apps/radio_crestin/uptime_card.py
 msgid "No uptime data yet."
 msgstr "Încă nu există date despre disponibilitate."
@@ -21611,6 +21603,28 @@ msgid "Choose an image of at least {side} × {side} pixels."
 msgstr "Alegeți o imagine de cel puțin {side} × {side} pixeli."
 
 #: superapp/apps/radio_crestin/widgets/rights.py
+msgid "e.g. no. 123/2025"
+msgstr "ex. nr. 123/2025"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+#, python-format
+msgid "%(body)s licence or contract number"
+msgstr "Numărul licenței sau al contractului %(body)s"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgctxt "rights"
+msgid "Other"
+msgstr "Altele"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "Other rights or licences"
+msgstr "Alte drepturi sau licențe"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "Write which other rights or licences."
+msgstr "Scrieți care sunt celelalte drepturi sau licențe."
+
+#: superapp/apps/radio_crestin/widgets/rights.py
 msgid "The music's authors: composers and lyricists"
 msgstr "Autorii muzicii: compozitori și textieri"
 
@@ -21623,11 +21637,6 @@ msgid "The recordings' producers"
 msgstr "Producătorii înregistrărilor"
 
 #: superapp/apps/radio_crestin/widgets/rights.py
-#, python-format
-msgid "%(body)s licence or contract number"
-msgstr "Numărul licenței sau al contractului %(body)s"
-
-#: superapp/apps/radio_crestin/widgets/rights.py
 msgid "We broadcast only our own content"
 msgstr "Difuzăm doar conținut propriu"
 
@@ -21636,21 +21645,50 @@ msgid "We hold the rights to everything we broadcast: no licence needed."
 msgstr "Deținem drepturile pentru tot ce difuzăm: nu avem nevoie de licențe."
 
 #: superapp/apps/radio_crestin/widgets/rights.py
-msgctxt "rights"
-msgid "Other"
-msgstr "Altele"
+msgid "e.g. a contract with each artist we broadcast"
+msgstr "ex. contract cu fiecare artist pe care îl difuzăm"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "I hold the rights to the songs I send"
+msgstr "Dețin drepturile asupra melodiilor trimise"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "As their author, performer or producer."
+msgstr "Ca autor, interpret sau producător al lor."
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "Through a record label or distributor"
+msgstr "Prin casa de discuri sau distribuitor"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "The record label's or distributor's name"
+msgstr "Numele casei de discuri sau al distribuitorului"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "e.g. Elim Music"
+msgstr "ex. Elim Music"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "Write the record label's or distributor's name."
+msgstr "Scrieți numele casei de discuri sau al distribuitorului."
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "e.g. a contract with each artist"
+msgstr "ex. contract cu fiecare artist"
 
 #: superapp/apps/radio_crestin/widgets/rights.py
 msgid "Choose at least one option."
 msgstr "Alegeți cel puțin o variantă."
 
 #: superapp/apps/radio_crestin/widgets/rights.py
-msgid "Write which other rights or licences."
-msgstr "Scrieți care sunt celelalte drepturi sau licențe."
+#, python-format
+msgid "Fill in what “%(choice)s” asks for."
+msgstr "Completați ce cere „%(choice)s”."
 
 #: superapp/apps/radio_crestin/widgets/rights.py
-msgid "“We broadcast only our own content” leaves the licences out: untick one or the other."
-msgstr "„Difuzăm doar conținut propriu” nu se poate alege împreună cu licențele: debifați una dintre variante."
+#, python-format
+msgid "“%(choice)s” leaves the other options out: untick one or the other."
+msgstr "„%(choice)s” nu se poate alege împreună cu celelalte variante: debifați una dintre ele."
 
 #: superapp/apps/radio_crestin/widgets/rights.py
 #: superapp/apps/radio_crestin/widgets/stream.py
@@ -22439,3 +22477,27 @@ msgstr "Adăugare: {name} „{object}”."
 #, python-brace-format
 msgid "Deleted {name} “{object}”."
 msgstr "Ștergere: {name} „{object}”."
+
+# Overrides Django's own Romanian ("sa" without its ă), under the new password.
+msgid "Your password can’t be too similar to your other personal information."
+msgstr "Parola nu trebuie să semene cu celelalte date personale."
+
+# Overrides Django's own Romanian ("Parola nu poate fi atât de comună. ").
+msgid "Your password can’t be a commonly used password."
+msgstr "Parola nu trebuie să fie una folosită des."
+
+# Overrides Django's own Romanian ("Parola nu poate fi doar cu numere.").
+msgid "Your password can’t be entirely numeric."
+msgstr "Parola nu poate conține doar cifre."
+
+# Overrides Django's own Romanian ("Acestă parolă este compusă exclusiv din elemente numerice.").
+msgid "This password is entirely numeric."
+msgstr "Această parolă conține doar cifre."
+
+# Overrides Django's own Romanian ("Această parolă este prea răspândită."), as its hint says it.
+msgid "This password is too common."
+msgstr "Această parolă este folosită prea des."
+
+# Overrides Django's own Romanian ("Introduceți parola precedentă pentru confirmare.": the one before is the old one).
+msgid "Enter the same password as before, for verification."
+msgstr "Introduceți aceeași parolă încă o dată, pentru verificare."

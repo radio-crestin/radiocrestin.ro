@@ -285,13 +285,17 @@ class StreamCheckPolicyTests(SimpleTestCase):
 class RightsForm(forms.Form):
     rights_info = RightsField()
 
+    def __init__(self, *args, kind='station', **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['rights_info'].set_kind(kind)
 
-def rights_posted(*ticked, **data):
+
+def rights_posted(*ticked, kind='station', **data):
     query = QueryDict(mutable=True)
     query.setlist('rights_info', list(ticked))
     for key, value in data.items():
         query[f'rights_info-{key}'] = value
-    return RightsForm(data=query)
+    return RightsForm(data=query, kind=kind)
 
 
 class RightsFieldTests(SimpleTestCase):
@@ -302,20 +306,21 @@ class RightsFieldTests(SimpleTestCase):
         text = form.cleaned_data['rights_info']
         self.assertEqual(text, 'UCMR-ADA: nr. 123/2025\nUPFR\nAltele: Contract cu artiștii')
         back = rights.read(text)
-        self.assertEqual((back.ticked, back.numbers['ucmr_ada'], back.other),
+        self.assertEqual((back.ticked, back.details['ucmr_ada'], back.details['other']),
                          (('ucmr_ada', 'upfr', 'other'), 'nr. 123/2025', 'Contract cu artiștii'))
         self.assertEqual(rights.read(rights.write(rights.read('Difuzăm doar conținut propriu'))).ticked,
                          ('own_content',))
 
     def test_an_older_free_text_reads_as_other(self):
         old = rights.read('UCMR-ADA nr. 5/2019, CREDIDAM nr. 7')
-        self.assertEqual((old.ticked, old.other), (('other',), 'UCMR-ADA nr. 5/2019, CREDIDAM nr. 7'))
+        self.assertEqual((old.ticked, old.details['other']), (('other',), 'UCMR-ADA nr. 5/2019, CREDIDAM nr. 7'))
 
     def test_what_it_refuses(self):
         self.assertEqual(rights_posted().errors['rights_info'], ['Choose at least one option.'])
         self.assertEqual(rights_posted('other', other=' ').errors['rights_info'],
                          ['Write which other rights or licences.'])
-        self.assertIn('leaves the licences out', rights_posted('own_content', 'upfr').errors['rights_info'][0])
+        self.assertIn('“We broadcast only our own content” leaves the other options out',
+                      rights_posted('own_content', 'upfr').errors['rights_info'][0])
         self.assertIn('at most 80 characters', rights_posted('upfr', upfr='1' * 81).errors['rights_info'][0])
 
     def test_a_form_with_an_error_keeps_what_was_ticked_and_typed(self):
@@ -327,3 +332,20 @@ class RightsFieldTests(SimpleTestCase):
         self.assertIn('<div class="rc-rights-detail" x-show="has(\'credidam\')">', html)
         unbound = str(RightsForm(initial={'rights_info': 'CREDIDAM: nr. 1/2020'})['rights_info'])
         self.assertIn('name="rights_info-credidam" value="nr. 1/2020"', unbound)
+        self.assertIn('aria-label="CREDIDAM licence or contract number"', unbound)
+        self.assertIn('data-alone="own_content"', unbound)
+
+    def test_a_producer_has_its_own_choices(self):
+        form = rights_posted('own_rights', 'label', kind='producer', label=' Elim  Music ')
+        self.assertTrue(form.is_valid(), form.errors)
+        text = form.cleaned_data['rights_info']
+        self.assertEqual(text, 'Dețin drepturile asupra melodiilor trimise\nPrin casa de discuri sau distribuitor: Elim Music')
+        self.assertEqual(rights.read(text, 'producer').ticked, ('own_rights', 'label'))
+        self.assertEqual(rights_posted('label', kind='producer').errors['rights_info'],
+                         ["Write the record label's or distributor's name."])
+        self.assertEqual(rights_posted('upfr', kind='producer').errors['rights_info'], ['Choose at least one option.'])
+        # A station's line in a producer's answer, or the other way round, reads as "Altele".
+        self.assertEqual(rights.read('UPFR: nr. 1', 'producer').details['other'], 'UPFR: nr. 1')
+        html = str(RightsForm(kind='producer')['rights_info'])
+        self.assertIn('I hold the rights to the songs I send', html)
+        self.assertNotIn('UCMR-ADA', html)

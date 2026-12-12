@@ -18,6 +18,7 @@ OWNER = {
     'rights_info': 'upfr', 'rights_info-upfr': 'nr. 12/2024',  # the boxes ticked, and each licence's number
     'representative_phone': '0712 345 678',
 }
+PRODUCER_RIGHTS = {'rights_info': 'own_rights'}  # a producer's own choices (radio_crestin widgets/rights.py)
 REPRESENTATIVE = {'representative_name': 'Ana Exemplu', 'representative_role': 'Președinte'}
 ORGANIZATION = {**OWNER, **REPRESENTATIVE}  # "My account › Owner": both on one page
 
@@ -63,7 +64,8 @@ class PortalTestCase(TestCase):
         return account
 
     def name_owner(self, **overrides):
-        return self.client.post(reverse('admin:partners_start_owner'), {**OWNER, **overrides})
+        rights = PRODUCER_RIGHTS if self.agreement.kind == AgreementKind.PRODUCER else {}
+        return self.client.post(reverse('admin:partners_start_owner'), {**OWNER, **rights, **overrides})
 
     def name_representative(self, **overrides):
         return self.client.post(reverse('admin:partners_start_representative'), {**REPRESENTATIVE, **overrides})

@@ -108,6 +108,9 @@ class OwnerStep(StepPage):
         given['country'] = given.get('country') or 'România'
         return given
 
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'kind': self.agreement.kind}  # a station's rights or a producer's
+
     def form_valid(self, form):
         onboarding.save(self.account, onboarding.OWNER, {name: form.cleaned_data.get(name, '')
                                                          for name in form.specs})

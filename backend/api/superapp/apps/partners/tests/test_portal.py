@@ -160,7 +160,7 @@ class OnboardingTests(PortalTestCase):
 
     def test_rights_are_a_list_of_choices_kept_as_text(self):
         both = self.name_owner(rights_info=['own_content', 'upfr'])
-        self.assertContains(both, 'leaves the licences out', status_code=422)
+        self.assertContains(both, 'leaves the other options out', status_code=422)
         self.assertContains(both, 'value="upfr" id="id_rights_info_2" checked', status_code=422)
         self.assertContains(both, 'name="rights_info-upfr" value="nr. 12/2024"', status_code=422)
         self.assertContains(self.name_owner(rights_info=[]), 'Choose at least one option.', status_code=422)
@@ -683,6 +683,12 @@ class ProducerOnboardingTests(PortalTestCase):
         self.sign_in(self.agreement)
         steps = self.client.get(reverse('admin:partners_start_owner')).content.decode()
         self.assertNotIn('Stations', steps.split('aria-label="Steps"', 1)[1].split('</ol>', 1)[0])
+        # A producer's rights: its own choices, not a radio's licences.
+        self.assertIn('I hold the rights to the songs I send', steps)
+        self.assertNotIn('UCMR-ADA', steps)
+        self.assertContains(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ana Cântăreața', tax_id='',
+                                            rights_info=['label']),
+                            'Write the record label&#x27;s or distributor&#x27;s name.', status_code=422)
         self.assertRedirects(self.name_owner(owner_type=OwnerType.INDIVIDUAL, legal_name='Ana Cântăreața', tax_id=''),
                              reverse('admin:partners_start_terms'), fetch_redirect_response=False)
         with patch(EMAILS):
@@ -690,6 +696,7 @@ class ProducerOnboardingTests(PortalTestCase):
         answer = self.agreement.answers.latest('created_at')
         self.assertEqual((answer.legal_name, answer.representative_name, answer.representative_email),
                          ('Ana Cântăreața', 'Ana Cântăreața', ''))
+        self.assertEqual(answer.rights_info, 'Dețin drepturile asupra melodiilor trimise')
 
 
 class NoRepresentativeEmailTests(PortalTestCase):
@@ -731,6 +738,15 @@ class ProducerPortalTests(PortalTestCase):
         for name in ('admin:partners_contacts', 'admin:partners_new_station'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 404, name)
         self.assertEqual(self.client.get(reverse('admin:partners_partnerstation_changelist')).status_code, 403)
+
+    def test_a_producer_changes_its_rights_in_my_account(self):
+        page = self.client.get(reverse('admin:partners_account_owner')).content.decode()
+        self.assertIn('value="own_rights" id="id_rights_info_0" checked', page)
+        with patch(EMAILS):
+            self.client.post(reverse('admin:partners_account_owner'), {
+                **ORGANIZATION, 'rights_info': ['label'], 'rights_info-label': 'Casa Exemplu'})
+        self.agreement.refresh_from_db()
+        self.assertEqual(self.agreement.latest_answer.rights_info, 'Prin casa de discuri sau distribuitor: Casa Exemplu')
 
     def test_no_review_emails_switch_for_a_producer(self):
         self.assertNotContains(self.client.get(reverse('admin:partners_account')), 'name="review_emails"')

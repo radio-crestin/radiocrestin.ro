@@ -124,6 +124,9 @@ class OwnerPage(SectionDialogMixin, PartnerPageMixin, UIFormPage):
         values['country'] = values.get('country') or 'România'
         return values
 
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'kind': self.agreement.kind}  # a station's rights or a producer's
+
     def form_valid(self, form):
         answers.save_ownership(self.agreement, form.cleaned_data, evidence.from_request(self.request))
         return self.saved_section(_("The owner's details are saved."))

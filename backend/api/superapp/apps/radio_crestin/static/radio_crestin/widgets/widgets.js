@@ -625,13 +625,15 @@
   // WhatsApp on the phone's number (WhatsAppField.tsx) ------------------------------------------------------------------
 
   // Rights and licences (rights.py) -------------------------------------------------------------------------------
-  /* A ticked licence shows its number, "Altele" its text; "Difuzăm doar conținut propriu" and the others exclude each
-   * other (ticking one unticks the other side), as the server checks. */
+  /* A ticked choice shows its detail (a licence's number, "Altele"'s text); a choice that goes alone (data-alone:
+   * "Difuzăm doar conținut propriu") and the others exclude each other, ticking one unticking the other side, as the
+   * server checks. */
   function rights() {
-    const OWN_CONTENT = "own_content";
     return {
       ticked: [],
+      alone: [],
       init() {
+        this.alone = (this.$root.dataset.alone || "").split(" ").filter(Boolean);
         this.read();
       },
       boxes() {
@@ -646,9 +648,9 @@
       toggled(event) {
         const box = event.target;
         if (box.checked) {
-          const own = box.value === OWN_CONTENT;
+          const goesAlone = this.alone.includes(box.value);
           for (const other of this.boxes()) {
-            if (other !== box && (own || other.value === OWN_CONTENT)) other.checked = false;
+            if (other !== box && (goesAlone || this.alone.includes(other.value))) other.checked = false;
           }
         }
         this.read();
