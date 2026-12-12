@@ -113,7 +113,7 @@ class StationPlaylistItemType:
 
 
 # Every field but the owner's own: where it came from and whether it is hidden (hidden ones are never served).
-@strawberry_django.type(model=Posts, exclude=["source", "hidden", "owner_edited_at"])
+@strawberry_django.type(model=Posts, exclude=["source", "hidden", "hidden_by", "owner_edited_at"])
 class PostType:
     id: int = strawberry_django.field()
     station_id: int = strawberry_django.field()

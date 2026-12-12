@@ -29,7 +29,7 @@ from superapp.apps.admin_portal.ui import containers, record_views
 from superapp.apps.admin_portal.ui.pages import DetailCard, DetailRow, NextStep, QuickFilter
 from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
-from superapp.apps.radio_crestin.models import AnnouncementStatus, PostSource, Stations
+from superapp.apps.radio_crestin.models import AnnouncementStatus, HiddenBy, PostSource, Stations
 
 from ..access import owner_for
 from ..models import ContentAction, ContentChange, ContentChangeStatus, PartnerAnnouncement, PartnerPost
@@ -37,12 +37,13 @@ from ..partner_admin import PartnerModelAdmin
 from ..services import content_changes
 from .partner_reviews import StationFilter
 
-PENDING, REJECTED, HIDDEN, SHOWN, DRAFT, SCHEDULED, ENDED = (
-    'pending', 'rejected', 'hidden', 'shown', 'draft', 'scheduled', 'ended')
-STATE_LABELS = {PENDING: 'warning', REJECTED: 'danger', HIDDEN: '', SHOWN: 'success', DRAFT: '', SCHEDULED: 'info',
-                ENDED: ''}
+PENDING, REJECTED, HIDDEN, TEAM_HIDDEN, SHOWN, DRAFT, SCHEDULED, ENDED = (
+    'pending', 'rejected', 'hidden', 'team_hidden', 'shown', 'draft', 'scheduled', 'ended')
+STATE_LABELS = {PENDING: 'warning', REJECTED: 'danger', HIDDEN: '', TEAM_HIDDEN: 'danger', SHOWN: 'success', DRAFT: '',
+                SCHEDULED: 'info', ENDED: ''}
 STATE_WORDS = {
     PENDING: _('Waiting for approval'), REJECTED: _('Not approved'), HIDDEN: _('Hidden'),
+    TEAM_HIDDEN: _('Hidden by the team'),
     SHOWN: pgettext_lazy('visible to listeners', 'Shown'),
     DRAFT: _('Not shown'), SCHEDULED: _('Scheduled'), ENDED: _('Ended'),
 }
@@ -269,6 +270,8 @@ class PartnerPostAdmin(SentForApprovalAdmin):
 
     def state(self, obj) -> str:
         status = self.change_status(obj)
+        if obj.hidden and obj.hidden_by == HiddenBy.STAFF:
+            return TEAM_HIDDEN  # whatever waits: the team's decision stands
         if status == ContentChangeStatus.PENDING:
             return PENDING
         if obj.hidden:

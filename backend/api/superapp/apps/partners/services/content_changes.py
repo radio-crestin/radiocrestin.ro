@@ -8,8 +8,8 @@
   station"): a new one is a draft until approved, then active; changes to an active one wait as an article's do.
 - One version waits per article or announcement: a newer one replaces it. Something not shown yet (new, or never
   approved) changes at once in its row, still hidden, and its request waits with the new values.
-- What only takes away needs no approval: hiding an article (and showing again one listeners saw before), stopping
-  an announcement.
+- What only takes away needs no approval: hiding an article (and showing again one listeners saw before, that the
+  owner hid: never one the team hid, `Posts.hidden_by`), stopping an announcement.
 - The team gets an email per version waiting (TEAM_EMAIL_DELAY after it was sent, so quick fixes make one email);
   the owner's login gets one when staff approve or reject it (tasks/content_changes.py).
 """
@@ -26,7 +26,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.text import slugify
 
 from superapp.apps.radio_crestin.models import (
-    ActionType, AgreementKind, Announcement, AnnouncementStatus, Placement, PostSource, Posts, StationOwner,
+    ActionType, AgreementKind, Announcement, AnnouncementStatus, HiddenBy, Placement, PostSource, Posts, StationOwner,
 )
 
 from ..models import ContentAction, ContentChange, ContentChangeStatus, ContentKind, PartnerAccount
@@ -227,7 +227,7 @@ def approve(change: ContentChange, user) -> ContentChange:
     if isinstance(target, Posts):
         target.owner_edited_at = timezone.now()
         if change.action == ContentAction.CREATE:
-            target.hidden = False
+            target.hidden, target.hidden_by = False, ''
     elif change.action == ContentAction.CREATE:
         target.status = AnnouncementStatus.ACTIVE
     apply(target, values)
@@ -259,20 +259,22 @@ def _decide(change: ContentChange, user, status: str):
 # What needs no approval --------------------------------------------------------------------------------------------
 
 def can_show_again(post: Posts) -> bool:
-    return post.hidden and is_public(post)
+    """One the owner hid itself, that listeners saw before (never one the team hid, nor a new one waiting)."""
+    return post.hidden and post.hidden_by == HiddenBy.OWNER and is_public(post)
 
 
 def hide(post: Posts):
-    Posts.objects.filter(pk=post.pk).update(hidden=True, updated_at=timezone.now())
-    post.hidden = True
+    if post.hidden:
+        return  # hidden already (by the team, it stays theirs)
+    Posts.objects.filter(pk=post.pk).update(hidden=True, hidden_by=HiddenBy.OWNER, updated_at=timezone.now())
+    post.hidden, post.hidden_by = True, HiddenBy.OWNER
 
 
 def show_again(post: Posts):
-    """Shows an article the owner hid: one listeners saw before (never a new one waiting for approval)."""
     if not can_show_again(post):
         return
-    Posts.objects.filter(pk=post.pk).update(hidden=False, updated_at=timezone.now())
-    post.hidden = False
+    Posts.objects.filter(pk=post.pk).update(hidden=False, hidden_by='', updated_at=timezone.now())
+    post.hidden, post.hidden_by = False, ''
 
 
 def can_stop(announcement: Announcement, now=None) -> bool:

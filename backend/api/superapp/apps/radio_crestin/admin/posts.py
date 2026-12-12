@@ -15,7 +15,7 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 
-from ..models import PostSource, Posts
+from ..models import HiddenBy, PostSource, Posts
 
 
 def last_week_q():
@@ -28,14 +28,14 @@ class PostsAdmin(SuperAppModelAdmin):
     list_filter = ['station', 'source', 'hidden', 'published', 'created_at']
     search_fields = ['title', 'description', 'station__title']
     autocomplete_fields = ['station']
-    readonly_fields = ['owner_edited_at', 'created_at', 'updated_at']
+    readonly_fields = ['hidden_by', 'owner_edited_at', 'created_at', 'updated_at']
     list_select_related = ['station']
     ordering = ['-published']
     list_per_page = 25
     show_full_result_count = False
     fieldsets = (
         (_('Post'), {'fields': ('title', 'description', 'link', 'published', 'station')}),
-        (_('Visibility'), {'fields': ('hidden', 'source', 'owner_edited_at')}),
+        (_('Visibility'), {'fields': ('hidden', 'hidden_by', 'source', 'owner_edited_at')}),
         (_('Timestamps'), {'fields': ('created_at', 'updated_at'), 'classes': ('ui-form-only', 'collapse')}),
     )
     ui_quick_filters = (
@@ -44,6 +44,12 @@ class PostsAdmin(SuperAppModelAdmin):
         QuickFilter('owners', _('From station owners'), q=Q(source=PostSource.OWNER) | Q(owner_edited_at__isnull=False)),
     )
     ui_empty_text = _('Posts appear here when a station’s feed is read.')
+
+    def save_model(self, request, obj, form, change):
+        """Hidden here, it stays hidden: its owner can't show it again (partners services/content_changes.py)."""
+        if 'hidden' in form.changed_data:
+            obj.hidden_by = HiddenBy.STAFF if obj.hidden else ''
+        super().save_model(request, obj, form, change)
 
     def get_ui_search_placeholder(self, request):
         return _('Search by title or station')

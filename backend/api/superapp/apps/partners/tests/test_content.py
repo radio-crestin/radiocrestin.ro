@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import (
-    Announcement, AnnouncementStatus, Placement, PostSource, Posts, Stations,
+    Announcement, AnnouncementStatus, HiddenBy, Placement, PostSource, Posts, Stations,
 )
 from superapp.apps.radio_crestin_scraping.services.station_service import StationService
 from superapp.apps.radio_crestin_scraping.utils.data_types import RssFeedPost, StationRssFeedData
@@ -137,6 +137,16 @@ class ArticleServiceTests(ContentTestCase):
         content_changes.show_again(post)
         post.refresh_from_db()
         self.assertFalse(post.hidden)
+
+    def test_what_the_team_hid_the_owner_cant_show_again(self):
+        post = feed_post(self.station)
+        Posts.objects.filter(pk=post.pk).update(hidden=True, hidden_by=HiddenBy.STAFF)
+        post.refresh_from_db()
+        self.assertFalse(content_changes.can_show_again(post))
+        content_changes.show_again(post)
+        content_changes.hide(post)
+        post.refresh_from_db()
+        self.assertEqual((post.hidden, post.hidden_by), (True, HiddenBy.STAFF))
 
     def test_at_most_max_pending_versions_wait_per_owner(self):
         posts = [feed_post(self.station, link=f'https://exemplu.test/{n}') for n in range(3)]
@@ -318,6 +328,19 @@ class StaffAdminTests(ContentTestCase):
         self.client.post(url, {'reason': 'Nu e despre stație.'}, **DIALOG)
         self.change.refresh_from_db()
         self.assertEqual(self.change.status, ContentChangeStatus.REJECTED)
+
+    def test_hiding_an_article_in_staffs_admin_keeps_it_from_its_owner(self):
+        url = reverse('admin:radio_crestin_posts_change', args=(self.post.pk,)) + '?_edit=1'
+        form = {'title': self.post.title, 'description': self.post.description, 'link': self.post.link,
+                'published_0': PUBLISHED.strftime('%Y-%m-%d'), 'published_1': PUBLISHED.strftime('%H:%M'),
+                'station': self.station.pk, 'hidden': 'on', 'source': PostSource.FEED}
+        self.client.post(url, form, **DIALOG)
+        self.post.refresh_from_db()
+        self.assertEqual((self.post.hidden, self.post.hidden_by), (True, HiddenBy.STAFF))
+        self.client.force_login(self.partner)
+        page = self.client.get(reverse('admin:partners_partnerpost_change', args=(self.post.pk,)))
+        self.assertContains(page, 'Hidden by the team')
+        self.assertNotContains(page, reverse('admin:partners_partnerpost_show', args=(self.post.pk,)))
 
     def test_staff_never_open_the_partners_lists(self):
         self.assertEqual(self.client.get(reverse('admin:partners_partnerpost_changelist')).status_code, 403)

@@ -7,6 +7,11 @@ class PostSource(models.TextChoices):
     OWNER = 'owner', _('Written by the station\'s owner')
 
 
+class HiddenBy(models.TextChoices):
+    OWNER = 'owner', _('The station\'s owner')
+    STAFF = 'staff', _('The Radio Creștin team')
+
+
 class Posts(models.Model):
     """A station's article: read from its RSS feed, or written by its owner in the partner admin. Its owner's
     changes reach it only once staff approve them (partners services/content_changes.py); from then on the feed
@@ -24,6 +29,10 @@ class Posts(models.Model):
         _("Hidden"), default=False,
         help_text=_("Not shown to listeners: hidden by the station's owner, or written by the owner and not "
                     "approved yet."),
+    )
+    hidden_by = models.CharField(
+        _("Hidden by"), max_length=8, choices=HiddenBy.choices, blank=True, default='',
+        help_text=_("Who hid it: the owner may show again only what it hid itself."),
     )
     owner_edited_at = models.DateTimeField(
         _("Owner's version approved at"), null=True, blank=True,

@@ -12303,6 +12303,12 @@ msgid "Hidden"
 msgstr "Ascuns"
 
 #: superapp/apps/partners/admin/partner_content.py
+#: superapp/apps/partners/admin/partner_reviews.py
+#: superapp/apps/partners/templates/partners/admin/review_reply.html
+msgid "Hidden by the team"
+msgstr "Ascuns de echipă"
+
+#: superapp/apps/partners/admin/partner_content.py
 #: superapp/apps/radio_crestin/admin/posts.py
 msgctxt "visible to listeners"
 msgid "Shown"
@@ -12675,11 +12681,6 @@ msgstr "Recenzie"
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/reviews/review_card.html
 msgid "Stars only, no message"
 msgstr "Doar stele, fără mesaj"
-
-#: superapp/apps/partners/admin/partner_reviews.py
-#: superapp/apps/partners/templates/partners/admin/review_reply.html
-msgid "Hidden by the team"
-msgstr "Ascuns de echipă"
 
 #: superapp/apps/partners/admin/partner_reviews.py
 #: superapp/apps/radio_crestin/admin/reviews.py
@@ -19903,8 +19904,24 @@ msgid "Written by the station's owner"
 msgstr "Scris de proprietarul stației"
 
 #: superapp/apps/radio_crestin/models/posts.py
+msgid "The station's owner"
+msgstr "Proprietarul stației"
+
+#: superapp/apps/radio_crestin/models/posts.py
+msgid "The Radio Creștin team"
+msgstr "Echipa Radio Creștin"
+
+#: superapp/apps/radio_crestin/models/posts.py
 msgid "Not shown to listeners: hidden by the station's owner, or written by the owner and not approved yet."
 msgstr "Nu apare ascultătorilor: ascuns de proprietarul stației sau scris de proprietar și încă neaprobat."
+
+#: superapp/apps/radio_crestin/models/posts.py
+msgid "Hidden by"
+msgstr "Ascuns de"
+
+#: superapp/apps/radio_crestin/models/posts.py
+msgid "Who hid it: the owner may show again only what it hid itself."
+msgstr "Cine l-a ascuns: proprietarul poate afișa din nou doar ce a ascuns el însuși."
 
 #: superapp/apps/radio_crestin/models/posts.py
 msgid "Owner's version approved at"
