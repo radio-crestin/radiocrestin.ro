@@ -8,7 +8,8 @@ that overview_widgets.py draws. What each number is made of:
   of reports from the last hour). The apps' "listeners" add the same two.
 - Reported listeners, songs played, top songs: the now-playing history (`StationsNowPlayingHistory`), kept
   NOW_PLAYING_HISTORY_RETENTION_DAYS (7 by default): a window or comparison reaching further back shows gaps, never
-  zeros. A play is one song start on one station (a song row and its listener-count rows share the start).
+  zeros. A play is one song start on one station (a song row and its listener-count rows share the start), known
+  song or not.
 - New songs: songs created in the period (scrapers and pods create a song the first time they hear it).
 """
 
@@ -145,8 +146,9 @@ def reported_listeners(window: Window, now: datetime | None = None) -> Metric:
 
 
 def songs_played(window: Window, now: datetime | None = None) -> Metric:
-    """Song starts with a known song, counted once per station and start, in the bucket the song started in."""
-    plays = StationsNowPlayingHistory.objects.filter(song__isnull=False)
+    """Song starts, known song or not (the history from before the catalogue's rebuild lost its songs), counted once
+    per station and start, in the bucket the song started in (the listening days count them alike)."""
+    plays = StationsNowPlayingHistory.objects.all()
     totals = _summed_per_station(plays, window, _song_start(), Count(_song_start(), distinct=True))
     return _summed(totals, window, history_kept_since(now))
 

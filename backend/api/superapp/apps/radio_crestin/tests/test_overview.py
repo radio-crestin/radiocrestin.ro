@@ -183,14 +183,14 @@ class MusicTests(TestCase):
         played(cls.three, cls.carol, nine.replace(hour=10))
         for minute in range(5):
             played(cls.one, cls.jingle, nine.replace(hour=11) + timedelta(minutes=minute * 10))
-        played(cls.two, None, nine.replace(hour=12), listeners=3)  # no song: not a play
+        played(cls.two, None, nine.replace(hour=12), listeners=3)  # a song the history lost: still a play
 
-    def test_songs_played_counts_each_start_once_per_station(self):
+    def test_songs_played_counts_each_start_once_per_station_known_song_or_not(self):
         metric = overview.songs_played(window(), NOW)
         points = dict(metric.points)
         nine = NOW.replace(hour=9)
-        self.assertEqual([points[nine.replace(hour=hour)] for hour in (9, 10, 11, 12)], [3, 1, 5, 0])
-        self.assertEqual(metric.value, 9)
+        self.assertEqual([points[nine.replace(hour=hour)] for hour in (9, 10, 11, 12)], [3, 1, 5, 1])
+        self.assertEqual(metric.value, 10)
 
     def test_top_songs_rank_by_stations_then_plays_and_leave_out_songs_without_artist(self):
         tops = overview.top_songs(window())
@@ -212,7 +212,7 @@ class MusicTests(TestCase):
             metric = overview.songs_played(window(TODAY - timedelta(days=13), TODAY, 'day', 'previous_period'), NOW)
         values = [y for _x, y in metric.points]
         self.assertEqual(values[:6], [None] * 6)  # the days before the history kept
-        self.assertEqual(values[-1], 9)
+        self.assertEqual(values[-1], 10)
         self.assertEqual((metric.compare_points, metric.previous), ([], None))
 
 

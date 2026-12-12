@@ -148,7 +148,7 @@ def _register_period():
     )
     _register_metric(
         'songs_played', _('Songs played'), stats.PLAYS, href=SONGS,
-        info=_("We count each play of a song we can identify on your stations. ") + DAYS_NOTE,
+        info=_("We count each song your stations started, also those we couldn't name. ") + DAYS_NOTE,
     )
 
 
