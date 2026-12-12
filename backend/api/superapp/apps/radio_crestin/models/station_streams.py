@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from ..utils.apps_order import keep_apps_order
+
 
 class StationStreams(models.Model):
     STREAM_TYPES = [
@@ -30,5 +32,5 @@ class StationStreams(models.Model):
         return f"{self.station} · {self.stream_url}"
 
     def save(self, *args, **kwargs):
-        self.order = round(self.station_stream_order) if self.station_stream_order is not None else 0
+        keep_apps_order(self, 'station_stream_order', kwargs)
         super().save(*args, **kwargs)

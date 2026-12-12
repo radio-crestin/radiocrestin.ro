@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from ..utils.apps_order import keep_apps_order
+
 
 class StationToStationGroup(models.Model):
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
@@ -22,5 +24,5 @@ class StationToStationGroup(models.Model):
         return f"{self.station} · {self.group}"
 
     def save(self, *args, **kwargs):
-        self.order = round(self.station_to_station_group_order) if self.station_to_station_group_order is not None else 0
+        keep_apps_order(self, 'station_to_station_group_order', kwargs)
         super().save(*args, **kwargs)
