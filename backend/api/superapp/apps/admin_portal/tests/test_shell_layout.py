@@ -57,8 +57,8 @@ class PageWidthTests(SimpleTestCase):
 
 
 class NothingMovesThePageTests(SimpleTestCase):
-    """Opening a drawer, a dialog, a menu, the palette or the phone's sidebar, or switching the rail, leaves the page
-    where it is: not a pixel to the side, no reflow of the table under an animation."""
+    """Opening a drawer, a dialog, a menu, the palette or the phone's sidebar leaves the page where it is: not a pixel
+    to the side. Switching the rail slides the sidebar's column and the page follows it, then settles."""
 
     @classmethod
     def setUpClass(cls):
@@ -73,9 +73,15 @@ class NothingMovesThePageTests(SimpleTestCase):
         # lockScroll (drawer.js) reads scrollbar-gutter: padding on top of the kept gutter narrowed the page by 15 px.
         self.assertIn("scrollbarGutter", self.js)
 
-    def test_the_sidebar_column_switches_at_once(self):
-        self.assertIsNone(re.search(r"transition[\w-]*:[^;}]*grid-template-columns", self.css))
-        self.assertNotIn("el-side-anim", self.css + self.js)
+    def test_the_sidebar_column_slides_and_the_page_settles_at_its_new_width(self):
+        frame = "".join(rules(self.css, ".el-app"))
+        self.assertIn("transition:grid-template-columns var(--dur-4) var(--ease-ui)", frame)  # none with reduced motion
+        self.assertIn("transition:left var(--dur-4) var(--ease-ui)", "".join(rules(self.css, ".el-rail-handle")))
+        # While it slides, a chart still drawn at its old width never makes the window scroll sideways.
+        self.assertEqual(rules(self.css, ".el-app.is-resizing>.el-main-col"), ["overflow-x:clip"])
+        # Once it settles, what sizes itself from the window (ApexCharts, Chart.js) redraws at the new width.
+        self.assertIn('"grid-template-columns"', self.js)
+        self.assertIn('new Event("resize")', self.js)
 
 
 class PageChangeTests(SimpleTestCase):

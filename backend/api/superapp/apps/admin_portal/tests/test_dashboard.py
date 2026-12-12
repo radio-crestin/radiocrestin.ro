@@ -91,9 +91,14 @@ class _Dashboard(TestCase):
 
 
 class RegistryTests(_Dashboard):
-    def test_spans_and_kinds_are_checked(self):
+    def test_spans_heights_and_kinds_are_checked(self):
         with self.assertRaises(ValueError):
-            register_widget("wide", "Wide", page=PAGE, span=6, compute=lambda q: 1)
+            register_widget("wide", "Wide", page=PAGE, span=5, compute=lambda q: 1)
+        with self.assertRaises(ValueError):
+            register_widget("tall", "Tall", page=PAGE, rows=4, compute=lambda q: 1)
+        for span in (2, 3, 4, 6):  # a third, a half, two thirds, the row
+            register_widget("sized", "Sized", page=PAGE, span=span, rows=span // 2, compute=lambda q: 1)
+        unregister_widget(PAGE, "sized")
         with self.assertRaises(ValueError):
             register_widget("pie", "Pie", page=PAGE, kind="pie", compute=lambda q: 1)
 
@@ -139,6 +144,41 @@ class LayoutTests(_Dashboard):
 
     def test_choosing_keeps_the_places_of_the_kept_ones(self):
         self.assertEqual(layouts.choose(["a", "b", "c"], ["c", "d", "a"]), ["a", "c", "d"])
+
+    def _sizes(self, user):
+        request = RequestFactory().get("/")
+        request.user = user
+        return layouts.sizes(request, PAGE)
+
+    def test_a_resized_card_keeps_its_size_and_its_place(self):
+        self.assertEqual(self._sizes(self.user), {})
+        layouts.resize(self.user, PAGE, "groups", 6, 2, ["signups", "groups"])  # never saved: the defaults as shown
+        self.assertEqual(DashboardLayout.objects.get(user=self.user, page=PAGE).layout,
+                         ["signups", {"slug": "groups", "span": 6, "rows": 2}])  # fmt: skip
+        self.assertEqual(self._arrangement(self.user), ["signups", "groups"])
+        self.assertEqual(self._sizes(self.user), {"groups": (6, 2)})
+        layouts.save(self.user, PAGE, ["groups", "audit", "signups"])  # moved: the size goes with the card
+        self.assertEqual(self._arrangement(self.user), ["groups", "audit", "signups"])
+        self.assertEqual(self._sizes(self.user), {"groups": (6, 2)})
+        layouts.save(self.user, PAGE, ["audit"])  # removed: its size goes too
+        layouts.save(self.user, PAGE, ["audit", "groups"])
+        self.assertEqual(self._sizes(self.user), {})
+
+    def test_sizes_are_checked_and_rows_saved_before_sizes_or_heights_still_read(self):
+        for span, rows in ((5, 1), (2, 4)):
+            with self.assertRaises(ValueError):
+                layouts.resize(self.user, PAGE, "groups", span, rows, ["groups"])
+        DashboardLayout.objects.create(user=self.user, page=PAGE, layout=[
+            "groups", {"slug": "signups", "span": 4}, {"slug": "audit", "span": 7, "rows": 9}, 3,
+        ])  # fmt: skip
+        self.assertEqual(self._arrangement(self.user), ["groups", "signups", "audit"])
+        self.assertEqual(self._sizes(self.user), {"signups": (4, None)})  # a span or rows that isn't a size is none
+
+    def test_each_person_their_own_sizes(self):
+        clerk = _user("clerk", "view_group")
+        layouts.resize(self.user, PAGE, "groups", 4, 3, ["signups", "groups"])
+        layouts.resize(clerk, PAGE, "groups", 2, 1, ["signups", "groups"])
+        self.assertEqual((self._sizes(self.user), self._sizes(clerk)), ({"groups": (4, 3)}, {"groups": (2, 1)}))
 
 
 class FilterTests(TestCase):
@@ -303,6 +343,43 @@ class CatalogueAndLayoutViewTests(_Dashboard):
         self.assertEqual(self.client.get(self.layout_url).status_code, 405)
         other = reverse("admin:ui_dashboard_layout", args=("nope",))
         self.assertEqual(self.client.post(other, {"mode": "arrange"}).status_code, 404)
+        self.assertFalse(DashboardLayout.objects.exists())
+
+    def test_resize_keeps_one_cards_size_in_the_persons_own_layout(self):
+        boss = _user("boss", is_superuser=True)
+        layouts.save(boss, PAGE, ["groups"])
+        size = {"mode": "resize", "widget": "groups", "span": "4", "rows": "2"}
+        self.assertEqual(self.client.post(self.layout_url, size, **HTMX).status_code, 204)
+        self.assertEqual(DashboardLayout.objects.get(user=self.user, page=PAGE).layout,
+                         ["signups", {"slug": "groups", "span": 4, "rows": 2}])  # fmt: skip
+        self.assertEqual(DashboardLayout.objects.get(user=boss, page=PAGE).layout, ["groups"])  # another's: untouched
+        page = self.client.get("/test-dashboard/")
+        self.assertContains(page, 'class="el-dash-cell el-span-4 el-rows-2" data-widget="groups"')
+        self.assertContains(page, 'class="el-dash-cell el-span-2 el-rows-1" data-widget="signups"')  # the widget's own
+        self.assertContains(page, 'data-dash-span="4" data-name="Large" aria-checked="true"')
+        self.assertContains(page, 'data-dash-span="3" data-name="Medium" aria-checked="false"')
+        self.assertContains(page, 'data-dash-rows="2" data-name="2 rows" aria-checked="true"')
+        self.assertContains(page, 'data-dash-rows="1" data-name="1 row" aria-checked="false"')
+        back = self.client.post(self.layout_url, {**size, "rows": "3", "next": "/portal/"})
+        self.assertRedirects(back, "/portal/", fetch_redirect_response=False)  # without JavaScript
+        self.assertEqual(DashboardLayout.objects.get(user=self.user, page=PAGE).layout[1]["rows"], 3)
+
+    def test_resize_refuses_a_card_not_on_the_dashboard_or_a_size_there_is_none_of(self):
+        for data in ({"widget": "audit", "span": "4", "rows": "1"},  # not the clerk's to see
+                     {"widget": "gone", "span": "4", "rows": "1"}, {"widget": "groups", "span": "5", "rows": "1"},
+                     {"widget": "groups", "span": "4", "rows": "4"}, {"widget": "groups", "span": "4"}):  # fmt: skip
+            with self.subTest(data):
+                response = self.client.post(self.layout_url, {"mode": "resize", **data}, **HTMX)
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(DashboardLayout.objects.exists())
+
+    def test_resize_needs_the_csrf_token_and_a_signed_in_person(self):
+        size = {"mode": "resize", "widget": "groups", "span": "4", "rows": "2"}
+        client = self.client_class(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        self.assertEqual(client.post(self.layout_url, size).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.post(self.layout_url, size).status_code, 302)
         self.assertFalse(DashboardLayout.objects.exists())
 
     def test_a_post_needs_the_csrf_token(self):

@@ -23,8 +23,7 @@ COPY = {
     'checking': _('Checking the address…'),
     'ok': _('The live stream works.'),
     'failed': _("We couldn't play the live stream. Check the address."),
-    'insecure': _("The address starts with http:// and can't play in this page. We check it after you save the "
-                  "details."),
+    'insecure': _("We can’t play an http:// stream on this page. We’ll check the address after you save the details."),
     'loading': _('Loading the live stream…'),
     'playing': _('The live stream is playing.'),
 }

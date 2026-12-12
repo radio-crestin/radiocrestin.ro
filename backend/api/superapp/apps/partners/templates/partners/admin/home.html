@@ -9,7 +9,7 @@ screen readers.
     {% if stations_guide %}<div class="mb-4">{% include "partners/admin/stations_guide.html" with guide=stations_guide %}</div>{% endif %}
     {% if dashboard %}
         {% include "ui/dashboard/overview.html" %}
-        <p class="m-0 mt-4 text-[13px] leading-5 text-text-3">{% trans "A day's numbers appear the next day. We show only totals, never anything about one listener." %}</p>
+        <p class="m-0 mt-4 text-[13px] leading-5 text-text-3">{% trans "Each day’s figures are available the following day. We show totals only, so individual listeners can’t be identified." %}</p>
     {% else %}
         <div class="el-dash-empty">
             <b>{% trans "Welcome" %}</b>

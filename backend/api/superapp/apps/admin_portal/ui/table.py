@@ -55,6 +55,7 @@ from unfold.templatetags.unfold_list import result_headers
 from unfold.utils import display_for_dropdown, display_for_field, display_for_header, display_for_value
 
 from superapp.apps.admin_portal.ui import status
+from superapp.apps.admin_portal.widgets.rich_text import plain_text, shows_rich_text
 
 if TYPE_CHECKING:
     from django.contrib.admin.views.main import ChangeList
@@ -299,6 +300,8 @@ def _cell_html(cl: ChangeList, result: Any, name: Any, kind: str) -> tuple[SafeS
         return (empty, True, None) if related is None else (str(related), False, related)
     if isinstance(found, models.DateField) and not getattr(found, "flatchoices", None):
         return short_date(value), False, value
+    if shows_rich_text(admin, found):
+        return plain_text(str(value), lines=True), False, value
     return display_for_field(value, found, empty), False, value
 
 

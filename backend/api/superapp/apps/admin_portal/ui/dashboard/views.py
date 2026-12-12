@@ -3,7 +3,7 @@
     DashboardPage           a page with "Your overview": the toolbar (filters, "+ Add", "Edit") and the person's widgets
     WidgetView              ui/dashboard/<page>/widgets/<slug>/   one widget: a fragment (htmx), else a page of its own
     CatalogueView           ui/dashboard/<page>/add/              "Add charts": every widget the person may add
-    LayoutView              ui/dashboard/<page>/layout/           POST: keep the person's arrangement
+    LayoutView              ui/dashboard/<page>/layout/           POST: keep the person's arrangement, or a card's size
 
 Every view is the admin's (signed in, ``admin_view``); a widget needs its own permission, and a person only ever
 arranges their own dashboard with the widgets they may see.
@@ -30,7 +30,7 @@ from ..views import UIPage, check
 from . import layouts
 from .filters import DashboardFilters
 from .fragments import fragment_for
-from .registry import known, permitted, registered
+from .registry import HEIGHTS, SIZES, height_name, known, permitted, registered
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -50,6 +50,8 @@ GRID_ID = "dashboard-grid"  # the grid's id and partial (grid.html): what the ca
 class Cell:
     widget: Widget
     url: str  # its fragment, with the toolbar's filters when it follows them
+    span: int  # its width in the grid's 6 columns: the person's size for it, else the widget's
+    rows: int  # its height in the grid's rows, the same way
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,22 @@ class Board:
     def chips(self) -> list[dict[str, Any]]:
         return [*self.filters.chips(), *self.extra_chips]
 
+    @property
+    def sizes(self) -> list[tuple[int, Any]]:
+        """A card's size menu, its widths: (span, name) of each size (registry.SIZES)."""
+        return list(SIZES.items())
+
+    @property
+    def heights(self) -> list[tuple[int, str]]:
+        """A card's size menu, its heights: (rows, name) of each (registry.HEIGHTS)."""
+        return [(rows, height_name(rows)) for rows in HEIGHTS]
+
+
+def _size(widget: Widget, chosen: layouts.Size | None) -> tuple[int, int]:
+    """(span, rows) of a card: what the person chose, else the widget's own."""
+    span, rows = chosen or (None, None)
+    return span or widget.span, rows or widget.rows
+
 
 def widget_url(page: str, widget: Widget, filters: DashboardFilters) -> str:
     url = reverse("admin:ui_dashboard_widget", args=(page, widget.slug))
@@ -92,11 +110,15 @@ def board(
     widgets = permitted(request, page)
     filters = DashboardFilters(request.GET, page=page)
     slugs = layouts.arrangement(request, page, widgets)
+    chosen = layouts.sizes(request, page)
     return Board(
         page=page,
         title=title or _("Your overview"),
         filters=filters,
-        cells=[Cell(widgets[slug], widget_url(page, widgets[slug], filters)) for slug in slugs],
+        cells=[
+            Cell(widgets[slug], widget_url(page, widgets[slug], filters), *_size(widgets[slug], chosen.get(slug)))
+            for slug in slugs
+        ],
         show_filters=show_filters,
         can_add=bool(widgets),
         catalogue_url=reverse("admin:ui_dashboard_catalogue", args=(page,)),
@@ -204,6 +226,19 @@ class LayoutForm(forms.Form):
         self.fields["widgets"].choices = [(slug, slug) for slug in slugs]
 
 
+class SizeForm(forms.Form):
+    """One card's new size (Edit: its size menu, or its edges dragged): a card on the person's dashboard, a span of
+    registry.SIZES and a height of registry.HEIGHTS."""
+
+    widget = forms.ChoiceField()
+    span = forms.TypedChoiceField(coerce=int, choices=[(span, span) for span in SIZES])
+    rows = forms.TypedChoiceField(coerce=int, choices=[(rows, rows) for rows in HEIGHTS])
+
+    def __init__(self, *args: Any, shown: list[str], **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["widget"].choices = [(slug, slug) for slug in shown]
+
+
 class CatalogueView(UIPage):
     """"Add charts": every widget of the dashboard the person may see, grouped, each a live preview with a tick;
     Apply posts the ticks to LayoutView. A container (the large dialog "+ Add" opens: ui/containers.py) gets its
@@ -251,9 +286,10 @@ def catalogue(request: HttpRequest, page: str, chosen: Iterable[str] | None = No
 
 
 class LayoutView(View):
-    """POST: keep the person's arrangement (LayoutForm). From the catalogue's container: ``saved("dashboard-grid")``
-    (it closes, the grid loads again), or the catalogue again with the error (422); edit mode's htmx: 204; a form
-    goes back to ``next``."""
+    """POST: keep the person's arrangement (LayoutForm), or with ``mode=resize`` one card's size (SizeForm: 204, 400
+    for a card that isn't on their dashboard or a size there is none of). From the catalogue's container:
+    ``saved("dashboard-grid")`` (it closes, the grid loads again), or the catalogue again with the error (422); edit
+    mode's htmx: 204; a form goes back to ``next``. Only ever the signed-in person's own layout."""
 
     http_method_names = ["post"]
 
@@ -262,6 +298,8 @@ class LayoutView(View):
         if not known(page):
             raise Http404
         widgets = permitted(request, page)
+        if request.POST.get("mode") == "resize":
+            return self.resize(request, page, widgets)
         form = LayoutForm(request.POST, slugs=list(widgets))
         if not form.is_valid():
             if container_of(request):
@@ -282,3 +320,11 @@ class LayoutView(View):
             add_trigger(response, CHANGED_EVENT, {"page": page})
         return response
 
+    def resize(self, request: HttpRequest, page: str, widgets: dict[str, Widget]) -> HttpResponse:
+        shown = layouts.arrangement(request, page, widgets)
+        form = SizeForm(request.POST, shown=shown)
+        if not form.is_valid():
+            return HttpResponse(status=400)
+        data = form.cleaned_data
+        layouts.resize(request.user, page, data["widget"], data["span"], data["rows"], shown)
+        return HttpResponse(status=204) if is_htmx(request) else HttpResponseRedirect(safe_next(request))

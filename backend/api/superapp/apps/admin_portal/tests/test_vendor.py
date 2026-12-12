@@ -6,6 +6,14 @@ from django.test import SimpleTestCase
 from ..utils import vendor
 
 ROOT = Path(vendor.__file__).resolve().parent.parent  # the component's folder
+# Alpine's CSP build has no licence file on npm: frontend/build.sh ships frontend/alpinejs-LICENSE.md.
+ALPINE_LICENCE = "static/admin_portal/theme/vendor/alpine-LICENSE.md"
+
+
+def _is_licence(path: str) -> bool:
+    """A licence file: LICENSE, or Font Awesome 4.7's README, the only file of its package that states its licence."""
+    name = Path(path).name
+    return "LICENSE" in name or name == "README.md"
 
 
 class VendorTests(SimpleTestCase):
@@ -24,8 +32,15 @@ class VendorTests(SimpleTestCase):
         listed = {entry["path"] for entry in vendor.load()["files"]}
         static = ROOT / "static" / "admin_portal"
         third_party = [*static.rglob("vendor/**/*.js"), *static.rglob("vendor/**/*.css"), *static.rglob("*.woff2")]
-        third_party += [static / "js" / "apex.min.js"]
-        self.assertEqual(sorted(str(p.relative_to(ROOT)) for p in third_party if p.is_file()), sorted(listed))
+        third_party += [*static.rglob("*LICENSE*"), *static.rglob("vendor/**/README.md"), static / "js" / "apex.min.js"]
+        found = {p.relative_to(ROOT).as_posix() for p in third_party if p.is_file()} - {ALPINE_LICENCE}
+        self.assertEqual(sorted(found), sorted(listed))
+
+    def test_every_package_ships_its_licence(self):
+        entries = vendor.load()["files"]
+        licensed = {entry["package"] for entry in entries if _is_licence(entry["path"])}
+        self.assertEqual({entry["package"] for entry in entries} - licensed, {"@alpinejs/csp"})
+        self.assertTrue((ROOT / ALPINE_LICENCE).is_file())
 
     def test_the_theme_build_copies_the_same_versions(self):
         package = json.loads((ROOT / "frontend" / "package.json").read_text())["devDependencies"]

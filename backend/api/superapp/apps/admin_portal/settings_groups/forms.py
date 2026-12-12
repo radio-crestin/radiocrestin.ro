@@ -24,7 +24,8 @@ CLEAR_PREFIX = "clear__"
 
 class SettingsGroupForm(forms.ModelForm):
     """A group's form. A secret field is an empty password input: left empty, it keeps the stored value; its
-    "Remove" box empties it."""
+    "Remove" box empties it. A save that changes where a secret is sent (the group's ``secret_destinations``) removes
+    the stored secret unless it types a new one, also when the secret is in another section's form."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -52,6 +53,7 @@ class SettingsGroupForm(forms.ModelForm):
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean()
         group = type(self.instance)
+        typed = {name for name in getattr(group, "secret_fields", ()) if cleaned.get(name)}
         for name in getattr(group, "secret_fields", ()):
             if name not in self.fields:
                 continue
@@ -59,7 +61,17 @@ class SettingsGroupForm(forms.ModelForm):
                 cleaned[name] = ""
             elif not cleaned.get(name):
                 cleaned[name] = self.initial.get(name, "")
+        for name in self.secrets_sent_elsewhere() - typed:
+            setattr(self.instance, name, "")  # also when another section's form holds the secret
+            if name in self.fields:
+                cleaned[name] = ""
         return cleaned
+
+    def secrets_sent_elsewhere(self) -> set[str]:
+        """The secrets whose destination this save changes."""
+        destinations = getattr(type(self.instance), "secret_destinations", {})
+        changed = set(self.changed_data)
+        return {name for name, fields in destinations.items() if changed & set(fields)}
 
     def secret_states(self) -> dict[str, bool]:
         group = type(self.instance)

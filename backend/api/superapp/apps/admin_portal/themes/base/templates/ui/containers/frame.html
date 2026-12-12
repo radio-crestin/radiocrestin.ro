@@ -11,22 +11,27 @@ its ⌘↵ hint; a divider while the body scrolls under it).
 Arguments: title; eyebrow ("Change invoice status · Step 2 of 3"); summary (one line under the title); size ("sm",
 "md", "lg": the container's width); action (the body and footer become a form posting there with htmx, back into
 the container; guarded against leaving with changes unless guard=False; multipart=True for files; errors_shown=True
-when it came back with errors); errors (non-field errors: the banner); submit (the primary's words) or foot (the
+when it came back with errors; leaves=True: a plain form whose answer loads as the page, for a flow that goes on
+elsewhere, such as another app's confirmation of who is asking); errors (non-field errors: the banner); submit (the primary's words) or foot (the
 footer's HTML instead of Cancel + submit); danger=True (a red primary); cautious=True (an action that can't be undone:
 Cancel takes the focus, as with danger, so Enter doesn't do it); foot_start (HTML on the footer's left);
-cancel (Cancel's words); body ("sub": the body on --bg-sub between a white header and footer, each with a divider,
+cancel (Cancel's words); media (the form's widget media, ui/containers.py widget_media: their scripts and
+stylesheets, inert in a <template>, which containers.js loads once each before it shows the frame); page (the same
+form's address as a page: "Open as page" beside ×); body ("sub": the body on --bg-sub between a white header and footer, each with a divider,
 the default in a dialog for a form of fields; "plain": white, no dividers, the default for a short confirmation
 (size="sm") and anything without a form; a drawer's body is always white); css (more classes on the root); attrs
 (more attributes on the root, rendered as given).
 The body's fields sit in one fieldset (data-ui-fields) that is disabled while the form posts.
 {% endcomment %}<div class="el-c{% if css %} {{ css }}{% endif %}" data-ui-frame{% if size %} data-ui-size="{{ size }}"{% endif %} data-body="{% if body %}{{ body }}{% elif action and size != "sm" %}sub{% else %}plain{% endif %}"{% if attrs %} {{ attrs|safe }}{% endif %}>
-{% if action %}<form class="el-c-form" method="post" action="{{ action }}" novalidate hx-post="{{ action }}" hx-target="closest [data-ui-slot]" hx-swap="innerHTML"{% if multipart %} enctype="multipart/form-data" hx-encoding="multipart/form-data"{% endif %}{% if guard is not False %} data-dirty-guard x-data="elDirtyForm"{% if errors_shown %} data-dirty-start{% endif %}{% endif %}>{% csrf_token %}{% endif %}
+{% if media %}<template data-ui-media>{{ media }}</template>{% endif %}
+{% if action %}<form class="el-c-form" method="post" action="{{ action }}" novalidate{% if not leaves %} hx-post="{{ action }}" hx-target="closest [data-ui-slot]" hx-swap="innerHTML"{% endif %}{% if multipart %} enctype="multipart/form-data" hx-encoding="multipart/form-data"{% endif %}{% if guard is not False %} data-dirty-guard x-data="elDirtyForm"{% if errors_shown %} data-dirty-start{% endif %}{% endif %}>{% csrf_token %}{% endif %}
     <header class="el-c-head">
         <div class="el-c-heading">
             {% if eyebrow %}<p class="el-c-eyebrow">{{ eyebrow }}</p>{% endif %}
             <h2 class="el-c-title" data-ui-title>{{ title }}</h2>
             {% if summary %}<p class="el-c-summary">{{ summary }}</p>{% endif %}
         </div>
+        {% if page %}{% translate "Open as page" as open_page %}<a class="el-btn el-btn-ghost el-btn-icon el-btn-sm el-c-page" href="{{ page }}" data-ui-page aria-label="{{ open_page }}" data-tip="{{ open_page }}">{% icon "maximize" size=16 %}</a>{% endif %}
         <button type="button" class="el-btn el-btn-ghost el-btn-icon el-btn-sm el-c-x" data-ui-dismiss title="{% translate 'Close' %}" aria-label="{% translate 'Close' %}">{% icon "x" size=16 %}</button>
     </header>
     <div class="el-c-body">

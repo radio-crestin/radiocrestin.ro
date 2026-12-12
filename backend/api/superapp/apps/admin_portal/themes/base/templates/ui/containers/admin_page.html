@@ -2,7 +2,7 @@
 {% load i18n unfold ui %}
 {% comment %}
 An admin's add or edit form as a page (ui/containers.py UIContainersMixin): what the drawer shows, opened directly
-(a new tab, no JavaScript, a form whose widgets bring scripts). The same form (_admin_body.html) in a card; Cancel goes
+(a new tab, no JavaScript, "Open as page" in the container, an admin with `ui_edit_in_page`). The same form (_admin_body.html) in a card; Cancel goes
 back to the record (or the list); a save goes to the record's page.
 {% endcomment %}
 {% comment %}admin:jsi18n before the form's media, as on Django's pages: the date and time shortcuts call its gettext.{% endcomment %}

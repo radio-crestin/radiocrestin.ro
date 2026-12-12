@@ -14,7 +14,7 @@ views/pages.py SectionDialogMixin), which, saved, loads only its section again: 
         <div class="el-card-body">
             <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 m-0">
                 <div><dt class="el-hint">{% translate "Email address" %}</dt><dd class="m-0 text-text">{{ request.user.email }}</dd></div>
-                <div><dt class="el-hint">{% translate "Account made on" %}</dt><dd class="m-0 text-text">{{ account.created_at|date:"DATE_FORMAT" }}</dd></div>
+                <div><dt class="el-hint">{% translate "Account created on" %}</dt><dd class="m-0 text-text">{{ account.created_at|date:"DATE_FORMAT" }}</dd></div>
             </dl>
         </div>
     </section>
@@ -61,7 +61,7 @@ views/pages.py SectionDialogMixin), which, saved, loads only its section again: 
     <section class="el-card" id="delete">
         <div class="el-card-head"><h2>{% translate "Delete account" %}</h2></div>
         <div class="el-card-body flex flex-wrap items-center justify-between gap-3">
-            <p class="m-0 text-text-2 flex-1">{% if is_station %}{% translate "Your stations are disabled and taken off the website and the apps, and your login is deleted. We keep what you signed, as evidence." %}{% else %}{% translate "Your songs are no longer included in Radio Creștin, and your login is deleted. We keep what you signed, as evidence." %}{% endif %}</p>
+            <p class="m-0 text-text-2 flex-1">{% if is_station %}{% translate "We’ll deactivate your stations, remove them from the website and apps and delete your account. We’ll keep a copy of what you signed as evidence." %}{% else %}{% translate "We’ll remove your songs from Radio Creștin and delete your account. We’ll keep a copy of what you signed as evidence." %}{% endif %}</p>
             <a class="el-btn el-btn-danger" href="{% url 'admin:partners_account_delete' %}" data-ui-dialog data-no-prefetch>{% translate "Delete account" %}</a>
         </div>
     </section>

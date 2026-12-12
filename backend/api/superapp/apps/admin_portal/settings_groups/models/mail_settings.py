@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -11,7 +13,13 @@ BACKEND = "superapp.apps.admin_portal.settings_groups.mail.EmailBackend"
 
 class MailSettings(SettingsGroup):
     """The SMTP relay every mail of the project goes through, while the project sends mail with the settings
-    groups' backend (``EMAIL_BACKEND``, the default unless the project or another app sets its own)."""
+    groups' backend (``EMAIL_BACKEND``, the default unless the project or another app sets its own).
+
+    Only a superuser changes it (``may_change``): whoever sets the relay or the sender receives every mail of the
+    project, every account's password-reset links, sign-in codes and invites included. The change permission alone,
+    which roles such as "*.change_*" hand out, shows the group read only, without its test mail. An approval handler
+    (``SUPERAPP_SETTINGS_CHANGES``) doesn't open it to other staff: the page refuses their save before it reaches the
+    handler."""
 
     settings_key = "mail"
     settings_label = _("Mail")
@@ -21,12 +29,14 @@ class MailSettings(SettingsGroup):
     settings_order = 10
     settings_icon = "mail"
     secret_fields = ("password",)
+    secret_destinations = {"password": ("host", "port", "security")}
     audit_values = ("enabled", "host", "port", "security", "username", "from_address")
     settings_fieldsets = (
         (_("Relay"), {"fields": ("enabled", "host", "port", "security"),
                       "description": _("The SMTP server every mail of the project goes through.")}),
         (_("Sign-in"), {"fields": ("username", "password"),
-                        "description": _("What the relay asks for, if anything. A saved password is never shown.")}),
+                        "description": _("What the relay asks for, if anything. A saved password is never shown, and "
+                                         "is removed when the server, port or encryption changes.")}),
         (_("Sender"), {"fields": ("from_address",), "description": _("The address people see the mail come from.")}),
     )  # fmt: skip
 
@@ -58,6 +68,10 @@ class MailSettings(SettingsGroup):
     class Meta(SettingsGroup.Meta):
         verbose_name = _("mail settings")
         verbose_name_plural = _("mail settings")
+
+    @classmethod
+    def may_change(cls, user: Any) -> bool:
+        return bool(user.is_superuser and super().may_change(user))
 
     @classmethod
     def is_shown(cls) -> bool:

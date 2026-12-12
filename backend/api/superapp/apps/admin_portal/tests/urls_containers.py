@@ -1,6 +1,7 @@
 """The project's URLs plus an admin site for test_containers: groups (a collapsed section, an inline of members),
 users (archived by is_active, a read-only field), permissions (a foreign key a parent's "+" locks) and content types
-(created from a picker); a group whose widget brings a script, and users with dates (scripted_test)."""
+(created from a picker); a group whose widget brings a script and a stylesheet, and users with dates
+(scripted_test); users with Django's own two-box selector and calendar (django_widgets_test)."""
 
 from django import forms
 from django.contrib.auth import get_user_model
@@ -50,6 +51,7 @@ class ContainerContentTypeAdmin(SuperAppModelAdmin):
 class ScriptedWidget(forms.TextInput):
     class Media:
         js = ("shop/widget.js",)
+        css = {"all": ("shop/widget.css",)}
 
 
 class ScriptedGroupAdmin(SuperAppModelAdmin):
@@ -77,8 +79,19 @@ scripted_site = UnfoldAdminSite(name="scripted_test")
 scripted_site.register(Group, ScriptedGroupAdmin)
 scripted_site.register(get_user_model(), DatedUserAdmin)
 
+
+class DjangoWidgetsUserAdmin(SuperAppModelAdmin):
+    fields = ("username", "groups", "date_joined")
+    filter_horizontal = ("groups",)
+    ui_native_dates = False
+
+
+django_widgets_site = UnfoldAdminSite(name="django_widgets_test")
+django_widgets_site.register(get_user_model(), DjangoWidgetsUserAdmin)
+
 urlpatterns = [
     path("containers-test/", containers_site.urls),
     path("scripted-test/", scripted_site.urls),
+    path("django-widgets-test/", django_widgets_site.urls),
     *project_urlpatterns,
 ]

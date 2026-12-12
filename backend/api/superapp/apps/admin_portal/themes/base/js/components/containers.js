@@ -24,7 +24,17 @@
  *   HX-Redirect                   the browser goes there (after create: the new record's page)
  *
  * The drawer is in the address (?drawer=<path>): a reload or a shared link opens it again, Back closes it and
- * Forward opens it again. Dialogs never change the address.
+ * Forward opens it again. A save that reloads the page takes the drawer out of the address first, at once (Back over
+ * its entry would come after the reload), so neither the reload nor a later Back opens it again. Dialogs never change
+ * the address.
+ *
+ * A form whose widgets bring scripts and stylesheets (a frame's <template data-ui-media>: ui/containers.py
+ * widget_media) shows once they are in: each loads once per page, the scripts one after the other, before the frame
+ * is swapped in (so a script that configures its widgets, Trix's, runs before they appear, as on a page). Then, and
+ * after every later swap of such a frame (an answer with errors), a "formset:added" event on its fields lets each
+ * widget script set up what is inside event.target: Django's admin sends it for a new inline row, and the admin's
+ * widget scripts (select2, Unfold's, ours) listen for it. A script that fails to load leaves its widget plain; the
+ * header's "Open as page" ([data-ui-page]) opens the same form as a full page (asking first while it has changes).
  *
  * Closing: Esc, ×, the scrim and Back ask first while the form has changes ("Your progress will be lost": the
  * leave guard of dirty_form.js in the containers' own dialog, Cancel focused, Exit red); the footer's Cancel
@@ -48,10 +58,15 @@ const RELEASE = "ui-dirty-release"; // dirty_form.js: the person chose to leave,
 const GUARD = "ui-container-guard";
 const OUT_MS = 200; // longer than any closing transition: the fallback when no transitionend comes
 const LINKS = "[data-ui-drawer], [data-ui-dialog]";
-const FIELDS = "input:not([type=hidden]):not([disabled]):not(.el-combo-src):not(.el-sr), textarea:not([disabled]), select:not([disabled]):not(.el-combo-src), button.el-cb";
+const MEDIA = "template[data-ui-media]";
+const SELF_REFRESH = '[hx-trigger*="ui:saved"]'; // a region that loads itself again on ui:saved
+const BEHIND = "#page, #ui-editor"; // the page under the containers (admin/base.html, ui/editor/editor.html)
+const FIELDS = "input:not([type=hidden]):not([disabled]):not(.el-combo-src):not(.el-sr), textarea:not([disabled]), select:not([disabled]):not(.el-combo-src):not(.select2-hidden-accessible), button.el-cb";
 
 const containers = {};
 let pendingFocus = null; // what opened a container that closed while the page refreshes: focused once it settles
+const media = new Map(); // a widget's script or stylesheet (its absolute URL) -> the promise of it having loaded
+const loaded = new Set(); // the URLs whose promise resolved
 
 const isMac = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
 
@@ -139,6 +154,118 @@ function closeButton(label) {
   return button;
 }
 
+/* --- A frame's widget media ------------------------------------------------------------------------------------ */
+
+function absolute(url) {
+  try {
+    const found = new URL(url, window.location.href);
+    return found.protocol === "https:" || found.protocol === "http:" ? found.href : "";
+  } catch (error) {
+    return "";
+  }
+}
+
+/* Whether the page has it already (its own head, a page's form media), outside the containers. */
+function onPage(asset, url) {
+  const selector = asset.tagName === "SCRIPT" ? "script[src]" : "link[rel~='stylesheet'][href]";
+  return [...document.querySelectorAll(selector)].some(
+    (node) => (node.src || node.href) === url && !node.closest("[data-ui-host]"),
+  );
+}
+
+function assetUrl(asset) {
+  return absolute(asset.getAttribute(asset.tagName === "SCRIPT" ? "src" : "href") || "");
+}
+
+/* One script or stylesheet, once per page: a copy of the frame's tag in <head>, resolved once it loaded (or failed:
+ * the widget stays plain). */
+function loadAsset(asset) {
+  const url = assetUrl(asset);
+  if (!url) return Promise.resolve();
+  if (!media.has(url)) {
+    if (onPage(asset, url)) {
+      loaded.add(url);
+      media.set(url, Promise.resolve());
+    } else {
+      const node = document.createElement(asset.tagName.toLowerCase());
+      for (const { name, value } of asset.attributes) node.setAttribute(name, value);
+      if (asset.tagName === "SCRIPT") node.async = false;
+      media.set(url, new Promise((resolve) => {
+        const done = () => {
+          loaded.add(url);
+          resolve();
+        };
+        node.addEventListener("load", done, { once: true });
+        node.addEventListener("error", () => {
+          console.warn(`A widget's file didn't load: ${url}`);
+          done();
+        }, { once: true });
+      }));
+      document.head.append(node);
+    }
+  }
+  return media.get(url);
+}
+
+function assetsOf(template) {
+  return [...template.content.querySelectorAll("script[src], link[rel~='stylesheet'][href]")];
+}
+
+/* Whether a frame's media has a file that isn't in yet (never asked for, or still on its way). */
+function missing(template) {
+  return assetsOf(template).some((asset) => {
+    const url = assetUrl(asset);
+    return url && !loaded.has(url) && !onPage(asset, url);
+  });
+}
+
+// Django's jQuery, and jquery.init.js, which takes the global jQuery away into django.jQuery (noConflict).
+const JQUERY = /\/admin\/js\/vendor\/jquery\/jquery(\.min)?\.js$/;
+const JQUERY_INIT = /\/admin\/js\/jquery\.init\.js$/;
+
+/* A jQuery plugin Django lists between jquery.js and jquery.init.js (select2) finds the global jQuery as it runs, as
+ * on Django's pages. When the page has both already, the page's django.jQuery is lent as the global meanwhile, so the
+ * plugin lands on the jQuery the admin's scripts use. */
+function lendJquery() {
+  if (window.jQuery || !window.django?.jQuery) return () => {};
+  const lendDollar = !window.$;
+  window.jQuery = window.django.jQuery;
+  if (lendDollar) window.$ = window.django.jQuery;
+  return () => {
+    delete window.jQuery;
+    if (lendDollar) delete window.$;
+  };
+}
+
+async function loadMedia(template) {
+  const assets = assetsOf(template);
+  const styles = assets.filter((asset) => asset.tagName === "LINK").map(loadAsset);
+  let giveBack = null;
+  for (const script of assets.filter((asset) => asset.tagName === "SCRIPT")) {
+    const url = assetUrl(script);
+    if (JQUERY_INIT.test(url) && giveBack) {
+      giveBack();
+      giveBack = null;
+    }
+    await loadAsset(script);
+    if (JQUERY.test(url)) giveBack = lendJquery();
+  }
+  giveBack?.();
+  await Promise.all(styles);
+}
+
+function mediaIn(html) {
+  if (!html.includes("data-ui-media")) return null;
+  return new DOMParser().parseFromString(html, "text/html").querySelector(MEDIA);
+}
+
+/* The frame's widgets set themselves up, as in a new inline row of Django's admin (event.target: its fields). */
+function setUpWidgets(frame) {
+  if (!frame.querySelector(MEDIA)) return;
+  const fields = frame.querySelector("[data-ui-fields]") || frame;
+  fields.dispatchEvent(new CustomEvent("formset:added", { bubbles: true, detail: { formsetName: "" } }));
+}
+
 class Container {
   constructor(kind, host) {
     this.kind = kind;
@@ -151,6 +278,7 @@ class Container {
     this.pushed = false; // the drawer added its own history entry (closing goes back over it)
     this.expectPop = false;
     this.timer = 0;
+    this.loads = 0; // counts the fragments asked for: an answer that waited for its media is swapped only if current
     host.querySelector("[data-ui-scrim]")?.addEventListener("click", () => this.dismiss());
   }
 
@@ -211,6 +339,7 @@ class Container {
   async load(url, options = {}) {
     if (this.open && isDirty(this.slot) && !(await confirmLeave(this.slot, GUARD))) return;
     this.url = url;
+    this.loads += 1;
     this.size(options.size);
     this.slot.replaceChildren(this.shell(options.title));
     this.labelled();
@@ -252,10 +381,10 @@ class Container {
   settled() {
     const frame = this.frame();
     if (!frame) return;
-    startAutocompletes(frame);
     if (frame.dataset.uiSize !== undefined) this.size(frame.dataset.uiSize);
     this.labelled();
     if (!isMac()) frame.querySelectorAll("[data-ui-mod-enter]").forEach((kbd) => { kbd.textContent = "Ctrl ↵"; });
+    setUpWidgets(frame);
     this.overflow();
     if (this.panel.contains(document.activeElement) && document.activeElement !== this.panel
         && !document.activeElement.matches("[data-ui-cancel], [data-ui-dismiss]")) return;
@@ -332,6 +461,16 @@ class Container {
     }
   }
 
+  /* Out of the address at once, for a page about to load again from it: the drawer's entry becomes the page's own
+   * address (Back then goes to the page as it was before the drawer opened). */
+  dropAddress() {
+    this.pushed = false;
+    if (!new URL(window.location.href).searchParams.has(PARAM)) return;
+    const state = { ...(window.history.state || {}) };
+    delete state.uiDrawer;
+    window.history.replaceState(state, "", baseUrl());
+  }
+
   enterHistory(url, push) {
     if (this.kind !== "drawer") return;
     const next = new URL(window.location.href);
@@ -347,9 +486,13 @@ class Container {
   saved(detail) {
     const form = this.form();
     if (form) window.dispatchEvent(new CustomEvent(RELEASE, { detail: form }));
-    const back = this.close({ refocus: false });
+    const regions = savedRegions(detail?.refresh);
+    const reload = !regions.length && !document.querySelector(SELF_REFRESH);
+    if (reload && this.kind === "drawer") this.dropAddress();
+    const back = this.close({ refocus: false, history: !reload });
     pendingFocus = back;
-    refreshPage(detail?.refresh);
+    if (reload) window.location.reload();
+    else refresh(regions);
     focus(back);
   }
 
@@ -359,77 +502,24 @@ class Container {
   }
 }
 
-/* Django's autocompletes in a container's form (radiocrestin.ro, for upstream; ui/containers.py is_autocomplete):
- * the frame lists their scripts and stylesheets (data-ui-scripts: jQuery, select2, autocomplete.js); each loads once,
- * in order, then the new selects start (autocomplete.js starts those present when it first runs). */
-const loaded = new Map(); // url -> Promise
-function loadOnce(url, css) {
-  if (!loaded.has(url)) {
-    loaded.set(url, new Promise((resolve, reject) => {
-      const node = css ? Object.assign(document.createElement("link"), { rel: "stylesheet", href: url })
-        : Object.assign(document.createElement("script"), { src: url, async: false });
-      node.onload = resolve;
-      node.onerror = reject;
-      document.head.append(node);
-    }));
-  }
-  return loaded.get(url);
-}
-async function startAutocompletes(frame) {
-  let wanted;
-  try {
-    wanted = JSON.parse(frame.dataset.uiScripts || "{}");
-  } catch (error) {
-    return;
-  }
-  if (!wanted.js?.length) return;
-  (wanted.css || []).forEach((url) => loadOnce(url, true));
-  if (!window.django?.jQuery?.fn?.djangoAdminSelect2) {
-    for (const url of wanted.js) await loadOnce(url, false); // in order: jQuery first
-  }
-  const $ = window.django?.jQuery;
-  if (!$?.fn?.djangoAdminSelect2) return;
-  $(frame).find(".admin-autocomplete").not("[name*=__prefix__]").not(".select2-hidden-accessible").djangoAdminSelect2();
+/* What a saved change shows on: the regions named, else the page's [data-ui-refresh] ones (regions that listen for
+ * ui:saved themselves need nothing; a page with neither loads again: Container.saved). */
+function savedRegions(ids) {
+  const outside = (node) => node && !node.closest("[data-ui-host]");
+  const named = (ids || []).map((id) => document.getElementById(id)).filter(outside);
+  if (named.length || (ids || []).length) return named;
+  return [...document.querySelectorAll("[data-ui-refresh]")].filter(outside);
 }
 
-/* What a saved change shows on: the regions named, else the page's [data-ui-refresh] ones, loaded again from the
- * page's own address (each region is a partial of the page: HX-Target picks it, ui/htmx.py; a region without one
- * picks itself out of the whole page: a record page's section after its dialog saved); regions that listen for
- * ui:saved themselves need nothing; a page with neither loads again. */
-function refreshPage(ids) {
-  const outside = (node) => node && !node.closest("[data-ui-host]");
-  let regions = (ids || []).map((id) => document.getElementById(id)).filter(outside);
-  if (!regions.length && !(ids || []).length) regions = [...document.querySelectorAll("[data-ui-refresh]")].filter(outside);
-  if (!regions.length) {
-    if (!document.querySelector('[hx-trigger*="ui:saved"]')) reloadPage();
-    return;
-  }
+/* Each region loaded again from the page's own address (each is a partial of the page: HX-Target picks it,
+ * ui/htmx.py; radiocrestin.ro, for upstream: a region without one picks itself out of the whole page, as a record
+ * page's section after its dialog saved). */
+function refresh(regions) {
   const base = baseUrl();
   for (const region of regions) {
     const select = region.id ? `#${CSS.escape(region.id)}` : undefined;
     window.htmx.ajax("GET", base.pathname + base.search, { source: region, target: region, swap: "outerHTML", select });
   }
-}
-
-/* The page loaded again, without the drawer. radiocrestin.ro, for upstream: a drawer that saved left its address
- * entry with history.back(), which lands later (asynchronously); reloading at once loaded the address that still had
- * ?drawer=, and the drawer opened again over the saved page. So: once that Back has landed (or at most RELOAD_WAIT_MS
- * later), the address without the drawer. */
-const RELOAD_WAIT_MS = 400;
-function reloadPage() {
-  let done = false;
-  const go = () => {
-    if (done) return;
-    done = true;
-    const base = baseUrl();
-    if (base.href === window.location.href) window.location.reload();
-    else window.location.replace(base);
-  };
-  const drawer = containers.drawer;
-  if (drawer?.expectPop) {
-    drawer.afterPop = go;
-    setTimeout(go, RELOAD_WAIT_MS);
-  } else go();
 }
 
 function containerOf(node) {
@@ -494,11 +584,26 @@ function onKey(event) {
   }
 }
 
-/* Focus that lands behind the top container comes back in (a native dialog over it keeps its own). */
+/* Escape in Django's autocomplete (select2) in a container: the first closes its list, as select2 does, the next one
+ * closes the container, as Escape anywhere else in it. A multiple select's search field keeps its keys from the page
+ * (select2 stops their propagation), so this listens in the capture phase, before select2. radiocrestin.ro, for
+ * upstream (the user: "first Escape closes the dropdown, a second Escape closes the modal"). */
+function onSelect2Escape(event) {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  const widget = event.target.closest?.(".select2-container");
+  if (!widget || widget.classList.contains("select2-container--open")) return; // open: select2 closes its list
+  const current = top();
+  if (!current || !current.panel.contains(widget) || document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  current.dismiss();
+}
+
+/* Focus that lands on the page behind the top container comes back in. A native dialog over it keeps its own, and
+ * so does what a widget opens at the end of <body> (select2's dropdown and its search field). */
 function onFocusIn(event) {
   const current = top();
   if (!current || current.panel.contains(event.target)) return;
-  if (event.target.closest?.("dialog, #modal-content, .el-toasts, .el-tip, .select2-container")) return; // an autocomplete's list
+  if (!event.target.closest?.(BEHIND) || event.target.closest("dialog, #modal-content, .el-toasts, .el-tip")) return;
   current.focusIn();
 }
 
@@ -508,9 +613,6 @@ function onPopState(event) {
   if (drawer.expectPop) {
     drawer.expectPop = false;
     event.stopImmediatePropagation(); // our own Back over the drawer's entry: nothing for htmx to restore
-    const after = drawer.afterPop;
-    drawer.afterPop = null;
-    after?.(); // a reload that waited for it (reloadPage)
     return;
   }
   const wanted = sameSitePath(new URL(window.location.href).searchParams.get(PARAM));
@@ -553,7 +655,37 @@ function onBeforeSwap(event) {
     // No container body (a page that doesn't know containers): it opens as a page.
     event.detail.shouldSwap = false;
     window.location.assign(requestConfig.path);
+    return;
   }
+  if (event.detail.shouldSwap) afterMedia(event, owner);
+}
+
+/* A frame whose widgets need files the page hasn't loaded yet: swapped in once they are (the loading shell stays
+ * meanwhile), unless another fragment was asked for or the container closed by then. */
+function afterMedia(event, owner) {
+  const template = mediaIn(event.detail.xhr.responseText);
+  if (!template || !missing(template)) return;
+  event.detail.shouldSwap = false;
+  const html = event.detail.xhr.responseText;
+  const asked = owner.loads;
+  loadMedia(template).then(() => {
+    if (owner.loads !== asked || !owner.open) return;
+    window.htmx.swap(owner.slot, html, { swapStyle: "innerHTML" }, { eventInfo: event.detail, contextElement: owner.slot });
+  });
+}
+
+/* "Open as page": the same form as a full page (its widgets' files in its head), after asking while it has changes;
+ * with a modifier key, a new tab as any link. */
+async function onPageLink(event) {
+  const link = event.target.closest?.("a[data-ui-page]");
+  const container = link && containerOf(link);
+  if (!container || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  event.stopImmediatePropagation(); // before the leave guard and htmx's boost: a boosted swap wouldn't load its head
+  if (isDirty(container.slot) && !(await confirmLeave(container.slot, GUARD))) return;
+  const form = container.form();
+  if (form) window.dispatchEvent(new CustomEvent(RELEASE, { detail: form }));
+  window.location.assign(link.href);
 }
 
 function onAfterSettle(event) {
@@ -598,8 +730,10 @@ export function initContainers() {
   if (!containers.drawer && !containers.dialog) return;
   // Capture, and before the leave guard (dirty_form.js) and htmx's boost: initContainers runs first (index.js).
   document.addEventListener("click", onClick, true);
+  document.addEventListener("click", onPageLink, true);
   window.addEventListener("popstate", onPopState, true);
   document.addEventListener("keydown", onKey);
+  document.addEventListener("keydown", onSelect2Escape, true);
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("htmx:beforeSwap", onBeforeSwap);
   document.addEventListener("htmx:afterSettle", onAfterSettle);

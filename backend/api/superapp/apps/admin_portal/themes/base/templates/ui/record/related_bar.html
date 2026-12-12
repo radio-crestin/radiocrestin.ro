@@ -1,0 +1,22 @@
+{% load i18n ui %}{% comment %}
+An ordered list's bar (table_module.html, js/components/related_list.js elRelatedList; DESIGN_SYSTEM.md §10
+"Selection"): the list page's dark bar at the bottom centre. While the order differs from the saved one: "Order not
+saved", Cancel and "Save order" (a failed save says so here, the new order kept); else while rows are ticked:
+"2 selected", "Remove" (its dialog: ui/record/related_remove_dialog.html) and ✕ (Esc). Context: module.
+{% endcomment %}{% if module.reorder or module.remove %}<div class="el-dt-bulk el-ordered-bar" x-cloak x-show="shown" x-transition:enter="el-bulk-in" x-transition:enter-start="el-bulk-from" x-transition:leave="el-bulk-out" x-transition:leave-end="el-bulk-from" role="region" aria-label="{% blocktrans with title=module.title %}{{ title }}: actions{% endblocktrans %}">
+    <span class="el-dt-bulk-count el-num" aria-live="polite" x-text="barLabel"></span>
+    <span class="el-dt-bulk-sep" aria-hidden="true"></span>
+    <span class="el-dt-bulk-acts">
+        {% if module.reorder %}
+            <button type="button" class="el-dt-bulk-act" x-show="dirty" x-on:click="cancelOrder()">{% trans "Cancel" %}</button>
+            <button type="button" class="el-dt-bulk-act is-primary" x-show="dirty" x-on:click="saveOrder()" x-bind:disabled="saving" x-bind:aria-busy="$str(saving)">{% trans "Save order" %}</button>
+        {% endif %}
+        {% if module.remove %}
+            <button type="submit" form="ui-{{ module.key }}-remove" class="el-dt-bulk-act is-danger" x-show="!dirty" data-ui-dialog="{{ module.remove }}" data-ui-size="sm" x-bind:data-ui-dialog="removeUrl">{% icon "trash" size=14 %}<span>{% trans "Remove" %}</span></button>
+        {% endif %}
+    </span>
+    {% if module.remove %}
+        <span class="el-dt-bulk-sep" aria-hidden="true" x-show="!dirty"></span>
+        <button type="button" class="el-dt-bulk-x" x-show="!dirty" x-on:click="clear()" aria-label="{% trans 'Clear the selection (Esc)' %}" data-tip="{% trans 'Clear the selection (Esc)' %}">{% icon "x" size=14 %}</button>
+    {% endif %}
+</div>{% endif %}

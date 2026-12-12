@@ -51,7 +51,6 @@ def extend_superapp_settings(main_settings):
     # made collectstatic find every file twice. The templates are in the themes' folders (_theme).
     main_settings["INSTALLED_APPS"] = (
         [
-            "admin_confirm",
             "unfold",
             "unfold.contrib.filters",
             "unfold.contrib.forms",
@@ -59,7 +58,6 @@ def extend_superapp_settings(main_settings):
             "unfold.contrib.import_export",
             "unfold.contrib.guardian",
             "unfold.contrib.simple_history",
-            "massadmin",
             "django_svelte_jsoneditor",
             "superapp.apps.admin_portal",
         ]
@@ -89,7 +87,8 @@ def extend_superapp_settings(main_settings):
         "SITE_TITLE": site_name,
         "SITE_SYMBOL": "settings",
         "SHOW_HISTORY": False,
-        "SHOW_LANGUAGES": True,
+        # Unfold's language switch only when there is a language to choose (ui/preferences.py).
+        "SHOW_LANGUAGES": "superapp.apps.admin_portal.ui.preferences.languages_to_choose",
         "SHOW_BACK_BUTTON": True,
         "TABS": [audit_tabs()],
         "SITE_LOGO": {
@@ -114,9 +113,6 @@ def extend_superapp_settings(main_settings):
         "SCRIPTS": [lambda request: static("admin_portal/js/apex.min.js")],
     }
     main_settings["UNFOLD"] = merge_unfold_settings(unfold_defaults, main_settings.get("UNFOLD") or {})
-    main_settings["MASSEDIT"] = {
-        "ADD_ACTION_GLOBALLY": False,
-    }
     main_settings["MIDDLEWARE"] += [
         "superapp.apps.admin_portal.middleware.RequestCacheMiddleware",
     ]
@@ -163,16 +159,19 @@ def extend_superapp_settings(main_settings):
 # or with the request's nonce, no inline handlers, no 'unsafe-eval' (Alpine runs as its CSP build: themes/base/js/csp.js
 # and themes/base/template_overrides/ carry what Unfold wrote inline). Inline styles stay allowed: Unfold writes
 # style="". A view whose third-party UI needs more (GraphiQL) widens its own response with Django's @csp_override.
-# `assets`: where static and media files are served from besides the site (an S3 bucket: storage_sources).
-def strict_csp(assets=()):
+# `assets`: where static files are served from besides the site, the only other place scripts, styles and fonts load
+# from; `media`: where uploads are served from, for images only, so an uploaded .js or .css never runs
+# (storage_sources).
+def strict_csp(assets=(), media=()):
     from django.utils.csp import CSP  # noqa: PLC0415
 
     assets = list(assets)
+    images = list(dict.fromkeys([*assets, *media]))
     return {
         "default-src": [CSP.SELF],
         "script-src": [CSP.SELF, CSP.NONCE, *assets],
         "style-src": [CSP.SELF, CSP.UNSAFE_INLINE, *assets],
-        "img-src": [CSP.SELF, "data:", *assets],
+        "img-src": [CSP.SELF, "data:", *images],
         "font-src": [CSP.SELF, "data:", *assets],
         "connect-src": [CSP.SELF],
         "worker-src": [CSP.SELF],
@@ -183,22 +182,48 @@ def strict_csp(assets=()):
     }
 
 
-def storage_sources(main_settings):
-    """The address of the S3 bucket django-storages serves static and media files from (its AWS_* settings), as a
-    CSP source: the custom domain, or just the bucket on its endpoint (another bucket on the same host is no source).
-    Empty without one."""
+S3_BACKENDS = ("storages.backends.s3.", "storages.backends.s3boto3.")  # django-storages' S3 storages
+# A storage OPTIONS key and the AWS_* setting django-storages reads when the storage's OPTIONS don't name it.
+S3_GLOBALS = {
+    "bucket_name": "AWS_STORAGE_BUCKET_NAME",
+    "custom_domain": "AWS_S3_CUSTOM_DOMAIN",
+    "endpoint_url": "AWS_S3_ENDPOINT_URL",
+    "addressing_style": "AWS_S3_ADDRESSING_STYLE",
+    "region_name": "AWS_S3_REGION_NAME",
+    "location": "AWS_LOCATION",
+}
+
+
+def s3_options(main_settings, alias):
+    """The S3 options of the storage ``alias`` of STORAGES, each from its OPTIONS, else from the AWS_* setting, as
+    django-storages reads them; None unless the storage is django-storages' S3 storage."""
+    storage = (main_settings.get("STORAGES") or {}).get(alias) or {}
+    if not str(storage.get("BACKEND", "")).startswith(S3_BACKENDS):
+        return None
+    options = storage.get("OPTIONS") or {}
+    return {key: options[key] if key in options else main_settings.get(name) for key, name in S3_GLOBALS.items()}
+
+
+def storage_sources(main_settings, alias):
+    """Where the storage ``alias`` of STORAGES ("staticfiles", "default") serves its files, as CSP sources: its custom
+    domain, or just its bucket on its endpoint (AWS's for its region without one; another bucket on the same host is
+    no source), then its location as a path (https://objects.example.com/assets/static/). Empty unless it is
+    django-storages' S3 storage (storages.backends.s3 or s3boto3; a class of the project's own: set SECURE_CSP)."""
     from urllib.parse import urlsplit  # noqa: PLC0415
 
-    bucket = main_settings.get("AWS_STORAGE_BUCKET_NAME")
-    domain = main_settings.get("AWS_S3_CUSTOM_DOMAIN")
-    if domain:
-        return [f"https://{domain}"]
-    if not bucket:
+    options = s3_options(main_settings, alias)
+    if not options or not (options["custom_domain"] or options["bucket_name"]):
         return []
-    endpoint = urlsplit(main_settings.get("AWS_S3_ENDPOINT_URL") or "https://s3.amazonaws.com")
-    if main_settings.get("AWS_S3_ADDRESSING_STYLE") == "virtual":
-        return [f"{endpoint.scheme}://{bucket}.{endpoint.netloc}"]
-    return [f"{endpoint.scheme}://{endpoint.netloc}/{bucket}/"]
+    location = (options["location"] or "").strip("/")
+    path = f"{location}/" if location else ""
+    if options["custom_domain"]:
+        return [f"https://{options['custom_domain']}/{path}"]
+    region = options["region_name"]
+    aws = f"https://s3.{region}.amazonaws.com" if region not in (None, "", "us-east-1") else "https://s3.amazonaws.com"
+    endpoint = urlsplit(options["endpoint_url"] or aws)
+    if options["addressing_style"] == "virtual":
+        return [f"{endpoint.scheme}://{options['bucket_name']}.{endpoint.netloc}/{path}"]
+    return [f"{endpoint.scheme}://{endpoint.netloc}/{options['bucket_name']}/{path}"]
 
 
 THEME_LOADER = "superapp.apps.admin_portal.themes.loaders.Loader"
@@ -276,7 +301,9 @@ def _theme(main_settings):
         security = "django.middleware.security.SecurityMiddleware"
         middleware.insert(middleware.index(security) + 1 if security in middleware else 0, csp)
     if not main_settings.get("SECURE_CSP") and not main_settings.get("SECURE_CSP_REPORT_ONLY"):
-        main_settings["SECURE_CSP"] = strict_csp(storage_sources(main_settings))
+        main_settings["SECURE_CSP"] = strict_csp(
+            storage_sources(main_settings, "staticfiles"), storage_sources(main_settings, "default")
+        )
     insert_language_middleware(middleware)
     # Dates and times in the theme's formats for German and English ("15.10.2026, 11:21", "15 Oct 2026, 11:21"):
     # only while the project hasn't set FORMAT_MODULE_PATH itself (FORMAT_MODULE_PATH = None keeps Django's).

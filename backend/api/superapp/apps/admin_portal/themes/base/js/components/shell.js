@@ -4,8 +4,11 @@
  *   elShell        on #page: the phone's sidebar drawer (sideOpen: the scrim, Esc, focus kept in it, the page
  *                  behind inert and still) and the rail (a 64 px sidebar of icons): toggleRail(), from the handle
  *                  on the sidebar's edge (aria-expanded: the full sidebar) or the "["
- *                  key; the choice is a cookie (ui_sidebar=rail) the server reads, so the next page paints at once
- *                  in it. The column switches at once (no width animation reflowing the page).
+ *                  key; the choice is a cookie (ui_sidebar=rail or full) the server reads (ui_rail, which falls
+ *                  back on UNFOLD["SIDEBAR"]["rail"]), so the next page paints at once in it. The column slides
+ *                  to its new width (shell.css) and the page lays itself out again under it, clipped sideways
+ *                  meanwhile (.is-resizing); once it settles, a window "resize" redraws what sizes itself from
+ *                  it (ApexCharts, Chart.js).
  *   elSideNav      the sidebar's links: they keep their scroll position from page to page (sessionStorage) and
  *                  fade at the edge where more are hidden; the accordions stay as the person left them, the
  *                  current page's always open: the groups open on screen are a cookie (ui_nav_open) the server
@@ -62,13 +65,40 @@ function writeCookie(name, value) {
 }
 
 function writeRailCookie(rail) {
-  writeCookie(RAIL_COOKIE, rail ? "rail" : "");
+  writeCookie(RAIL_COOKIE, rail ? "rail" : "full");
+}
+
+const RESIZE_FALLBACK_MS = 400; // longer than the column's slide (--dur-4): when no transitionend comes
+
+/* Once the sidebar's column has its new width, what sizes itself from the window redraws at the page's new width
+ * (ApexCharts and Chart.js listen for its resize). A toggle during the slide restarts the wait. */
+function afterResize(page) {
+  page.uiResizeStop?.();
+  let timer = 0;
+  const onEnd = (event) => {
+    if (event.target === page && event.propertyName === "grid-template-columns") done();
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    page.removeEventListener("transitionend", onEnd);
+    page.uiResizeStop = null;
+  };
+  const done = () => {
+    stop();
+    page.classList.remove("is-resizing");
+    window.dispatchEvent(new Event("resize"));
+  };
+  page.addEventListener("transitionend", onEnd);
+  timer = setTimeout(done, RESIZE_FALLBACK_MS);
+  page.uiResizeStop = stop;
 }
 
 export function setRail(rail) {
   const page = document.getElementById("page");
   if (!page || page.classList.contains("el-rail") === rail) return;
+  page.classList.add("is-resizing");
   page.classList.toggle("el-rail", rail);
+  afterResize(page);
   writeRailCookie(rail);
   const handle = page.querySelector(".el-rail-handle");
   if (handle) {

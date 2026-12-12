@@ -2,14 +2,14 @@
 "Recent activity" or the admin's `ui_activity_title` ("Timeline"; ui/timeline.py; DESIGN_SYSTEM.md §9 "Timeline"): the
 record's notes, events and its creation, newest first, as Stripe draws it: an icon per entry on a hairline (in the
 entry's tone), the title 14/20, the note's text or the event's words under it, "View details" when it has a page,
-who, then its date 12/16 with the time conversion popover. With `ui_notes`, "+ Add note" opens a composer above the
+who, then its date 12/16 with the time conversion popover. With `ui_notes`, "+ Add note" ("+" in the right column) opens a composer above the
 timeline (the hints "@mention **bold** _italic_" on the left, Cancel [Esc] / Add note [⌘ + ↵] on the right, disabled
 until there is text); a note's "…" pins it to the rail or deletes it (a small confirmation). Posting swaps this module
 and the rail's pinned note (activity_response.html). Empty: a dashed box. Context: record_views.activity_context.
 {% endcomment %}<section class="el-module el-activity" id="ui-activity" aria-labelledby="ui-activity-title" x-data="elNoteComposer({{ ui_note_form.errors|yesno:'true,false' }})">
     <div class="el-module-head">
         <h2 id="ui-activity-title">{{ ui_activity_title }}</h2>
-        {% if ui_note_url %}<button type="button" class="el-btn el-btn-sm" x-ref="opener" x-on:click="open()" x-bind:disabled="composing" aria-controls="ui-note-composer"><span class="el-btn-ic">{% icon "plus" size=14 %}</span>{% trans "Add note" %}</button>{% endif %}
+        {% if ui_note_url %}{% trans "Add note" as add_note %}<button type="button" class="el-btn el-btn-sm{% if ui_activity_aside %} el-btn-icon{% endif %}" x-ref="opener" x-on:click="open()" x-bind:disabled="composing" aria-controls="ui-note-composer"{% if ui_activity_aside %} aria-label="{{ add_note }}" data-tip="{{ add_note }}">{% icon "plus" size=14 %}{% else %}><span class="el-btn-ic">{% icon "plus" size=14 %}</span>{{ add_note }}{% endif %}</button>{% endif %}
     </div>
     {% if ui_note_url %}
         <form id="ui-note-composer" class="el-note-composer" method="post" action="{{ ui_note_url }}" hx-post="{{ ui_note_url }}" hx-target="#ui-activity" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]"{% if not ui_note_form.errors %} hidden{% endif %} x-bind:hidden="!composing" x-ref="form" x-on:keydown.escape.prevent.stop="cancel()" x-on:keydown.meta.enter.prevent="submit()" x-on:keydown.ctrl.enter.prevent="submit()">

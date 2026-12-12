@@ -9,13 +9,20 @@ and the client's address. Management commands and background jobs name themselve
 
 The context also counts the entries recorded in it: an automatic admin entry is written only when the code behind the
 page recorded none during that save (it says it better), so a change never gets two entries.
+
+A denied or failed entry recorded inside the request's transaction is held in the context and written when the
+request ends (``AuditContextMiddleware``): the failure it records usually rolls that transaction back
+(``ATOMIC_REQUESTS``, the admin's change form), and the entry must not go with it.
 """
 
 import contextlib
-from collections.abc import Iterator
+import logging
+from collections.abc import Callable, Iterator
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
+
+logger = logging.getLogger("superapp.audit")
 
 
 @dataclass
@@ -25,6 +32,7 @@ class AuditContext:
     label: str = ""  # e.g. "worker"
     address: str | None = None
     recorded: int = 0  # entries recorded in this context so far
+    held: list[Callable[[], Any]] = field(default_factory=list)  # entries to write when the request ends
 
 
 _CURRENT: ContextVar[AuditContext | None] = ContextVar("superapp_audit_context", default=None)
@@ -53,14 +61,25 @@ def recorded(request: Any = None) -> int:
 
 
 class AuditContextMiddleware:
-    """Every web request runs in its own audit context; it never carries over to the next request."""
+    """Every web request runs in its own audit context; it never carries over to the next request. Its held entries
+    are written once the view's transaction is over, committed or rolled back."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        token = _CURRENT.set(AuditContext(request=request))
+        context = AuditContext(request=request)
+        token = _CURRENT.set(context)
         try:
             return self.get_response(request)
         finally:
             _CURRENT.reset(token)
+            _write_held(context)
+
+
+def _write_held(context: AuditContext) -> None:
+    for write in context.held:
+        try:
+            write()
+        except Exception:  # the response is ready: log the lost entry rather than fail the request
+            logger.exception("An audit entry could not be written after the request")

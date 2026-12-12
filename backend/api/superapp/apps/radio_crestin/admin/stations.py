@@ -55,7 +55,13 @@ PLAYER_BASE_URL = 'https://live.radiocrestin.ro'
 PLAYLIST_API_URL = 'https://api.radiocrestin.ro/api/v1/station-playlist/update'
 # Types whose page lists playlist items (a TV station can carry one too).
 PLAYLIST_KINDS = (StationKind.PLAYLIST, StationKind.TV)
+# How many of a playlist station's items its page lists (their own list redirects there).
+PLAYLIST_ROWS = 100
+# A station's tables show its latest rows only: its history holds thousands in production (the user: "displaying
+# maximum 10 entries as there might be thousands in production.. same for the other similar tables").
+STATION_TABLE_ROWS = 10
 TEMPLATES = 'admin/radio_crestin/stations'
+DOWN_VIEW = 'down'
 # What each table's "+" adds, in ui_related's order.
 # Text columns that hold one line (a name, an address): a one-line input, not a three-row box.
 ONE_LINE_FIELDS = ('title', 'email', 'description_action_title', 'facebook_page_id')
@@ -179,10 +185,12 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     ui_empty_text = _("Stations appear here once you add them.")
     form = StationPlatformsForm
 
+    # The uptime check's latency, when it ran and what failed are here too (the Live list is gone: the user, "everything
+    # like this should have been moved in stations"), hidden until chosen.
     list_display = ['station_cell', 'status_badge', 'type_cell', 'groups_cell', 'now_playing_cell',
-                    'order_cell', 'website', 'updated_at']
+                    'order_cell', 'latency_cell', 'checked_cell', 'problem_cell', 'website', 'updated_at']
     # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
-    default_hidden_columns = ('website', 'updated_at', 'groups_cell')
+    default_hidden_columns = ('website', 'updated_at', 'groups_cell', 'latency_cell', 'checked_cell', 'problem_cell')
     ui_status_column = 'status_badge'
     list_filter = [
         UpdateEmailFilter, 'disabled', 'is_public',
@@ -195,12 +203,16 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     ui_quick_filters = (
         QuickFilter('live', _("Live"), q=show.live_q),
         QuickFilter('attention', _("Needs attention"), q=station_health.needs_attention_q),  # the Overview's
-        QuickFilter('down', _("Down"), q=show.down_q),
+        QuickFilter(DOWN_VIEW, _("Down"), q=show.down_q),
         QuickFilter('stale', _("Stale metadata"), q=show.stale_metadata_q),
         QuickFilter('disabled', _("Disabled"), q=Q(disabled=True)),
         QuickFilter('private', _("Private"), q=Q(is_public=False)),
         QuickFilter('playlists', _("Playlists"), q=Q(station_type=StationKind.PLAYLIST)),
+        QuickFilter('not_reporting', _("Not reporting"), q=show.not_reporting_q, more=True),
+        QuickFilter('not_checked', _("Not checked"), q=show.not_checked_q, more=True),
     )
+    # The Down tab: the station down the longest first.
+    DOWN_ORDERING = ['latest_station_uptime__status_since', 'station_order', 'title']
     ui_export_date_field = 'created_at'
 
     prepopulated_fields = {'slug': ('title',)}
@@ -240,34 +252,38 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         (sections.TECHNICAL, {
             'fields': ('slug', 'latest_station_uptime', 'latest_station_now_playing'),
             'classes': FORM_ONLY + ('collapse',),
-            'description': _("The scrapers keep the latest uptime check and now playing up to date."),
+            'description': _("Scrapers update the latest uptime check and the current song information."),
         }),
     )
 
     inlines = [StationsMetadataFetchInline, StationStreamsInline, StationPlaylistItemsInline, StationToStationGroupInline]
+    # Each a station's own records, edited only here (their lists redirect to the station): the latest 10, each opening
+    # its form (a playlist, a few dozen in order at most, shows whole); the user: "everything like this should have been moved in stations".
     ui_related = (
         ('station_metadata_fetches', {
             'title': _("Metadata scrapers"),
             'columns': ('category_cell', 'url_cell', 'priority'),
+            'rows': STATION_TABLE_ROWS, 'more': False, 'open': 'edit',
         }),
-        # Edited only here (its list redirects to the station): every stream, each row opening its form.
         ('station_streams', {
             'title': _("Streams"),
             'columns': ('type_cell', 'url_cell', 'order_cell', 'health_cell'),
-            'rows': 20, 'more': False, 'open': 'edit',
+            'rows': STATION_TABLE_ROWS, 'more': False, 'open': 'edit',
         }),
         ('playlist_items', {
             'title': _("Playlist items"),
             'columns': ('item_cell', 'type', 'order_cell', 'enabled_badge'),
+            'rows': PLAYLIST_ROWS, 'more': False, 'open': 'edit',
         }),
         ('now_playing_history', {
             'title': _("History"),
             'columns': ('song_cell', 'played_cell', 'listeners', 'source_cell'),
-            'add': False, 'rows': 20,
+            'add': False, 'rows': STATION_TABLE_ROWS, 'more': False,
         }),
         ('station_to_station_groups', {
             'title': _("Groups"),
             'columns': ('group_cell', 'order_cell'),
+            'rows': STATION_TABLE_ROWS, 'more': False, 'open': 'edit',
         }),
     )
     ui_notes = True
@@ -328,13 +344,34 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
 
     ui_search_words = _("name, slug, website or email")  # the search box and "No results"
 
+    def get_ordering(self, request):
+        if request.GET.get('view') == DOWN_VIEW:
+            return self.DOWN_ORDERING
+        return super().get_ordering(request)
+
     @unfold.decorators.display(description=_("Station"), ordering='title')
     def station_cell(self, obj):
         return show.station_named(obj)
 
     @unfold.decorators.display(description=_("Status"), label=show.STATION_STATUS_LABELS)
     def status_badge(self, obj):
-        return show.station_status(obj)
+        return show.status_with_since(obj)
+
+    @unfold.decorators.display(description=_("Latency"), ordering='latest_station_uptime__latency_ms')
+    def latency_cell(self, obj):
+        return show.latency(obj.latest_station_uptime)
+
+    @unfold.decorators.display(description=_("Checked"), ordering='latest_station_uptime__timestamp')
+    def checked_cell(self, obj):
+        uptime = obj.latest_station_uptime
+        return show.ago(uptime.timestamp) if uptime is not None else None
+
+    @unfold.decorators.display(description=_("Problem"))
+    def problem_cell(self, obj):
+        uptime = obj.latest_station_uptime
+        if uptime is None:
+            return None
+        return show.uptime_problem(uptime) or None
 
     @unfold.decorators.display(description=_("Type"), ordering='station_type')
     def type_cell(self, obj):
@@ -470,7 +507,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         if obj is None or obj.pk is None:  # station 0 is a station
             return '-'
         if not obj.platforms:
-            return _("Nowhere: the API leaves it out (hidden everywhere, or the station asked to be removed).")
+            return _("The API excludes this station because it’s hidden on all platforms or its owner requested "
+                     "removal.")
         return platforms_in_words(obj.platforms)
 
     # Actions ----------------------------------------------------------------------------------------------------

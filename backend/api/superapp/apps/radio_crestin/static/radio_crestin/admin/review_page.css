@@ -343,13 +343,13 @@
   .el-record-cols:has(.review-card) > .el-record-main {
     grid-column: 1;
   }
-  /* The rail, and under it staff's "Recent activity" and "Events" (the theme's .el-record-history). */
-  .el-record-cols:has(.review-card) > .el-record-rail {
+  /* The right column: the rail, and under it staff's "Recent activity" and "Events" (admin_portal's .el-record-side). */
+  .el-record-cols:has(.review-card) > .el-record-side {
     grid-column: 2;
   }
 }
 @media (max-width: 1199.98px) {
-  .el-record-cols:has(.review-card) > .el-record-rail {
+  .el-record-cols:has(.review-card) .el-record-rail {
     order: 0;
   }
 }

@@ -105,9 +105,8 @@ def _stations_live_card(counts, query):
 
 
 STATIONS_LIVE_INFO = _('Enabled stations whose stream is up and reported in the last 10 minutes.')
-UPTIME_INFO = _("The share of time the enabled stations' streams were up, all together, from their stream checks; "
-                "the bars are the minutes down in each interval. Outages are recorded from the day this card was "
-                "added.")
+UPTIME_INFO = _("Stream checks show the percentage of time all enabled stations were available, combined. The bars "
+                "show minutes of downtime per interval. Outage records start on the day we added this chart.")
 
 
 def _register_stations():
@@ -130,14 +129,14 @@ def _register_stations():
         compute=lambda q: uptime.uptime(None, q.window, q.now),
         render=lambda data, q: uptime_card.uptime_card(data, q, title=_('Uptime'), info=UPTIME_INFO),
         empty=lambda data: data.empty, info=UPTIME_INFO, permission='radio_crestin.view_stationsuptime',
-        href='admin:radio_crestin_stationsuptime_changelist',
+        href='admin:radio_crestin_stations_changelist',  # each station's state (the uptime list is gone)
     )
     _add(
         'most_downtime', _('Stations down the longest'), group=STATIONS_GROUP, kind='list', span=2, timeout=NOW,
         compute=lambda q: uptime.most_down(None, q.window, q.now),
         template='radio_crestin/overview/most_downtime.html', permission='radio_crestin.view_stationsuptime',
-        info=_('The enabled stations whose stream was down longest in the period, and their uptime.'),
-        href=lambda q: _url('stationsuptime_changelist', 'view=down'),
+        info=_("Uptime for enabled stations with the most downtime during this period."),
+        href=lambda q: _url('stations_changelist', 'view=down'),  # the longest down first
     )
     _add(
         'stations_with_song_info', _('Stations with song info'), group=STATIONS_GROUP, kind='chart', span=3,
@@ -148,7 +147,7 @@ def _register_stations():
         ),
         empty=lambda data: data.empty, permission='radio_crestin.view_stationsnowplayinghistory',
         info=_('Stations that reported a known song in each interval. A drop is a scraper or stream outage.'),
-        href='admin:radio_crestin_stationsnowplayinghistory_changelist',
+        href=lambda q: _url('stations_changelist', 'view=stale'),
     )
 
 
@@ -163,8 +162,8 @@ def _series(name, metric):
 # Listeners
 
 
-LISTENING_NOW_INFO = _("Radio Creștin's own listeners (live HLS sessions) plus the listeners the stations' stream "
-                       "servers reported in the last hour, as the apps add them.")
+LISTENING_NOW_INFO = _("The apps add live Radio Creștin listeners (HLS sessions) to the listener counts reported by "
+                       "station servers in the last hour.")
 
 
 def _listening_now_card(data, query):
@@ -184,9 +183,9 @@ def _register_listeners():
     )
     _period_metric(
         'reported_listeners', _('Reported listeners'), overview.reported_listeners, group=LISTENERS,
-        info=_("The listeners the stations' own stream servers report: each station's average in an interval, added "
-               "up; the value is the average interval. Song history is kept for 7 days."),
-        permission='radio_crestin.view_stationsnowplayinghistory', href='stationsnowplayinghistory_changelist',
+        info=_("For each interval, we add up the average listener counts reported by each station’s servers. The "
+               "total shown is the average across intervals. We keep song history for 7 days."),
+        permission='radio_crestin.view_stationsnowplayinghistory', href='stations_changelist',
         empty=lambda data: data.unknown,  # a quiet period draws its zeros; only one no longer kept has words
     )
     _add(
@@ -194,7 +193,7 @@ def _register_listeners():
         compute=lambda q: overview.top_stations(q.window), template='radio_crestin/overview/top_stations.html',
         permission=('radio_crestin.view_stationsnowplayinghistory', 'radio_crestin.view_stations'),
         info=_("Average listeners the stations' own stream servers reported in the period."),
-        href='admin:radio_crestin_stationsnowplayinghistory_changelist',
+        href='admin:radio_crestin_stations_changelist',
     )
 
 
@@ -211,17 +210,18 @@ def _register_music():
     _period_metric(
         'songs_played', _('Songs played'), overview.songs_played, group=MUSIC,
         info=_('Songs the stations started, counted once per station. Song history is kept for 7 days.'),
-        permission='radio_crestin.view_stationsnowplayinghistory', href='stationsnowplayinghistory_changelist',
+        permission='radio_crestin.view_stationsnowplayinghistory', href='songs_changelist',
     )
     _add(
         'top_songs', _('Top songs'), group=MUSIC, kind='list', span=2, timeout=PERIOD,
         compute=lambda q: overview.top_songs(q.window), template='radio_crestin/overview/top_songs.html',
         permission=('radio_crestin.view_stationsnowplayinghistory', 'radio_crestin.view_songs'),
-        info=_('The songs most stations played in the period, then the most played. Songs without an artist '
-               '(jingles, news) are left out.'),
+        info=_("Songs ranked by the number of stations that played them, then by total plays. Entries without an "
+               "artist, such as jingles and news, are excluded."),
         href='admin:radio_crestin_songs_changelist',
     )
-    info = _('Songs heard for the first time in the period: the stations create a song the first time they play it.')
+    info = _("Songs first played during this period. We add each song to the catalogue the first time a station "
+             "plays it.")
     _add(
         'new_songs', _('New songs'), group=MUSIC, kind='metric', span=2, timeout=PERIOD,
         compute=lambda q: overview.new_songs(q.window),

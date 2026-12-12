@@ -2,13 +2,14 @@
 
     settings/               SettingsIndexPage (admin:settings): cards under "Personal settings" and each group's
                             heading, a search across them; ?open=<key> (an older link) goes to that group's page
-    settings/personal/...   personal_pages.py: Profile, Appearance and Notifications, a page each
+    settings/personal/...   personal_pages.py: Personal details, Appearance and Notifications, a page each
     settings/<key>/         SettingsGroupPage (admin:settings_group, also admin:settings_save): one group, a form per
                             section (one fieldset), each saved alone and handed to the change handler (changes.py)
     settings/mail/test/     POST: a test mail to the signed-in user
 
-A group needs its view permission to be seen and its change permission to be saved (models/settings_group.py); every
-saved change is audited by the change handler.
+A group is seen by whoever ``may_view`` it and saved, and Mail's test mail sent, by whoever ``may_change`` it: its view
+and change permissions, and Mail also asks for a superuser (models/); every saved change is audited by the change
+handler.
 """
 
 from __future__ import annotations
@@ -83,9 +84,10 @@ def personal_links() -> list[SettingsLink]:
     """Everyone's own pages, under "Personal settings"."""
     section = _("Personal settings")
     pages = [
-        ("profile", "user", _("Profile"), _("Your name, and how you sign in"), _("name email account sign-in")),
-        ("appearance", "sun", _("Appearance"), _("Mode, density, motion and language"),
-         _("light dark system theme compact comfortable reduced language")),
+        ("profile", "user", _("Personal details"), _("Your name, your language and how you sign in"),
+         _("profile name email account sign-in password language passkeys two-step authentication sessions")),
+        ("appearance", "sun", _("Appearance"), _("Mode, density, motion and page width"),
+         _("light dark system theme compact comfortable reduced width")),
         ("notifications", "bell", _("Notifications"), _("What you hear about, in the app and by email"),
          _("in the app email action required updates")),
     ]  # fmt: skip
@@ -211,7 +213,7 @@ class Section:
 
 class SettingsGroupPage(UIPage):
     """One settings group: its sections (heading and description on top, label-left rows), each with its own Cancel
-    and Save. Seen with the group's view permission (else 404), saved with its change permission (else 403).
+    and Save. Seen by whoever ``may_view`` the group (else 404), saved by whoever ``may_change`` it (else 403).
 
     A POST names its section (``_section``, its number) and saves only that section's fields; one without (an older
     form posting the whole page) saves every field. An htmx request whose target is a section (``section-<n>``) gets

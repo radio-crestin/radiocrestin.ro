@@ -82,10 +82,9 @@ def describe(event: AuditEvent) -> str:
     # Admin actions ("<app>.<model>.action.<name>") always carry their model.
     if event.category == Category.ACTION and event.object_type:
         name = (event.details or {}).get("action") or event.action.rsplit(".", 1)[-1]
-        return _("Ran “%(action)s” on %(model)s") % {
-            "action": name,
-            "model": _model_name(event.object_type),
-        }
+        ran = event.result == Result.SUCCESS  # a refused or failed run is only an attempt
+        words = _("Ran “%(action)s” on %(model)s") if ran else _("Tried “%(action)s” on %(model)s")
+        return words % {"action": name, "model": _model_name(event.object_type)}
     return humanize_action(event.action)
 
 

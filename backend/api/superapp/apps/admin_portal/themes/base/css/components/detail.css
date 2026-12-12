@@ -1,6 +1,7 @@
 /* Record pages (ui/admin/detail_form.html, _detail_head.html, themes/base/templates/ui/record/; themes/dashboard/DESIGN_SYSTEM.md §8
  * Detail, §9): read-only. The header's line of key facts and the key facts strip; a 12-column grid from 1200 px (main
- * 9 / rail 3, 48 px apart: 948 / 284 in a 1280 column; the rail first below, never sticky); modules with a 20/28 title
+ * 9 / the right column 3, 48 px apart: 948 / 284 in a 1280 column: the rail, then the activity; below it the rail,
+ * main, the activity; never sticky); modules with a 20/28 title
  * and a 28 px icon button on the right, label / value rows, compact tables with "N results", the dashed empty box;
  * the timeline, the note composer and the yellow pinned note; dates with a dotted underline and their popover; the
  * metadata and object-action dialogs; the property list. Tokens only. */
@@ -42,26 +43,23 @@
   .el-keyfact dt { color: var(--text-3); font-size: 12px; line-height: 16px; }
   .el-keyfact dd { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 500; }
 
-  /* Two columns from 1200 px on a 12-column grid; the rail first below it (not on a phone); nothing sticks. */
+  /* Two columns from 1200 px on a 12-column grid: main 9, the right column 3 (the rail, then the activity); nothing
+     sticks. Below it one column: the rail, main, the activity (the right column's box steps aside). */
   .el-record-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
-  .el-record-main, .el-record-rail { display: flex; flex-direction: column; gap: 48px; min-width: 0; }
-  .el-record-rail { gap: 40px; }
-  .el-record-rail:empty, #ui-rail-note:empty { display: none; }
+  .el-record-main, .el-record-side, .el-record-rail, .el-record-activity { display: flex; flex-direction: column; gap: 48px; min-width: 0; }
+  .el-record-side, .el-record-rail, .el-record-activity { gap: 40px; }
+  .el-record-rail:empty, #ui-rail-note:empty, .el-record-rail:not(:has(> *)) { display: none; }
   @media (min-width: 1200px) {
     .el-record-cols { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 48px; }
     .el-record-main { grid-column: span 9; }
-    .el-record-rail { grid-column: span 3; }
-    /* "Recent activity" and "Events" under the rail, beside the main column (radiocrestin.ro, for upstream). */
-    .el-record-cols:has(> .el-record-history) { grid-template-rows: auto 1fr; }
-    .el-record-cols:has(> .el-record-history) > .el-record-main { grid-column: 1 / span 9; grid-row: 1 / span 2; }
-    .el-record-cols > .el-record-rail { grid-column: 10 / span 3; grid-row: 1; }
-    .el-record-cols > .el-record-history { grid-row: 2; }
-    .el-record-rail:empty + .el-record-history { grid-row: 1 / span 2; }
+    .el-record-side { grid-column: span 3; }
   }
-  /* A tablet puts the rail first; a phone reads the record first, its summary after; the history always last. */
+  @media (max-width: 1199.98px) {
+    .el-record-side { display: contents; }
+  }
+  /* radiocrestin.ro, for upstream: a tablet puts the rail first; a phone reads the record first, its summary after. */
   @media (min-width: 640px) and (max-width: 1199.98px) {
     .el-record-rail { order: -1; }
-    .el-record-rail.el-record-history { order: 1; }
   }
 
   /* A module: its title 20/28 700 with a 28 px icon button (pencil, +) or a small button on the right; no frame,
@@ -70,7 +68,7 @@
   .el-module-head { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 12px; }
   .el-module-head h2 { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 20px; line-height: 28px; font-weight: 700; }
   /* The rail's titles as Stripe's: 20/28 with a rule under them (also a breakdown's). */
-  .el-record-rail .el-module-head, .el-module-head-ruled { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .el-record-side .el-module-head, .el-module-head-ruled { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
 
   /* A breakdown (breakdown.html): label / amount rows split by hairlines; a row that opens (its refunds); the total
      bold. */
@@ -108,7 +106,7 @@
     display: grid; place-items: center; min-height: 84px; margin: 0; padding: 16px; border: 1px dashed var(--border-strong);
     border-radius: var(--r-card); color: var(--text-2); font-size: 14px; line-height: 20px; text-align: center;
   }
-  .el-record-rail .el-module-empty { min-height: 64px; }
+  .el-record-side .el-module-empty { min-height: 64px; }
 
   /* Label / value rows: the label 14/20 600 above its value; two columns in the main column on a wide page. */
   .el-props { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 32px; margin: 0; }

@@ -53,7 +53,7 @@ class CardTests(ReviewPageTestCase):
         self.assertIn('data-partner-grow', composer)
         self.assertIn('Reply as <strong>Radio Exemplu</strong>', page)
         bar = composer[composer.index('partner-composer-bar'):]
-        self.assertLess(bar.index('Public: under the review'), bar.index('Publish reply'))  # the note left, the button
+        self.assertLess(bar.index('Your reply will appear publicly'), bar.index('Publish reply'))  # the note left, the button
         self.assertIn('data-partner-count', bar)
 
 

@@ -39,15 +39,15 @@ SONGS = 'admin:partners_partnersong_changelist'
 # What each widget says when it has nothing to show (today alone, before it is counted; no roll-ups yet). The
 # listener charts have no words for a quiet station: they draw its zeros (listeners now always do).
 EMPTY_TEXTS = {
-    'average_listeners': _('No listener counts on these days yet'),
-    'listening_hours': _('No listener counts on these days yet'),
-    'peak_listeners': _('No listener counts on these days yet'),
-    'songs_played': _('No songs counted on these days yet'),
-    'busiest_hours': _('No listener counts on these days yet'),
-    'top_songs': _('No songs counted on these days yet'),
+    'average_listeners': _("No listener data yet for this period"),
+    'listening_hours': _("No listener data yet for this period"),
+    'peak_listeners': _("No listener data yet for this period"),
+    'songs_played': _("No song data yet for this period"),
+    'busiest_hours': _("No listener data yet for this period"),
+    'top_songs': _("No song data yet for this period"),
     'stations': _('No enabled stations'),
     'uptime': uptime_card.EMPTY_TEXT,
-    'outages': _('Your stations were not down on these dates'),
+    'outages': _("No outages during this period"),
 }
 _specs: dict[str, tuple] = {}
 
@@ -106,8 +106,8 @@ def _register_metric(slug, title, kind, *, info, href=''):
 # Now
 
 
-NOW_INFO = _("Your stations' own servers' listener count from the last hour, plus those listening through Radio "
-             "Creștin's stream: the number the apps show.")
+NOW_INFO = _("The apps show the total number of listeners reported by your stations in the last hour plus those "
+             "listening through Radio Creștin.")
 
 
 def _now_card(now, query):
@@ -128,26 +128,27 @@ def _register_now():
 # The period
 
 
-DAYS_NOTE = _('A day is counted once it is over: today shows tomorrow.')
+DAYS_NOTE = _("Today's figures will be available tomorrow.")
 
 
 def _register_period():
     _register_metric(
         'average_listeners', _('Average listeners'), stats.AVERAGE,
-        info=_("How many listened at once on average, from the listener count your stations' servers report at every "
-               "change (a count stands until the next, 30 minutes at most); several stations add up. ") + DAYS_NOTE,
+        info=_("The average number of people listening at the same time across all your stations. Each station "
+               "reports changes in audience size. We use each count until the next update, for up to 30 minutes. ") + DAYS_NOTE,
     )
     _register_metric(
         'listening_hours', _('Listening hours'), stats.HOURS,
-        info=_('Listeners multiplied by the time they listened: 10 listeners for an hour are 10 hours. ') + DAYS_NOTE,
+        info=_("We add up the time each person listens. For example, 10 people listening for one hour each count as "
+               "10 listening hours. ") + DAYS_NOTE,
     )
     _register_metric(
         'peak_listeners', _('Peak listeners'), stats.PEAK,
-        info=_('The most listeners one of your stations had at once. ') + DAYS_NOTE,
+        info=_("The highest number of people listening to a single station at the same time. ") + DAYS_NOTE,
     )
     _register_metric(
         'songs_played', _('Songs played'), stats.PLAYS, href=SONGS,
-        info=_('How many times a song we recognise started on your stations. ') + DAYS_NOTE,
+        info=_("We count each play of a song we can identify on your stations. ") + DAYS_NOTE,
     )
 
 
@@ -176,14 +177,15 @@ def _register_lists():
         'top_songs', _('Most played songs'), group=MUSIC, kind='list', span=3,
         compute=lambda q: stats.top_songs(_stations(q), q.window), template='partners/widgets/top_songs.html',
         href=_songs_url,
-        info=_('The songs your stations played most over the chosen dates; jingles and shows, which come without an '
-               'artist, are left out. ') + DAYS_NOTE,
+        info=_("The songs your stations played most often during this period. We exclude jingles and shows with no "
+               "artist listed. ") + DAYS_NOTE,
     )
     _add(
         'stations', _('Your stations'), group=LISTENERS, kind='list', span=3, timeout=NOW,
         compute=lambda q: stats.per_station(stats.owned_stations(q.request), q.window),
         template='partners/widgets/stations.html', permission=several_stations,
-        info=_('Each station: its listeners on average and at the peak over the chosen dates, now, and its uptime.'),
+        info=_("See the current, average and peak listener counts for each station, along with its uptime for the "
+               "selected period."),
     )
 
 
@@ -191,8 +193,8 @@ def _register_lists():
 # The stream
 
 
-UPTIME_INFO = _("The share of time your stations' streams were up, from our stream checks; the bars are the minutes "
-                "down in each interval. Outages are recorded from the day this card was added.")
+UPTIME_INFO = _("Our checks show what percentage of the time your stations were on air. Each bar shows the minutes "
+                "off air in that interval. Outage records start on the day we added this chart.")
 
 
 def _register_stream():
@@ -206,7 +208,7 @@ def _register_stream():
         'outages', _('Latest outages'), group=STREAM, kind='list', span=3, timeout=NOW,
         compute=lambda q: uptime.latest_outages(_station_ids(q), q.window, q.now),
         template='partners/widgets/outages.html',
-        info=_('When your stations were down over the chosen dates, the latest first, and for how long.'),
+        info=_("See when each outage started and how long it lasted, starting with the most recent."),
     )
 
 

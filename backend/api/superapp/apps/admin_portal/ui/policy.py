@@ -26,8 +26,6 @@ LIBRARIES = (
     "django.",
     "unfold.",
     "import_export.",
-    "admin_confirm.",
-    "massadmin.",
     "superapp.apps.admin_portal.",
 )
 
@@ -73,7 +71,7 @@ def wants_exchange(admin: Any) -> bool:
 
 
 def form_scripts(form: Any) -> bool:
-    """Whether a form's widgets bring scripts of their own: such a form can't be swapped in by htmx (it runs no
-    scripts from swapped HTML), so it opens as a page and a card's Save reloads the page."""
+    """Whether a form's widgets bring scripts of their own. In a drawer or a dialog they load before the form shows
+    (ui/containers.py widget_media); htmx itself runs no scripts from swapped HTML."""
     media = getattr(form, "media", None)
     return bool(getattr(media, "_js", None))

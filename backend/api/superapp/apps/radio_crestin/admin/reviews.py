@@ -157,14 +157,14 @@ class ReviewsAdmin(SuperAppModelAdmin):
     @display(description=_('Written'))
     def reply_written(self, obj):
         if not obj.station_reply:
-            return None
+            return self.get_empty_value_display()  # None would show as "None"
         by = obj.station_reply_by.email if obj.station_reply_by_id else _('a deleted login')
         return _('By %(by)s, %(when)s') % {'by': by, 'when': when(obj.station_reply_at)}
 
     @display(description=_('Visibility'))
     def reply_visibility(self, obj):
         if not obj.station_reply:
-            return None
+            return self.get_empty_value_display()  # None would show as "None"
         if obj.station_reply_hidden_at:
             return _('Hidden by staff since %(when)s') % {'when': when(obj.station_reply_hidden_at, with_time=False)}
         return _('Shown under the review on the website and in the apps')
@@ -172,7 +172,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
     @display(description=_('Emailed to the reviewer'))
     def reply_emailed(self, obj):
         if not obj.station_reply:
-            return None
+            return self.get_empty_value_display()  # None would show as "None"
         if not obj.email:
             return _('No: the reviewer left no email')
         if obj.station_reply_emailed_at:
@@ -259,8 +259,8 @@ class ReviewsAdmin(SuperAppModelAdmin):
             return confirm.refused(self, request, review, _('This review has no reply to hide.'))
         if request.method == 'GET' or (request.method == 'POST' and request.POST.get('confirm') != 'yes'):
             return confirm.confirm(self, request, review, title=_('Hide reply?'), submit=_('Hide reply'), lines=[
-                _('The reply stops showing under the review on the website and in the apps within seconds. '
-                  'The station still sees it in the partner portal, marked hidden, and can no longer change it.'),
+                _("Within seconds, the reply will disappear from the website and apps. The station can still see it "
+                  "in the partner portal, marked as hidden, but can no longer edit it."),
             ])
         if request.method != 'POST':
             return HttpResponseNotAllowed(['GET', 'POST'])
@@ -276,7 +276,7 @@ class ReviewsAdmin(SuperAppModelAdmin):
             return confirm.refused(self, request, review, _('This reply is not hidden.'))
         if request.method == 'GET' or (request.method == 'POST' and request.POST.get('confirm') != 'yes'):
             return confirm.confirm(self, request, review, title=_('Show reply?'), submit=_('Show reply'), lines=[
-                _('The reply shows under the review on the website and in the apps again. Nobody is emailed.'),
+                _("The reply will reappear below the review on the website and in the apps. No email will be sent."),
             ])
         if request.method != 'POST':
             return HttpResponseNotAllowed(['GET', 'POST'])

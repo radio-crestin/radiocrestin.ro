@@ -220,5 +220,5 @@ class OverviewTests(TestCase):
 
     def test_nothing_recorded_says_so(self, log):
         log.return_value = timezone.now() + timedelta(days=1)
-        self.assertContains(self.widget('uptime'), 'Uptime is recorded from the day this card was added')
+        self.assertContains(self.widget('uptime'), 'No uptime data for these dates')
         self.assertContains(self.widget('most_downtime'), 'No station was down in this period')

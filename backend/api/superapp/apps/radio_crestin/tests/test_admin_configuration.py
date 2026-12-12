@@ -50,7 +50,7 @@ class StationPlatformsPageTests(TestCase):
         response = self.client.get(PAGE)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'admin/radio_crestin/stationplatformsettings/page.html')
-        self.assertContains(response, 'stays off the platforms ticked here')
+        self.assertContains(response, 'appears only on unselected platforms')
         for key, label in Platform.choices:
             self.assertContains(response, f'value="{key}"')
         # Only enabled stations count; none of them has an owner who answered.
@@ -119,17 +119,14 @@ class MetadataCategoriesTests(TestCase):
         self.assertNotIn('stationmetadatafetchcategories', sidebar_lists())
         self.assertTrue(StationMetadataFetchCategories.objects.filter(slug='shoutcast').exists())  # the data stays
 
-    def test_the_scrapers_list_filters_by_category(self):
-        StationsMetadataFetch.objects.create(station=self.station, url='https://example.com/other',
-                                             station_metadata_fetch_category=StationMetadataFetchCategories.objects
-                                             .create(slug='icecast'))
-        listed = self.client.get(reverse('admin:radio_crestin_stationsmetadatafetch_changelist'),
-                                 {'station_metadata_fetch_category__id__exact': self.category.pk})
-        self.assertEqual([scraper.pk for scraper in listed.context['cl'].result_list], [self.scraper.pk])
-        spec = next(spec for spec in listed.context['cl'].filter_specs if str(spec.title) == 'Scraper')
-        names = [name for _pk, name in spec.lookup_choices]  # the migrations' categories too, by name
-        self.assertEqual(names, sorted(names))
-        self.assertTrue({'icecast', 'shoutcast'} <= set(names))
+    def test_the_scrapers_are_on_their_station_s_page(self):
+        """Their list leads there (the user: "everything like this should have been moved in stations")."""
+        listed = reverse('admin:radio_crestin_stationsmetadatafetch_changelist')
+        self.assertRedirects(self.client.get(listed, {'station__id__exact': self.station.pk}),
+                             reverse('admin:radio_crestin_stations_change', args=(self.station.pk,)),
+                             fetch_redirect_response=False)
+        page = self.client.get(reverse('admin:radio_crestin_stations_change', args=(self.station.pk,)))
+        self.assertContains(page, 'shoutcast')
 
     def test_the_scrapers_still_choose_one(self):
         change = reverse('admin:radio_crestin_stationsmetadatafetch_change', args=(self.scraper.pk,))

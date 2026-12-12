@@ -7,6 +7,7 @@
  *                                     ROOT_NAMES are what every expression on the page can call by name
  *   x-data="searchCommand()"          Unfold's command palette
  *   x-data="unfoldArrayWidget"        unfold.contrib.forms' ArrayWidget (themes/base/template_overrides/unfold/forms/array.html)
+ *   x-data="unfoldColorWidget"        Unfold's colour input (themes/base/template_overrides/unfold/widgets/color.html)
  *   x-select-model="name"             a select2 / related-field select writes its value into the form's
  *                                     conditional-fields data (ui_changeform_condition)
  *   x-to-modal                        the element's children into Unfold's modal, then it opens
@@ -70,6 +71,18 @@ export function registerCsp(Alpine) {
       const input = el.getElementsByTagName("input")[0];
       const first = el.parentElement.getElementsByTagName("input")[0];
       if (input && first && input.name.includes("__prefix__")) input.name = first.name;
+    },
+  }));
+
+  // Unfold's colour input: a swatch with the browser's picker over it, the value as text, and a reset.
+  Alpine.data("unfoldColorWidget", () => ({
+    color: "",
+    init() {
+      this.color = this.$el.dataset.value || "";
+    },
+    // The picker shows black while the field is empty: black picked then is no choice yet.
+    pick(value) {
+      if (this.color || value !== "#000000") this.color = value;
     },
   }));
 

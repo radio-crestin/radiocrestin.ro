@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.authentication.settings import DIRECTORY_SIGN_IN
 from superapp.apps.partners.tests.helpers import PortalTestCase, producer_agreement, station_agreement
 from superapp.apps.radio_crestin import sidebar as sidebar_module
 from superapp.test_runner import romanian_catalogue, site_language
@@ -68,7 +69,8 @@ class StaffSidebarTests(TestCase):
                          ['Announcements', 'Music', 'Daily verses', 'Posts', 'Background images'])
         self.assertEqual([title for title in administration if '›' not in title],
                          ['Listeners', 'Configuration', 'Users', 'System'])
-        self.assertIn('Stations › Live', daily)
+        self.assertIn('Stations › Station groups', daily)
+        self.assertNotIn('Stations › Live', daily)  # in the Stations list and on each station's page
         self.assertIn('Partners › Terms', daily)
         self.assertIn('System › Platform health', administration)
         self.assertIn('System › Audit trail', administration)
@@ -76,7 +78,7 @@ class StaffSidebarTests(TestCase):
         # sign in is set up under System.
         self.assertEqual([title for title in administration if title.startswith('Users ›')],
                          ['Users › Users', 'Users › Groups'])
-        self.assertIn('System › Directory sign-in', administration)
+        self.assertNotIn('System › Directory sign-in', administration)  # off: SUPERAPP_DIRECTORY_SIGN_IN
         self.assertIn('System › External sign-in', administration)
         # Settings is the top bar's gear; no partner page.
         flat = [title for _group, items in groups for title in items]
@@ -94,9 +96,10 @@ class StaffSidebarTests(TestCase):
             return next(item for group in sidebar(self.admin, path) for item in group['items']
                         if str(item['title']) == title)
 
-        stations = item(reverse('admin:radio_crestin_stationsuptime_changelist'), 'Stations')
-        live = next(sub for sub in stations['ui_children'] if str(sub['title']) == 'Live')
-        self.assertTrue(live['active'])
+        # Under Stations only its groups: a station's own records are in the list and on its page.
+        stations = item(reverse('admin:radio_crestin_stationgroups_changelist'), 'Stations')
+        self.assertEqual([str(sub['title']) for sub in stations['ui_children']], ['Station groups'])
+        self.assertTrue(stations['ui_children'][0]['active'])
         self.assertFalse(stations['active'])
         self.assertTrue(stations['ui_open'])
         partners = item(reverse('admin:radio_crestin_stationowner_changelist'), 'Partners')
@@ -166,8 +169,15 @@ class RomanianSidebarTests(TestCase):
         self.assertIn('Mesaje', titles)
         self.assertIn('Sistem', titles)  # not the theme's "System" ("Ca sistemul")
         self.assertIn('Configurare › Înregistrare sesiuni', titles)
-        self.assertIn('Sistem › Conexiune la director', titles)
         self.assertIn('Sistem › Autentificare externă', titles)
+
+    @override_settings(**{DIRECTORY_SIGN_IN: True})
+    def test_directory_sign_in_s_own_words_in_romanian(self):
+        # Only where the project turns directory sign-in on (authentication 0.9).
+        admin = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
+        with translation.override('ro'):
+            titles = [title for _group, items in outline(admin) for title in items]
+        self.assertIn('Sistem › Conexiune la director', titles)
 
 
 @override_settings(CACHES=LOCMEM)

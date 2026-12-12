@@ -32,7 +32,7 @@ in a second, without a database:
 - no empty or fuzzy entry, placeholders kept, three plural forms, no cedilla.
 
 What the catalogue holds: every text of our apps and the shared apps (`superapp/`), of Unfold, import-export,
-Celery beat and results, guardian, admin-confirm and mass edit (no Romanian of their own), and of allauth (its own
+Celery beat and results, guardian and Turnstile (no Romanian of their own), and of allauth (its own
 Romanian lacks diacritics and says "tu": "Conecteaza-te"). Django's own Romanian stays (form errors, validators,
 dates); only the texts it leaves in English are added here, also those newer than its Romanian (read from its English
 catalogue). `djangojs.po` does the same for the admin's JavaScript that Django ships (the permission picker, the
@@ -112,9 +112,10 @@ admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 | listener, listeners | ascultător, ascultători |
 | listening session | sesiune de ascultare |
 | listening hours | ore de ascultare |
-| peak (listeners) | vârf |
+| peak (listeners) | vârf (short label), număr maxim de ascultători |
+| busiest hours | ore de vârf |
 | uptime | disponibilitate |
-| up / down (a station, a stream) | funcționează / nu funcționează; short, in a list or a badge: oprită (a station: "Încă oprită", "Oprită la 14:05"), oprit (time: "Timp oprit", "Minute oprit") |
+| up / down (a station, a stream) | funcționează / nu funcționează; short, in a list or a badge: oprită (a station: "Încă oprită", "Oprită la 14:05"), for durations use „durata întreruperilor” or „minute de întrerupere” |
 | outage | întrerupere |
 | metadata | metadate |
 | metadata scraper, scraper | colector de metadate, colector |
@@ -130,10 +131,13 @@ admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 | producer (music) | producător |
 | titular (the legal holder named at onboarding) | titular |
 | representative | reprezentant |
+| job title (representative) | funcție |
+| position (display order) | poziție |
 | legal details | date juridice |
 | public contacts | date de contact publice |
 | agreement | acord |
-| agreement answer | răspuns la acord |
+| agreement answer (staff) | răspuns la acord |
+| changes in review (partners) | verificăm modificările |
 | terms, terms version | termeni, versiune a termenilor |
 | terms decision | decizie privind termenii |
 | accept / reject (terms) | acceptă / respinge |
@@ -161,6 +165,7 @@ admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 
 | English | Romanian |
 |---|---|
+| API reference | documentație API |
 | admin | administrare |
 | staff, staff member | echipă, membru al echipei |
 | user, group, role, permission | utilizator, grup, rol, permisiune |

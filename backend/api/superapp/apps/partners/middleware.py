@@ -19,6 +19,11 @@ PARTNER_ADMIN_URLS = frozenset({
     'notifications', 'notifications_panel', 'notifications_poll', 'notifications_read_all', 'notifications_read',
     'notifications_dismiss',
     'settings', 'settings_personal', 'settings_profile', 'settings_appearance', 'settings_appearance_apply',
+    # Personal details' dialogs (admin_portal 0.15, authentication 0.9): the name, the language, the person's own
+    # passkeys, two-step methods, connected accounts and sessions.
+    'settings_profile_edit', 'authentication_profile_remove_passkey', 'authentication_profile_remove_app',
+    'authentication_profile_add_method', 'authentication_profile_default_method', 'authentication_profile_disconnect',
+    'authentication_profile_sign_out_others', 'authentication_profile_sign_out_session',
     'settings_notifications', 'settings_notifications_apply',
     'ui_dashboard_widget', 'ui_dashboard_catalogue', 'ui_dashboard_layout',
 })

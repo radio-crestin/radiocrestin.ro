@@ -265,8 +265,10 @@ Fast, purposeful, interruptible; never blocking. Everything honours `prefers-red
   group and opens it again (and never animates one).
 - **Collapsed sidebar** (Stripe's; `[` key, or the handle; remembered per person): a 64 px rail of centred icons,
   the brand mark on top; labels as tooltips on hover/focus after 300 ms; groups set apart by 24 px of space (no
-  headings); "All applications" last as "…"; the account becomes its avatar. The column switches at once: an
-  animated width would reflow the page under it on every frame.
+  headings); "All applications" last as "…"; the account becomes its avatar. The column slides to its new width
+  (240 ms `--ease-ui`, at once with reduced motion) and everything in the page lays itself out again under it,
+  clipped sideways while it moves; once it settles, charts redraw at their new size (a window `resize`: ApexCharts
+  and Chart.js listen for it).
 - **The handle** ("Toggle navigation menu", Stripe's): a 40 × 56 button on the sidebar's right edge, in the page's
   gutter, vertically centred; its mark is a 2 × 14 bar (`--control-edge`) 7 px off the edge that bends into a
   chevron (`--text-3`, 100 ms) on hover and keyboard focus: ‹ to collapse, › (12 px out) to expand, with the
@@ -307,7 +309,7 @@ item on a grey pill; CSS in `themes/base/css/components/shell.css`, behaviour in
 | Accordion | same | `.el-nav-tree[data-tree]` (`.open`, `.current`), `.el-nav-row`, `.el-nav-chev` / `button.el-nav-item[data-nav-toggle]`, `.el-nav-sub` > `.el-nav-sub-in` > `a.el-nav-subitem`; the groups open on screen in the `ui_nav_open` cookie (shell.js), which the server draws them from (`sites.py` `ui_open`, `ui_current`); the current page's group always open, opened at once in a page change |
 | Account switcher | `themes/base/templates/ui/shell/switcher.html` | `.el-switch`, `.el-switch-btn`, `.el-switch-mark` (24 px), `.el-switch-txt` (name; `ENVIRONMENT`, `SITE_SUBHEADER` or "Admin"), menu `.el-switch-pop`: Overview, `SITE_DROPDOWN`, View site (`SITE_URL`) |
 | Account | `themes/base/templates/ui/shell/account.html` | `.el-acct`, `.el-acct-btn`, `.el-acct-av` (24 px), `.el-acct-txt` (one line each, ellipsis), menu `.el-acct-pop` |
-| Rail | base.html + `shell.js` | the `ui_sidebar=rail` cookie (`SameSite=Lax`, `path=/`, a year) read by base.html, so the first paint has it; `button.el-rail-handle` (after the sidebar: `aria-expanded`, `data-tip-right`, `.el-rail-handle-bars`) or `[`; switched at once, never animated; labels → `data-tip` tooltips (`data-tip-rail`), group labels hidden (24 px between groups), "All applications" → `.el-nav-rail-ic` "…", badges → dots; desktop only |
+| Rail | base.html + `shell.js` | the `ui_sidebar=rail` cookie (`SameSite=Lax`, `path=/`, a year) read by base.html, so the first paint has it; `button.el-rail-handle` (after the sidebar: `aria-expanded`, `data-tip-right`, `.el-rail-handle-bars`) or `[`; the column slides (`grid-template-columns`, `.is-resizing` while it moves, then a window `resize`); labels → `data-tip` tooltips (`data-tip-rail`), group labels hidden (24 px between groups), "All applications" → `.el-nav-rail-ic` "…", badges → dots; desktop only |
 | Top bar | `themes/base/template_overrides/unfold/helpers/header.html` | `#ui-top.el-top` (`--top-h`, `--top-bg`; `.scrolled` adds the `--border` hairline, `--top-border` always), `.el-top-in` (the window's width, the page's gutters), `.el-menu-btn` (phone), `.el-search` (360 × 36, ⌘K) / `.el-search-icon` (phone), `.el-top-actions`: help (`SUPERAPP_HELP_URL`, else `admin:help`), `{% include "ui/shell/notifications.html" %}`, the Settings gear (`a.el-top-settings`, `admin:settings`; `aria-current="page"` and `--primary-text` under it: `ui_within`, kept by `shell.js` after a boosted page change), then the create button |
 | Create menu | `themes/base/templates/ui/shell/create_menu.html` | `.el-create-btn` (28 px accent circle), `elCreateMenu`, `.el-create-pop` (296 px): "New <model>" in the accent for every model the person may add (`{% ui_create_entries %}`, `search.creatable`; the sidebar's models first, at most 8), each with its line in `.el-opt-sub` (the admin's `ui_create_description`) and its chord (`.el-chord`, `data-chord="c i"`; hidden on a touch screen), opening in the add drawer (`data-ui-drawer`; a page for `ui_editor = "document"`); the page's own create action marked with `N`, "Search all" opens the palette |
 | Page header | `themes/base/templates/ui/components/page_header.html`, `themes/base/templates/ui/shell/page_title.html` (Unfold's pages) | `.el-page-header` (`.el-ph-divided`: the 1 px line under it), `nav.el-crumbs` > `ol` > `li` (`ui/components/breadcrumbs.html`, the `ui_breadcrumbs` tag, in every header: the record's, the editor's top bar too; trails from `ui/crumbs.py`: a model admin's page takes its list's section or name with the person's filters, a sub-page adds the record, a crumb the person may not open is words alone, more than three crumbs keep the ends with "…" (a menu) between; ancestors only: `ui_ancestors`, `ui_heading`; Stripe's: links 14/20 in the accent at `--crumb-fw` (600), 8 px either side of a 12 px `--text-3` chevron, wrapping; on a phone only the nearest ancestor, as a back link "‹ Settings" (`.el-crumb-back`); 44 px targets on touch), `.el-ph`, `h1.el-title` (`--title-*`), `.el-ph-actions`, `.el-ph-desc`, then Unfold's tabs (`#tabs-items`: as Stripe's page tabs, `--tab-gap` under the title (4 px), `--tab-h` tall (36), labels in `--tab-fw` (600), active in `--text` with a 2 px accent underline, a full-width divider; `ui_unfold_tabs` on pages that draw their own header) |
@@ -330,10 +332,14 @@ Built as a **dashboard** (`ui/dashboard/`, `themes/base/templates/ui/dashboard/`
 `themes/base/{css,js}/components/dashboard.*`): "Your overview" at the page title's size (`--title-*`), a toolbar that
 sticks under the top bar (`.el-dash-bar`: the shared date range control, the interval and Compare chips, 24 px tall and
 6 px apart, labels 500 and values 600 in the accent, then "+ Add" and "Edit" small buttons on the right; 12 px above and
-16 px below them, a hairline), then the person's widgets in a 6-column grid (`.el-dash-grid`, each cell `.el-span-2` or
-`.el-span-3`, 8 px gaps; 2 columns when the well is under 760 px, 1 under 520: container queries) in an offset well
-(`.el-dash-well`, `--offset`, radius 12, padding 8).
-**Edit** → **Done**: the cards lift (`--sh-1`), each gets a 28 px × top right and becomes one sortable handle (`aria-roledescription="sortable"`): drag
+16 px below them, a hairline), then the person's widgets in a 6-column grid (`.el-dash-grid`, each cell `.el-span-2`,
+`-3`, `-4` or `-6`: a third, a half, two thirds or the row, and `.el-rows-1`, `-2` or `-3`: 300 px rows, a taller
+card's chart stretching to its height; 8 px gaps; 2 columns when the well is under 760 px, 1 under 520, where every
+card is one row: container queries) in an offset well (`.el-dash-well`, `--offset`, radius 12, padding 8).
+**Edit** → **Done**: the cards lift (`--sh-1`), each gets a 28 px × top right, a 28 px size button left of it (a menu:
+Width: Small, Medium, Large, Full width; Height: 1 row, 2 rows, 3 rows; the current ones ticked) and grips on its right
+and bottom edges (pills half in the gap; dragged, the card snaps to the nearest size, with a 2 px accent ring, Esc puts
+it back; the width on the 6-column grid only), and becomes one sortable handle (`aria-roledescription="sortable"`): drag
 it (it follows the pointer with `--sh-3` and a slight tilt, a dashed `--bg-sub2` place shows where it lands, the
 others slide 160 ms), or Space, the arrows, Space (Esc puts it back), each step read out. Every change is kept at once,
 so Done only leaves edit mode. **+ Add** opens "Add charts" in the large container dialog (944 px; a sheet on a
@@ -363,23 +369,26 @@ parent shows the parent's trail, "Products › Pro plan"; `ui/crumbs.py`) → ti
 one line of key facts in 14/20 `--text-2` ("Charged to <customer> · pi_3N… ⧉", copy buttons on IDs and emails) →
 actions on the right (up to three 28 px buttons, the primary first, then "…" "More actions": the rest, grouped under
 headings, destructive last in red; no key chips on them: the shortcut is in the tooltip and in the menu) → an optional strip of 3-5 key facts
-(label 12/16 over value 14/20, divided) → a 12-column grid from 1200 px, **main** 9 / **rail** 3, 48 px apart (948 /
-284 at 1280+); below 1200 px one column with the rail first, never sticky.
+(label 12/16 over value 14/20, divided) → a 12-column grid from 1200 px, **main** 9 / **right** 3, 48 px apart (948 /
+284 at 1280+); below 1200 px one column: the rail, main, then the activity; never sticky.
 Main: a module per fieldset (title 20/28 700, a pencil on the right that opens that fieldset in a dialog; label
 14/20 600 over value, two columns on a wide module, "—" for nothing), related records and inlines as compact tables
 (five rows, the first cell links, "…" on hover with the row's actions, "N results" to the list filtered by the
-record, "+" to add one for it; none: an 84 px dashed box "No payments"), "Recent activity" (a timeline: notes,
-events, the creation; "+ Add note" opens an inline composer: "Cancel [Esc]" / "Add note [⌘↵]") and "Events" (the
-admin's edits). Rail (titles 20/28 with a rule under them): the newest pinned note as a yellow card, "Insights", "Details" (label
-14/20 600 over value, a small icon before an ID, "Edit ✎" after a value with its own one-field dialog, a pencil
-that opens the whole form in the drawer, "Show more" after 6), more sections ("Customer"), the `ui-aside`
-fieldsets, "Metadata" (keys and values, its own dialog). A payment (Stripe's "Payment detail"): "Timeline" first
+record, "+" to add one for it; none: an 84 px dashed box "No payments"; an **ordered list** instead, every row in its
+order: the count by the title, a box per row where rows can be removed, a 24 px grip and the row's place number
+before its cells, "+ Add station" under the rows). Right (titles 20/28 with a rule under them): the rail (the newest
+pinned note as a yellow card, "Insights", "Details" (label 14/20 600 over value, a small icon before an ID, "Edit ✎"
+after a value with its own one-field dialog, a pencil that opens the whole form in the drawer, "Show more" after 6),
+more sections ("Customer"), the `ui-aside` fieldsets, "Metadata" (keys and values, its own dialog)), then "Recent
+activity" (a timeline: notes, events, the creation; its "+" opens an inline composer: "Cancel [Esc]" / "Add note
+[⌘↵]") and "Events" (the admin's edits); `ui_activity_aside = False` keeps those two at the end of main ("+ Add note"
+there). A payment (Stripe's "Payment detail"): "Timeline" first
 (notes and every edit), then "Payment breakdown" (amount, processing fees with an info tooltip, the refunded
 amount opening to its refunds, the net amount bold under a rule); only "Refund" and "…" in the header.
-On a phone: the rail first, the key facts as a grey `--bg-sub` band of rows (label left, value right, 600), and
+On a phone: the rail first, the activity last, the key facts as a grey `--bg-sub` band of rows (label left, value right, 600), and
 the actions in a bar stuck to the bottom above the safe area (the first action wide and filled, then "…").
 Built as `ui/admin/detail_form.html` (`#ui-detail`: re-renders itself on `ui:saved`; `.el-record-cols` >
-`.el-record-main` + `aside.el-record-rail`) with `_detail_head.html` (`.el-record-head`, `.el-facts`),
+`.el-record-main` + `.el-record-side` > `aside.el-record-rail` + `.el-record-activity`) with `_detail_head.html` (`.el-record-head`, `.el-facts`),
 `ui/record/` (`module.html` `.el-module`, `table_module.html` `.el-dt-related`, `key_facts.html` `.el-keyfacts`,
 `activity.html` `.el-tl-*` + `elNoteComposer`, `rail_note.html` `.el-note-card`, `events.html`, `metadata.html`,
 `actions_menu.html`, `dialog.html` on the container frame), `ui/record.py` (modules, tables, rail rows: only fields
@@ -409,6 +418,10 @@ with its own Cancel and Save (or choices that apply at once).
   where it was and focus goes back to what opened it; a row added from a parent's "+" appears on the parent's page.
 - **Unsaved changes**: Esc, ✕, the scrim or Back on a changed form ask "Your progress will be lost" (Cancel focused,
   Exit red); the footer's Cancel discards at once.
+- **Every edit in its container**, whatever its widgets: a rich-text editor's or a select2 picker's scripts and
+  stylesheets load once before the form shows (the frame's widget media, `containers.widget_media`) and set the
+  widgets up there. An admin's form has "Open as page" (a ghost `maximize` icon button before ✕; none on a phone)
+  for the same form as a full page; `ui_edit_in_page = True` keeps an admin's edits on pages.
 - **Phones**: the drawer is a full-screen sheet (Stripe's app: the title centred, × at the right, no dividers, one
   full-width 48 px primary at the bottom, × closes), the dialog a bottom sheet with its buttons full width (48 px).
 - Multi-step: steps in the footer, the last step's button primary.
@@ -587,6 +600,17 @@ Where each one is (the gallery shows them with their arguments):
 - **On a record page** (related records, inlines): the compact kind (`.el-dt-mini .el-dt-related`): the same header
   and rows, at most five, no toolbar, no pager; "N results" under it opens the full list filtered by the record, the
   "…" shows on hover or focus. Its rows come from the related admin's own queryset, in one query, with its columns.
+- **Ordered list** (a record's rows in an order of their own: a station group's stations; `ui_related` with
+  `order_field`, ui/related_lists.py): every row, no "N results". A row's grip (`--text-3`, 24 × 32, 32 × 44 on touch)
+  drags it: the row lifts (`--raised`, `--sh-2`) and follows the pointer, the rows it passes slide out of its way
+  (160 ms), the page scrolls by itself near the window's edges, faster the longer it stays; on the focused grip ↑ ↓
+  move it, Home / End to either end, each move said aloud. While the order differs from the saved one the dark bar
+  says "Order not saved" with Cancel and "Save order" (accent), "Add" waits and leaving asks first; one POST saves it
+  and the page re-renders, the focus back on the moved grip. With `remove`: a box per row and in the header, the bar
+  "2 selected · Remove | ✕" (Esc), "Remove 2 stations?" names them in a small dialog (Cancel focused; it keeps the
+  boxes ticked) and says the stations themselves stay. "+ Add station" under the rows opens the add form in a dialog
+  (the record locked, only stations not in it yet, the new row last). `.el-ordered`, `.el-grip`, `.el-dt-place`,
+  `.el-ordered-bar`, `.el-ordered-add`; `elRelatedList` (js/components/related_list.js).
 
 **Built as** (every list of a `SuperAppModelAdmin`; options in themes/dashboard/CLAUDE.md "Lists and records"):
 
@@ -761,8 +785,19 @@ row each with an example: [components/README.md](../../components/README.md)). S
   column, 240 px on a tablet, above the control on a phone) and the control on the right (480 px at most; help or
   the error under it), 1 px hairlines between rows. A group with several independent areas gets tabs that are links
   with their own URLs (none needs them yet).
+- **Personal details** (Stripe's page of that name; `admin:settings_profile`): no cards, 40 px between sections. Each
+  section has its 16/24 700 title and one `--text-3` line on the left, and its actions on the right of that row
+  (small secondary buttons: "Edit" opens the section's form in the dialog, "+ Add passkey", "Sign out all other
+  sessions"; an inline section's "Save" waits disabled until it changes). The body is a list of label / value rows (a
+  180 px 600 label with an optional (i) tooltip, the value with its hint and badge, a text link or a small button at
+  the row's end), the record page's compact table (12/16 600 headers, hairlines between rows, badges after the first
+  cell, the "…" menu at the end; on a phone each row is its first cell over the others, each named), or an inline
+  form; a line with links may end it ("Recovery codes: 8 left. View codes · Generate new codes"). Confirmations open
+  in the small dialog. The portal's sections are User, Sign-in (read only) and Language (when the project has more
+  than one); other apps register theirs (`settings_groups/profile.py`: order, permission, visibility, actions, rows,
+  table, note, a form), and a section under a taken key replaces it (the authentication component's Sign-in).
 - **Three ways to save**, never mixed in one section:
-  1. **Per section** (a group's page, Profile): at the end of each section a right-aligned Cancel and Save (small,
+  1. **Per section** (a group's page): at the end of each section a right-aligned Cancel and Save (small,
      28 px; 40 px on a phone), both disabled until that section changes; Cancel puts its values back; Save posts only
      that section and a toast says so ("General saved."). Errors show under their fields in that section, with
      "Couldn't save" beside its buttons. No sticky bar, no "Unsaved changes" text. Leaving with a changed section
@@ -776,24 +811,29 @@ row each with an example: [components/README.md](../../components/README.md)). S
   Ask an administrator to change them." No buttons. (A value set by the server's configuration would say "Set by the
   server configuration"; settings groups have no such fields yet.)
 - **Ours**: a group's page `admin:settings_group` (`SettingsGroupPage`, `group.html`, a form per fieldset
-  `_group_section.html`: `_section=<n>`, htmx swaps only it, target `section-<n>`), Profile `admin:settings_profile`,
-  Appearance `admin:settings_appearance`, Notifications `admin:settings_notifications` (`personal_pages.py`;
-  `admin:settings_personal` goes to Profile); rows `_row.html` (label, control, hint or errors, `locked`) and
+  `_group_section.html`: `_section=<n>`, htmx swaps only it, target `section-<n>`), Personal details
+  `admin:settings_profile` (`profile.html`, a section each `_profile_section.html`, target `section-<key>`; a
+  section's form at `admin:settings_profile_edit`), Appearance `admin:settings_appearance`, Notifications
+  `admin:settings_notifications` (`personal_pages.py`; `admin:settings_personal` goes to Personal details); rows `_row.html` (label, control, hint or errors, `locked`) and
   `_field.html` (a bound field as a row; a checkbox with its help beside it), the buttons `_section_actions.html`
   (`data-dirty-cancel`, `data-dirty-save`). Styles in `themes/base/css/components/settings.css`: `.el-set-page`,
   `.el-set-section`, `.el-set-head`, `.el-set-rows`, `.el-set-row` (`-label`, `-control`), `.el-set-actions`, the
   tiles `.el-set-tiles` / `.el-set-tile` with their pictures `.el-set-art-<value>` (Light, Dark, System half and
-  half; Comfortable and Compact lines), the notification matrix `.el-set-table`. Yes/no fields of a group are
+  half; Comfortable and Compact lines), the notification matrix `.el-set-table`, Personal details' `.el-pro-sec`,
+  `.el-pro-head` (`-heading`, `-title`, `-desc`, `-actions`), `.el-pro-list` / `.el-pro-row` (`-label`, `-value`,
+  `-act`, `.el-pro-info`), `.el-pro-table`, `.el-pro-empty`, `.el-pro-note`, `.el-pro-fields` and a dialog's choices
+  `.el-pro-choices` (choice cards that are links). Yes/no fields of a group are
   checkboxes: they apply with their section's Save. At once: `elInstantForm` (`js/components/settings.js`), each row
   `hx-post` to its apply URL with `hx-params` naming its one field; mode, density, motion and page width go on
   `<html>` at once.
-- Personal: profile, mode (light / dark / system), density, motion, page width (Centred, Stripe's, the default; or
-  Full width: every page as wide as a list, `html[data-page-width="full"]`), language, notification preferences; the
-  project's theme is shown, never chosen here. Account-wide settings need the permission and are recorded in the
+- Personal: personal details (the name, how you sign in, the language, and the sections of other apps: passkeys,
+  two-step authentication, sessions), mode (light / dark / system), density, motion, page width (Centred, Stripe's,
+  the default; or Full width: every page as wide as a list, `html[data-page-width="full"]`), notification
+  preferences; the project's theme is shown, never chosen here. Account-wide settings need the permission and are recorded in the
   audit trail.
-- Profile never changes how a person signs in: the sign-in name and the email are read-only rows, with "Change in
-  account settings" to the account pages (which confirm who is asking), so a stolen session can't take the account
-  over.
+- Personal details never change how a person signs in on their own: the portal's Sign-in rows are read only, with
+  "Change in account settings" to the account pages, and an app's Sign-in links to its own flows, which confirm who is
+  asking, so a stolen session can't take the account over.
 
 ## 16. Copy
 

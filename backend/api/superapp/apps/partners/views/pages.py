@@ -17,7 +17,7 @@ from ..services import onboarding, terms
 STEP_PAGES = {onboarding.OWNER: 'admin:partners_start_owner',
               onboarding.REPRESENTATIVE: 'admin:partners_start_representative',
               onboarding.TERMS: 'admin:partners_start_terms'}
-SAVED = _('We have your changes. We check them before they show on the website and in the apps.')
+SAVED = _("We’ve received your changes. We’ll review them before publishing them on the website and in the apps.")
 
 
 def current_step(account) -> str | None:

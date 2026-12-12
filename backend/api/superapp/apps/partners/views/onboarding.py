@@ -98,8 +98,8 @@ class StepPage(CardPage, FormView):
 
 class OwnerStep(StepPage):
     step = onboarding.OWNER
-    title = _('Who owns it')
-    summary = _('The owner who agrees with Radio Creștin. These details are not published.')
+    title = _("Who is the owner?")
+    summary = _("Enter the details of the owner granting permission to Radio Creștin. We won’t publish them.")
     template_name = 'partners/onboarding/owner.html'
     form_class = OwnerForm
 
@@ -116,7 +116,7 @@ class OwnerStep(StepPage):
 
 class RepresentativeStep(StepPage):
     step = onboarding.REPRESENTATIVE
-    title = _('Who represents it')
+    title = _("Who represents the owner?")
     summary = _('The person who agrees with the terms on behalf of the organization.')
     form_class = RepresentativeForm
 

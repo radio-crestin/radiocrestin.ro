@@ -1,7 +1,9 @@
 """Automatic audit entries for every admin save, delete and action (part of ``SuperAppModelAdmin``).
 
 - Add and change: Django's change log hooks (``log_addition``, ``log_change``) write an entry naming the changed fields
-  and inline rows, never their values (a value can be personal or secret). A save that changed nothing writes none.
+  and inline rows, never their values (a value can be personal or secret). A change message given as words instead
+  of Django's list (Archive / Unarchive: "Archived.") is the entry's ``details["summary"]``. A save that changed
+  nothing (an empty message) writes none.
 - Delete: recorded after the delete (one entry per row, in the same transaction as the delete; none if it failed).
 - Actions: Django's bulk actions (the selected IDs) and unfold's list, row, detail, submit-line and hidden actions (the
   object). An exception is a failed entry (``PermissionDenied``: denied). Dialog actions are recorded when they are
@@ -43,6 +45,11 @@ def _names(message: Any) -> tuple[list[str], list[dict[str, str]]]:
     return fields, related
 
 
+def _summary(message: Any) -> str:
+    """A change message given as words ("Archived."), not as Django's list: it says what changed."""
+    return "" if isinstance(message, list) else str(message or "").strip()
+
+
 class AuditAdminMixin:
     # False: no automatic entries for this admin.
     audit_admin: bool = True
@@ -62,11 +69,14 @@ class AuditAdminMixin:
         if recorded(request) > getattr(request, _SINCE, recorded(request)):
             return  # the page's own code recorded this save
         fields, related = _names(message)
-        if verb == "change" and not fields and not related:
+        summary = _summary(message)
+        if verb == "change" and not fields and not related and not summary:
             return  # nothing changed
         details: dict[str, Any] = {"fields": fields}
         if related:
             details["related"] = related
+        if summary:
+            details["summary"] = summary
         record(f"{obj._meta.label_lower}.{verb}", category=Category.CHANGE, request=request, obj=obj, details=details)
 
     def log_addition(self, request, obj, message):

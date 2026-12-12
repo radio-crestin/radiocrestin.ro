@@ -1,6 +1,9 @@
-"""Which groups a station is in, and its order there: the "Station setup" section's last list, and the "Groups"
-table on a station's page and on a group's page."""
+"""Which groups a station is in, and its order there: the "Groups" table on a station's page (Platforms; "+" adds it to
+one, a row opens its form in the drawer, the "…" takes it out) and a group's ordered list (admin/station_groups.py:
+"Add station" opens this form without its order, the station goes last). The list redirects: filtered to a station,
+to its page; to a group, to the Stations list filtered to it (ListOnStationPage)."""
 from django.contrib import admin
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
 
@@ -12,8 +15,7 @@ from . import station_display as show
 
 
 @admin.register(StationToStationGroup, site=superapp_admin_site)
-class StationToStationGroupAdmin(show.SearchWords, show.SectionTabsMixin, SuperAppModelAdmin):
-    ui_section = show.SETUP_SECTION
+class StationToStationGroupAdmin(show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
     ui_parent = 'station'
     ui_add_label = _("Add station to group")
     ui_empty_text = _("Stations appear here once they are put in a group.")
@@ -38,6 +40,11 @@ class StationToStationGroupAdmin(show.SearchWords, show.SectionTabsMixin, SuperA
         return form
 
     ui_search_words = _("station or group")  # the search box and "No results"
+
+    def elsewhere(self, request):
+        group = show.filtered_to(request, 'group__id__exact')
+        stations = reverse(f'{self.admin_site.name}:radio_crestin_stations_changelist')
+        return f'{stations}?groups__id__exact={group}' if group else ''
 
     @display(description=_("Station"), ordering='station__title')
     def station_cell(self, obj):

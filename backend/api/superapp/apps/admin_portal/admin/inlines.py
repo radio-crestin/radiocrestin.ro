@@ -1,11 +1,13 @@
-"""Inlines with the cached relation selects; the tabular one adds CSV copy and paste."""
+"""Inlines with the cached relation selects and ``rich_text_fields`` (admin/rich_text.py); the tabular one adds CSV
+copy and paste."""
 
 from unfold.admin import StackedInline, TabularInline
 
 from ..autocomplete import CachedAutocompleteForeignKeyMixins
+from .rich_text import RichTextFieldsMixin
 
 
-class SuperAppTabularInline(CachedAutocompleteForeignKeyMixins, TabularInline):
+class SuperAppTabularInline(RichTextFieldsMixin, CachedAutocompleteForeignKeyMixins, TabularInline):
     # unfold's tabular inline (included unchanged) plus the CSV copy/paste buttons of inlines that set
     # display_copy_action / display_paste_action. Copy puts the rows on the clipboard as tab-separated text with a
     # heading row; paste fills the rows already there, matched by their read-only cells (else their first column),
@@ -22,5 +24,5 @@ class SuperAppTabularInline(CachedAutocompleteForeignKeyMixins, TabularInline):
         )
 
 
-class SuperAppStackedInline(CachedAutocompleteForeignKeyMixins, StackedInline):
+class SuperAppStackedInline(RichTextFieldsMixin, CachedAutocompleteForeignKeyMixins, StackedInline):
     pass

@@ -19,7 +19,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-EXTRACTED="unfold import_export django_celery_beat django_celery_results guardian admin_confirm massadmin turnstile
+EXTRACTED="unfold import_export django_celery_beat django_celery_results guardian turnstile
     timezone_field django_svelte_jsoneditor allauth"
 GAPS="django/conf/locale django/contrib/admin/locale django/contrib/auth/locale django/contrib/contenttypes/locale
     django/contrib/humanize/locale phonenumber_field/locale"

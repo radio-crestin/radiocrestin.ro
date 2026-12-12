@@ -2,4 +2,4 @@
 {% load i18n %}
 {% block error_title %}{% translate "Not allowed" %}{% endblock %}
 {% block error_heading %}{% if signed_out %}{% translate "Sign in to open this page." %}{% else %}{% translate "You don't have permission for this page." %}{% endif %}{% endblock %}
-{% block error_text %}{% if signed_out %}{% translate "Your session may have ended. Sign in, and you come back here." %}{% else %}{% translate "Ask an administrator for the permission you need." %}{% endif %}{% endblock %}
+{% block error_text %}{% if signed_out %}{% translate "Your session may have expired. Sign in to return to this page." %}{% else %}{% translate "Ask an administrator for the permission you need." %}{% endif %}{% endblock %}

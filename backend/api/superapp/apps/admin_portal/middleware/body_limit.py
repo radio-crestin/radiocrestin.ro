@@ -30,8 +30,12 @@ or with a length that is no plain number, is refused before any read: its size i
 that doesn't match the body can't smuggle more: the server reads exactly the declared length.
 
 Without a session, the whole body must arrive within ``anonymous_seconds`` (one deadline, not per read), so a slow
-sender holds a thread for seconds, not the proxy's timeout. Files spooled to /tmp are removed when the request
-ends, also when it failed (``SpoolingHandler``, when the project lists it in ``FILE_UPLOAD_HANDLERS``).
+sender holds a thread for seconds, not the proxy's timeout. With a session, within ``anonymous_seconds`` plus its
+declared length at ``signed_bytes_per_second`` (32 KB/s: about 330 seconds for the largest 10 MB body), so a large
+upload on a slow line still fits. That is a budget per declared length, not a check on progress: a sender that
+declares a large body has its budget whatever it actually sends, and can connect again after. The deadlines work
+under gunicorn only (they need its socket). Files spooled to /tmp are removed when the request ends, also when it
+failed (``SpoolingHandler``, when the project lists it in ``FILE_UPLOAD_HANDLERS``).
 
 A refusal is answered at once with 413 (``errors.too_large_answer``: the page with a way back, the sign-in page
 when the session ended, or JSON for a script), the body unread. The answer carries its length, and under gunicorn
@@ -43,18 +47,27 @@ Threads a body may hold while it arrives ("places"): a request whose body is sti
 
     every body        readers 4             at most address_readers 2 from one address
     without session   anonymous_readers 2   at most address_anonymous_readers 1 from one address
-    with a session    signed_readers 3      at most address_signed_readers 2 from one address
+    with a session    signed_readers 3      at most address_signed_readers 2 from one address,
+                                            and account_signed_readers 2 for one account (the session's user)
 
-None free: 503 at once, the body unread (``errors.busy_answer``). So slow senders never hold every thread of a
-process (the defaults suit gunicorn's 6 threads per process), one address never fills a pool, and senders of one
-kind never take the other kind's last place. A form's body (at most DATA_UPLOAD_MAX_MEMORY_SIZE, held in memory by
-Django anyway) is read whole right here, so its places are given back as soon as it is in; a larger upload's when
-its last byte is in, or when the request ends. ``"places": None`` turns the pools off. The pools live in this
-process's memory on purpose: they count this process's own threads.
+None free: 503 at once, the body unread (``errors.busy_answer``); when it is the person's own account that holds
+its share (a third upload while two are still arriving), the answer says to try again once the other upload has
+finished. So slow senders never hold every thread of a process (the defaults suit gunicorn's 6 threads per
+process), one address never fills a pool, one account (a view-only one too) never holds every signed place while
+account_signed_readers is below signed_readers, and senders of one kind never take the other kind's last place. A
+form's body (at most DATA_UPLOAD_MAX_MEMORY_SIZE, held in memory by Django anyway) is read whole right here, so its
+places are given back as soon as it is in; a larger upload's when its last byte is in, or when the request ends.
+``"places": None`` turns the pools off. The pools live in this process's memory on purpose: they count this
+process's own threads.
 
 Under an ASGI server (uvicorn) the server has received the whole body before Django runs, so the limits still
 refuse it before the CSRF check, the form parsing and the view, but can't spare the server reading it: limit the
 raw body size at the reverse proxy as well. The places are then given back at once.
+
+The places and deadlines bound what one slow sender holds; senders with several accounts and addresses that keep
+within their budgets can still fill the pools of a threaded WSGI server. The robust fix is on the host: a reverse
+proxy that buffers whole request bodies, with a body timeout (nginx: ``proxy_request_buffering on``,
+``client_body_timeout``), or an ASGI server, so that no thread waits on a slow body.
 """
 
 from __future__ import annotations
@@ -89,6 +102,8 @@ HOOKS_KEY: Final = "body_limit.when_in"
 PAST_EVERY_LIMIT: Final = 2**63
 MOST_DIGITS: Final = 18
 _DIGITS: Final = re.compile(r"[0-9]+")
+# A signed-in body's time budget per declared byte (see the module's docstring): 32 KB/s.
+DEFAULT_SIGNED_BYTES_PER_SECOND: Final = 32 * KB
 DEFAULT_PLACES: Final = {
     "readers": 4,
     "address_readers": 2,
@@ -96,6 +111,7 @@ DEFAULT_PLACES: Final = {
     "address_anonymous_readers": 1,
     "signed_readers": 3,
     "address_signed_readers": 2,
+    "account_signed_readers": 2,
 }
 DEFAULTS: Final = {
     "anonymous": 64 * KB,
@@ -103,6 +119,7 @@ DEFAULTS: Final = {
     "uploads": (),
     "api": (),
     "anonymous_seconds": 10.0,
+    "signed_bytes_per_second": DEFAULT_SIGNED_BYTES_PER_SECOND,
     "places": DEFAULT_PLACES,
 }
 
@@ -115,6 +132,11 @@ class Limits:
     anonymous_seconds: float
     api: tuple[tuple[re.Pattern[str], int], ...] = ()
     places: dict[str, int] | None = field(default=None)
+    signed_bytes_per_second: int = DEFAULT_SIGNED_BYTES_PER_SECOND
+
+    def signed_seconds(self, length: int) -> float:
+        """A signed-in body's time budget: `anonymous_seconds`, plus its declared length at the signed rate."""
+        return self.anonymous_seconds + length / self.signed_bytes_per_second
 
 
 def _positive_int(name: str, value: Any) -> int:
@@ -166,6 +188,7 @@ def parse_limits(value: Any) -> Limits:
         anonymous_seconds=float(seconds),
         places=places,
         api=_paths("api", merged["api"]),
+        signed_bytes_per_second=_positive_int("signed_bytes_per_second", merged["signed_bytes_per_second"]),
     )
 
 
@@ -228,7 +251,7 @@ class BodyLimitMiddleware:
             places = self.pools.take(request, anonymous=anonymous)
             if places is None:  # (its deadline's timer was never started)
                 request.META.pop(DEADLINE_KEY, None)
-                return self._busy(request)
+                return self._busy(request, own_uploads=not anonymous and self.pools.account_full(request))
         timer = request.META.pop(DEADLINE_KEY, None)
         if timer is not None:
             timer.start()
@@ -261,7 +284,11 @@ class BodyLimitMiddleware:
                 _deadline(request, self.limits.anonymous_seconds)
             return None
         most = limit_of(self.limits, raw_path(request), str(request.method))
-        return (most,) if length > most + FORM else None
+        if length > most + FORM:
+            return (most,)
+        if length > 0:
+            _deadline(request, self.limits.signed_seconds(length))
+        return None
 
     @staticmethod
     def _refuse(request: HttpRequest, most: int | None) -> HttpResponse:
@@ -271,11 +298,11 @@ class BodyLimitMiddleware:
         return _closed_after(request, too_large_answer(request, most))
 
     @staticmethod
-    def _busy(request: HttpRequest) -> HttpResponse:
-        """503 in words, at once, the body unread (no place free)."""
+    def _busy(request: HttpRequest, *, own_uploads: bool) -> HttpResponse:
+        """503 in words, at once, the body unread (no place free; `own_uploads`: none left for this account)."""
         from ..errors import busy_answer  # noqa: PLC0415
 
-        return _closed_after(request, busy_answer(request))
+        return _closed_after(request, busy_answer(request, own_uploads=own_uploads))
 
 
 def _length(request: HttpRequest) -> int | None:
@@ -297,64 +324,81 @@ def client_address(request: HttpRequest) -> str:
 
 
 class _Pool:
-    """Places of one kind in this process: `size` in all, `share` from one address."""
+    """Places of one kind in this process: `size` in all, `share` for one holder (an address, or an account)."""
 
     def __init__(self, size: int, share: int) -> None:
         self.size, self.share = size, share
         self.taken = 0
-        self.by_address: dict[str, int] = {}
+        self.by_holder: dict[str, int] = {}
 
-    def free_for(self, address: str) -> bool:
-        return self.taken < self.size and self.by_address.get(address, 0) < self.share
+    def free_for(self, holder: str) -> bool:
+        return self.taken < self.size and not self.holds_its_share(holder)
 
-    def take(self, address: str) -> None:
+    def holds_its_share(self, holder: str) -> bool:
+        return self.by_holder.get(holder, 0) >= self.share
+
+    def take(self, holder: str) -> None:
         self.taken += 1
-        self.by_address[address] = self.by_address.get(address, 0) + 1
+        self.by_holder[holder] = self.by_holder.get(holder, 0) + 1
 
-    def give(self, address: str) -> None:
+    def give(self, holder: str) -> None:
         self.taken -= 1
-        left = self.by_address[address] - 1
+        left = self.by_holder[holder] - 1
         if left:
-            self.by_address[address] = left
+            self.by_holder[holder] = left
         else:
-            del self.by_address[address]
+            del self.by_holder[holder]
 
 
 class _Pools:
-    """The three pools of one process (one middleware instance)."""
+    """The three pools of one process (one middleware instance), and the signed places each account holds."""
 
     def __init__(self, places: dict[str, int]) -> None:
         self.bodies = _Pool(places["readers"], places["address_readers"])
         self.anonymous = _Pool(places["anonymous_readers"], places["address_anonymous_readers"])
         self.signed = _Pool(places["signed_readers"], places["address_signed_readers"])
+        self.accounts = _Pool(places["signed_readers"], places["account_signed_readers"])
         self.lock = threading.Lock()
 
     def take(self, request: HttpRequest, *, anonymous: bool) -> _Places | None:
         """The places, or None when one isn't free (never waits)."""
         address = client_address(request)
-        wanted = (self.bodies, self.anonymous if anonymous else self.signed)
+        wanted = [(self.bodies, address)]
+        if anonymous:
+            wanted.append((self.anonymous, address))
+        else:
+            wanted += [(self.signed, address), (self.accounts, account_of(request))]
         with self.lock:
-            if not all(pool.free_for(address) for pool in wanted):
+            if not all(pool.free_for(holder) for pool, holder in wanted):
                 return None
-            for pool in wanted:
-                pool.take(address)
-        return _Places(self, address, wanted)
+            for pool, holder in wanted:
+                pool.take(holder)
+        return _Places(self, tuple(wanted))
+
+    def account_full(self, request: HttpRequest) -> bool:
+        """Whether this signed-in account's own bodies hold all the places it may."""
+        with self.lock:
+            return self.accounts.holds_its_share(account_of(request))
+
+
+def account_of(request: HttpRequest) -> str:
+    """The signed-in account a session names (signed_in() checked it)."""
+    return str(request.session.get(SESSION_USER))
 
 
 class _Places:
     """The places a request whose body is arriving holds, given back once: when its body is in, or when the
     request ends."""
 
-    def __init__(self, pools: _Pools, address: str, held: tuple[_Pool, ...]) -> None:
+    def __init__(self, pools: _Pools, held: tuple[tuple[_Pool, str], ...]) -> None:
         self._pools = pools
-        self._address = address
         self._held = held
 
     def give_back(self) -> None:
         with self._pools.lock:
             held, self._held = self._held, ()
-            for pool in held:
-                pool.give(self._address)
+            for pool, holder in held:
+                pool.give(holder)
 
 
 def _read_form(request: HttpRequest, places: _Places) -> HttpResponse | None:

@@ -255,11 +255,19 @@ def too_large_answer(request: HttpRequest, most: int | None) -> HttpResponse:
     return _page(request, 413, text=text, back_url=back, home_url=index_url())
 
 
-def busy_answer(request: HttpRequest) -> HttpResponse:
-    """503 with Retry-After: too many request bodies are arriving at once in this process (body_limit.py)."""
+def busy_answer(request: HttpRequest, *, own_uploads: bool = False) -> HttpResponse:
+    """503 with Retry-After: too many request bodies are arriving at once in this process (body_limit.py);
+    `own_uploads`: the person's own uploads still arriving hold all the places their account may."""
+    words = {}
+    if own_uploads:
+        words = {
+            "heading": gettext("Your other upload is still arriving."),
+            "text": gettext("Try again once your other upload has finished."),
+        }
     if _wants_json(request):
-        response: HttpResponse = JsonResponse({"ok": False, "message": str(PLAIN[503])}, status=503)
+        message = words.get("text") or str(PLAIN[503])
+        response: HttpResponse = JsonResponse({"ok": False, "message": message}, status=503)
     else:
-        response = _page(request, 503, back_url=back_url(request), home_url=index_url())
+        response = _page(request, 503, back_url=back_url(request), home_url=index_url(), **words)
     response["Retry-After"] = str(BUSY_RETRY_SECONDS)
     return response

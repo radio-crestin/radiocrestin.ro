@@ -575,8 +575,11 @@ class OnStationPageTests(TestCase):
         self.client.force_login(get_user_model().objects.create_superuser(email='root@example.invalid', password='x'))
         self.station = make_station('on-page')
 
+    ON_STATION = ('stationstreams', 'stationsnowplaying', 'stationsuptime', 'stationsnowplayinghistory',
+                  'stationsmetadatafetch', 'stationplaylistitems', 'stationtostationgroup')
+
     def test_their_lists_lead_to_the_stations(self):
-        for model in ('stationstreams', 'stationsnowplaying'):
+        for model in self.ON_STATION:
             with self.subTest(model):
                 self.assertRedirects(self.client.get(admin_url(model)), admin_url('stations'),
                                      fetch_redirect_response=False)
@@ -584,8 +587,8 @@ class OnStationPageTests(TestCase):
                 self.assertRedirects(filtered, admin_url('stations', 'change', self.station.pk),
                                      fetch_redirect_response=False)
 
-    def test_the_sidebar_and_the_section_tabs_leave_them_out(self):
-        page = self.client.get(admin_url('stationsuptime')).content.decode()
-        for model in ('stationstreams', 'stationsnowplaying'):
+    def test_the_sidebar_leaves_them_out(self):
+        page = self.client.get(admin_url('stations')).content.decode()
+        for model in self.ON_STATION:
             self.assertNotIn(f'href="{admin_url(model)}"', page)
-        self.assertIn(f'href="{admin_url("stationsnowplayinghistory")}"', page)  # the Live section keeps History
+        self.assertIn(f'href="{admin_url("stationgroups")}"', page)  # a group isn't one station's

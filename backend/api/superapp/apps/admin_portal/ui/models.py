@@ -160,8 +160,9 @@ class ExchangeUpload(models.Model):
 
 
 class DashboardLayout(models.Model):
-    """The widgets one person keeps on one dashboard (ui/dashboard/), in their order: a list of widget slugs. No row:
-    the dashboard's default widgets."""
+    """The widgets one person keeps on one dashboard (ui/dashboard/), in their order: a list of widget slugs, or
+    {"slug", "span", "rows"} for a card they resized (ui/dashboard/layouts.py). No row: the dashboard's default
+    widgets."""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+", verbose_name=_("user")

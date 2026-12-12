@@ -38,6 +38,11 @@ export function chart() {
     bars() {
       return this.data && this.data.kind === "bar";
     },
+    // The plot's height in the units of the data's y (its viewBox): a dot sits in percent of it, so a plot that
+    // stretches (a dashboard's taller card) keeps its dots on the line.
+    plotHeight() {
+      return this.$root.querySelector(".el-chart-svg")?.viewBox.baseVal.height || 1;
+    },
     // Where point i sits across the plot, 0 to 1 (components/charts/scale.py point_x, band).
     position(i) {
       const n = this.count();
@@ -87,7 +92,7 @@ export function chart() {
         dot.classList.toggle("is-on", y !== null && y !== undefined);
         if (y === null || y === undefined) return;
         dot.setAttribute("cx", `${where * 100}%`);
-        dot.setAttribute("cy", y);
+        dot.setAttribute("cy", `${(y / this.plotHeight()) * 100}%`);
       });
       this.tooltip(i, where);
       if (announce && this.$refs.live) {

@@ -1,9 +1,9 @@
 """Health check of the authentication app (found by the health app, ``superapp.apps.health``).
 
 ``directory-sign-in``: while directory sign-in is on, it is set up completely and the directory answers the service
-account. Off, it is skipped (one query, nothing asked). Each directory server gets 1 second to answer, so a directory
-that doesn't answer fails the check instead of hanging it. It names no host and no error text on the page; the log
-has them.
+account. Off (in the project, SUPERAPP_DIRECTORY_SIGN_IN, or its connection), it is skipped (at most one query, nothing
+asked). Each directory server gets 1 second to answer, so a directory that doesn't answer fails the check instead of
+hanging it. It names no host and no error text on the page; the log has them.
 """
 
 import dataclasses
@@ -24,9 +24,9 @@ DIRECTORY_TIMEOUT = 1  # seconds per directory server, to connect and for each a
 
 def directory_finding() -> "Finding":
     from .directory import client
-    from .directory.config import config_of, problems, row
+    from .directory.config import config_of, problems, row, sign_in_on
 
-    found = row()
+    found = row() if sign_in_on() else None
     if found is None or not found.enabled:
         return Finding.skipped(_("Directory sign-in is off: local accounts only."))
     issues = problems(found, mappings=list(found.groups.all()))

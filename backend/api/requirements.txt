@@ -8,7 +8,7 @@ django-debug-toolbar==9.0.*
 dj-database-url==3.1.*
 # The Postgres driver: Django 6.0 imports it as soon as django.contrib.postgres is (the autocomplete's trigram search).
 psycopg2-binary==2.9.*
-django_superapp==1.4.*
+django_superapp==1.5.*
 # Celery 5.7 with a Redis broker needs redis-py 6.4+.
 redis==8.2.*
 django-storages[s3]==1.14.*

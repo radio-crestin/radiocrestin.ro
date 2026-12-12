@@ -1,6 +1,7 @@
 {% load i18n l10n %}{% comment %}
 A line chart (components/charts/line.py; area.html draws an AreaChart with this markup). The plot stretches to its
-box (a viewBox 1000 wide, strokes that don't scale); the y and x labels are SVGs of their own, so no text stretches.
+box (a viewBox 1000 wide, strokes that don't scale; a taller box, a dashboard's taller card, stretches it down too:
+the dots and the y labels sit in percent); the y and x labels are SVGs of their own, so no text stretches.
 Coordinates are written unlocalised (localize off: "12.5", never "12,5"). elChart (js/components/charts/chart.js)
 reads data-chart for the hover crosshair, the tooltip and the arrow keys; without it the chart is a picture with a
 data table for screen readers.
@@ -21,7 +22,7 @@ data table for screen readers.
                 </g>
             </svg>
             <svg class="el-chart-dots" width="100%" height="{{ plot_h }}" aria-hidden="true" focusable="false">
-                {% if live_dot %}<circle class="el-chart-halo el-c-{{ live_dot.color }}" cx="{{ live_dot.pct }}%" cy="{{ live_dot.y }}" r="9"/><circle class="el-chart-live el-c-{{ live_dot.color }}" cx="{{ live_dot.pct }}%" cy="{{ live_dot.y }}" r="3.5"/>{% endif %}
+                {% if live_dot %}<circle class="el-chart-halo el-c-{{ live_dot.color }}" cx="{{ live_dot.pct }}%" cy="{{ live_dot.y_pct }}%" r="9"/><circle class="el-chart-live el-c-{{ live_dot.color }}" cx="{{ live_dot.pct }}%" cy="{{ live_dot.y_pct }}%" r="3.5"/>{% endif %}
                 {% for dot in dots %}<circle class="el-chart-dot el-c-{{ dot.color }}" data-dot="{{ dot.index }}" cx="0" cy="0" r="4"/>{% endfor %}
             </svg>
             <div class="el-chart-tip" x-ref="tip" aria-hidden="true"></div>

@@ -56,6 +56,20 @@ def configure_mail(main_settings):
 
 SIGNED_COOKIE_SESSIONS = "django.contrib.sessions.backends.signed_cookies"
 
+# Directory sign-in (directory/) is off unless the project turns it on: SUPERAPP_DIRECTORY_SIGN_IN in its settings, or
+# the environment variable of that name ("true", "1", "yes" or "on"). Off, its admin, sidebar item and URLs are gone
+# (directory/config.py sign_in_on), its backend asks no directory, and its middleware signs out every directory
+# account at its next request (directory/live.py); a DirectoryConnection row keeps its data. The backend and the
+# middleware stay installed either way: without them, a directory account's session would outlive the switch.
+DIRECTORY_SIGN_IN = "SUPERAPP_DIRECTORY_SIGN_IN"
+DIRECTORY_BACKEND = "superapp.apps.authentication.directory.backend.DirectoryBackend"
+DIRECTORY_MIDDLEWARE = "superapp.apps.authentication.middleware.DirectoryCheckMiddleware"
+
+
+def environment_flag(name, default=False):
+    value = os.environ.get(name, "").strip().lower()
+    return value in ("1", "true", "yes", "on") if value else default
+
 
 # allauth's MFA_FORMS keys of the forms that take a passkey answer, and this app's form for each (forms.py).
 PASSKEY_FORMS = {
@@ -100,10 +114,12 @@ def extend_superapp_settings(main_settings):
     # and refuses to start while the old GUARDIAN_MONKEY_PATCH is defined).
     main_settings["GUARDIAN_MONKEY_PATCH_USER"] = False
     main_settings["AUTH_USER_MODEL"] = "authentication.User"
+    main_settings.setdefault(DIRECTORY_SIGN_IN, environment_flag(DIRECTORY_SIGN_IN))
     main_settings["AUTHENTICATION_BACKENDS"] = [
         # First, so a failed sign-in's time is measured whole (directory/backend.py). Says nothing for local accounts
-        # and while directory sign-in is off (no DirectoryConnection enabled): no directory is asked then.
-        "superapp.apps.authentication.directory.backend.DirectoryBackend",
+        # and while directory sign-in is off (SUPERAPP_DIRECTORY_SIGN_IN, or no DirectoryConnection enabled): no
+        # directory is asked then. Installed either way, so the sessions it signed in stay readable to be ended.
+        DIRECTORY_BACKEND,
         "superapp.apps.authentication.backend.EmailBackend",
         "django.contrib.auth.backends.ModelBackend",
         "guardian.backends.ObjectPermissionBackend",
@@ -133,7 +149,8 @@ def extend_superapp_settings(main_settings):
         # After AccountMiddleware and the messages middleware: holds a fresh sign-in on the second-factor setup.
         "superapp.apps.authentication.middleware.SecondFactorSetupMiddleware",
         # Asks the directory again about signed-in directory accounts (directory/live.py); idle for local accounts.
-        "superapp.apps.authentication.middleware.DirectoryCheckMiddleware",
+        # Also while directory sign-in is off: then it signs them out.
+        DIRECTORY_MIDDLEWARE,
     ]
     # The directory service account's password, when it is kept out of the database (wins over the admin's value).
     main_settings.setdefault("SUPERAPP_DIRECTORY_BIND_PASSWORD", os.environ.get("SUPERAPP_DIRECTORY_BIND_PASSWORD", ""))
@@ -194,7 +211,9 @@ def extend_superapp_settings(main_settings):
                         "title": _("Directory sign-in"),
                         "icon": "lan",
                         "link": reverse_lazy("admin:authentication_directoryconnection_changelist"),
-                        "permission": lambda request: request.user.has_perm("authentication.view_directoryconnection"),
+                        # Only while the project turns directory sign-in on (SUPERAPP_DIRECTORY_SIGN_IN).
+                        "permission": lambda request: bool(getattr(settings, DIRECTORY_SIGN_IN, False))
+                        and request.user.has_perm("authentication.view_directoryconnection"),
                     },
                 ],
             }
@@ -224,6 +243,9 @@ def extend_superapp_settings(main_settings):
             ),
         },
         "ACCOUNT_SESSION_REMEMBER": True,
+        # Adding, removing or making primary an email address, and connecting or disconnecting a social account,
+        # ask for the password (or the second factor) again unless the session confirmed it in the last 5 minutes.
+        "ACCOUNT_REAUTHENTICATION_REQUIRED": True,
         "SOCIALACCOUNT_ENABLED": True,
         "SOCIALACCOUNT_EMAIL_REQUIRED": False,
         "SOCIALACCOUNT_EMAIL_VERIFICATION": "optional",
