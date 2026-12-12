@@ -2,6 +2,7 @@
 the public contacts, the terms, the emails it gets, and the way out: "Delete account" (services/leaving.py)."""
 import logging
 
+from allauth.account.forms import ChangePasswordForm
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import logout
@@ -18,7 +19,7 @@ from superapp.apps.admin_portal.ui.views import UIFormPage, UIPage
 from superapp.apps.radio_crestin.models import AgreementKind
 from superapp.apps.radio_crestin.services import agreements as rc
 
-from ..forms import ContactsForm, OwnershipForm
+from ..forms import ContactsForm, OwnershipForm, form_skeleton
 from ..partner_admin import partner_view
 from ..services import answers, evidence, leaving, reviews, terms
 from ..tasks.terms import send_leaving_emails
@@ -59,9 +60,9 @@ class AccountPage(PartnerPageMixin, UIPage):
     template_name = 'partners/admin/account.html'
 
     def get_actions(self):
-        # Its skeleton while it loads: three fields, the new password's with the rules under it (about one more).
+        password = form_skeleton(ChangePasswordForm(user=self.request.user))  # its skeleton while it loads
         return [Action(_('Change password'), href=reverse('account_change_password'), icon='key',
-                       attrs={'data-ui-dialog': '', 'data-ui-rows': '4', 'data-no-prefetch': ''})]
+                       attrs={'data-ui-dialog': '', 'data-ui-rows': password, 'data-no-prefetch': ''})]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -72,9 +73,9 @@ class AccountPage(PartnerPageMixin, UIPage):
             decisions=list(terms.decisions(self.agreement)[:3]),
             review_emails=self.account.review_emails if self.is_station else None,
             dialog_media=OwnershipForm().media + ContactsForm().media,
-            # Each dialog's fields: its skeleton while it loads (admin_portal containers.js).
-            dialog_rows={'owner': len(OwnershipForm.base_fields), 'contacts': len(ContactsForm.base_fields),
-                          'emails': len(EmailPreferencesForm.base_fields)},
+            # Each dialog's skeleton while it loads (admin_portal containers.js).
+            dialog_rows={'owner': form_skeleton(OwnershipForm()), 'contacts': form_skeleton(ContactsForm()),
+                         'emails': form_skeleton(EmailPreferencesForm(account=self.account))},
         )
         return context
 

@@ -31,7 +31,7 @@ from superapp.apps.radio_crestin.widgets import allow_stream_checks
 from superapp.apps.radio_crestin.widgets.media import WIDGET_MEDIA
 
 from ..access import account_for, owner_for
-from ..forms import STATION_SECTIONS
+from ..forms import STATION_SECTIONS, StationForm, only_fields, station_skeleton
 from ..models import PartnerStation
 from ..partner_admin import PartnerModelAdmin
 from ..services import answers, station_reviews, station_summary
@@ -169,9 +169,8 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return reverse('admin:partners_partnerstation_section', args=(obj.pk, key))
 
     def partner_section_rows(self, request, obj, key):
-        from ..forms import StationForm
-
-        return len(STATION_SECTIONS[key]) if key in STATION_SECTIONS else len(StationForm.base_fields)
+        form = StationForm()
+        return station_skeleton(only_fields(form, STATION_SECTIONS[key]) if key in STATION_SECTIONS else form)
 
     def partner_reviews_url(self, request, obj):
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
@@ -223,7 +222,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
 
     def get_object_actions(self, request, obj):
         actions = [ObjectAction(_('Change details'), edit_url(obj.pk), kind='primary', icon='edit', container='drawer',
-                                attrs={'data-ui-rows': str(self.partner_section_rows(request, obj, ''))})]
+                                attrs={'data-ui-rows': self.partner_section_rows(request, obj, '')})]
         if can_ask_to_remove(self._agreement(obj), obj):
             actions.append(ObjectAction(_("Request removal"), reverse('admin:partners_partnerstation_remove',
                                                                     args=(obj.pk,)), kind='danger',

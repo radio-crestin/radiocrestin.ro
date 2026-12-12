@@ -155,7 +155,9 @@ def _texts(formfield: Any) -> bool:
 
 def field_height(formfield: Any, value: Any = None) -> tuple[int, int]:
     """A form field's height in px as a container's form draws it (`SKELETON_PX`), wide and on a phone: its label line,
-    its widget (by its kind; a text area and a rich-text editor by their text, `value`) and its help text."""
+    its widget (by its kind; a text area and a rich-text editor by their text, `value`) and its help text. A widget
+    of the project's own says its height itself: `skeleton_px`, (wide, phone) without its label (radiocrestin.ro, for
+    upstream: a list of boxes, a logo editor)."""
     px = SKELETON_PX
     widget = getattr(formfield.widget, "widget", formfield.widget)  # inside Django's related-field wrapper
     help_lines = [_lines(strip_tags(str(formfield.help_text or "")), chars) for chars in HELP_CHARS]
@@ -163,7 +165,9 @@ def field_height(formfield: Any, value: Any = None) -> tuple[int, int]:
         boxes, label = [px["checkbox"]] * 2, 0
     else:
         label = px["label"]
-        if isinstance(widget, RichTextWidget):
+        if getattr(widget, "skeleton_px", None):
+            boxes = list(widget.skeleton_px)
+        elif isinstance(widget, RichTextWidget):
             text = plain_text(value or "")
             boxes = [px["rich_text"] + max(0, _lines(text, chars) - 3) * px["text_line"] for chars in TEXT_CHARS]
         elif isinstance(widget, FilteredSelectMultiple):

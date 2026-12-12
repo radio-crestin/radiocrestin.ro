@@ -7,6 +7,7 @@ from django import forms
 from django.contrib.auth.forms import SetPasswordForm
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
+from superapp.apps.admin_portal.ui import containers
 from superapp.apps.radio_crestin.models import AgreementKind, OwnerType
 from superapp.apps.radio_crestin.services import agreements as rc, contact_form
 from superapp.apps.radio_crestin.widgets import (
@@ -276,6 +277,25 @@ STATION_SECTIONS = {
     'public': ('logo', 'website', 'facebook', 'public_email', 'phone', 'whatsapp'),
     'listening': ('stream_url',),
 }
+
+
+# station_fields.html's lines (names side by side in a tuple), and the contacts' label and note over the public email,
+# in rows of a plain field (admin_portal containers.skeleton's words).
+STATION_LINES = ('name', 'logo', 'stream_url', ('website', 'facebook'))
+STATION_CONTACT_LINES = ('public_email', ('phone', 'whatsapp'))
+CONTACTS_NOTE = '1.28'
+
+
+def form_skeleton(form, lines=None) -> str:
+    """A dialog's or drawer's form as admin_portal's skeleton while it loads (`data-ui-rows`): its `lines` as its
+    template draws them (a line of fields it doesn't have is left out), else its fields one under the other."""
+    return containers.skeleton([(None, {'fields': list(lines or form.fields)})], form.fields, titled=False)
+
+
+def station_skeleton(form) -> str:
+    """station_fields.html's skeleton, for the fields `form` has (a section's: only_fields)."""
+    contacts = form_skeleton(form, STATION_CONTACT_LINES)
+    return ' '.join(part for part in (form_skeleton(form, STATION_LINES), contacts and CONTACTS_NOTE, contacts) if part)
 
 
 def only_fields(form: RulesForm, names) -> RulesForm:

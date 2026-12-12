@@ -131,6 +131,12 @@ class RightsInput(forms.Widget):
         super().__init__({'class': 'el-input', **(attrs or {})})
         self.kind = kind
 
+    @property
+    def skeleton_px(self):
+        """Its height while a dialog's form loads (admin_portal containers.field_height), wide and on a phone: a box
+        and its hint per choice, none ticked."""
+        return 43 * len(CHOICES[self.kind]), 46 * len(CHOICES[self.kind])
+
     def value_from_datadict(self, data, files, name):
         ticked = data.getlist(name) if hasattr(data, 'getlist') else data.get(name) or []
         choices = CHOICES[self.kind]
