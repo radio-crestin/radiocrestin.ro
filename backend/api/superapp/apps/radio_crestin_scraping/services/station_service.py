@@ -88,9 +88,12 @@ class StationService:
                 station_id=station_id
             ).values('song_id', 'listeners', 'timestamp', 'raw_data').first()
 
-            # A scrape has no stream position, so a song is dated when it was
-            # first seen. `data.timestamp` is only when this scrape ran.
+            # A scrape has no stream position: a song is dated when its
+            # station's server began it, when the server says (Shoutcast's
+            # /played), else when the scrape first saw it, up to a scrape
+            # interval late. `data.timestamp` is only when this scrape ran.
             now = timezone.now()
+            song_start = min(data.song_started_at or now, now)
             raw_data, error = data.raw_data, data.error
             if audio_identification.holds(previous, song.id if song else None, now):
                 # The station's audio named the song and this scrape brings no new
@@ -99,7 +102,7 @@ class StationService:
                 raw_data, error = previous['raw_data'], None
             placed = place_report(station_id, previous,
                                   song.id if song else None, data.listeners,
-                                  now, now)
+                                  song_start, now)
 
             # Upsert station now playing record
             now_playing, created = StationsNowPlaying.objects.update_or_create(

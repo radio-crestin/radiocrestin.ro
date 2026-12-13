@@ -142,6 +142,10 @@ repository, not here: maintainers deploy from there.
 a new station's stream, metadata and website hosts, and any new outside service the API calls, must be allowed
 there. Until then its pod logs `input_relay: upstream unreachable`, the uptime check fails with
 `Tunnel connection failed: 403 Forbidden`, and the apps show the station as unavailable.
+Two services the API calls need it too: `www.resursecrestine.ro` (the verse of the day, the WhatsApp groups'
+feed; until it is allowed, `sync-daily-verses` retries until 07:00 and the TVs keep a stand-in) and `lrclib.net`
+(song lyrics, looked up only by hand with `fill_in_lyrics` since 2026-12-12 and never shown:
+`services/song_lyrics_versions.py`; until it is allowed, a run stops at its first request and logs `LRCLIB unreachable`).
 
 The image tag (`YYYY.MM.DD-N`) is the deploy's own counter. GitHub releases carry the repository's one version,
 for every app at once: [how to release](../README.md#-releases).
