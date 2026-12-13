@@ -30,4 +30,4 @@ people are in each folder's `README.md`; the overview is the root [`README.md`](
   links use `/releases/latest`. How to release: the root [`README.md`](README.md#-releases).
 - **API contract changes cross folders.** A change to what `backend/api` returns must keep the website
   and the app versions already in the stores working.
-- **Never commit secrets.** `.env` files are ignored; production config and secrets live in the private `bringes-infrastructure` repo ([backend/README.md#-deploying](backend/README.md#-deploying)).
+- **Never commit secrets.** `.env` files are ignored; production config and secrets live in a private infrastructure repository ([backend/README.md#-deploying](backend/README.md#-deploying)).
