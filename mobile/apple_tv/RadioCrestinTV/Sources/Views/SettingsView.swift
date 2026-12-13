@@ -485,7 +485,7 @@ struct SettingsView: View {
     /// While the fire burns from its stream: where it comes from, and how
     /// far its copy on this Apple TV is (the same words as on Android TV).
     static func streamingFooter(_ fraction: Double) -> String {
-        "Focul vine acum de pe internet și se păstrează pe Apple TV (\(Int((fraction * 100).rounded()))%), apoi pornește de aici, fără internet."
+        "Videoclipul se redă online cât timp se descarcă pe Apple TV (\(Int((fraction * 100).rounded()))%). Apoi îl poți vedea și fără internet."
     }
 
     static func dimLabel(_ level: Double) -> String {
@@ -590,7 +590,7 @@ struct SettingsView: View {
         case .fireplace:
             ChoiceSheet(
                 title: "Șemineu în meniu",
-                explanation: "„Pornește șemineul”, în meniul care se deschide din Setări pe pagina postului, aprinde un foc de șemineu în spatele ecranelor, în locul imaginilor de fundal; „Oprește șemineul” îl stinge.",
+                explanation: "Alege dacă opțiunile „Pornește șemineul” și „Oprește șemineul” apar în meniul Setări de pe pagina postului. Când pornești șemineul, focul înlocuiește imaginile de fundal.",
                 choices: [
                     .init(value: true, label: "Afișat"),
                     .init(value: false, label: "Ascuns"),

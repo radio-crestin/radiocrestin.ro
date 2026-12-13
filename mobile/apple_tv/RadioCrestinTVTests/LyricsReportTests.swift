@@ -64,8 +64,8 @@ final class LyricsReportTests: XCTestCase {
                        ["other_song", "out_of_sync", "typos", "other"])
         XCTAssertEqual(LyricsReportReason.allCases.map(\.title), [
             "Sunt versurile altei melodii",
-            "Nu se potrivesc cu momentul cântat",
-            "Au greșeli în text",
+            "Nu sunt sincronizate cu melodia",
+            "Greșeli de scriere",
             "Altceva",
         ])
     }

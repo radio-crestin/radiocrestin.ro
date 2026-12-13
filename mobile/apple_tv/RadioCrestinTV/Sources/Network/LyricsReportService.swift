@@ -14,8 +14,8 @@ enum LyricsReportReason: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .otherSong: "Sunt versurile altei melodii"
-        case .outOfSync: "Nu se potrivesc cu momentul cântat"
-        case .typos: "Au greșeli în text"
+        case .outOfSync: "Nu sunt sincronizate cu melodia"
+        case .typos: "Greșeli de scriere"
         case .other: "Altceva"
         }
     }

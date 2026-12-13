@@ -49,7 +49,7 @@ struct RecentSongsList: View {
                             .buttonStyle(QuietRowStyle())
                             .focused($focusedEntry, equals: entry.id)
                             .accessibilityHint(entry.hasYouTubeVideo
-                                ? "Arată codul QR pentru melodia de pe YouTube"
+                                ? "Arată opțiunile pentru a vedea clipul pe televizor sau pe telefon"
                                 : "Arată codul QR pentru căutarea melodiei pe YouTube")
                         }
                         if isLoadingMore {
@@ -235,7 +235,7 @@ struct SongOnYouTubeSheet: View {
             if song.hasYouTubeVideo {
                 HStack(spacing: Theme.Spacing.md) {
                     openOnTVButton
-                    DoneButton(title: "Închide", action: onDismiss)
+                    DoneButton(title: "Gata", action: onDismiss)
                 }
                 .padding(.top, Theme.Spacing.md)
                 Text(youTubeStatus?.message ?? " ")
@@ -253,7 +253,7 @@ struct SongOnYouTubeSheet: View {
                 // Only the phone opens a search: the YouTube app on Apple
                 // TV opens for a search link but shows its home, not the
                 // results.
-                DoneButton(isOnlyControl: true, title: "Închide", action: onDismiss)
+                DoneButton(isOnlyControl: true, title: "Gata", action: onDismiss)
                     .padding(.top, Theme.Spacing.md)
             }
         }
@@ -297,14 +297,14 @@ struct SongOnYouTubeSheet: View {
                 .padding(Theme.Spacing.lg)
                 .background(.white, in: RoundedRectangle(cornerRadius: 24))
                 .accessibilityLabel(song.hasYouTubeVideo
-                    ? "Cod QR pentru „\(song.title)” pe YouTube"
+                    ? "Cod QR pentru videoclipul „\(song.title)” pe YouTube"
                     : "Cod QR pentru căutarea „\(song.title)” pe YouTube")
             Text("Scanează cu telefonul")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
             Text(song.hasYouTubeVideo
-                 ? "Se deschide melodia în YouTube"
-                 : "Se deschide căutarea în YouTube")
+                 ? "pentru a vedea clipul pe YouTube"
+                 : "pentru a căuta melodia pe YouTube")
                 .font(.system(size: 20))
                 .foregroundStyle(Theme.textSecondary)
         }

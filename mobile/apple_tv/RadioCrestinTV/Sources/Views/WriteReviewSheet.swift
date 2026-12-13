@@ -24,7 +24,7 @@ struct WriteReviewSheet: View {
             Color.black.opacity(0.85).ignoresSafeArea()
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    Text(model.sending == .sent ? "Recenzie trimisă" : "Adaugă o recenzie")
+                    Text(model.sending == .sent ? "Recenzie trimisă" : "Scrie o recenzie")
                         .font(.system(size: 44, weight: .heavy))
                         .accessibilityAddTraits(.isHeader)
                     Text(model.stationTitle)
@@ -73,7 +73,7 @@ struct WriteReviewSheet: View {
                 // One line, as tvOS draws its fields (grown to more lines it
                 // was a tall pill with the text in its middle); the keyboard's
                 // own screen shows the whole message while it is typed.
-                TextField("Spune-ne părerea ta despre acest radio…", text: $message)
+                TextField("Ce părere ai despre acest post?", text: $message)
                     .font(.system(size: 28))
                     .focused($focused, equals: .message)
                     .onChange(of: message) { _, text in
@@ -81,8 +81,8 @@ struct WriteReviewSheet: View {
                             message = String(text.prefix(StationReviewsModel.messageLimit))
                         }
                     }
-                Text("Recenziile vor fi vizibile tuturor utilizatorilor aplicației. "
-                    + "O recenzie nouă o înlocuiește pe cea trimisă înainte pentru acest post.")
+                Text("Toți cei care folosesc aplicația îți pot vedea recenzia. "
+                    + "Dacă ai mai scris o recenzie pentru acest post, cea nouă o va înlocui.")
                     .font(.system(size: 21))
                     .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -160,7 +160,7 @@ struct WriteReviewSheet: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                     Text("Mulțumim pentru recenzia ta!")
                         .font(.system(size: 34, weight: .bold))
-                    Text("Se vede de acum în lista de recenzii a postului.")
+                    Text("O găsești acum în lista de recenzii a postului.")
                         .font(.system(size: 24))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -196,7 +196,7 @@ enum StarLook: Equatable {
 
     /// The website's words.
     static func caption(chosen: Int) -> String {
-        chosen > 0 ? "\(chosen) din 5 stele" : "Selectează o evaluare"
+        chosen > 0 ? "\(chosen) din 5 stele" : "Alege numărul de stele"
     }
 }
 

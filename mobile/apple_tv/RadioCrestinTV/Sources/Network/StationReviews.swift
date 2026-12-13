@@ -123,8 +123,8 @@ enum ReviewWords: Equatable {
         switch self {
         case .none: return nil
         case .text(let text): return text
-        case .likedSong(let song): return "A apreciat „\(song)”"
-        case .dislikedSong(let song): return "Nu i-a plăcut „\(song)”"
+        case .likedSong(let song): return "Îmi place „\(song)”"
+        case .dislikedSong(let song): return "Nu-mi place „\(song)”"
         }
     }
 

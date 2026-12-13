@@ -99,8 +99,8 @@ final class StationReviewsTests: XCTestCase {
     func test_a_like_or_a_dislike_reads_in_romanian() {
         XCTAssertEqual(ReviewWords("I like: Har - Cor"), .likedSong("Har - Cor"))
         XCTAssertEqual(ReviewWords("I don't like: Har - Cor"), .dislikedSong("Har - Cor"))
-        XCTAssertEqual(ReviewWords("I like: Har - Cor").line, "A apreciat „Har - Cor”")
-        XCTAssertEqual(ReviewWords("I don't like: Har").line, "Nu i-a plăcut „Har”")
+        XCTAssertEqual(ReviewWords("I like: Har - Cor").line, "Îmi place „Har - Cor”")
+        XCTAssertEqual(ReviewWords("I don't like: Har").line, "Nu-mi place „Har”")
         XCTAssertEqual(ReviewWords("Amin!!"), .text("Amin!!"))
         XCTAssertEqual(ReviewWords("I love this radio"), .text("I love this radio"))
         XCTAssertEqual(ReviewWords(""), .none)
@@ -129,7 +129,7 @@ final class StationReviewsTests: XCTestCase {
         )
         XCTAssertEqual(
             ReviewFormat.spoken(review, words: .likedSong("Har"), isOwn: true),
-            "Recenzia ta, 1 stea, 11 decembrie 2026, A apreciat „Har”"
+            "Recenzia ta, 1 stea, 11 decembrie 2026, Îmi place „Har”"
         )
         XCTAssertEqual(
             ReviewFormat.spoken(review, words: .none, isOwn: false),
@@ -296,7 +296,7 @@ final class StationReviewsTests: XCTestCase {
         ReviewStubProtocol.failRequests(URLError(.notConnectedToInternet))
         await model.send(stars: 5, message: "")
         XCTAssertEqual(model.sending, .failed(
-            "Eroare de conexiune. Verifică internetul și încearcă din nou."
+            "Verifică conexiunea la internet și încearcă din nou."
         ))
         XCTAssertNil(model.ownReview)
         XCTAssertTrue(sentReviews.isEmpty)
@@ -305,7 +305,7 @@ final class StationReviewsTests: XCTestCase {
         ReviewStubProtocol.serve(status: 500, body: "{}")
         await model.send(stars: 5, message: "")
         XCTAssertEqual(model.sending, .failed(
-            "A apărut o eroare la trimiterea recenziei. Încearcă din nou mai târziu."
+            "Nu am putut trimite recenzia. Încearcă din nou mai târziu."
         ))
 
         ReviewStubProtocol.reset()
@@ -338,7 +338,7 @@ final class StationReviewsTests: XCTestCase {
                        [.preview, .preview, .off, .off, .off])
         XCTAssertEqual((1...5).map { StarLook.of($0, chosen: 0, focused: nil) },
                        [.off, .off, .off, .off, .off])
-        XCTAssertEqual(StarLook.caption(chosen: 0), "Selectează o evaluare")
+        XCTAssertEqual(StarLook.caption(chosen: 0), "Alege numărul de stele")
         XCTAssertEqual(StarLook.caption(chosen: 4), "4 din 5 stele")
     }
 

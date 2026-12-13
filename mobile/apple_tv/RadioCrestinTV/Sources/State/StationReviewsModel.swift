@@ -123,7 +123,7 @@ final class StationReviewsModel: ObservableObject {
     /// The phone's words (`review_modal.dart`).
     static func failureMessage(for error: Error) -> String {
         error is URLError
-            ? "Eroare de conexiune. Verifică internetul și încearcă din nou."
-            : "A apărut o eroare la trimiterea recenziei. Încearcă din nou mai târziu."
+            ? "Verifică conexiunea la internet și încearcă din nou."
+            : "Nu am putut trimite recenzia. Încearcă din nou mai târziu."
     }
 }

@@ -194,7 +194,7 @@ struct LyricsReportSheet: View {
     /// the reasons do not come back under the focus.
     private var failure: some View {
         VStack(spacing: Theme.Spacing.md) {
-            Text("Nu am putut trimite raportul.")
+            Text("Nu am putut trimite sesizarea.")
                 .font(.system(size: 26, weight: .medium))
                 .foregroundStyle(Color.yellow)
                 .multilineTextAlignment(.center)

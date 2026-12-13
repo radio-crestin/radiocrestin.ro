@@ -59,24 +59,22 @@ String? tvFireplaceState(TvFireplaceSettings fireplace) {
 
 String _fireplaceFooter(TvFireplaceSettings fireplace) {
   if (!fireplace.isAvailable) {
-    return 'Ascuns, șemineul nu mai apare în meniul de sub Setări și '
-        'focul rămâne stins.';
+    return 'Șemineul este oprit și nu apare în meniul Setări.';
   }
   final fire = TvFireplace.instance;
   final files = fireplace.isOn ? fire.files : TvFireplaceFiles.idle;
   return switch (files) {
     TvFireplaceFiles.downloading => 'Focul se descarcă o singură dată pe '
         'televizor, apoi pornește de aici, fără internet.',
-    TvFireplaceFiles.streaming => 'Focul vine acum de pe internet și se '
-        'păstrează pe televizor (${tvPercent(fire.downloadProgress)}), '
-        'apoi pornește de aici, fără internet.',
-    TvFireplaceFiles.failed => 'Focul nu s-a putut descărca. Încercăm din '
-        'nou peste câteva minute; „Reîncearcă șemineul”, în meniul de sub '
-        'Setări, încearcă imediat.',
-    _ => '„Pornește șemineul”, în meniul de sub Setări din colțul de sus, '
-        'aprinde un foc de șemineu în locul imaginilor de fundal, cu '
-        'trosnetul lui încet sub radio, doar cât cântă radioul; „Oprește '
-        'șemineul” îl stinge.',
+    TvFireplaceFiles.streaming => 'Videoclipul se redă online cât timp '
+        'se descarcă pe televizor (${tvPercent(fire.downloadProgress)}). '
+        'Apoi îl poți vedea și fără internet.',
+    TvFireplaceFiles.failed => 'Nu am putut descărca videoclipul. '
+        'Încercăm din nou peste câteva minute. Ca să încerci acum, '
+        'alege „Reîncearcă” din meniul Setări.',
+    _ => 'Din meniul Setări, alege „Pornește șemineul” ca să vezi focul '
+        'în locul imaginilor de fundal. Alege „Oprește șemineul” ca să '
+        'revii la imagini.',
   };
 }
 
@@ -167,10 +165,9 @@ class _FireplaceGroup extends StatelessWidget {
 void _chooseFireplace(BuildContext context) => showTvChoiceSheet<bool>(
       context,
       title: 'Șemineu în meniu',
-      explanation: '„Pornește șemineul”, în meniul care se deschide sub '
-          'Setări în colțul de sus al listei și al paginii postului, aprinde '
-          'un foc de șemineu în spatele lor, în locul imaginilor de fundal; '
-          '„Oprește șemineul” îl stinge.',
+      explanation: 'Alege dacă opțiunile „Pornește șemineul” și '
+          '„Oprește șemineul” apar în meniul Setări din lista de posturi '
+          'și de pe pagina postului.',
       selected: TvFireplaceSettings.instance.isAvailable,
       choices: const [TvChoice(true, 'Afișat'), TvChoice(false, 'Ascuns')],
       onChoose: TvFireplaceSettings.instance.setAvailable,

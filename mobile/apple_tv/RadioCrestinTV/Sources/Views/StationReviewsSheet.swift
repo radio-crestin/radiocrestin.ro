@@ -164,7 +164,7 @@ struct StationReviewsSheet: View {
                 .accessibilityHidden(true)
             Text("Recenziile nu s-au încărcat.")
                 .font(.system(size: 32, weight: .semibold))
-            Text("Verifică internetul și încearcă din nou.")
+            Text("Verifică conexiunea la internet și încearcă din nou.")
                 .font(.system(size: 26))
                 .foregroundStyle(Theme.textSecondary)
             Button {
@@ -190,9 +190,9 @@ struct StationReviewsSheet: View {
                 .font(.system(size: 56, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityHidden(true)
-            Text("Nu există recenzii încă")
+            Text("Încă nu sunt recenzii")
                 .font(.system(size: 32, weight: .semibold))
-            Text("Fii primul care lasă o recenzie despre acest radio.")
+            Text("Scrie prima recenzie pentru acest post.")
                 .font(.system(size: 26))
                 .foregroundStyle(Theme.textSecondary)
         }

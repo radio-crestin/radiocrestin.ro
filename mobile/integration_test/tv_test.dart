@@ -2451,7 +2451,7 @@ void main() {
             reason: 'the choice to close back onto the section');
         expect(find.text('Sunet șemineu'), findsNothing,
             reason: 'no sound without the fire');
-        expect(find.textContaining('nu mai apare'), findsOneWidget);
+        expect(find.textContaining('nu apare în meniul Setări'), findsOneWidget);
 
         await app.pressRemoteUntil(
             LogicalKeyboardKey.arrowDown, () => app.focusedLabel == 'Gata',
@@ -2516,7 +2516,7 @@ void main() {
         await app.pressRemote(LogicalKeyboardKey.select);
         await app.waitFor(
             () =>
-                app.focusedLabel == 'Reîncearcă șemineul, Nu s-a descărcat',
+                app.focusedLabel == 'Reîncearcă, Șemineul nu s-a descărcat',
             reason: 'the row to say the download failed, a press tries '
                 'again');
         expect(fireplace.isShowing, isFalse, reason: 'no fire without files');
@@ -2529,7 +2529,7 @@ void main() {
         await app.waitFor(
             () => app.focusedLabel == 'Șemineu în meniu, Afișat',
             reason: 'the section to open');
-        expect(find.textContaining('nu s-a putut descărca'), findsOneWidget,
+        expect(find.textContaining('Nu am putut descărca videoclipul'), findsOneWidget,
             reason: 'a short message says why the fire is out');
         await app.tester.binding.handlePopRoute();
         await app.waitFor(
@@ -2576,7 +2576,7 @@ void main() {
         await app.pressRemote(LogicalKeyboardKey.select);
         await app.waitFor(
             () =>
-                app.focusedLabel == 'Reîncearcă șemineul, Nu s-a descărcat',
+                app.focusedLabel == 'Reîncearcă, Șemineul nu s-a descărcat',
             reason: 'no fireplace listed: the row to say it failed');
         expect(fireplace.isShowing, isFalse);
 

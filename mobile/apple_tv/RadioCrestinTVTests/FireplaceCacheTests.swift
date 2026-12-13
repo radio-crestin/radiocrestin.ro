@@ -856,7 +856,7 @@ final class FireplaceDownloadNamesTests: XCTestCase {
                      "burning: Pornit")
         XCTAssertEqual(
             SettingsView.streamingFooter(0.42),
-            "Focul vine acum de pe internet și se păstrează pe Apple TV (42%), apoi pornește de aici, fără internet."
+            "Videoclipul se redă online cât timp se descarcă pe Apple TV (42%). Apoi îl poți vedea și fără internet."
         )
     }
 }

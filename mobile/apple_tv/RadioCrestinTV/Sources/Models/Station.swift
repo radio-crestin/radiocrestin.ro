@@ -190,7 +190,7 @@ struct Station: Codable, Identifiable, Hashable {
     /// în YouTube".
     var youTubeClipsLine: String {
         let count = (playlistItems ?? []).filter(\.isYouTube).count
-        return RomanianCount.phrase(count, one: "clip", many: "clipuri") + " · se deschid în YouTube"
+        return RomanianCount.phrase(count, one: "clip", many: "clipuri") + " · redare în YouTube"
     }
 
     var cardSubtitle: String {

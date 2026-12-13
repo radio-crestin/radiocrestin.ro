@@ -241,8 +241,8 @@ class _PhoneCode extends StatelessWidget {
           const SizedBox(height: TvSpacing.xs),
           Text(
             link.isVideo
-                ? 'Se deschide videoclipul în YouTube'
-                : 'Se deschide căutarea în YouTube',
+                ? 'pentru a vedea clipul pe YouTube'
+                : 'pentru a căuta melodia pe YouTube',
             textAlign: TextAlign.center,
             style: TvTypography.body.copyWith(fontSize: 14),
           ),

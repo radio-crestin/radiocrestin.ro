@@ -147,7 +147,7 @@ class TvFireplaceMenuRow extends StatelessWidget {
   static String title({required bool isOn, required TvFireplaceFiles files}) {
     if (!isOn) return 'Pornește șemineul';
     return files == TvFireplaceFiles.failed
-        ? 'Reîncearcă șemineul'
+        ? 'Reîncearcă'
         : 'Oprește șemineul';
   }
 
@@ -157,7 +157,7 @@ class TvFireplaceMenuRow extends StatelessWidget {
     return switch (fireplace.files) {
       TvFireplaceFiles.downloading =>
         'Se descarcă · ${tvPercent(fireplace.downloadProgress)}',
-      TvFireplaceFiles.failed => 'Nu s-a descărcat',
+      TvFireplaceFiles.failed => 'Șemineul nu s-a descărcat',
       _ => null,
     };
   }
