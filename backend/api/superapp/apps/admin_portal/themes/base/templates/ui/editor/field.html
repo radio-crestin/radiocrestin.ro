@@ -1,0 +1,11 @@
+{% load i18n ui %}{% comment %}
+One field of the editor (form.html; PLAN decision 6): the label (14/20 600) above, the help text (12/16) between the
+label and the input, the input, and under it an error with its sign (aria-invalid and aria-describedby are Django's).
+A box puts its label beside it. "(required)" follows a label only in a form that mixes required and optional fields
+(required_mark). A read-only field shows its value. The key field (key_field) says what it unlocks.
+{% endcomment %}{% with bound=field.field %}{% if field.is_readonly %}<div class="el-ed-field"><span class="el-ed-label">{{ field.field.label|capfirst }}</span><div class="el-ed-static">{{ field.contents }}</div></div>{% elif bound.is_hidden %}{{ bound }}{% else %}{% with box=bound.field.widget.input_type %}<div class="el-ed-field{% if box == 'checkbox' %} el-ed-check{% endif %}{% if bound.errors %} el-field-bad{% endif %}" data-ed-field="{{ bound.name }}"{% if bound.name == key_field %} data-ed-key{% endif %}>
+    {% if box == "checkbox" %}<label class="el-ed-check-row">{{ bound }}<span class="el-ed-label">{{ bound.label|capfirst }}</span></label>{% else %}<label class="el-ed-label" for="{{ bound.id_for_label }}">{{ bound.label|capfirst }}{% if required_mark and bound.field.required %} <span class="el-ed-req">{% trans "(required)" %}</span>{% endif %}</label>{% endif %}
+    {% if bound.help_text %}<p class="el-ed-help" id="{{ bound.auto_id }}_helptext">{{ bound.help_text|safe }}</p>{% endif %}
+    {% if box != "checkbox" %}{{ bound }}{% endif %}
+    {% if bound.errors %}<p class="el-err" id="{{ bound.auto_id }}_error" data-ed-error>{% icon "error" size=12 %}<span>{% for error in bound.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}</span></p>{% endif %}
+</div>{% endwith %}{% endif %}{% endwith %}

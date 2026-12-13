@@ -1,0 +1,20 @@
+{% load i18n ui ui_record %}{% comment %}
+"Events": the edits made to the record in the admin (ui/timeline.py, kind "change"), newest first: the sentence
+("Changed amount and description.") in bold on the left, who under it, the time on the right; rows split by dividers;
+"View all" goes to the record's history. Empty: a dashed box. Context: ui_edits, ui_history_url.
+{% endcomment %}<section class="el-module el-events" id="ui-events" aria-labelledby="ui-events-title">
+    <div class="el-module-head"><h2 id="ui-events-title">{% trans "Events" %}</h2></div>
+    {% if ui_edits %}
+        <ul class="el-events-list">
+            {% for entry in ui_edits %}
+                <li class="el-event">
+                    <div class="el-event-main"><p class="el-event-title">{{ entry.body|default:entry.title }}</p>{% if entry.by %}<p class="el-event-by">{% blocktrans with name=entry.by %}by {{ name }}{% endblocktrans %}</p>{% endif %}</div>
+                    <span class="el-tl-when">{% ui_time entry.at %}</span>
+                </li>
+            {% endfor %}
+        </ul>
+        {% if ui_history_url %}<a class="el-module-more" href="{{ ui_history_url }}">{% trans "View all" %}</a>{% endif %}
+    {% else %}
+        <p class="el-module-empty">{% trans "No events" %}</p>
+    {% endif %}
+</section>

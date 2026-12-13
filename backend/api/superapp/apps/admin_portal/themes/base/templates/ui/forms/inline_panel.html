@@ -1,0 +1,7 @@
+{% load ui %}{% comment %}An inline row's own form (the drawer's "sub" view, container_inlines.js): its hidden
+values, its fields with the field anatomy, its DELETE box (hidden; Delete ticks it).{% endcomment %}<div class="el-csub" data-inline-panel="{{ row.prefix }}" hidden>
+    {% for bound in row.hidden %}{{ bound }}{% endfor %}
+    {% for error in row.form.form.non_field_errors %}<p class="el-ff-err" role="alert">{% icon "alert" size=12 %}<span>{{ error }}</span></p>{% endfor %}
+    {% include "ui/forms/lines.html" with lines=row.lines mixed=inline.mixed %}
+    {% if row.delete %}<span hidden>{{ row.delete }}</span>{% endif %}
+</div>

@@ -8,6 +8,9 @@ class NowPlayingButtonsHandler: NSObject, FlutterPlugin, CPNowPlayingTemplateObs
     private static var channel: FlutterMethodChannel?
     private static var isFavorite: Bool = false
     private static var likeStatus: Int = 0 // -1 = dislike, 0 = neutral, 1 = like
+    // The thumbs and Up Next (the recent songs) need the API: off while it
+    // is in maintenance, when only the favorite stays.
+    private static var songActionsEnabled: Bool = true
 
     // Keep strong references to buttons to prevent deallocation
     private static var currentButtons: [CPNowPlayingButton] = []
@@ -57,6 +60,15 @@ class NowPlayingButtonsHandler: NSObject, FlutterPlugin, CPNowPlayingTemplateObs
             } else {
                 result(FlutterError(code: "INVALID_ARGUMENTS", message: "Missing likeStatus argument", details: nil))
             }
+        case "setSongActionsEnabled":
+            if let args = call.arguments as? [String: Any],
+               let enabled = args["enabled"] as? Bool {
+                NowPlayingButtonsHandler.songActionsEnabled = enabled
+                NowPlayingButtonsHandler.setupNowPlayingButtons()
+                result(true)
+            } else {
+                result(FlutterError(code: "INVALID_ARGUMENTS", message: "Missing enabled argument", details: nil))
+            }
         case "syncPlaybackState":
             // Explicitly update MPNowPlayingInfoCenter playback rate so
             // CPNowPlayingTemplate.shared reflects the correct play/pause state.
@@ -102,16 +114,17 @@ class NowPlayingButtonsHandler: NSObject, FlutterPlugin, CPNowPlayingTemplateObs
         let nowPlayingTemplate = CPNowPlayingTemplate.shared
 
         // Enable Up Next (recently played) button
-        nowPlayingTemplate.isUpNextButtonEnabled = true
+        nowPlayingTemplate.isUpNextButtonEnabled = songActionsEnabled
         nowPlayingTemplate.isAlbumArtistButtonEnabled = false
 
-        // Create all buttons: like, favorite, dislike
-        let likeButton = createLikeButton()
+        // Create all buttons: like, favorite, dislike (the favorite alone
+        // while the API is in maintenance)
         let favoriteButton = createFavoriteButton()
-        let dislikeButton = createDislikeButton()
 
         // Store strong reference and update template
-        currentButtons = [likeButton, favoriteButton, dislikeButton]
+        currentButtons = songActionsEnabled
+            ? [createLikeButton(), favoriteButton, createDislikeButton()]
+            : [favoriteButton]
         nowPlayingTemplate.updateNowPlayingButtons(currentButtons)
     }
 

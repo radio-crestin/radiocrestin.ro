@@ -16,7 +16,7 @@ import '../utils/romanian_count.dart';
 import '../widgets/grouped_settings.dart';
 import '../widgets/pinned_title_sliver_header.dart';
 
-/// Settings' "Stații afișate": which stations the app lists. "Toate" (the
+/// Settings' "Posturi afișate": which stations the app lists. "Toate" (the
 /// default), "Ascunde unele" or "Doar unele", and under the last two every
 /// station with its logo and a switch that shows or hides it, a search
 /// field and "Arată toate", which shows them all again.
@@ -30,7 +30,7 @@ import '../widgets/pinned_title_sliver_header.dart';
 class StationFilterPage extends StatefulWidget {
   const StationFilterPage({super.key});
 
-  static const String title = 'Stații afișate';
+  static const String title = 'Posturi afișate';
 
   /// Pushes the page onto the navigation stack.
   static void show(BuildContext context) {
@@ -55,9 +55,9 @@ class StationFilterPage extends StatefulWidget {
       _ when hidden.isEmpty => 'Toate',
       StationFilterMode.all => 'Toate',
       StationFilterMode.hideSome =>
-        romanianCount(hidden.length, one: 'stație ascunsă', many: 'stații ascunse'),
+        romanianCount(hidden.length, one: 'post ascuns', many: 'posturi ascunse'),
       StationFilterMode.onlySome =>
-        'Doar ${romanianCount(picked, one: 'stație', many: 'stații')}',
+        'Doar ${romanianCount(picked, one: 'post', many: 'posturi')}',
     };
   }
 
@@ -194,8 +194,8 @@ class _StationFilterPageState extends State<StationFilterPage> {
                 children: [
                   GroupedListHeader(
                     title: _filter.mode == StationFilterMode.hideSome
-                        ? 'Stațiile care se văd'
-                        : 'Alege stațiile afișate',
+                        ? 'Posturile care se văd'
+                        : 'Alege posturile afișate',
                     onShowAll: _filter.picked.isEmpty ? null : _showAll,
                   ),
                   _SearchField(controller: _search),
@@ -256,15 +256,15 @@ class _StationFilterPageState extends State<StationFilterPage> {
     final catalog = [for (final s in _stations) s.slug as String];
     if (_filter.showsAllForLackOfChoice(catalog)) {
       return _filter.mode == StationFilterMode.onlySome
-          ? 'Nicio stație aleasă încă, așa că se văd toate. Pornește '
-              'stațiile pe care vrei să le vezi.'
-          : 'Toate stațiile sunt ascunse, așa că se văd toate.';
+          ? 'Niciun post ales încă, așa că se văd toate. Pornește '
+              'posturile pe care vrei să le vezi.'
+          : 'Toate posturile sunt ascunse, așa că se văd toate.';
     }
     return switch (_filter.mode) {
-      StationFilterMode.all => 'Poți ascunde unele stații sau poți păstra '
-          'doar câteva. Stația care cântă nu se oprește.',
-      _ => '${_whereLeftOut(context)} O stație favorită rămâne la Favorite '
-          'și revine când o afișezi din nou.',
+      StationFilterMode.all => 'Poți ascunde unele posturi sau poți păstra '
+          'doar câteva. Postul care se aude nu se oprește.',
+      _ => '${_whereLeftOut(context)} Un post favorit rămâne la Favorite '
+          'și revine când îl afișezi din nou.',
     };
   }
 }
@@ -272,14 +272,14 @@ class _StationFilterPageState extends State<StationFilterPage> {
 /// Where a station left out no longer shows. A computer has no car.
 String _whereLeftOut(BuildContext context) {
   if (TvPlatform.isDesktop) {
-    return 'Stațiile oprite nu apar în lista de stații, la Favorite și '
+    return 'Posturile oprite nu apar în lista de posturi, la Favorite și '
         'nici în căutare.';
   }
   final car = switch (Theme.of(context).platform) {
     TargetPlatform.iOS || TargetPlatform.macOS => 'CarPlay',
     _ => 'Android Auto',
   };
-  return 'Stațiile oprite nu apar în lista de stații, la Favorite, în '
+  return 'Posturile oprite nu apar în lista de posturi, la Favorite, în '
       'căutare, în widgeturi și nici în $car.';
 }
 
@@ -307,7 +307,7 @@ class _SearchField extends StatelessWidget {
         fillColor: colors.card,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 11),
-        hintText: 'Caută o stație',
+        hintText: 'Caută un post',
         hintStyle: TextStyle(fontSize: 16, color: colors.secondary),
         prefixIcon:
             Icon(Icons.search_rounded, size: 20, color: colors.secondary),
@@ -339,7 +339,7 @@ class _NoMatch extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
       child: Text(
-        'Nicio stație găsită.',
+        'Nu am găsit niciun post.',
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 15, color: GroupedColors.of(context).secondary),
       ),

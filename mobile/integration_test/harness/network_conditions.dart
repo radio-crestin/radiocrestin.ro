@@ -32,6 +32,12 @@ enum Outage {
 
   /// The server answers `404 Not Found`.
   notFound,
+
+  /// Cloudflare answers for the origin with its static maintenance page,
+  /// as during a planned server upgrade: a GET gets `404` with the
+  /// maintenance JSON, a POST or OPTIONS `405` without a body, both with
+  /// `X-Maintenance`.
+  maintenance,
 }
 
 /// What requests to one origin meet on their way.

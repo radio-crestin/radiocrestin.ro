@@ -9,12 +9,14 @@ from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import RecordingStatus, SongRecording
 from ..services import song_recordings
+from .songs import LYRICS_SECTION
 
 
 @admin.register(SongRecording, site=superapp_admin_site)
 class SongRecordingAdmin(SuperAppModelAdmin):
     """What the lyrics worker did with each song: the YouTube video it matched, its files, and
     where it is in the queue. Read-only, but for sending songs back to the worker."""
+    ui_section = LYRICS_SECTION
     list_display = ['song_link', 'status', 'youtube_link', 'channel', 'match_confidence', 'attempts', 'processed_at']
     list_filter = ['status', 'youtube_kind', 'reprocess', 'channel__on_demand']
     search_fields = ['song__name', 'song__artist__name', 'youtube_title', 'youtube_video_id']

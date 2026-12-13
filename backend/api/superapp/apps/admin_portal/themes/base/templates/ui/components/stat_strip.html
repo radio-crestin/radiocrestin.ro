@@ -1,0 +1,14 @@
+{% load ui %}{% comment %}
+A row of numbers in one card: each ui.pages.Stat has a
+label (with an icon), the value ("1 of 1": value + of), and context under it
+("100% of all"). A stat with href is a link to the list behind it;
+one with key carries it as data-live-key.
+{% endcomment %}<section class="el-card el-metrics"{% if label %} aria-label="{{ label }}"{% endif %}>
+    {% for stat in stats %}
+        <{% if stat.href %}a href="{{ stat.href }}"{% else %}div{% endif %} class="el-metric"{% if stat.key %} data-live-key="{{ stat.key }}"{% endif %}>
+            <span class="el-metric-label">{% if stat.icon %}{% icon stat.icon size=14 %}{% endif %}{{ stat.label }}</span>
+            <span class="el-metric-value el-num">{{ stat.value }}{% if stat.of is not None %} <small>{{ _("of") }} {{ stat.of }}</small>{% endif %}</span>
+            {% if stat.context %}<span class="el-metric-foot">{{ stat.context }}</span>{% endif %}
+        </{% if stat.href %}a{% else %}div{% endif %}>
+    {% endfor %}
+</section>

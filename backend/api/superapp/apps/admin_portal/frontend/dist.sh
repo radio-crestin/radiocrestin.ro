@@ -4,9 +4,9 @@
 #
 #   frontend/dist.sh
 #
-# Run it after changing anything under frontend/, the component's templates, or the django-unfold pin in
-# requirements.txt, and commit static/admin_portal/theme/ with the change (tests/test_ui_assets.py fails on a
-# stale build). Projects never run it: they get the built files with the component, and their own stylesheet
+# Run it after changing anything under frontend/, the themes' templates, stylesheets or scripts (themes/), or the
+# django-unfold pin in requirements.txt, and commit static/admin_portal/theme/ with the change (tests/test_ui_assets.py
+# fails on a stale build). Projects never run it: they get the built files with the component, and their own stylesheet
 # (with their templates' classes) from default-project's ui-assets build stage (make ui-css).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,12 +33,15 @@ install=ci
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/.npm \
     -v "$root:/component" -v "$work/site/unfold:/unfold:ro" -w /component/frontend "$NODE_IMAGE" sh -c \
     "npm $install --ignore-scripts --no-audit --no-fund --loglevel=error && ./build.sh /unfold /component/static/admin_portal/theme"
-# What the build was made from (tests/test_ui_assets.py recomputes it): every file under frontend/, templates/ and
-# template_overrides/ (their SHA-256, by path) and the unfold pin.
+# What the build was made from (tests/test_ui_assets.py recomputes it): every file under frontend/ and under each
+# theme's templates/, template_overrides/, css/ and js/, every theme's stylesheet (themes/**/*.css), their SHA-256 by
+# path, and the unfold pin.
 (
     cd "$root"
-    find frontend templates template_overrides -type f ! -path '*/node_modules/*' ! -path '*/.work/*' \
-        ! -name unfold-source.css ! -name sources.generated.css ! -name '*.pyc' ! -name .DS_Store \
+    { find frontend -type f ! -path '*/node_modules/*' ! -path '*/.work/*' \
+        ! -name unfold-source.css ! -name sources.generated.css ! -name 'themes.generated.*' ! -name .DS_Store; \
+      find themes -type f \( -path 'themes/*/templates/*' -o -path 'themes/*/template_overrides/*' \
+        -o -path 'themes/*/css/*' -o -path 'themes/*/js/*' -o -name '*.css' \) ! -name .DS_Store; } \
         | LC_ALL=C sort | while IFS= read -r file; do
             printf '%s  %s\n' "$(shasum -a 256 "$file" | cut -c1-64)" "$file"
         done

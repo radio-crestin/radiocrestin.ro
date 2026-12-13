@@ -1,81 +1,51 @@
-{% extends "admin/base_site.html" %}
-{% load i18n unfold %}
-
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui static %}
 {% comment %}
-  A station owner's update email: its secret link (one page for all its stations), the email as it goes out,
-  and three ways to send it: from here (Resend), from the admin's own mail app, or copied by hand and then
+  A station owner's update email: its link to the partner portal (one for all its stations), the email as it goes
+  out, and three ways to send it: from here (Resend), from the admin's own mail app, or copied by hand and then
   counted as sent. Sent, it counts for the owner, so for every one of its stations.
 {% endcomment %}
-
-{% block breadcrumbs %}{% endblock %}
-
-{% block content %}
-    <div class="max-w-3xl">
-        {% component "unfold/components/card.html" with title=title %}
-            <form method="post" class="flex flex-col gap-4">
-                {% csrf_token %}
-                <input type="hidden" name="back" value="{{ back }}">
-
+{% block page %}
+    <form method="post" class="el-stack max-w-3xl">
+        {% csrf_token %}
+        <input type="hidden" name="back" value="{{ back }}">
+        <section class="el-card">
+            <div class="el-card-body el-stack">
                 <div class="flex flex-wrap items-center gap-2">
                     {{ status }}
-                    {% if agreement.sent_count %}
-                        <span class="opacity-70">{% blocktrans count n=agreement.sent_count with when=last_sent %}Sent once, on {{ when }}.{% plural %}Sent {{ n }} times, last on {{ when }}.{% endblocktrans %}</span>
-                    {% endif %}
+                    {% if agreement.sent_count %}<span class="text-text-3">{% blocktrans count n=agreement.sent_count with when=last_sent %}Sent once, on {{ when }}.{% plural %}Sent {{ n }} times, last on {{ when }}.{% endblocktrans %}</span>{% endif %}
                 </div>
-
-                <div>
-                    <div class="text-xs opacity-70 mb-1">{% blocktrans count n=stations|length %}Its station{% plural %}Its {{ n }} stations, all on one page{% endblocktrans %}</div>
+                <div class="el-stack-sm">
+                    <span class="el-label">{% blocktrans count n=stations|length %}Its station{% plural %}Its {{ n }} stations, all in one login{% endblocktrans %}</span>
                     <div class="flex flex-wrap gap-2">
-                        {% for station in stations %}<a href="{% url 'admin:radio_crestin_stations_change' station.pk %}" class="border border-base-200 rounded-default px-2 py-1 text-sm dark:border-base-700">{{ station.title }}</a>{% empty %}<span class="opacity-70">{% trans "No stations yet: put some under this owner first." %}</span>{% endfor %}
+                        {% for station in stations %}<a class="el-btn el-btn-sm" href="{% url 'admin:radio_crestin_stations_change' station.pk %}">{{ station.title }}</a>{% empty %}<span class="text-text-3">{% trans "No stations yet: put some under this owner first." %}</span>{% endfor %}
                     </div>
                 </div>
-
-                <div>
-                    <div class="text-xs opacity-70 mb-1">{% trans "Its update page" %}</div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <a href="{{ page_url }}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">{{ page_url }}</a>
-                        {{ copy_link }}
-                    </div>
+                <div class="el-stack-sm">
+                    <span class="el-label">{% trans "Its link to the partner portal" %}</span>
+                    <div class="flex flex-wrap items-center gap-2"><span class="el-mono wrap-anywhere">{{ page_url }}</span>{{ copy_link }}</div>
                 </div>
-
-                <label class="flex flex-col gap-1">
-                    <span class="text-xs opacity-70">{% trans "To (the owner's email, kept for the next ones)" %}</span>
-                    <input type="email" name="to" value="{{ to }}" required id="update-email-to"
-                           class="border border-base-200 rounded-default px-3 py-2 bg-white dark:bg-base-900 dark:border-base-700"
-                           style="max-width:28rem">
-                    {% if error %}<span class="text-red-600 font-medium">{{ error }}</span>{% endif %}
-                </label>
-
-                <div class="border border-base-200 rounded-default p-4 dark:border-base-700">
-                    <div class="flex flex-wrap items-center gap-2 mb-2">
-                        <span class="font-semibold">{{ email.subject }}</span>
-                        {{ copy_subject }}
-                    </div>
-                    <pre style="white-space:pre-wrap;font-family:inherit;margin:0">{{ email.body }}</pre>
-                    <div class="mt-2">{{ copy_body }}</div>
+                <div class="el-field">
+                    <label for="update-email-to">{% trans "To (the owner's email, kept for the next ones)" %}</label>
+                    <input type="email" name="to" value="{{ to }}" required id="update-email-to" class="el-input max-w-md"{% if error %} aria-invalid="true" aria-describedby="update-email-to-error"{% endif %}>
+                    {% if error %}<span class="el-err" id="update-email-to-error">{{ error }}</span>{% endif %}
                 </div>
-
-                <div class="flex flex-row flex-wrap gap-2">
-                    {% component "unfold/components/button.html" with submit=1 name="do" value="send" %}{% trans "Send" %}{% endcomponent %}
-                    <a href="{{ mailto }}" id="update-email-mailto" data-subject="{{ email.subject }}" data-body="{{ email.body }}"
-                       class="border border-base-200 rounded-default px-3 py-2 font-medium dark:border-base-700">{% trans "Open in my email app" %}</a>
-                    <button type="submit" name="do" value="mark_sent"
-                            class="border border-base-200 rounded-default px-3 py-2 font-medium dark:border-base-700">{% trans "I sent it myself: count it as sent" %}</button>
-                    {% component "unfold/components/button.html" with href=back variant="default" %}{% trans "Back" %}{% endcomponent %}
-                </div>
-                <p class="text-sm opacity-70">{% trans "Each email sent counts as a reminder from then on: its subject starts with \"Reamintire\"." %}</p>
-            </form>
-        {% endcomponent %}
-    </div>
-    <script nonce="{{ csp_nonce }}">
-        // The mail app gets the address as typed.
-        (() => {
-            const to = document.getElementById('update-email-to');
-            const link = document.getElementById('update-email-mailto');
-            to.addEventListener('input', () => {
-                link.href = 'mailto:' + encodeURIComponent(to.value.trim()) + '?subject=' +
-                    encodeURIComponent(link.dataset.subject) + '&body=' + encodeURIComponent(link.dataset.body);
-            });
-        })();
-    </script>
+            </div>
+        </section>
+        <section class="el-card">
+            <div class="el-card-head"><h2>{{ email.subject }}</h2>{{ copy_subject }}</div>
+            <div class="el-card-body el-stack-sm">
+                <p class="m-0 whitespace-pre-line text-text-2">{{ email.body }}</p>
+                <div>{{ copy_body }}</div>
+            </div>
+        </section>
+        <div class="el-row flex-wrap">
+            <button type="submit" name="do" value="send" class="el-btn el-btn-primary">{% icon "send" size=14 %}{% trans "Send email" %}</button>
+            <a href="{{ mailto }}" id="update-email-mailto" data-subject="{{ email.subject }}" data-body="{{ email.body }}" class="el-btn">{% icon "mail" size=14 %}{% trans "Open in my email app" %}</a>
+            <button type="submit" name="do" value="mark_sent" class="el-btn">{% trans "Count as sent" %}</button>
+            <a class="el-btn el-btn-ghost" href="{{ back }}">{% trans "Back" %}</a>
+        </div>
+        <p class="m-0 el-hint">{% trans "\"Count as sent\": you sent it yourself. Each email sent counts as a reminder from then on: its subject starts with \"Reamintire\"." %}</p>
+    </form>
+    <script src="{% static 'radio_crestin/admin/update_email.js' %}" defer></script>
 {% endblock %}

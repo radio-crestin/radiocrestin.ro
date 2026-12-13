@@ -121,3 +121,23 @@ class SettingsTests(TestCase):
 
         self.assertIn("allauth.usersessions", main_settings["INSTALLED_APPS"])
         self.assertIn("allauth.usersessions.middleware.UserSessionsMiddleware", main_settings["MIDDLEWARE"])
+
+
+def _project_section(request, user):
+    from superapp.apps.admin_portal.ui.pages import DetailRow
+    from superapp.apps.admin_portal.ui.record import DetailSection
+
+    return [DetailSection("Project", [DetailRow("Shown for", user.email)])]
+
+
+class UserSectionsHookTests(TestCase):
+    """SUPERAPP_USER_SECTIONS: the project's own sections on a user's page."""
+
+    def test_the_projects_sections_show_on_the_users_page(self):
+        admin_user = _staff_user("root@example.com", is_superuser=True)
+        target = _staff_user("someone@example.com")
+        self.client.force_login(admin_user)
+        hook = "superapp.apps.authentication.tests.test_authentication._project_section"
+        with self.settings(SUPERAPP_USER_SECTIONS=[hook]):
+            page = self.client.get(reverse("admin:authentication_user_change", args=(target.pk,)))
+        self.assertContains(page, "Shown for")

@@ -1,0 +1,55 @@
+{% load i18n ui %}{% comment %}
+The rail of a review's page (radio_crestin/admin/review_page.py), staff's and its station owner's: where to go next
+(the owner's next unopened review first, then the newer and the older review, and back to the list as it was left),
+the station (its logo, average rating and number of reviews, a link to them), on staff's page only the listener's
+other reviews (counted by its login or device, never shown; `listener_count` None: no block), then staff's own fields (`details_rows`, `modules`: the theme's "Details" and
+the admin's rail fieldsets).
+{% endcomment %}<nav class="review-nav" aria-label="{% translate 'Other reviews' %}">
+    {% if unopened %}
+        {% if unopened.url %}
+            <a class="el-btn review-nav-next" href="{{ unopened.url }}" data-no-prefetch>{% icon "inbox" size=16 %}<span>{% translate "Next unopened" %}</span></a>
+            <p class="review-nav-note">{% blocktranslate count count=unopened.left %}One more unopened review{% plural %}{{ count }} more unopened reviews{% endblocktranslate %}</p>
+        {% else %}
+            <p class="review-nav-done">{% icon "checkcircle" size=16 %}<span>{% translate "No unopened reviews left." %}</span></p>
+        {% endif %}
+    {% endif %}
+    <div class="review-nav-pair">
+        {% if newer_url %}<a class="el-btn el-btn-sm" href="{{ newer_url }}" aria-label="{% translate 'Newer review' %}">{% icon "chevleft" size=14 %}<span>{% translate "Newer" %}</span></a>{% else %}<span class="el-btn el-btn-sm is-off" aria-disabled="true">{% icon "chevleft" size=14 %}<span>{% translate "Newer" %}</span></span>{% endif %}
+        {% if older_url %}<a class="el-btn el-btn-sm" href="{{ older_url }}" aria-label="{% translate 'Older review' %}"><span>{% translate "Older" %}</span>{% icon "chevron" size=14 %}</a>{% else %}<span class="el-btn el-btn-sm is-off" aria-disabled="true"><span>{% translate "Older" %}</span>{% icon "chevron" size=14 %}</span>{% endif %}
+    </div>
+    <a class="review-nav-back" href="{{ back_url }}">{% icon "chevleft" size=14 %}<span>{% translate "Back to reviews" %}</span></a>
+</nav>
+<section class="el-module" aria-labelledby="review-rail-station">
+    <div class="el-module-head"><h2 id="review-rail-station">{% translate "Station" %}</h2></div>
+    <div class="review-station">
+        {% if station.thumbnail_url %}<img class="review-station-logo" src="{{ station.thumbnail_url }}" alt="" width="40" height="40" loading="lazy">{% else %}<span class="review-station-logo is-empty" aria-hidden="true">{{ station.title|slice:":1"|upper }}</span>{% endif %}
+        <div class="review-station-text">
+            <p class="review-station-name">{{ station.title }}</p>
+            {% if station_count %}
+                <p class="review-station-score"><span class="review-station-star" aria-hidden="true">★</span><strong>{{ station_average|floatformat:1 }}</strong><span class="el-sr">{% translate "average rating" %}</span> <a class="el-link" href="{{ station_reviews_url }}">{% blocktranslate count count=station_count %}{{ count }} review{% plural %}{{ count }} reviews{% endblocktranslate %}</a></p>
+            {% else %}
+                <p class="review-station-score is-quiet">{% translate "No public reviews yet." %}</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% if listener_count is not None %}
+    <section class="el-module" aria-labelledby="review-rail-listener">
+        <div class="el-module-head"><h2 id="review-rail-listener">{% translate "Listener" %}</h2></div>
+        {% if listener_count %}
+            <p class="review-rail-text"><a class="el-link" href="{{ listener_url }}">{% blocktranslate count count=listener_count %}One other review by this listener{% plural %}{{ count }} other reviews by this listener{% endblocktranslate %}</a></p>
+        {% else %}
+            <p class="review-rail-text is-quiet">{{ listener_first_text }}</p>
+        {% endif %}
+    </section>
+{% endif %}
+{% if details_rows %}
+    <section class="el-module el-rail-details" aria-labelledby="review-rail-details">
+        <div class="el-module-head">
+            <h2 id="review-rail-details">{% translate "Details" %}</h2>
+            {% if details_edit %}{% blocktranslate asvar edit_all with name=details_name %}Edit {{ name }}{% endblocktranslate %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ details_edit }}" data-ui-drawer data-no-prefetch aria-label="{{ edit_all }}" data-tip="{{ edit_all }}">{% icon "edit" size=14 %}</a>{% endif %}
+        </div>
+        {% include "ui/components/property_list.html" with rows=details_rows %}
+    </section>
+{% endif %}
+{% for module in modules %}{% include "ui/record/module.html" with rail=True %}{% endfor %}

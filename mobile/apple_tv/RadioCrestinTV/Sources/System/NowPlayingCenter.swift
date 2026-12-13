@@ -369,8 +369,8 @@ final class NowPlayingCenter {
         }
         center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
         center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
-        center.likeCommand.localizedTitle = "Apreciază"
-        center.dislikeCommand.localizedTitle = "Nu îmi place"
+        center.likeCommand.localizedTitle = "Îmi place"
+        center.dislikeCommand.localizedTitle = "Nu-mi place"
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent
             else { return .commandFailed }

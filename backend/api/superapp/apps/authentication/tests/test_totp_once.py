@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from ..totp_once import LAST_STEP
-from .helpers import add_totp, make_user, sign_in, totp_code
+from .helpers import add_totp, make_user, second_factor_required, sign_in, totp_code
 
 
 class TotpCodeWorksOnceTests(TestCase):
@@ -36,6 +36,7 @@ class TotpCodeWorksOnceTests(TestCase):
             self.assertFalse(totp.wrap().validate_code(totp_code(secret, -1)))
             self.assertTrue(totp.wrap().validate_code(totp_code(secret, 1)))
 
+    @second_factor_required
     def test_the_setup_code_is_used_up(self):
         user = make_user()
         sign_in(self.client, user)  # held on the setup, the first factor needs no second password

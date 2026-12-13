@@ -38,7 +38,7 @@ def _allow_api_bodies(main_settings, path, most):
     in their "api" list its own limit. Added only where the installed admin_portal knows that list (and a project's
     own SUPERAPP_BODY_LIMITS dict keeps its other keys)."""
     try:
-        from superapp.apps.admin_portal.body_limit import DEFAULTS  # noqa: PLC0415
+        from superapp.apps.admin_portal.middleware.body_limit import DEFAULTS  # noqa: PLC0415
     except ImportError:
         return
     if "api" not in DEFAULTS:

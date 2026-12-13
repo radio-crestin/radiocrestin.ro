@@ -24,6 +24,11 @@ FIELDS = (
     ('public_email', _('Public email'), 'email'),
     ('phone', _('Public phone'), 'phone'),
     ('whatsapp', _('WhatsApp'), 'whatsapp'),
+    # The partner portal's (agreements.STATION_DESCRIPTION_FIELDS): empty changes nothing.
+    ('description', _('Description'), 'description'),
+    ('description_action_title', _('Description button text'), 'description_action_title'),
+    ('description_link', _('Description button link'), 'description_link'),
+    ('rss_feed', _('RSS feed'), 'rss_feed'),
 )
 CONTACTS = {'public_email': _('Public email'), 'phone': _('Public phone'), 'whatsapp': _('WhatsApp')}
 FACEBOOK = 'facebook'
@@ -53,9 +58,10 @@ class Change:
 
 
 def _same(key: str, current: str, proposed: str) -> bool:
-    if key == 'website':
+    if key in ('website', 'description_link', 'rss_feed'):
         current, proposed = (_bare_site(value) for value in (current, proposed))
-    return current.strip().casefold() == proposed.strip().casefold()
+    # A description's line breaks and spaces, as the form cleans them, change nothing.
+    return ' '.join(current.split()).casefold() == ' '.join(proposed.split()).casefold()
 
 
 def _bare_site(url: str) -> str:
@@ -150,7 +156,7 @@ def apply(answer: AgreementAnswer, keys: set[str], user) -> list[str]:
     """Applies the chosen changes and closes the review; the others are dismissed. Returns the applied keys."""
     agreement = answer.agreement
     owner = agreement.owner
-    rows = {str(row.station_id): row for row in answer.stations.select_related('station') if row.station_id}
+    rows = {str(row.station_id): row for row in answer.stations.select_related('station') if row.station_id is not None}
     touched, applied = {}, []
     with transaction.atomic():
         for change in changes(answer):

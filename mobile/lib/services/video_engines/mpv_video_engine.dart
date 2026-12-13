@@ -70,7 +70,7 @@ class MpvVideoEngine implements VideoEngine {
     final player = Player(
       configuration: const PlayerConfiguration(
         bufferSize: _bufferSizeBytes,
-        title: 'Radio Crestin',
+        title: 'Radio Creștin',
       ),
     );
     _player = player;

@@ -18,6 +18,7 @@ class FakeStation {
     this.hasHistory = false,
     this.audioGainDb = 0,
     this.playlistRefreshSeconds,
+    this.platforms,
   });
 
   final int id;
@@ -32,6 +33,10 @@ class FakeStation {
 
   /// Set for a playlist station: its one item, a whole YouTube playlist.
   final String? youtubePlaylistId;
+
+  /// Where it may show, as the API's `platforms` keys; null sends none, as
+  /// an API from before them did, and it shows everywhere.
+  final List<String>? platforms;
 
   /// Set for a playlist station whose items are two audio clips of
   /// [StationCatalog.audioItemLength]: finite HLS streams it can seek in.
@@ -98,7 +103,26 @@ class FakeStation {
 ///
 /// The tests play the first four. The rest fill the list to the size the
 /// app trusts: it rejects a catalog of fewer than 10 stations as broken.
+/// [all] are those the phone lists; the API also sends [elsewhere]
+/// ([published]), which its `platforms` keep off it.
 abstract final class Stations {
+  /// Allowed on the phones (iPhone, Android) only.
+  static const phoneOnly = FakeStation(
+    id: 9031,
+    slug: 'e2e-phone-only',
+    title: 'E2E Phone Only',
+    platforms: ['ios', 'android'],
+  );
+
+  /// Allowed only on the website and Apple TV: the phone, and so its car,
+  /// don't show it.
+  static const elsewhere = FakeStation(
+    id: 9032,
+    slug: 'e2e-elsewhere',
+    title: 'E2E Elsewhere',
+    platforms: ['web', 'apple_tv'],
+  );
+
   /// A loud station, turned down by 6 dB.
   static const alpha = FakeStation(
       id: 9001, slug: 'e2e-alpha', title: 'E2E Alpha', audioGainDb: -6);
@@ -188,17 +212,21 @@ abstract final class Stations {
     subtitlesVideo,
     videoPlaylist,
     noSong,
+    phoneOnly,
   ];
 
+  /// Every station the API sends: [all], then those the phone doesn't list.
+  static final published = [...all, elsewhere];
+
   static FakeStation bySlug(String slug) =>
-      all.firstWhere((station) => station.slug == slug);
+      published.firstWhere((station) => station.slug == slug);
 }
 
 /// The REST API's JSON for [stations], with stream and image URLs on
 /// [baseUrl] (the fake server), shaped as `api.radiocrestin.ro` answers.
 class StationCatalog {
   StationCatalog(this.baseUrl, [List<FakeStation>? stations])
-      : stations = stations ?? Stations.all;
+      : stations = stations ?? Stations.published;
 
   final String baseUrl;
   final List<FakeStation> stations;
@@ -610,6 +638,7 @@ $_bipbop/v2/prog_index.m3u8
                 ? 'playlist'
                 : 'radio',
         'playlist_refresh_seconds': station.playlistRefreshSeconds,
+        if (station.platforms case final platforms?) 'platforms': platforms,
         'station_streams': [
           if (station.hasHls) _stream(0, 'HLS', _hlsStreamUrl(station)),
           if (station.hasMp3) _stream(1, 'direct_stream', mp3Url(station)),

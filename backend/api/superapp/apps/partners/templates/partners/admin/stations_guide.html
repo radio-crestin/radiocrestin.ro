@@ -1,0 +1,6 @@
+{% load i18n unfold %}{% comment %}
+A station owner's stations that still wait for its review (views/home.py stations_guide: the text names the one
+station, or counts them; services/station_reviews.py), on the Home page until each was saved or confirmed: "Check"
+opens the one station, or My stations on its "To check" tab.
+    {% include "partners/admin/stations_guide.html" with guide=stations_guide %}
+{% endcomment %}{% capture as guide_action silent %}<a class="el-btn el-btn-primary el-btn-sm" href="{{ guide.url }}">{% translate "Check" context "verb, stations to review" %}</a>{% endcapture %}{% translate "Complete your stations' details" as heading %}{% component "ui/components/callout.html" with tone="info" icon="wave" heading=heading action=guide_action %}<span>{{ guide.text }}</span>{% endcomponent %}

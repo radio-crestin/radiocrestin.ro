@@ -16,6 +16,7 @@ import {
   fetchAnnouncementsFeed,
   fetchCountry,
   getAnnouncement,
+  getAnnouncementsSnapshot,
   postAnnouncementEvents,
   recordAnnouncementEvent,
 } from "@/services/announcements";
@@ -309,5 +310,29 @@ describe("formPageUrl", () => {
       platform: "web",
       locale: "ro-RO",
     });
+  });
+});
+
+describe("getAnnouncementsSnapshot (build)", () => {
+  const maintenanceBody = JSON.stringify({ error: "maintenance", message: "În mentenanță", messages: { ro: "În mentenanță" } });
+  beforeEach(() => {
+    delete (globalThis as any).__announcementsSnapshot;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  it("builds with no announcements, at once, while the API is in maintenance", async () => {
+    const fetchMock = setFetch(async () => makeResponse(404, maintenanceBody));
+    const snapshot = await getAnnouncementsSnapshot();
+    expect(snapshot.announcements).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("still fails the build when the API is down without a maintenance answer", async () => {
+    vi.useFakeTimers();
+    setFetch(async () => makeResponse(502, "bad gateway"));
+    const result = getAnnouncementsSnapshot().catch((error: Error) => error);
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    expect(String(await result)).toMatch(/unreadable at build time/);
   });
 });

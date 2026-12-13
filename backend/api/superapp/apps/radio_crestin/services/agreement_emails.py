@@ -1,18 +1,21 @@
 """The agreements' emails: the request (and reminders), the signer's copy, the team's notice.
 
-Plain text, written as a personal note from the sender: no HTML, just the link. Replies go to
+Plain text, written as a personal note from the sender. A station owner's request also has an HTML part, so its
+link can show the primary station's short address on the site (`update_link`). Replies go to
 CONTACT_EMAIL. Mail goes out through Resend when RESEND_API_KEY is set (authentication/settings.py).
 """
 import logging
 import os
+from dataclasses import dataclass
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from django.core.mail import EmailMessage
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.mail import EmailMessage, EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from ..models import Agreement, AgreementAnswer, AgreementKind, Decision, OwnerType
+from ..models import LEGACY_COMPANY, Agreement, AgreementAnswer, AgreementKind, Decision, OwnerType
 from . import agreement_terms as terms, agreements, contact_notify
 
 logger = logging.getLogger(__name__)
@@ -20,13 +23,16 @@ logger = logging.getLogger(__name__)
 TEMPLATES = 'radio_crestin/agreements/'
 ROMANIA = ZoneInfo('Europe/Bucharest')
 SENDER_NAME = 'Iosif Nicolae'
+STATION_SUBJECT = 'Actualizare stații radio'  # the user's words, for every owner
+# The site forwards <this>/<code>/ to the admin's access page (web/src/common/utils/partnerPortal.ts).
+UPDATE_PATH = '/{slug}/actualizare-date'
 SIGNER_COPIES_PER_DAY = 5
 
 # Labels of the signer's copy, in the form's order.
 FIELD_LABELS = (
     ('name', 'Nume'),
     ('website', 'Site'),
-    ('public_email', 'Email public'),
+    ('public_email', 'E-mail public'),
     ('phone', 'Telefon public'),
     ('whatsapp', 'WhatsApp'),
     ('facebook', 'Pagina de Facebook'),
@@ -41,13 +47,13 @@ FIELD_LABELS = (
     ('rights_info', 'Drepturi și licențe'),
     ('representative_name', 'Reprezentant'),
     ('representative_role', 'Funcția'),
-    ('representative_email', 'Email'),
+    ('representative_email', 'E-mail'),
     ('representative_phone', 'Telefon'),
     ('notes', 'Observații'),
     ('decline_reason', 'Motivul'),
 )
 OWNER_CONTACT_LABELS = (
-    ('public_email', 'Email public (pentru toate stațiile)'),
+    ('public_email', 'E-mail public (pentru toate stațiile)'),
     ('phone', 'Telefon public (pentru toate stațiile)'),
     ('whatsapp', 'WhatsApp (pentru toate stațiile)'),
 )
@@ -56,7 +62,7 @@ STATION_LABELS = (
     ('website', 'Site'),
     ('facebook', 'Pagina de Facebook'),
     ('stream_url', 'Adresa fluxului live'),
-    ('public_email', 'Email public al stației'),
+    ('public_email', 'E-mail public al stației'),
     ('phone', 'Telefon public al stației'),
     ('whatsapp', 'WhatsApp al stației'),
 )
@@ -67,14 +73,14 @@ NEW_STATION_LABELS = (
     ('denomination', 'Confesiune'),
     ('denomination_other', 'Confesiune (alta)'),
     ('mission', 'Misiune'),
-    ('station_email', 'Email'),
+    ('station_email', 'E-mail'),
     ('facebook_url', 'Facebook'),
     ('note', 'Observații'),
 )
-NEW_LOGO = 'trimisă; o verificăm înainte s-o afișăm în aplicații'
+NEW_LOGO = 'trimisă. O verificăm înainte de a o afișa în aplicații'
 OWNER_LABELS = {
-    OwnerType.COMPANY: 'Firmă',
-    OwnerType.ORGANIZATION: 'Asociație, fundație sau biserică',
+    OwnerType.ORGANIZATION: 'Organizație',
+    LEGACY_COMPANY: 'Organizație',  # an answer signed before owners were organizations or individuals
     OwnerType.INDIVIDUAL: 'Persoană fizică',
 }
 
@@ -93,40 +99,51 @@ def _text(name: str, context: dict) -> str:
 
 # The request ----------------------------------------------------------------------------------------------
 
+@dataclass(frozen=True)
+class UpdateLink:
+    text: str
+    url: str
+
+
+def update_link(agreement: Agreement, stations: list) -> UpdateLink:
+    """The station request's link: the primary station's address on the site, shown, and behind it the same with the
+    code, the only way in (without it, the site opens the admin's sign-in). An owner without stations: the code's
+    access page itself."""
+    if not stations:
+        return UpdateLink(terms.page_url(agreement), terms.page_url(agreement))
+    shown = terms.site_url() + UPDATE_PATH.format(slug=stations[0].slug)
+    return UpdateLink(shown, f'{shown}/{agreement.code}/')
+
+
 def request_email(agreement: Agreement, to: str = '') -> EmailMessage:
     """The link to its page; an owner's lists all its stations, which the one page covers."""
-    reminder = agreement.sent_count > 0
-    context = {'page_url': terms.page_url(agreement), 'reminder': reminder}
     if agreement.kind == AgreementKind.STATION:
-        titles = [station.title for station in agreements.stations_of(agreement)] or [_title(agreement)]
-        context['stations'] = titles
-        subject = f'Actualizare date {_named(_title(agreement), titles)}'
-    else:
-        context['title'] = _title(agreement)
-        subject = f'Actualizare date {context["title"]}'
+        return _station_request(agreement, to)
+    reminder = agreement.sent_count > 0
+    title = _title(agreement)
+    context = {'page_url': terms.page_url(agreement), 'reminder': reminder, 'title': title}
     return EmailMessage(
-        subject=_subject(subject, reminder),
+        subject=_subject(f'Actualizare date {title}', reminder),
         body=_text(f'request_email_{agreement.kind}', context), to=[to or agreements.recipient(agreement)],
         reply_to=[terms.CONTACT_EMAIL],
     )
 
 
-def _named(owner: str, titles: list[str]) -> str:
-    """"Radio Elim, Radio Elim Kids și Radio Elim Plus"; past three, "Aripi Spre Cer: 5 stații"."""
-    return _and_list(titles) if len(titles) <= 3 else f'{owner}: {_stations(len(titles))}'
+def _station_request(agreement: Agreement, to: str) -> EmailMultiAlternatives:
+    reminder = agreement.sent_count > 0
+    stations = agreements.stations_of(agreement)
+    context = {'reminder': reminder, 'link': update_link(agreement, stations),
+               'stations': [station.title for station in stations] or [_title(agreement)]}
+    email = EmailMultiAlternatives(
+        subject=_subject(STATION_SUBJECT, reminder), body=_text('request_email_station', context),
+        to=[to or agreements.recipient(agreement)], reply_to=[terms.CONTACT_EMAIL],
+    )
+    email.attach_alternative(render_to_string(f'{TEMPLATES}request_email_station.html', context), 'text/html')
+    return email
 
 
 def _subject(text: str, reminder: bool) -> str:
     return _one_line(('Reamintire: ' if reminder else '') + text)[:180]
-
-
-def _and_list(names: list[str]) -> str:
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} și {names[-1]}"
-
-
-def _stations(count: int) -> str:
-    """"5 stații", "20 de stații": Romanian adds "de" when the last two digits are 00 or 20 and up."""
-    return f'{count} de stații' if count % 100 == 0 or count % 100 >= 20 else f'{count} stații'
 
 
 def send_request(agreement: Agreement) -> bool:
@@ -172,7 +189,7 @@ def station_sections(answer: AgreementAnswer) -> list[tuple[str, list[tuple[str,
         sections.append((row.name or str(row.station or ''), rows))
     for added in answer.new_stations or []:
         rows = [(label, added[name]) for name, label in NEW_STATION_LABELS if added.get(name)]
-        sections.append((f"Post nou: {added.get('station_name', '')}", rows))
+        sections.append((f"Stație nouă: {added.get('station_name', '')}", rows))
     return sections
 
 
@@ -194,16 +211,28 @@ def _answer_context(answer: AgreementAnswer) -> dict:
     }
 
 
+def signer_address(answer: AgreementAnswer) -> str:
+    """Where the signer's copy goes: the partner's login (the partner pages ask no representative's email), else the
+    email the old update page asked for."""
+    try:
+        user = answer.agreement.partner_account.user
+    except ObjectDoesNotExist:
+        user = None
+    login = user.email if user is not None and user.has_usable_password() else ''  # an invited login: not yet
+    return login or answer.representative_email
+
+
 def confirmation_email(answer: AgreementAnswer) -> EmailMessage:
     """The signer's copy of what they sent, with the link to change it."""
     context = _answer_context(answer)
     what = 'datele' if context['accepted'] else 'cererea'
+    signer = signer_address(answer)
     # The party's own address sees every answer given in its name, whoever filled in the form.
     known_address = agreements.recipient(answer.agreement)
-    cc = [known_address] if known_address and known_address != answer.representative_email else []
+    cc = [known_address] if known_address and known_address != signer else []
     return EmailMessage(
         subject=_one_line(f"Am primit {what} pentru {context['title']}")[:180],
-        body=_text('confirmation_email', context), to=[answer.representative_email], cc=cc,
+        body=_text('confirmation_email', context), to=[signer], cc=cc,
         reply_to=[terms.CONTACT_EMAIL],
     )
 
@@ -212,19 +241,20 @@ def team_email(answer: AgreementAnswer) -> EmailMessage:
     context = _answer_context(answer)
     decision = 'ACCEPTAT' if context['accepted'] else 'REFUZAT'
     kind = answer.agreement.get_kind_display()
-    lines = [f'{kind} {context["title"]}: {decision} de {answer.representative_name} '
-             f'<{answer.representative_email}>', '']
+    signer = signer_address(answer)
+    lines = [f'{kind} {context["title"]}: {decision} de {answer.representative_name}'
+             + (f' <{signer}>' if signer else ''), '']
     lines += [f'{label}: {value}' for label, value in context['rows']]
     for heading, rows in context['sections']:
         lines += ['', heading] + [f'{label}: {value}' for label, value in rows]
     if answer.new_stations:
-        lines += ['', 'Cere să adăugăm stații noi: le găsiți în admin, la Contact Messages („New station”).']
+        lines += ['', 'Găsiți cererile de adăugare a stațiilor în „Mesaje”, la „Stație nouă”.']
     if answer.agreement.to_review:
-        lines += ['', 'Sunt modificări de verificat: deschideți acordul în admin și apăsați „Review changes”.']
-    lines += ['', f'Deschide în admin: {admin_url(answer.agreement)}']
+        lines += ['', 'Pentru a verifica modificările, deschideți acordul și apăsați „Verifică modificările”.']
+    lines += ['', f'Deschideți acordul în panoul de administrare: {admin_url(answer.agreement)}']
     return EmailMessage(
-        subject=_one_line(f'[Radio Crestin] Acord {context["title"]}: {decision}')[:180],
-        body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[answer.representative_email],
+        subject=_one_line(f'[Radio Creștin] Acord {context["title"]}: {decision}')[:180],
+        body='\n'.join(lines), to=contact_notify.recipients(), reply_to=[signer] if signer else None,
     )
 
 
@@ -239,10 +269,11 @@ def _signer_copies_left(answer: AgreementAnswer) -> bool:
     return answer.agreement.answers.filter(created_at__gt=since).count() <= SIGNER_COPIES_PER_DAY
 
 
-def send_answer_emails(answer: AgreementAnswer) -> dict:
-    """The signer's copy and the team's notice: {who: sent?}; one failing doesn't stop the other."""
+def send_answer_emails(answer: AgreementAnswer, signer: bool = True) -> dict:
+    """The signer's copy (unless `signer` is False: the partner portal's small edits) and the team's notice:
+    {who: sent?}; one failing doesn't stop the other."""
     emails = {}
-    if answer.representative_email and _signer_copies_left(answer):
+    if signer and signer_address(answer) and _signer_copies_left(answer):
         emails['signer'] = confirmation_email
     if contact_notify.recipients():
         emails['team'] = team_email

@@ -1,0 +1,40 @@
+{% load i18n ui %}{% comment %}
+The date range control (components/inputs/date_range_picker.py; DESIGN_SYSTEM.md §11): a chip "Date range | Last 7
+days ▾" opening a popover with the periods (their dates written by the server), Start and End fields (the browser's
+own date fields: typed in the reader's date order, sent as ISO), two months drawn by elDateRangePicker
+(js/components/date_range_picker.js) with a preview of the range under the pointer, Clear and Apply. Only Apply writes
+the two hidden fields. `inline`: the panel alone, writing the fields as it changes (a filter popover's "is between").
+Without JavaScript the chip is hidden and two date fields take its place. Context: picker.
+    {% include "components/inputs/date_range_picker.html" with picker=picker %}
+{% endcomment %}<div class="el-drp{% if picker.inline %} is-inline{% endif %}" id="{{ picker.id }}" x-data="elDateRangePicker" data-start="{{ picker.start_iso }}" data-end="{{ picker.end_iso }}" data-today="{{ picker.today.isoformat }}" data-max="{{ picker.max_iso }}" data-week-start="{{ picker.week_start }}" data-months="{{ picker.months }}" data-lang="{{ picker.lang }}" data-format="{{ picker.date_format }}" data-format-year="{{ picker.date_format_this_year }}" data-empty="{{ picker.empty_label }}"{% if picker.submit %} data-submit{% endif %}{% if picker.inline %} data-inline{% endif %} data-prev="{% trans 'Previous month' %}" data-next="{% trans 'Next month' %}"{% attrs picker.attrs %}>
+    <input type="hidden" name="{{ picker.start_name }}" value="{{ picker.start_iso }}" x-ref="startOut" disabled x-bind:disabled="false">
+    <input type="hidden" name="{{ picker.end_name }}" value="{{ picker.end_iso }}" x-ref="endOut" disabled x-bind:disabled="false">
+    <noscript><span class="el-drp-plain"><input class="el-input el-date" type="date" name="{{ picker.start_name }}" value="{{ picker.start_iso }}" aria-label="{% trans 'Start date' %}"><span aria-hidden="true">–</span><input class="el-input el-date" type="date" name="{{ picker.end_name }}" value="{{ picker.end_iso }}" aria-label="{% trans 'End date' %}"></span></noscript>
+    {% if not picker.inline %}
+        <button type="button" class="el-drp-chip" hidden x-bind:hidden="false" x-ref="trigger" aria-haspopup="dialog" x-bind:aria-expanded="open" aria-controls="{{ picker.id }}-pop" x-on:click="toggle()">
+            <span class="el-drp-chip-label">{{ picker.label }}</span><span class="el-drp-chip-sep" aria-hidden="true"></span><span class="el-drp-chip-value" x-ref="chipValue">{{ picker.value_label }}</span>{% icon "chevdown" size=12 css="el-drp-caret" %}
+        </button>
+        <div class="el-pop el-drp-pop" id="{{ picker.id }}-pop" role="dialog" aria-label="{{ picker.label }}" x-ref="pop" x-cloak x-show="open" x-anchor.bottom-start.offset.6="$refs.trigger" x-on:click.outside="cancel()" x-on:keydown.escape.prevent.stop="cancel(true)">
+    {% endif %}
+            <div class="el-drp-panel{% if not picker.periods %} no-periods{% endif %}">
+                {% if picker.periods %}
+                    <div class="el-drp-periods" role="group" aria-label="{% trans 'Periods' %}">
+                        {% for period in picker.periods %}<button type="button" class="el-drp-period" data-key="{{ period.key }}" data-start="{{ period.start_iso }}" data-end="{{ period.end_iso }}" aria-pressed="false" x-on:click="pickPeriod($el)">{{ period.label }}</button>{% endfor %}
+                    </div>
+                {% endif %}
+                <div class="el-drp-main">
+                    <div class="el-drp-fields">
+                        <label class="el-drp-field"><span>{% trans "Start" %}</span><input class="el-input el-date" type="date" x-ref="startIn"{% if picker.max_iso %} max="{{ picker.max_iso }}"{% endif %} x-on:change="typed()" aria-label="{% trans 'Start date' %}"></label>
+                        <label class="el-drp-field"><span>{% trans "End" %}</span><input class="el-input el-date" type="date" x-ref="endIn"{% if picker.max_iso %} max="{{ picker.max_iso }}"{% endif %} x-on:change="typed()" aria-label="{% trans 'End date' %}"></label>
+                    </div>
+                    <div class="el-drp-cal" x-ref="cal" x-on:click="clickDay($event)" x-on:mouseover="hoverDay($event)" x-on:mouseleave="hoverDay($event)" x-on:keydown="keyDay($event)"></div>
+                </div>
+            </div>
+    {% if not picker.inline %}
+            <div class="el-drp-foot">
+                <button type="button" class="el-btn el-btn-sm" x-on:click="clear()">{% trans "Clear" %}</button>
+                <button type="button" class="el-btn el-btn-sm el-btn-primary" x-on:click="apply()">{% trans "Apply" %}</button>
+            </div>
+        </div>
+    {% endif %}
+</div>

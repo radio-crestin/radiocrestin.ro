@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from ..models import (
     Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, ContactKind, ContactMessage,
-    Decision, OwnerType, StationOwner, Stations,
+    LEGACY_COMPANY, Decision, OwnerType, StationOwner, Stations,
 )
 from . import (
     agreement_artwork, agreement_changes, agreement_terms as terms, contact_form, station_owners, station_platforms,
@@ -74,14 +74,24 @@ STATION_FIELDS = {
     'whatsapp': (40, 'phone'),
 }
 STATION_REQUIRED = ('name', 'stream_url')
+# What only the partner portal asks of a station (the website's page never did): its description, the description's
+# button and its RSS feed. Empty, an answer leaves them as they are (agreement_changes).
+STATION_DESCRIPTION_FIELDS = {
+    'description': (2000, 'multiline'),
+    'description_action_title': (100, 'text'),
+    'description_link': (200, 'url'),
+    'rss_feed': (200, 'url'),
+}
+PORTAL_STATION_FIELDS = {**STATION_FIELDS, **STATION_DESCRIPTION_FIELDS}
 # The owner's public contacts, for the listeners of all its stations (`owner-<name>`).
 OWNER_CONTACT_FIELDS = {'public_email': (254, 'email'), 'phone': (40, 'phone'), 'whatsapp': (40, 'phone')}
-OWNER_ACCEPT_REQUIRED = ('owner_type', 'legal_name', 'address', 'country', 'representative_name',
-                         'representative_email')
+# No representative's email any more (the user, 2026-12-11); the old page may still send one: kept in the answer.
+OWNER_ACCEPT_REQUIRED = ('owner_type', 'legal_name', 'country', 'representative_name')
 ACCEPT_REQUIRED = ('name', *OWNER_ACCEPT_REQUIRED)
-# Required unless the owner is an individual.
-ENTITY_REQUIRED = ('tax_id', 'representative_role')
-DECLINE_REQUIRED = ('representative_name', 'representative_email')
+# Required unless the owner is an individual: who represents it. Its CUI, address and phone are optional (the user,
+# 2026-12-12), as a person's.
+ENTITY_REQUIRED = ('representative_role',)
+DECLINE_REQUIRED = ('representative_name',)
 # What the apps show of a station or producer: the only answers the page gets back (see prefill).
 PUBLIC_FIELDS = ('name', 'website', 'public_email', 'phone', 'whatsapp', 'facebook', 'stream_url', 'catalogue')
 DECLINE_FIELDS = ('name', 'representative_name', 'representative_role', 'representative_email',
@@ -200,7 +210,7 @@ def _answered_rows(agreement: Agreement) -> dict[int, AgreementAnswerStation]:
     last = agreement.latest_answer
     if last is None or last.decision != Decision.ACCEPT:
         return {}
-    return {row.station_id: row for row in last.stations.all() if row.station_id}
+    return {row.station_id: row for row in last.stations.all() if row.station_id is not None}
 
 
 def _station_values(station: Stations, rows: dict, owner_contacts: dict | None = None) -> dict:
@@ -219,6 +229,20 @@ def _station_values(station: Stations, rows: dict, owner_contacts: dict | None =
         own = station_owners.own_contact(station, name)
         values[name] = '' if owner_contacts and own == owner_contacts.get(name) else own
     return values
+
+
+def portal_station_values(station: Stations, rows: dict, owner_contacts: dict | None = None) -> dict:
+    """The partner portal's: a station's starting values with its description, its button and its RSS feed (from
+    its part of the last answer, else the station's: an answer before 2026-12-12 has none)."""
+    row = rows.get(station.pk)
+    described = {name: (getattr(row, name) if row is not None else '') or (getattr(station, name) or '')
+                 for name in STATION_DESCRIPTION_FIELDS}
+    return {**_station_values(station, rows, owner_contacts), **described}
+
+
+# For the partner portal (superapp/apps/partners), which builds its answers from what stands.
+answered_rows = _answered_rows
+station_values = _station_values
 
 
 def facebook_url(page_id: str | None) -> str:
@@ -431,6 +455,13 @@ def _read(post, specs: dict, prefix: str, answer: Answer) -> dict:
     return values
 
 
+def read_fields(post, specs: dict, prefix: str = '') -> tuple[dict, dict]:
+    """The fields `<prefix><name>` of `specs`, cleaned as the page's are, and their {name: error code}."""
+    answer = Answer()
+    values = _read(post, specs, prefix, answer)
+    return values, answer.errors
+
+
 def _check(kind: str, value: str):
     if kind == 'email' and not is_email(value):
         return 'invalid_email'
@@ -443,7 +474,7 @@ def _check(kind: str, value: str):
         return 'invalid_phone'
     if kind == 'facebook' and not _is_facebook_page(value):
         return 'invalid_facebook'
-    if kind == 'owner_type' and value not in OwnerType.values:
+    if kind == 'owner_type' and value not in (*OwnerType.values, LEGACY_COMPANY):  # a page opened before 2026-12-11
         return 'invalid_choice'
     return None
 
@@ -496,10 +527,12 @@ def _require(answer: Answer, names, values: dict | None = None, prefix: str = ''
             answer.errors[name] = 'required'
 
 
-def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', user_agent='') -> AgreementAnswer:
+def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', user_agent='',
+           terms_version: str | None = None) -> AgreementAnswer:
     """Stores the answer, unchanged from then on, and moves the agreement to Accepted or Declined. What it
     changes on the stations waits for an admin's review (services/agreement_changes.py); the owner's private
-    details are the owner's at once. Each station it asks us to add becomes a contact message."""
+    details are the owner's at once. Each station it asks us to add becomes a contact message. `terms_version`:
+    the version the party accepted (the partner portal's); None, this kind's current one (TERMS)."""
     kept = agreement_artwork.pending_answer(agreement) if answer.keep_artwork else None
     kept_logos = {part.station.pk: agreement_artwork.pending_station(agreement, part.station)
                   for part in answer.stations if part.keep_artwork}
@@ -509,7 +542,8 @@ def record(agreement: Agreement, answer: Answer, *, ip=None, country_code='', us
             decision=answer.decision,
             session_id=answer.session_id,
             consents=answer.consents,
-            terms_version=terms.terms_for(agreement).version if answer.decision == Decision.ACCEPT else '',
+            terms_version=(terms_version or terms.terms_for(agreement).version)
+            if answer.decision == Decision.ACCEPT else '',
             ip=ip,
             country_code=(country_code or '')[:2],
             user_agent=(user_agent or '')[:300],
@@ -558,7 +592,9 @@ def _ask_to_add(agreement: Agreement, stored: AgreementAnswer, results, ip, coun
     added = []
     for result in results:
         details = {name: value for name, value in result.data.items() if value}
-        result.data.update(email=stored.representative_email, name=stored.representative_name,
+        from .agreement_emails import signer_address  # the partner's login, else the old page's address
+
+        result.data.update(email=signer_address(stored), name=stored.representative_name,
                            phone=stored.representative_phone, source=NEW_STATION_SOURCE)
         message = contact_form.create(ContactKind.STATION, result, ip=ip, country=country_code or '',
                                       user_agent=user_agent)

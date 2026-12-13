@@ -8,10 +8,12 @@ from django.views.decorators.csrf import csrf_exempt
 
 from superapp.urls import urlpatterns as project_urlpatterns
 
-handler400 = "superapp.apps.admin_portal.errors.bad_request"
-handler403 = "superapp.apps.admin_portal.errors.permission_denied"
-handler404 = "superapp.apps.admin_portal.errors.page_not_found"
-handler500 = "superapp.apps.admin_portal.errors.server_error"
+from ..package import here
+
+handler400 = here(".errors.bad_request")
+handler403 = here(".errors.permission_denied")
+handler404 = here(".errors.page_not_found")
+handler500 = here(".errors.server_error")
 
 SECRET = "do-not-leak-7f3a"
 SPOOLED: list = []

@@ -1,0 +1,81 @@
+/* The page header (ui/components/page_header.html, ui/shell/page_title.html, the record's ui/admin/_detail_head.html;
+ * themes/dashboard/DESIGN_SYSTEM.md §7, §8): the breadcrumbs of the page's ancestors, the title (--title-* tokens) with its badge, the actions on the
+ * right, one sentence under it, and a divider where the page asks for one. Then Unfold's tabs under it. */
+@layer components {
+  .el-page-header { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .el-page-header.el-ph-divided { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  /* Breadcrumbs (ui/components/breadcrumbs.html; Stripe's, measured at 1920): an ordered list of the page's
+   * ancestors at the content's left edge, links 14/20 in the accent at --crumb-fw (600), 8 px either side of a 12 px
+   * --text-3 chevron, the title 4 px under the row; a long trail wraps, a longer one hides its middle behind "…". On
+   * a phone only the way back, "‹ Transactions"; on touch each link's target is 44 px tall. */
+  .el-crumbs { min-height: 20px; font-size: 14px; line-height: 20px; color: var(--text-3); }
+  .el-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 0; list-style: none; }
+  .el-crumbs li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .el-crumbs a { position: relative; display: inline-flex; align-items: center; border-radius: 4px; color: var(--primary-text); font-weight: var(--crumb-fw); text-decoration: none; }
+  .el-crumbs a:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .el-crumb-plain { color: var(--text-2); font-weight: var(--crumb-fw); }
+  .el-crumb-sep { flex: none; color: var(--text-3); }
+  .el-crumb-back { display: none; flex: none; margin-left: -4px; }
+  .el-crumb-more {
+    display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 4px;
+    border-radius: 4px; color: var(--text-2); transition: background-color var(--dur-2) var(--ease-ui);
+  }
+  .el-crumb-more:hover, .el-crumb-more[aria-expanded="true"] { background: var(--bg-sub); color: var(--text); }
+  .el-ph { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; min-height: 36px; }
+  .el-ph-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+  .el-ph h1, .el-title { margin: 0; font-family: var(--font-head); font-size: var(--title-fs); line-height: var(--title-lh); font-weight: var(--title-fw); letter-spacing: var(--title-ls); color: var(--text); overflow-wrap: anywhere; }
+  .el-ph .el-ph-count { font-size: var(--title-fs); line-height: var(--title-lh); font-weight: 400; color: var(--text-3); }
+  .el-ph-desc { max-width: 72ch; margin: 4px 0 0; color: var(--text-2); }
+  .el-ph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .el-legacy-ph .el-ph-actions:empty { display: none; }
+  @media (max-width: 899.98px) {
+    .el-ph h1, .el-title { font-size: 24px; line-height: 32px; }
+    .el-crumbs li:not(.is-phone), .el-crumbs li.is-phone .el-crumb-sep { display: none; }
+    .el-crumb-back { display: block; }
+    .el-crumbs a::after { content: ""; position: absolute; inset: -12px -8px; }
+  }
+  /* A list's section tabs (ui/list/section_tabs.html), Stripe's Transactions: 36 px links, 14/20 600 in --text-2,
+   * 12 px either side (the first one's words under the title's), the current one in --text with a 2 px --text
+   * underline under its words, a 1 px --border-strong rule under them all; it scrolls sideways where it can't fit. */
+  .el-stabs {
+    display: flex; min-width: 0; margin-top: 0; overflow-x: auto; scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--border-strong);
+  }
+  .el-stabs::-webkit-scrollbar { display: none; }
+  .el-stab {
+    position: relative; flex: none; height: 36px; padding: 8px 12px; color: var(--text-2); font-size: 14px;
+    line-height: 20px; font-weight: 600; white-space: nowrap; text-decoration: none;
+    transition: color var(--dur-2) var(--ease-ui);
+  }
+  .el-stab:first-child { padding-left: 0; }
+  .el-stab:hover { color: var(--text); }
+  .el-stab[aria-current="page"] { color: var(--text); }
+  .el-stab[aria-current="page"]::after {
+    content: ""; position: absolute; right: 12px; bottom: 0; left: 12px; height: 2px; border-radius: 1px; background: var(--text);
+  }
+  .el-stab:first-child[aria-current="page"]::after { left: 0; }
+  .el-stab:focus-visible { outline: none; box-shadow: inset var(--focus); border-radius: var(--r-control); }
+  /* Touch screens: 32 px icon buttons 12 px apart, so their 44 px hit areas (components.css) don't overlap. */
+  @media (pointer: coarse) {
+    .el-ph-actions { gap: 12px; }
+    .el-crumbs a::after { content: ""; position: absolute; inset: -12px -8px; }
+  }
+}
+/* Unfold's tabs (unfold/helpers/tab_items.html, under the page header), as Stripe's page tabs: --tab-gap under the
+ * title (4 px in the Stripe theme; at least 12 under a description), --tab-h tall, 14/20 labels in --tab-fw 24 px
+ * apart in --text-2, the active one 600 in --text with a 2 px accent underline that slides to it (240 ms), a
+ * full-width 1 px divider under them. Not in a layer and more specific than unfold-skin.css's segmented look, which
+ * it replaces. */
+#tabs-wrapper { margin-bottom: 0; }
+.el-page-header #tabs-wrapper { margin-top: calc(var(--tab-gap) - 4px); }
+.el-page-header .el-ph-desc ~ #tabs-wrapper { margin-top: max(8px, calc(var(--tab-gap) - 4px)); }
+.el-legacy-ph + #tabs-wrapper { margin-top: calc(var(--tab-gap) - 24px); }
+#tabs-wrapper > div { min-width: 0; max-width: 100%; }
+#tabs-wrapper #tabs-items { position: relative; display: flex; gap: 24px; width: 100%; padding: 0; overflow-x: auto; border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 var(--border); scrollbar-width: none; }
+#tabs-wrapper #tabs-items::-webkit-scrollbar { display: none; }
+#tabs-wrapper #tabs-items > a { position: relative; height: var(--tab-h); padding: 0; border-radius: 0; background: transparent; color: var(--text-2); font-size: 14px; font-weight: var(--tab-fw); text-decoration: none; transition: color var(--dur-2) var(--ease-ui); }
+#tabs-wrapper #tabs-items > a:hover { background: transparent; color: var(--text); }
+#tabs-wrapper #tabs-items > a::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 1px; background: var(--primary); transform: scaleX(0); transition: transform var(--dur-4) var(--ease-ui); }
+#tabs-wrapper #tabs-items > a.active, #tabs-wrapper #tabs-items > a.active:hover { background: transparent; color: var(--text); font-weight: 600; box-shadow: none; }
+#tabs-wrapper #tabs-items > a.active::after { transform: scaleX(1); }
+#tabs-wrapper #tabs-items > a:focus-visible { border-radius: var(--r-control); }

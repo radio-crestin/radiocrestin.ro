@@ -16,7 +16,7 @@ enum StationSort: String, CaseIterable, Identifiable {
         switch self {
         case .recommended: return "Pentru tine"
         case .mostPlayed:  return "Cele mai ascultate"
-        case .listeners:   return "După ascultători"
+        case .listeners:   return "După numărul de ascultători"
         case .alphabetical: return "Alfabetic"
         }
     }

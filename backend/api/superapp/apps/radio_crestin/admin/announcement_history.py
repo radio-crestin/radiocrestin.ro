@@ -1,102 +1,91 @@
-"""The History tab of an announcement's admin page: daily and hourly charts, totals, and the CSV download.
+"""The History module of an announcement's page: impressions, and clicks and closes, per day (30 days) or per hour
+(48 hours), the totals of both periods, and the CSV download.
 
-Everything reads the rolled-up AnnouncementStatBucket rows, never the raw events.
+Everything reads the rolled-up AnnouncementStatBucket rows, never the raw events: two queries (announcement_stats
+.history). The charts are the theme's (server-drawn SVG): impressions on their own, clicks and closes together, as
+those are far fewer than impressions.
 """
 import csv
-import json
 
 from django.http import HttpResponse
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import format_html, format_html_join
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _
+
+from superapp.apps.admin_portal.components.charts import BarChart, Format, LineChart, Series
 
 from ..models import AnnouncementStatBucket, StatGranularity
 from ..models.announcement_events import COUNTER_FIELD_BY_EVENT_TYPE
 from ..services.announcement_stat_buckets import DAY_TIME_ZONE
 
-SERIES = [
-    # (field, label, color, drawn as)
-    ('impressions', gettext_lazy('Impressions'), 'var(--color-primary-500)', 'bar'),
-    ('clicks', gettext_lazy('Clicks'), '#16a34a', 'line'),
-    ('dismissals', gettext_lazy('Closes'), '#f59e0b', 'line'),
-]
 CSV_FIELDS = [*COUNTER_FIELD_BY_EVENT_TYPE.values(), 'unique_viewers', 'unique_clickers']
-CHART_OPTIONS = {
-    'animation': False,
-    'responsive': True,
-    'maintainAspectRatio': False,
-    'interaction': {'mode': 'index', 'intersect': False},
-    'plugins': {'legend': {'display': True, 'align': 'end',
-                           'labels': {'usePointStyle': True, 'boxWidth': 6, 'boxHeight': 6}}},
-    'scales': {
-        'x': {'grid': {'display': False}, 'ticks': {'maxTicksLimit': 12}},
-        'y': {'beginAtZero': True, 'position': 'left', 'grid': {}},
-        # Clicks and closes are far fewer than impressions, so they get their own scale.
-        'y1': {'beginAtZero': True, 'position': 'right', 'grid': {'drawOnChartArea': False}},
-    },
-}
+PERIODS = ('days', 'hours')
+CHART_HEIGHT = 180
 
 
 def _local(moment):
     return moment.astimezone(DAY_TIME_ZONE)
 
 
-def _chart(buckets, label_format):
-    data = {
-        'labels': [_local(bucket.bucket_start).strftime(label_format) for bucket in buckets],
-        'datasets': [
-            {
-                'label': str(label), 'type': kind, 'data': [getattr(bucket, field) for bucket in buckets],
-                'backgroundColor': color, 'borderColor': color,
-                'yAxisID': 'y' if kind == 'bar' else 'y1', 'order': 1 if kind == 'bar' else 0,
-                **({'borderWidth': 2, 'pointRadius': 0} if kind == 'line' else {'maxBarThickness': 14}),
-            }
-            for field, label, color, kind in SERIES
-        ],
-    }
-    return format_html(
-        '<div style="position:relative;height:220px"><canvas class="chart" data-type="bar" data-value="{}" '
-        'data-options="{}"></canvas></div>',
-        json.dumps(data), json.dumps(CHART_OPTIONS),
+def _x(bucket, period):
+    """A day bucket as its Bucharest date; an hour bucket as its start."""
+    return _local(bucket.bucket_start).date() if period == 'days' else bucket.bucket_start
+
+
+def charts(buckets, period):
+    """Impressions as bars; clicks and closes as lines on their own scale."""
+    xs = [_x(bucket, period) for bucket in buckets]
+    how = 'date' if period == 'days' else 'time'
+    impressions = BarChart(
+        categories=xs, series=[Series(_('Impressions'), list(zip(xs, [b.impressions for b in buckets])))],
+        x_format=how, height=CHART_HEIGHT, y_format=Format.compact(), title=_('Impressions'),
     )
+    actions = LineChart(
+        series=[
+            Series(_('Clicks'), list(zip(xs, [b.clicks for b in buckets])), color='chart-2'),
+            Series(_('Closes'), list(zip(xs, [b.dismissals for b in buckets])), color='chart-3'),
+        ],
+        x_format=how, height=CHART_HEIGHT, y_format=Format.compact(), title=_('Clicks and closes'),
+    )
+    return impressions, actions
 
 
-def _totals_row(label, buckets):
+def totals(label, buckets):
     impressions = sum(bucket.impressions for bucket in buckets)
     clicks = sum(bucket.clicks for bucket in buckets)
-    rate = f'{clicks / impressions * 100:.1f}%' if impressions else '-'
-    return (label, f'{impressions:,}', f'{clicks:,}', f'{sum(bucket.dismissals for bucket in buckets):,}', rate)
+    return {
+        'label': label,
+        'impressions': impressions,
+        'clicks': clicks,
+        'closes': sum(bucket.dismissals for bucket in buckets),
+        'rate': f'{clicks / impressions * 100:.1f}%' if impressions else '—',
+    }
 
 
-def render(announcement, history, updated_until):
-    """The History block, from announcement_stats.history()."""
+def render(announcement, history, updated_until, period='days', request=None):
+    """The History module, from announcement_stats.history()."""
+    period = period if period in PERIODS else 'days'
     csv_url = reverse('admin:radio_crestin_announcement_history_csv', args=(announcement.pk,))
-    cell = 'padding:4px 16px 4px 0'
-    totals = format_html_join('', f'<tr><td style="{cell}">{{}}</td><td style="{cell};text-align:right">{{}}</td>'
-                                  f'<td style="{cell};text-align:right">{{}}</td><td style="{cell};text-align:right">{{}}</td>'
-                                  f'<td style="text-align:right">{{}}</td></tr>', [
-        _totals_row(_('Last 48 hours'), history['hours']),
-        _totals_row(_('Last 30 days'), history['days']),
-    ])
+    module_url = reverse('admin:radio_crestin_announcement_stats_history', args=(announcement.pk,))
+    page_url = reverse('admin:radio_crestin_announcement_change', args=(announcement.pk,))
     updated = (_('Updated every 5 minutes; last update %(when)s.') % {
         'when': timezone.localtime(updated_until).strftime('%d %b %Y %H:%M')} if updated_until
         else _('Not computed yet: it runs every 5 minutes.'))
-    return format_html(
-        '<div style="display:grid;gap:24px">'
-        '<div><div style="font-weight:600;margin-bottom:6px">{}</div>{}</div>'
-        '<div><div style="font-weight:600;margin-bottom:6px">{}</div>{}</div>'
-        '<div style="overflow-x:auto"><table><thead><tr><th></th><th style="text-align:right;padding-right:16px">{}</th>'
-        '<th style="text-align:right;padding-right:16px">{}</th><th style="text-align:right;padding-right:16px">{}</th>'
-        '<th style="text-align:right">{}</th></tr></thead><tbody>{}</tbody></table></div>'
-        '<div style="font-size:12px;opacity:.7">{} {} <a href="{}?granularity=day">{}</a> · '
-        '<a href="{}?granularity=hour">{}</a></div>'
-        '</div>',
-        _('Per day, last 30 days (Bucharest time)'), _chart(history['days'], '%d %b'),
-        _('Per hour, last 48 hours'), _chart(history['hours'], '%a %H:00'),
-        _('Impressions'), _('Clicks'), _('Closes'), _('CTR (clicks / impressions)'), totals,
-        updated, _('Download CSV:'), csv_url, _('per day'), csv_url, _('per hour'),
-    )
+    tabs = [
+        {'key': key, 'label': label, 'current': key == period,
+         'href': f'{page_url}?history={key}', 'fragment': f'{module_url}?period={key}'}
+        for key, label in (('days', _('Last 30 days')), ('hours', _('Last 48 hours')))
+    ]
+    return render_to_string('admin/radio_crestin/announcement/history.html', {
+        'charts': charts(history[period], period),
+        'tabs': tabs,
+        'zone_note': _('Days are Bucharest days.') if period == 'days' else '',
+        'totals': [totals(_('Last 48 hours'), history['hours']), totals(_('Last 30 days'), history['days'])],
+        'updated': updated,
+        'csv_day': f'{csv_url}?granularity=day',
+        'csv_hour': f'{csv_url}?granularity=hour',
+    }, request=request)
 
 
 def csv_response(announcement, granularity: str) -> HttpResponse:

@@ -4,6 +4,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from .models import Kind, Mailbox
 from .services.compose import MAX_UPLOAD_BYTES, MAX_UPLOADS_BYTES
@@ -36,7 +37,7 @@ def parse_addresses(value: str) -> list[str]:
 
 class ComposeForm(forms.Form):
     mailbox = forms.ModelChoiceField(label=_('From'), queryset=Mailbox.objects.filter(is_active=True), empty_label=None)
-    to = forms.CharField(label=_('To'), required=False, max_length=5000,
+    to = forms.CharField(label=pgettext_lazy('email address', 'To'), required=False, max_length=5000,
                          widget=forms.TextInput(attrs={'autocomplete': 'off', 'spellcheck': 'false'}))
     cc = forms.CharField(label=_('Cc'), required=False, max_length=5000,
                          widget=forms.TextInput(attrs={'autocomplete': 'off', 'spellcheck': 'false'}))

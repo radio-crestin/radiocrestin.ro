@@ -95,7 +95,7 @@ void main() {
           .getNextStation(current.slug)!
           .slug);
       await time(app, 'next button', next,
-          () => app.tapTooltip('Stația următoare'));
+          () => app.tapTooltip('Postul următor'));
     }
   });
 
@@ -119,7 +119,7 @@ void main() {
             : stations.getPreviousStation(target.slug);
         target = Stations.bySlug(step!.slug);
         lastPress = await app.tapTooltip(
-            forward ? 'Stația următoare' : 'Stația anterioară');
+            forward ? 'Postul următor' : 'Postul anterior');
         await app.pumpFor(const Duration(milliseconds: 200));
       }
       final real = {realOne.slug, realTwo.slug}.contains(target.slug);

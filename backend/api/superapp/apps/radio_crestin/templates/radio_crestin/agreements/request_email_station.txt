@@ -1,19 +1,22 @@
 {% autoescape off %}Bună ziua,
 {% if reminder %}
-Revin cu un mesaj scurt, în caz că nu ați apucat să-l vedeți pe primul.
+Revin în cazul în care nu ați văzut primul mesaj.
 {% endif %}
-Sunt Iosif Nicolae, de la Radio Creștin. {% if stations|length == 1 %}Redăm gratuit fluxul live al stației {{ stations.0 }} pe site și în aplicațiile noastre.{% else %}Redăm gratuit, pe site și în aplicațiile noastre, fluxurile live ale stațiilor:
-{% for title in stations %}- {{ title }}
-{% endfor %}{% endif %}
-Actualizăm acum datele stațiilor. Vă rog să verificați {% if stations|length == 1 %}datele stației{% else %}datele fiecărei stații{% endif %} și să le actualizați dacă este nevoie. Am completat deja ce știm. Formularul durează câteva minute{% if stations|length > 1 %} și le cuprinde pe toate{% endif %}:
+Sunt Iosif, din partea site-ului radiocrestin.ro, și vă contactez pentru a vă solicita verificarea și actualizarea datelor {% if stations|length == 1 %}postului dumneavoastră pe platforma noastră.{% else %}posturilor dumneavoastră pe platforma noastră:{% for title in stations %}
+- {{ title }}{% endfor %}{% endif %}
 
-{{ page_url }}
+Din contul dumneavoastră, puteți:
+- Verifica și actualiza informațiile despre {% if stations|length == 1 %}post{% else %}posturi{% endif %}
+- Citi și răspunde la recenziile lăsate de ascultători
+- Publica anunțuri pe site-ul nostru
+- Adăuga alte posturi pe care le dețineți și care nu sunt încă disponibile pe platformă
 
-Dacă dețineți și alte stații care nu sunt încă în Radio Creștin, le puteți adăuga în același formular.
+Pentru a vă crea un cont și a actualiza datele, vă rugăm să accesați linkul de mai jos:
+{{ link.url }}
 
-Linkul este destinat doar {% if stations|length == 1 %}stației {{ stations.0 }}{% else %}acestor stații{% endif %}. Vă rog să nu-l redirecționați. Dacă aveți întrebări, îmi puteți răspunde direct la acest email.
+Vă mulțumesc pentru colaborare și vă stau la dispoziție pentru orice întrebări!
 
-Mulțumesc,
-{{ sender_name }}
-Radio Creștin
+Cu stimă,
+Iosif
+Echipa Radio Creștin
 {% endautoescape %}

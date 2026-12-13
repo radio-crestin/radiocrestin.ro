@@ -67,7 +67,7 @@ final class AudioPlayerTests: XCTestCase {
         player.play(station(streams: [broken]))
 
         // Worded as on the phone's CarPlay screen.
-        XCTAssertEqual(player.state, .failed("Nu s-a putut conecta la post"))
+        XCTAssertEqual(player.state, .failed("Postul nu este disponibil. Alege alt post."))
         XCTAssertFalse(player.wantsToPlay)
         XCTAssertFalse(player.isRetrying)
         XCTAssertNil(player.avPlayer.currentItem)
@@ -673,6 +673,97 @@ final class AudioPlayerTests: XCTestCase {
 
         loads = await rig.loads(5)
         XCTAssertEqual(loads[4], "proxied \(Self.variant)")
+    }
+
+    // MARK: - The origin under maintenance
+
+    /// Cloudflare's answer for every path of the HLS hosts while the
+    /// servers are under maintenance.
+    private static func maintenanceAnswer(
+        _ request: FakeOrigin.Request
+    ) -> FakeOrigin.Response {
+        FakeOrigin.Response(
+            status: 404,
+            headers: [
+                ("Content-Type", "application/json; charset=utf-8"),
+                ("Cache-Control", "no-store"),
+                ("Retry-After", "300"),
+                ("X-Maintenance", "radio_crestin_hls"),
+            ],
+            body: Data(StubAPIProtocol.maintenanceBody.utf8)
+        )
+    }
+
+    /// The origin's maintenance 404 is no missing variant: the next stream
+    /// loads at once, not the stream's own playlist, which gets the same.
+    func test_a_variant_the_origin_answers_with_its_maintenance_notice_moves_on_at_once() async throws {
+        let rig = try await makeOriginRig()
+        rig.origin.handler = Self.maintenanceAnswer
+
+        rig.player.play(rig.station)
+
+        let loads = await rig.loads(2)
+        XCTAssertEqual(loads, [
+            "proxied \(Self.variant)",
+            "fallback /live.mp3",
+        ])
+    }
+
+    /// Any other refusal is no missing variant either.
+    func test_a_variant_refused_with_another_4xx_moves_on_at_once() async throws {
+        let rig = try await makeOriginRig()
+        rig.origin.handler = { _ in FakeOrigin.Response(status: 403) }
+
+        rig.player.play(rig.station)
+
+        let loads = await rig.loads(2)
+        XCTAssertEqual(loads, [
+            "proxied \(Self.variant)",
+            "fallback /live.mp3",
+        ])
+    }
+
+    func test_while_the_api_is_under_maintenance_a_station_starts_on_its_next_stream() async throws {
+        let rig = try await makeOriginRig()
+        rig.player.skipsHls = true
+
+        rig.player.play(rig.station)
+
+        XCTAssertEqual(rig.log.all, ["fallback /live.mp3"])
+        XCTAssertFalse(rig.player.isPlayingHls)
+        XCTAssertTrue(rig.origin.requests.isEmpty, "nothing asked of the origin")
+    }
+
+    func test_once_the_maintenance_ends_the_next_play_starts_on_hls_again() async throws {
+        let rig = try await makeOriginRig()
+        rig.origin.handler = { FakeOrigin.playableStream($0) }
+        rig.player.skipsHls = true
+        rig.player.play(rig.station)
+
+        rig.player.skipsHls = false
+        rig.tuneInAgain()
+
+        let loads = await rig.loads(2)
+        XCTAssertEqual(loads, [
+            "fallback /live.mp3",
+            "proxied \(Self.variant)",
+        ])
+    }
+
+    /// Loaded directly (the hold proxy off), the engine knows only the
+    /// API's word; a station with HLS alone still tries it, without the
+    /// detour through its own playlist.
+    func test_a_station_with_hls_alone_tries_it_without_the_detour() async throws {
+        let rig = try await makeOriginRig(holdProxy: false)
+        rig.origin.handler = Self.maintenanceAnswer
+        let hlsOnly = station(streams: [rig.station.stationStreams[0]])
+        rig.player.skipsHls = true
+
+        rig.player.play(hlsOnly)
+
+        let retrying = await eventually(timeout: 10) { rig.player.isRetrying }
+        XCTAssertTrue(retrying)
+        XCTAssertEqual(rig.log.all, ["direct \(Self.variant)"])
     }
 
     // MARK: - How far behind live a paused station is

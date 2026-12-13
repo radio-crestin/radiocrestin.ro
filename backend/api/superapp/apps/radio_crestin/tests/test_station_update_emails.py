@@ -67,7 +67,7 @@ class StationEmailTests(StationUpdateEmailsTestCase):
         self.assertEqual((owner.name, owner.email), ('Radio Elim', 'contact@radioelim.ro'))
         agreement = Agreement.objects.get(owner=owner)
         self.assertContains(page, terms.page_url(agreement))
-        self.assertContains(page, 'Actualizare date Radio Elim și Radio Elim Kids')
+        self.assertContains(page, 'Actualizare stații radio')
         self.assertContains(page, '- Radio Elim Kids')
         self.assertIn('mailto:contact%40radioelim.ro?subject=', page.content.decode())
 
@@ -94,7 +94,7 @@ class StationEmailTests(StationUpdateEmailsTestCase):
                              fetch_redirect_response=False)
         agreement = agreements.for_station(self.speranta)
         self.assertEqual((agreement.status, agreement.sent_count), (AgreementStatus.SENT, 1))
-        self.assertContains(self.update_email(self.speranta), 'Reamintire: Actualizare date Radio Speranța')
+        self.assertContains(self.update_email(self.speranta), 'Reamintire: Actualizare stații radio')
 
     def test_refuses_a_bad_address_and_sends_nothing(self):
         with patch(ONE) as queued:
@@ -250,3 +250,16 @@ class OwnerPrivacyTests(TestCase):
         self.client.post(url, {'name': 'Radio Elim', 'email': 'evil@example.com', 'admin_notes': ''})
         self.owner.refresh_from_db()
         self.assertEqual(self.owner.email, 'contact@radioelim.ro')
+
+
+class StationZeroTests(StationUpdateEmailsTestCase):
+    """Aripi Spre Cer's id is 0 in production: its page shows its update link like any station's."""
+
+    def test_a_station_with_id_0_shows_its_update_page(self):
+        zero = titled_station('aripi-zero', 'Aripi Zero', id=0, email='zero@example.com')
+        page = reverse('admin:radio_crestin_stations_change', args=(0,))
+        self.assertContains(self.client.get(page), 'No owner yet')
+        self.update_email(zero)  # makes its owner and agreement
+        zero.refresh_from_db()
+        self.assertContains(self.client.get(page), terms.page_url(zero.owner.agreement))
+

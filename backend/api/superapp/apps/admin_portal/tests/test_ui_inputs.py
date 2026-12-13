@@ -1,6 +1,6 @@
-"""The theme's inputs and helpers (README.md "Your preferences", "Columns", "Structured input", "Diff view", "Site URL",
-"Date formats"): the preference and column models, the language middleware, the account menu's save view, the column
-chooser, the structured input widget, the diff view, links and the date formats."""
+"""The theme's inputs and helpers (ui/preferences.py, ui/columns.py, ui/structured_input.py, ui/diffs.py,
+ui/links.py, ui/formats/): the preference and column models, the language middleware, the account menu's save view,
+the column chooser, the structured input widget, the diff view, links and the date formats."""
 
 import datetime as dt
 import json
@@ -20,6 +20,7 @@ from unfold.sites import UnfoldAdminSite
 
 from .. import settings as admin_portal_settings
 from ..admin import SuperAppModelAdmin
+from ..package import here
 from ..ui import diffs, links, policy
 from ..ui.checks import check_site_url, check_theme_middleware
 from ..ui.columns import COLUMNS_FIELD, PORTAL_LIST
@@ -27,14 +28,14 @@ from ..ui.models import ColumnChoice, UserPreference
 from ..ui.preferences import SESSION_KEY
 from ..ui.structured_input import StructuredInput
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 LANGUAGE = admin_portal_settings.LANGUAGE_PREFERENCE
 LOCALE = "django.middleware.locale.LocaleMiddleware"
 SESSION = "django.contrib.sessions.middleware.SessionMiddleware"
 AUTH = "django.contrib.auth.middleware.AuthenticationMiddleware"
 MESSAGES = "django.contrib.messages.middleware.MessageMiddleware"
-HTMX = "superapp.apps.admin_portal.ui.htmx.HtmxMiddleware"
-ICONS = "superapp.apps.admin_portal.ui.material_icons.MaterialIconsMiddleware"
+HTMX = here(".ui.htmx.HtmxMiddleware")
+ICONS = here(".ui.material_icons.MaterialIconsMiddleware")
 LANGUAGES = [("en", "English"), ("de", "German")]
 
 
@@ -106,10 +107,9 @@ class LanguageMiddlewareOrderTests(SimpleTestCase):
 
 class SettingsTests(SimpleTestCase):
     def _settings(self, **extra):
-        app = Path("/app/superapp/apps/admin_portal")
         main_settings = {
             "BASE_DIR": Path("/app"),
-            "TEMPLATES": [{"DIRS": [app / "templates"], "OPTIONS": {"context_processors": []}}],
+            "TEMPLATES": [{"DIRS": [Path("/app/superapp/templates")], "OPTIONS": {"context_processors": []}}],
             "INSTALLED_APPS": [],
             "MIDDLEWARE": ["django.middleware.security.SecurityMiddleware", SESSION, LOCALE, AUTH, MESSAGES],
             **extra,
@@ -125,7 +125,7 @@ class SettingsTests(SimpleTestCase):
         self.assertGreater(middleware.index(LANGUAGE), middleware.index(AUTH))
         self.assertGreater(middleware.index(LANGUAGE), middleware.index(LOCALE))
         self.assertEqual(middleware.count(LANGUAGE), 1)
-        self.assertEqual(main_settings["FORMAT_MODULE_PATH"], ["superapp.apps.admin_portal.ui.formats"])
+        self.assertEqual(main_settings["FORMAT_MODULE_PATH"], [here(".ui.formats")])
 
     def test_a_projects_format_module_path_wins(self):
         self.assertEqual(self._settings(FORMAT_MODULE_PATH=["shop.formats"])["FORMAT_MODULE_PATH"], ["shop.formats"])
@@ -477,7 +477,7 @@ class LinkTests(SimpleTestCase):
 
 
 # ------------------------------------------------------------------------------------------------- formats
-@override_settings(FORMAT_MODULE_PATH=["superapp.apps.admin_portal.ui.formats"])
+@override_settings(FORMAT_MODULE_PATH=[here(".ui.formats")])
 class FormatTests(SimpleTestCase):
     def test_german_and_english(self):
         moment = dt.datetime(2026, 10, 15, 11, 21)

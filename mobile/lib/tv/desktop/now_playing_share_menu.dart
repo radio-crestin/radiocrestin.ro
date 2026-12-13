@@ -44,8 +44,8 @@ class DesktopShareContent {
           ) ??
           fallbackUrl,
       message: link == null
-          ? 'Instalează și tu aplicația Radio Creștin și ascultă peste 60 '
-              'de stații de radio creștin:\n$fallbackUrl'
+          ? 'Instalează Radio Creștin și ascultă peste 60 '
+              'de posturi de radio creștine.\n$fallbackUrl'
           : ShareUtils.formatShareMessage(
               shareLinkData: link,
               stationName: stationName,

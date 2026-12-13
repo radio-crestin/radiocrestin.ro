@@ -7,10 +7,12 @@ from typing import Any
 from django.conf import settings
 from django.core import checks
 
-HTMX = "superapp.apps.admin_portal.ui.htmx.HtmxMiddleware"
-ICONS = "superapp.apps.admin_portal.ui.material_icons.MaterialIconsMiddleware"
+from ..package import here
+
+HTMX = here(".ui.htmx.HtmxMiddleware")
+ICONS = here(".ui.material_icons.MaterialIconsMiddleware")
 MESSAGES = "django.contrib.messages.middleware.MessageMiddleware"
-LANGUAGE = "superapp.apps.admin_portal.ui.preferences.LanguagePreferenceMiddleware"
+LANGUAGE = here(".ui.preferences.LanguagePreferenceMiddleware")
 LOCALE = "django.middleware.locale.LocaleMiddleware"
 AUTHENTICATION = "django.contrib.auth.middleware.AuthenticationMiddleware"
 HINT = "admin_portal's settings.py adds it; a project that sets MIDDLEWARE after the apps' settings ran drops it."
@@ -55,7 +57,7 @@ def check_theme_middleware(app_configs: Any = None, **kwargs: Any) -> list[check
 @checks.register()
 def check_site_url(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
     """SUPERAPP_SITE_URL (ui/links.py), only when it is set: a project without it is told when a link is built."""
-    from superapp.apps.admin_portal.ui.links import site_url_problem  # noqa: PLC0415
+    from .links import site_url_problem  # noqa: PLC0415
 
     problem = site_url_problem(getattr(settings, "SUPERAPP_SITE_URL", ""))
     if problem:
@@ -66,7 +68,7 @@ def check_site_url(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckM
 @checks.register()
 def check_import_limits(app_configs: Any = None, **kwargs: Any) -> list[checks.CheckMessage]:
     """The import limits (ui/exchange_formats.py), when set: a whole number above zero. Never "no limit"."""
-    from superapp.apps.admin_portal.ui.exchange_formats import LIMIT_SETTINGS  # noqa: PLC0415
+    from .exchange_formats import LIMIT_SETTINGS  # noqa: PLC0415
 
     names = [*LIMIT_SETTINGS, "SUPERAPP_IMPORT_UPLOAD_LIFETIME"]
     problems = []

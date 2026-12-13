@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uploads a folder of fireplace files to radiocrestin-admin-public under public/<prefix>/, each with its
 # content type and a 1-year immutable Cache-Control (the folder's name is the content's version).
-# Credentials come from bringes-infrastructure's radio secrets, into the environment only.
+# Credentials come from the infrastructure repository's radio secrets, into the environment only.
 # Usage: upload.sh <local folder> <key prefix under public/>
 set -euo pipefail
 folder="$1"; prefix="$2"

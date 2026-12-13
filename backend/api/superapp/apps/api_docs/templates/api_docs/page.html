@@ -20,7 +20,7 @@ an element with that id by itself, as a document of its own.
         {% endif %}
         {% if sources %}
             <section class="api-docs-reference border border-base-200 rounded-default dark:border-base-800" aria-label="{% translate 'API reference' %}">
-                <div id="api-docs-reference"><p class="p-4 text-sm">{% translate "Loading the reference…" %}</p></div>
+                <div id="api-docs-reference"><p class="p-4 text-sm">{% translate "Loading API documentation…" %}</p></div>
             </section>
             {{ sources|json_script:"api-docs-sources" }}
             {{ scalar_config|json_script:"api-docs-config" }}
@@ -31,8 +31,8 @@ an element with that id by itself, as a document of its own.
                 <div class="flex flex-col gap-2" data-api-docs-empty>
                     <p class="font-semibold text-font-important-light dark:text-font-important-dark">{% translate "No API document is configured yet" %}</p>
                     <p class="text-sm">{% blocktranslate trimmed %}
-                        Point the page at the project's OpenAPI document in its settings, by URL, URL name, a function
-                        that returns it, or a JSON or YAML file:
+                        In the project settings, specify the OpenAPI document to display. Use a URL, a URL name,
+                        a function that returns the document, or a JSON or YAML file:
                     {% endblocktranslate %}</p>
                     <pre class="bg-base-50 p-3 rounded-default text-xs dark:bg-base-800"><code>SUPERAPP_API_DOCS_DOCUMENTS = [
     {"slug": "v1", "title": "API v1", "url": "/api/openapi.json"},

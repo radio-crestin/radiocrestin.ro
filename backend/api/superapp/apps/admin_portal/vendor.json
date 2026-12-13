@@ -1,5 +1,5 @@
 {
-  "about": "Third-party browser files served from this component's static folder (never a CDN): package and exact version on the npm registry, the file inside its tarball, licence, and the SHA-256 of the file as committed. vendor.py checks and refreshes them; frontend/dist.sh copies htmx, Alpine and the fonts from the same versions (frontend/package.json).",
+  "about": "Third-party browser files served from this component's static folder (never a CDN): package and exact version on the npm registry, the file inside its tarball, licence, and the SHA-256 of the file as committed. vendor.py checks and refreshes them; frontend/dist.sh copies htmx, Alpine and the fonts from the same versions (frontend/package.json). Each package's licence is listed with its files (Font Awesome 4.7 has none but its README; Alpine's CSP build has none on npm, so dist.sh ships frontend/alpinejs-LICENSE.md).",
   "files": [
     {
       "path": "static/admin_portal/js/apex.min.js",
@@ -9,6 +9,15 @@
       "license": "MIT",
       "source": "https://registry.npmjs.org/apexcharts/-/apexcharts-3.48.0.tgz",
       "sha256": "f9c6a00bb8180470f317ab395666672458f709965801bde87c53fa41dbfb93b1"
+    },
+    {
+      "path": "static/admin_portal/js/apexcharts-LICENSE",
+      "package": "apexcharts",
+      "version": "3.48.0",
+      "member": "package/LICENSE",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/apexcharts/-/apexcharts-3.48.0.tgz",
+      "sha256": "4db98d106f5a157d60b24d49a4852156542ef58e08f1034e8a3b6d63e53e2241"
     },
     {
       "path": "static/admin_portal/vendor/easymde/easymde.min.js",
@@ -29,6 +38,15 @@
       "sha256": "e7a7feebd8e4a193c03f87dea9f782d40c0e50baa8b8b93cc552f92aa51a61c0"
     },
     {
+      "path": "static/admin_portal/vendor/easymde/LICENSE",
+      "package": "easymde",
+      "version": "2.20.0",
+      "member": "package/LICENSE",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/easymde/-/easymde-2.20.0.tgz",
+      "sha256": "98eee44a1cdad5ad0bb0ea976791ab57b5eef7ac4cafeb162f30e3808564a564"
+    },
+    {
       "path": "static/admin_portal/vendor/font-awesome/css/font-awesome.min.css",
       "package": "font-awesome",
       "version": "4.7.0",
@@ -47,6 +65,48 @@
       "sha256": "2adefcbc041e7d18fcf2d417879dc5a09997aa64d675b7a3c4b6ce33da13f3fe"
     },
     {
+      "path": "static/admin_portal/vendor/font-awesome/README.md",
+      "package": "font-awesome",
+      "version": "4.7.0",
+      "member": "package/README.md",
+      "license": "OFL-1.1 AND MIT",
+      "source": "https://registry.npmjs.org/font-awesome/-/font-awesome-4.7.0.tgz",
+      "sha256": "610427fe917f2b51ef69b5bfa9a7bfe3fcba59b1ccaf86a500a47e5fa1da322b"
+    },
+    {
+      "path": "static/admin_portal/vendor/trix/trix.umd.min.js",
+      "package": "trix",
+      "version": "2.1.21",
+      "member": "package/dist/trix.umd.min.js",
+      "license": "MIT",
+      "replace": [
+        [
+          "\\n//# sourceMappingURL=\\S+\\s*$",
+          "\\n"
+        ]
+      ],
+      "source": "https://registry.npmjs.org/trix/-/trix-2.1.21.tgz",
+      "sha256": "b6a2c5fe53ed9ddc7cdc9ba34852337e7b84628fcf8207306b5cc04f23b7c0b2"
+    },
+    {
+      "path": "static/admin_portal/vendor/trix/trix.css",
+      "package": "trix",
+      "version": "2.1.21",
+      "member": "package/dist/trix.css",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/trix/-/trix-2.1.21.tgz",
+      "sha256": "7a35d25d0204a594f9f89a6fef18f74321ee2dae3970da3ac11e22c4305536ac"
+    },
+    {
+      "path": "static/admin_portal/vendor/trix/LICENSE",
+      "package": "trix",
+      "version": "2.1.21",
+      "member": "package/LICENSE",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/trix/-/trix-2.1.21.tgz",
+      "sha256": "fa0d1454375cbc7701bc13d916c3ae71e613b8ae718321641e678e09409393c4"
+    },
+    {
       "path": "static/admin_portal/theme/vendor/htmx.min.js",
       "package": "htmx.org",
       "version": "2.0.11",
@@ -54,6 +114,15 @@
       "license": "0BSD",
       "source": "https://registry.npmjs.org/htmx.org/-/htmx.org-2.0.11.tgz",
       "sha256": "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717"
+    },
+    {
+      "path": "static/admin_portal/theme/vendor/htmx-LICENSE",
+      "package": "htmx.org",
+      "version": "2.0.11",
+      "member": "package/LICENSE",
+      "license": "0BSD",
+      "source": "https://registry.npmjs.org/htmx.org/-/htmx.org-2.0.11.tgz",
+      "sha256": "d3d2456f76414f2456104660ebd65aff1c04cd7966b942bdabd63f3cdb316a38"
     },
     {
       "path": "static/admin_portal/theme/vendor/alpine.min.js",
@@ -137,6 +206,15 @@
       "sha256": "7673803a2d402018b1f726dded5bf2dbf2be4307039e8718f4bea654d6eca249"
     },
     {
+      "path": "static/admin_portal/theme/fonts/LICENSE",
+      "package": "@fontsource/roboto",
+      "version": "5.3.1",
+      "member": "package/LICENSE",
+      "license": "OFL-1.1",
+      "source": "https://registry.npmjs.org/@fontsource/roboto/-/roboto-5.3.1.tgz",
+      "sha256": "84044c09058803d87a241bd28abb4ce30a433d7db9c27a04da3efad6a0ca539c"
+    },
+    {
       "path": "static/admin_portal/theme/fonts/roboto-mono-latin-400-normal.woff2",
       "package": "@fontsource/roboto-mono",
       "version": "5.3.1",
@@ -171,6 +249,15 @@
       "license": "OFL-1.1",
       "source": "https://registry.npmjs.org/@fontsource/roboto-mono/-/roboto-mono-5.3.1.tgz",
       "sha256": "f9943037d734ce0a3dca872da278a77ccec005db721b764a7ff977e059426316"
+    },
+    {
+      "path": "static/admin_portal/theme/fonts/roboto-mono-LICENSE",
+      "package": "@fontsource/roboto-mono",
+      "version": "5.3.1",
+      "member": "package/LICENSE",
+      "license": "OFL-1.1",
+      "source": "https://registry.npmjs.org/@fontsource/roboto-mono/-/roboto-mono-5.3.1.tgz",
+      "sha256": "b489132782690f2cc1ed23ab56d7057bbb08c42573603e8e704ae2e2ea9c8216"
     }
   ]
 }

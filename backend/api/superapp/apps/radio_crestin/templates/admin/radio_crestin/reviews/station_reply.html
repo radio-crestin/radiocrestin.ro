@@ -1,0 +1,16 @@
+{% load i18n ui %}{% comment %}
+The station's reply on staff's review page (review_card.html's band; admin/reviews.py), read only: the station's
+owner writes it in its own "Reviews". Hidden by staff: muted, with since when ("Show reply" in the header brings it
+back). None yet: a quiet line.
+{% endcomment %}<section id="review-reply" class="review-reply{% if review.station_reply_hidden_at %} is-hidden{% elif not review.station_reply %} is-none{% endif %}" aria-label="{% translate 'Station reply' %}">
+    {% if review.station_reply %}
+        <header class="review-reply-head">
+            {% include "admin/radio_crestin/reviews/station_logo.html" %}
+            <p class="review-reply-who"><strong>{{ review.station.title }}</strong> <span class="review-reply-when">{% translate "replied" %} {% when review.station_reply_at %}</span></p>
+        </header>
+        {% if review.station_reply_hidden_at %}<p class="review-hidden-note">{% icon "eyeoff" size=14 %}<span>{{ hidden_text }}</span></p>{% endif %}
+        <div class="review-reply-body">{{ review.station_reply }}</div>
+    {% else %}
+        <p class="review-reply-none">{% icon "message" size=16 %}<span>{% translate "No reply yet." %}</span></p>
+    {% endif %}
+</section>

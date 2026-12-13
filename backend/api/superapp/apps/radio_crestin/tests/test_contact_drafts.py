@@ -169,8 +169,13 @@ class ContactAdminTests(TestCase):
             return {status for status, subject in subjects.items() if subject in page}
 
         self.assertEqual(listed(), {'new', 'in_progress'})
-        self.assertEqual(listed('?status=all'), set(ContactStatus.values))
-        self.assertEqual(listed('?status=rejected'), {'rejected'})
+        self.assertEqual(listed('?view=all'), set(ContactStatus.values))
+        self.assertEqual(listed('?view=rejected'), {'rejected'})
+        # Links from before the tabs still mean what they said.
+        old = self.client.get(reverse('admin:radio_crestin_contactmessage_changelist') + '?status=rejected')
+        self.assertRedirects(old, reverse('admin:radio_crestin_contactmessage_changelist')
+                             + '?status=rejected&view=all', fetch_redirect_response=False)
+        self.assertEqual(listed('?status=rejected&view=all'), {'rejected'})
 
     def test_mark_as_not_accepted(self):
         message = station_message()
@@ -180,12 +185,26 @@ class ContactAdminTests(TestCase):
         message.refresh_from_db()
         self.assertEqual(message.status, ContactStatus.REJECTED)
 
-    def test_the_open_all_switch_and_the_badge_count_open_messages(self):
+    def test_the_status_tabs_and_the_badge_count_open_messages(self):
         from ..admin.contact_messages import new_messages_badge
         for status in ContactStatus.values:
             ContactMessage.objects.create(kind='general', email='ana@example.com', subject=status, status=status)
-        page = self.client.get(reverse('admin:radio_crestin_contactmessage_changelist') + '?kind=general').content.decode()
-        self.assertIn('Open (2)', page)
-        self.assertIn('All (5)', page)
-        self.assertIn('href="?kind=general&amp;status=all"', page)
-        self.assertEqual(new_messages_badge(None), '2')
+        ContactMessage.objects.update(status=ContactStatus.DONE)
+        # No open message: the tabs still show, to reach the others.
+        page = self.client.get(reverse('admin:radio_crestin_contactmessage_changelist')).content.decode()
+        self.assertIn('href="?view=all"', page)
+        self.assertIn('href="?view=done"', page)
+        self.assertEqual(new_messages_badge(None), '0')
+
+    def test_new_messages_come_first(self):
+        ContactMessage.objects.create(kind='general', email='ana@example.com', subject='Older new', status='new')
+        ContactMessage.objects.create(kind='general', email='ana@example.com', subject='Newer open',
+                                      status='in_progress')
+        page = self.client.get(reverse('admin:radio_crestin_contactmessage_changelist')).content.decode()
+        self.assertLess(page.index('Older new'), page.index('Newer open'))
+
+    def test_a_message_is_closed_from_its_page(self):
+        message = station_message()
+        self.client.post(reverse('admin:radio_crestin_contactmessage_mark_done_one', args=(message.pk,)))
+        message.refresh_from_db()
+        self.assertEqual(message.status, ContactStatus.DONE)

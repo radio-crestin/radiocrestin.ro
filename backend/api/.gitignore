@@ -361,3 +361,6 @@ pyrightconfig.json
 superapp_fork
 superapp/staticfiles
 !.aider.conf.yml
+
+# The admin theme's stylesheet built with our templates' classes (make ui-css; the image builds its own)
+superapp/static/admin_portal/theme/

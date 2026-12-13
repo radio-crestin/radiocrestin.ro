@@ -1,15 +1,22 @@
-# Station owners and their update page
+# Station owners, agreements and their answers
 
-Who owns which stations, and the one page where an owner updates its details and every station's. Open it
-before changing the owners (backend), the agreements' API, or the update page on the website (`web/`).
+Who owns which stations, the agreement with each owner or producer, and what an answer does. Open it before
+changing the owners, the agreements' API, or what an answer writes. Owners and producers answer in the admin,
+on their own pages, now ([partner-portal.md](partner-portal.md)); the API below, which the website's old update page used, still
+answers this release, deprecated.
 
 ## The model
 
 - **`StationOwner`** (`station_owners`): the person or organisation that owns one or more stations.
   - `name`: what we call it (the main station's name at first); `email`: where we write to it (the update emails).
   - Its legal details: `owner_type`, `legal_name`, `tax_id`, `registration_number`, `address`, `country`,
-    `rights_info`, and its representative (`representative_name`, `_role`, `_email`, `_phone`). Private: never
-    sent back by any API.
+    `rights_info`, and its representative (`representative_name`, `_role`, `_phone`). Private: never sent back by any
+    API. `rights_info` is a line per licence or choice ("UCMR-ADA: nr. 123/2025", "Difuzăm doar conținut propriu",
+    "Altele: …"; radio_crestin `widgets/rights.py`). The CUI, address and phone are optional, an organization's as a person's (2026-12-12); an organization names its representative and role. No representative's email since 2026-12-11 (migration 0096): the partner's login is the address; an
+    answer keeps the email the old page asked for (evidence). `owner_type` is `organization` (a company, an association, a church: any legal entity,
+    which names a representative) or `individual` (its own representative). Until 2026-12-11 it could also be
+    `company`: owners were moved to `organization` (migration 0094); answers keep `company` as signed, shown as
+    "Organization (company)", and an answer that still says it makes an organization.
   - Its **public contacts**, for the listeners of every one of its stations: `public_email`, `phone`, `whatsapp`.
 - **`Stations.owner`**: each station has at most one owner. A station's own `email`, `phone` and `whatsapp`, when
   set, override the owner's: `/api/v1/stations` and GraphQL send the station's own value, else its owner's (same
@@ -62,7 +69,8 @@ primary station's public details). A station agreement adds `owner`, `stations` 
 `multipart/form-data`, no custom headers (a simple CORS request). Unchanged: `decision` (`accept` | `decline`),
 `consents` (once per ticked key), `session_id`, `notes`, `decline_reason`, the owner's legal fields and the
 representative's (`owner_type`, `legal_name`, `tax_id`, `registration_number`, `address`, `country`,
-`rights_info`, `representative_name`, `representative_role`, `representative_email`, `representative_phone`).
+`rights_info`, `representative_name`, `representative_role`, `representative_email` (optional since 2026-12-11; kept in
+the answer only), `representative_phone`).
 
 **The new format** is the one that sends `stations`: the ids the page showed, comma-separated (`"12,13,14"`).
 
@@ -79,7 +87,7 @@ representative's (`owner_type`, `legal_name`, `tax_id`, `registration_number`, `
 
 Rules: the same checks as before per field (emails, web addresses, phones of 6–15 digits, a Facebook page's
 address); the new stations' as on the contact page (`/contact/radio-nou/`). A decline needs only the
-representative's name and email (and keeps nothing else). Ids that are not the owner's stations are ignored.
+representative's name (and keeps nothing else; an email sent too is kept in the answer). Ids that are not the owner's stations are ignored.
 
 Errors: `400 {"status": "invalid", "errors": {field: code}}` with the field names above (`owner-phone`,
 `station-12-stream_url`, `new-0-station_name`, `station-12-artwork`, `new-0-logo`, `consent_rights`, …). Codes
@@ -97,15 +105,14 @@ the primary station's (the old page).
 
 ## Server-side rendering
 
-The website renders the update page on a Cloudflare Worker, which asks the API for the page's data. All its
-requests come from Cloudflare's addresses, so it says whose request it is: `X-Agreement-Proxy-Key` (the shared
-secret `AGREEMENT_PROXY_KEY`, set in the Worker and in the backend) and `X-Agreement-Client-IP` (the visitor's
-IP). With the right key, the API counts its rate limits against that IP; without it, the headers are ignored.
+Retired with the website's update page: [retired-website-update-page.md](retired-website-update-page.md).
 
 ## What an answer does
 
 - **Accept**: the owner's legal details and representative go into the owner record at once (they are never
   shown). The public details, the owner's public contacts and each station's, wait for an admin's review
-  ("Review changes" on the owner). Each new station becomes a "New station" contact message linked to the
+  ("Review changes" on the owner). The partner portal also sends a station's description, its button's text and
+  link and its RSS feed (`agreements.STATION_DESCRIPTION_FIELDS`, `AgreementAnswerStation` since 2026-12-12; the
+  website's page never did): reviewed the same way, and, as the site, an empty one changes nothing. Each new station becomes a "New station" contact message linked to the
   owner, which an admin turns into a station.
 - **Decline**: every station of the owner is removed from every app and the website (`Stations.platforms`).

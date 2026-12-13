@@ -45,4 +45,15 @@ class ApiConfig(AppConfig):
 
         totp_once.install()
         passkey_stored.install()
+        self.add_profile_sections()
         post_migrate.connect(sync_roles_after_migrate, dispatch_uid="superapp_authentication_sync_roles")
+
+    @staticmethod
+    def add_profile_sections():
+        """The account's sections on admin-portal's Personal details, when the portal has that page."""
+        from .urls import has_profile
+
+        if has_profile():
+            from . import profile_sections
+
+            profile_sections.register()

@@ -1,0 +1,9 @@
+{% load i18n ui %}{% comment %}
+The end of a section that saves alone (DESIGN_SYSTEM.md §15): Cancel and Save on the right, both disabled while the
+section has no change (elDirtyForm: data-dirty-cancel, data-dirty-save; without scripts both work: Cancel is the
+form's reset), "Couldn't save" beside them when it came back with errors. Argument: failed.
+{% endcomment %}<div class="el-set-actions">
+    {% if failed %}<span class="el-set-bad" role="alert" data-dirty-errors>{% icon "error" size=14 %}{% translate "Couldn't save" %}</span>{% endif %}
+    <button type="reset" class="el-btn el-btn-sm" data-dirty-cancel>{% translate "Cancel" %}</button>
+    <button type="submit" class="el-btn el-btn-primary el-btn-sm" data-dirty-save><span class="el-spinner" aria-hidden="true"></span>{% translate "Save" %}</button>
+</div>

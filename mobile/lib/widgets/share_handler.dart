@@ -44,7 +44,7 @@ class ShareHandler {
       final message = ShareUtils.formatMessageWithStation(shareMessage, shareUrl, stationName, songName: songName, songArtist: songArtist);
       await Share.share(
         message,
-        subject: 'Radio Creștin - Stații radio creștine',
+        subject: 'Radio Creștin – posturi de radio creștine',
         sharePositionOrigin: sharePositionOrigin,
       );
     } catch (e) {

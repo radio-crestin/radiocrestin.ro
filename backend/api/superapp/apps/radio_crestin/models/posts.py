@@ -13,8 +13,8 @@ class Posts(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Post")
-        verbose_name_plural = _("Posts")
+        verbose_name = _("post")
+        verbose_name_plural = _("posts")
         db_table = 'posts'
         ordering = ('-published',)
 

@@ -10,6 +10,7 @@ from unfold.contrib.filters.admin import AutocompleteSelectFilter
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import LyricsReport
+from .songs import LYRICS_SECTION
 from ..models.lyrics_reports import forget_open_reports_count, open_reports_count
 
 LYRICS_PREVIEW_LENGTH = 1500
@@ -61,6 +62,7 @@ class LyricsReportAdmin(SuperAppModelAdmin):
     to check by default. A song's name opens its form, where its lyrics are fixed; then "Mark as
     resolved"."""
 
+    ui_section = LYRICS_SECTION
     list_display = ['song_link', 'artist', 'reason', 'message_preview', 'station', 'lyrics_source',
                     'reports_of_song', 'platform', 'reported_at', 'resolved']
     list_filter = [ResolvedFilter, 'reason', 'platform', ('station', AutocompleteSelectFilter),

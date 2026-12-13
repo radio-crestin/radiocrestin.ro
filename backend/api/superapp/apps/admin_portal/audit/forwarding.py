@@ -12,12 +12,14 @@ Configured with ``SUPERAPP_AUDIT_FORWARDING`` (off when unset)::
     }
 
 While it is set, ``record()`` adds an outbox row for each event in the same transaction as the event.
-``forward_pending()`` (the ``forward_audit_events`` command, or a periodic task) sends the outbox in order and deletes
-the rows only after the batch went out. An event committed late (its transaction began before others but committed
-after them) is still in the outbox when the next run looks: nothing is skipped (finding M11; a cursor over the event IDs
-would have moved past it). Several forwarders may run: each locks its batch (``SKIP LOCKED``). A failure leaves the
-batch in the outbox for the next run. tcp and tls use RFC 6587 octet counting, so a message may hold any character;
-udp is for old servers only: a lost datagram is lost for good.
+``forward_all()`` sends the outbox in batches (``forward_pending()``), in order, and deletes the rows only after their
+batch went out. Run it with ``manage.py forward_audit_events --loop 5`` as a sidecar, or call it from a periodic task
+(Celery beat). An event committed late (its transaction began before others but committed after them) is still in the
+outbox when the next run looks: nothing is skipped (finding M11; a cursor over the event IDs would have moved past it).
+Several forwarders may run: each locks its batch (``SKIP LOCKED``). A failure leaves the batch in the outbox for the
+next run. Rows queued before forwarding was turned off stay queued, and go out once it is on again. tcp and tls use
+RFC 6587 octet counting, so a message may hold any character; udp is for old servers only: a lost datagram is lost for
+good.
 """
 
 import contextlib

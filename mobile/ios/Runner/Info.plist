@@ -31,7 +31,7 @@
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>NFCReaderUsageDescription</key>
-		<string>We would like to allow our users to open the app by scanning a NFC tag.</string>
+		<string>Scanează o etichetă NFC ca să deschizi aplicația Radio Creștin.</string>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>audio</string>
@@ -147,7 +147,7 @@
 		<key>com.posthog.posthog.AUTO_INIT</key>
 		<false/>
 		<key>NSLocalNetworkUsageDescription</key>
-		<string>Radio Creștin folosește rețeaua locală pentru a găsi dispozitive Chromecast și AirPlay pe care poți asculta posturile de radio.</string>
+		<string>Radio Creștin caută în rețeaua locală dispozitive Chromecast și AirPlay pe care poți asculta radioul.</string>
 		<key>NSBonjourServices</key>
 		<array>
 			<string>_googlecast._tcp</string>

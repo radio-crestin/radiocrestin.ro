@@ -5,3 +5,5 @@ _exclude:
   - ".git"
   # docs/ holds the README's screenshots: documentation of the component, not part of a project.
   - docs
+  # IDE settings: each developer's own, never copied into a project.
+  - .idea

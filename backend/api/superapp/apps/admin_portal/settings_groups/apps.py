@@ -4,6 +4,8 @@ from django.apps import AppConfig
 from django.db.models.signals import post_migrate
 from django.utils.translation import gettext_lazy as _
 
+from ..package import here
+
 
 def every_group(sender: Any = None, using: str = "default", apps: Any = None, **kwargs: Any) -> None:
     """After migrate: every settings group gets its row (with its fields' defaults) and its version row (0).
@@ -33,7 +35,7 @@ def every_group(sender: Any = None, using: str = "default", apps: Any = None, **
 
 
 class SettingsGroupsConfig(AppConfig):
-    name = "superapp.apps.admin_portal.settings_groups"
+    name = here(".settings_groups")
     label = "superapp_settings"
     verbose_name = _("Settings")
     # Fixed here, so the component's migrations don't depend on the project's DEFAULT_AUTO_FIELD.

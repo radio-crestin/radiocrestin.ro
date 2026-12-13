@@ -1,0 +1,18 @@
+{% autoescape off %}Bună ziua,
+
+Vă reamintesc că termenii noi pentru {{ name }} ({{ version.title }}) se aplică din {{ effective_on }}.
+{% if summary %}
+Ce se schimbă:
+{{ summary }}
+{% endif %}
+Textul complet: {{ terms_url }}
+
+Puteți citi și accepta noii termeni până atunci:
+{{ link }}
+
+Dacă nu primim un răspuns până pe {{ effective_on }}, vom considera că ați acceptat noii termeni. Dacă nu sunteți de acord, vă puteți șterge contul până atunci din secțiunea „Contul meu”.
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

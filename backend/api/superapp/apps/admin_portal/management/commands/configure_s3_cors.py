@@ -1,3 +1,11 @@
+"""``manage.py configure_s3_cors``: let the site's pages read the public S3 bucket's files (fonts, scripts).
+
+Replaces the bucket's CORS rules with one: ``GET`` and ``HEAD`` from ``CSRF_TRUSTED_ORIGINS`` and ``SITE_URL``. Needs
+``boto3`` (not in requirements.txt) and ``S3_PUBLIC``, a dict with ``access_key``, ``secret_key``, ``endpoint_url``,
+``bucket_name`` and optionally ``signature_version`` (default ``s3v4``). Without an ``access_key`` or any origin it only
+warns.
+"""
+
 import boto3
 from django.conf import settings
 from django.core.management.base import BaseCommand

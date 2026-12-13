@@ -1,7 +1,7 @@
-"""Every Unfold file we copy into template_overrides/ (from unfold's templates or a contrib app's) is pinned to the
-hash of the upstream file it was copied from. When Unfold changes one of them, this
-fails until someone compares our copy with the new upstream file, carries the
-change over and updates the pin."""
+"""Every Unfold file we copy into a theme's template_overrides/ (themes/base/ or themes/<name>/; from unfold's
+templates or a contrib app's) is pinned to the hash of the upstream file it was copied from. When Unfold changes one
+of them, this fails until someone compares our copies with the new upstream file, carries the change over and updates
+the pin."""
 
 from __future__ import annotations
 
@@ -14,7 +14,10 @@ import unfold
 UNFOLD_TEMPLATES: Final = Path(unfold.__file__).resolve().parent / "templates"
 # unfold's own templates, then each contrib app's (unfold.contrib.forms has unfold/forms/array.html, ...).
 TEMPLATE_DIRS: Final = [UNFOLD_TEMPLATES, *sorted(Path(unfold.__file__).resolve().parent.glob("contrib/*/templates"))]
-OVERRIDES: Final = Path(__file__).resolve().parents[2] / "template_overrides"
+# Every theme's copies: the shared ones (themes/base/template_overrides/), then a theme's own.
+OVERRIDE_DIRS: Final = sorted(
+    (Path(__file__).resolve().parents[2] / "themes").glob("*/template_overrides"), key=lambda p: p.parent.name != "base"
+)
 
 # Upstream file (under unfold/templates/) -> sha256 of the version our copy is based on.
 PINS: Final[dict[str, str]] = {
@@ -27,7 +30,7 @@ PINS: Final[dict[str, str]] = {
         "90c293bcd26f910f3839dc111e967c4468151c4ce9139c2ad249c7377705d8f0"
     ),
     "admin/base.html": ("12b3022f6cb7f353a5c59e1095db0979880934ed8749f3c9b0dd1251c5bb813d"),
-    "admin/nav_sidebar.html": ("9ded21d2f1036a58f72624a573643ddb66887280fa696621289d6cf959d4eb08"),
+    "admin/nav_sidebar.html": ("a299329fc615d9df92646b02ad834ecf61b6520a54228ecf023e7ba805e284c2"),
     "admin/change_form.html": (  # the form action through $here()
         "3fc6d1194eda5f6c154b7c56c33bbc4c8d7209f51830f017b307c90ed342bf04"
     ),
@@ -41,12 +44,14 @@ PINS: Final[dict[str, str]] = {
     "unfold/helpers/messages.html": ("8b9c5423166ee26bfa751e2e671ad210857fd09e49570bb877f7a383980e9089"),
     "unfold/helpers/modal.html": ("a0a942232d6d9b324820722ed7f07ebb0fda343a65771d1b56d31d069c0555ed"),
     "unfold/layouts/skeleton.html": ("8b95dbd81b6e26f18377d5a215617a6d369506bc9857c2161007616c4a04631f"),
+    "unfold/helpers/shortcuts.html": ("5521f8ee1660f08250634fa303c1b67904bedc05a15e84bb80daab82811d3d86"),
     # Without inline handlers or statements (Alpine's CSP build, the Content Security Policy's script-src).
     "unfold/helpers/change_list_filter_horizontal.html": (
         "3a731f80bb7d7fcf61001613deaa23e116ee6d779b6b25aa07dd897de96d982c"
     ),
     "unfold/helpers/fieldset_row.html": ("3233905b7dc643a2049e436264b44252cc144e3239a5520fecc807e650035fb8"),
     "unfold/helpers/pagination_default.html": ("fad73d3c053476ef02975f5967f82c38835f73293cd92e2fec35968a07d659eb"),
+    "unfold/widgets/color.html": ("8af2e83379a32ce2838308cf99e21e30e32340cf330ad957c408e151f10448da"),
     "unfold/forms/array.html": (
         "10a37f4e4d582ab76165f39c0bd68c29930ac8888193d7eb174b580d65ea8830"
     ),  # unfold.contrib.forms
@@ -61,27 +66,29 @@ def upstream_file(name: str) -> Path | None:
     return next((folder / name for folder in TEMPLATE_DIRS if (folder / name).is_file()), None)
 
 
+def copies() -> set[str]:
+    """The template names our themes copy (every theme's template_overrides/)."""
+    return {p.relative_to(folder).as_posix() for folder in OVERRIDE_DIRS for p in folder.rglob("*.html")}
+
+
 def problems() -> list[str]:
+    ours = copies()
     found: list[str] = [
         f"{name}: our override of an Unfold file has no pin: add its upstream sha256 to PINS."
-        for name in sorted(
-            p.relative_to(OVERRIDES).as_posix()
-            for p in OVERRIDES.rglob("*.html")
-            if upstream_file(p.relative_to(OVERRIDES).as_posix())
-        )
-        if name not in PINS
+        for name in sorted(ours)
+        if upstream_file(name) and name not in PINS
     ]
     for name, pinned in PINS.items():
         upstream = upstream_file(name)
-        if not (OVERRIDES / name).is_file():
-            found.append(f"{name}: pinned, but template_overrides/ has no copy: drop the pin.")
+        if name not in ours:
+            found.append(f"{name}: pinned, but no theme's template_overrides/ has a copy: drop the pin.")
             continue
         if upstream is None:
             found.append(f"{name}: Unfold no longer has this file: check what replaced it.")
             continue
         if hashlib.sha256(upstream.read_bytes()).hexdigest() != pinned:
             found.append(
-                f"Unfold changed {name}: compare it with our copy in template_overrides/, "
+                f"Unfold changed {name}: compare it with our copies in themes/*/template_overrides/, "
                 "carry the change over, then update the pin (ui/lint/unfold_pins.py)."
             )
     return found

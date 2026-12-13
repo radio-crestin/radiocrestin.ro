@@ -12,10 +12,11 @@ from unfold.dataclasses import ActionDialog
 
 from ..admin import SuperAppModelAdmin
 from ..checks import post_only_action_errors
-from ..post_actions import runs_on_post, shows_own_page
+from ..package import here
+from ..utils.post_actions import runs_on_post, shows_own_page
 from .urls import CALLS, GroupActionsAdmin, test_site
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 
 
 def _user(name, **flags):

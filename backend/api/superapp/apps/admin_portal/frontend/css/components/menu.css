@@ -1,7 +1,0 @@
-/* Menus (menu.html): the theme's popover, placed by Alpine's anchor. */
-@layer components {
-  .el-menu { position: relative; display: inline-flex; }
-  .el-menu-pop { position: absolute; z-index: 85; }
-  a.el-pop-opt { text-decoration: none; font-weight: 400; }
-  .el-pop-opt:hover, .el-pop-opt:focus-visible { background: var(--bg-sub); outline: none; box-shadow: none; }
-}

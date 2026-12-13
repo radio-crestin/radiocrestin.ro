@@ -1,4 +1,4 @@
-"""Form widgets of the theme (README.md "Combo").
+"""Form widgets of the theme.
 
 Combo / ComboMultiple / ComboNullBoolean: the searchable selector for
 choice, foreign-key, many-to-many and yes/no/unknown fields. They render a

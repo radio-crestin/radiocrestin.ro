@@ -1,8 +1,12 @@
 import type { IStation, IStationGroup } from "@/models/Station";
 
 // Romanian numeral agreement: 1 persoană / 8 persoane / 66 de persoane
-export const roPlural = (n: number, singular: string, plural: string) =>
-  n === 1 ? `1 ${singular}` : n < 20 ? `${n} ${plural}` : `${n} de ${plural}`;
+export const roPlural = (n: number, singular: string, plural: string) => {
+  if (n === 1) return `1 ${singular}`;
+  const lastTwo = n % 100;
+  const needsDe = n !== 0 && (lastTwo === 0 || lastTwo >= 20);
+  return `${n.toLocaleString("ro-RO")}${needsDe ? " de" : ""} ${plural}`;
+};
 
 // One shared formatter for review dates: toLocaleDateString(locale, options)
 // builds a fresh ICU formatter on every call (~0.1ms each with a timeZone) —
@@ -56,6 +60,44 @@ export function cleanStationsMetadata(stations: IStation[]) {
 
     return station;
   });
+}
+
+/**
+ * The stations as the static build ships them, for while the API is in
+ * maintenance: no song (its structure kept, so cards keep their height),
+ * no listeners, no "offline" marker. Never mutates: a station that has none
+ * of these keeps its object, and the array is the same when none changed.
+ */
+export function withoutLiveMetadata(stations: IStation[]): IStation[] {
+  let changed = false;
+  const next = stations.map((station) => {
+    const song = station.now_playing?.song;
+    const artist = song?.artist;
+    const hasLive =
+      !!song?.name ||
+      !!song?.thumbnail_url ||
+      !!artist?.name ||
+      !!artist?.thumbnail_url ||
+      (station.total_listeners || 0) > 0 ||
+      station.uptime?.is_up === false;
+    if (!hasLive) return station;
+    changed = true;
+    return {
+      ...station,
+      total_listeners: 0,
+      uptime: station.uptime && { ...station.uptime, is_up: true },
+      now_playing: station.now_playing && {
+        ...station.now_playing,
+        song: song && {
+          ...song,
+          name: "",
+          thumbnail_url: null,
+          artist: artist && { ...artist, name: "", thumbnail_url: null },
+        },
+      },
+    } as IStation;
+  });
+  return changed ? next : stations;
 }
 
 /**

@@ -110,10 +110,10 @@ class MacAppStoreUpdates {
     final release = previewVersion.isNotEmpty
         ? const MacAppStoreRelease(
             version: previewVersion,
-            releaseNotes: 'Previzualizare: așa arată fereastra când Mac App '
-                'Store are o versiune nouă.\n\n• Pornire mai rapidă\n'
-                '• Categoriile se pot trage cu mouse-ul\n'
-                '• Ascultate recent în meniul din Dock',
+            releaseNotes: 'Așa va arăta fereastra când apare o versiune nouă '
+                'în Mac App Store.\n\n• Pornire mai rapidă\n'
+                '• Poți trage categoriile cu mouse-ul\n'
+                '• „Ascultate recent” în meniul din Dock',
           )
         : await _fetch();
     if (release == null || !isNewer(release.version, _currentVersion)) {

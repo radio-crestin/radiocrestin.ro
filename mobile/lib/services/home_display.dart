@@ -7,13 +7,13 @@ enum HomeLayout {
   /// The Android TV rows that scroll sideways, the phone's list: the app
   /// as it always was.
   rows('Rânduri', 'Fiecare categorie pe un rând care se derulează în '
-      'lateral.', 'Listă', 'Stațiile una sub alta, cu melodia lor.'),
+      'lateral.', 'Listă', 'Posturile unul sub altul, cu melodia lor.'),
 
   /// Every category as a grid of whole lines; on the phone, the stations
   /// as a grid of logos.
   grid('Grilă', 'Fiecare categorie ca o grilă, cu toate posturile la '
       'vedere. „Favorite” rămâne un rând, ca să le poți muta.', 'Grilă',
-      'Stațiile ca o grilă de logouri, mai multe pe ecran.');
+      'Posturile ca o grilă de sigle, mai multe pe ecran.');
 
   const HomeLayout(
       this.tvLabel, this.tvExplanation, this.phoneLabel, this.phoneExplanation);
@@ -32,8 +32,8 @@ enum HomeLayout {
 enum HomeCategories {
   all('Toate', 'Favorite, Pentru tine și toate categoriile.'),
   forYouOnly('Doar Pentru tine',
-      'Toate stațiile, într-o singură listă, în ordinea „Pentru tine”.'),
-  favoritesOnly('Doar Favorite', 'Doar stațiile tale favorite.'),
+      'Toate posturile, într-o singură listă, în ordinea „Pentru tine”.'),
+  favoritesOnly('Doar Favorite', 'Doar posturile tale favorite.'),
   hideSome('Ascunde unele', 'Alegi categoriile care nu se mai văd.');
 
   const HomeCategories(this.label, this.explanation);

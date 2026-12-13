@@ -8,13 +8,17 @@
 
 Action names are ``"<area>.<verb>"``. Never put secrets in ``details``: values under keys that look secret (password,
 token, secret, api_key, ...) are replaced by "[redacted]", and ``details`` is bounded in size (long strings, long lists
-and deep nesting are cut, and anything still larger than ``SUPERAPP_AUDIT_DETAILS_MAX_BYTES`` is replaced by a
-preview), so one entry can never stall forwarding or bloat the table.
+and deep nesting are cut, and anything still larger than ``SUPERAPP_AUDIT_DETAILS_MAX_BYTES``, default 8192, is
+replaced by a preview), so one entry can never stall forwarding or bloat the table.
 
 Recording is one INSERT (two while forwarding is configured: the event and its outbox row, in one transaction), so it
-works inside any caller's transaction: if the caller's transaction rolls back, the entry goes with it.
+works inside any caller's transaction: if the caller's transaction rolls back, a successful entry goes with it. A
+denied or failed entry recorded inside a web request's transaction is written when the request ends instead
+(audit/context.py): the refusal or error it records usually rolls that transaction back (``ATOMIC_REQUESTS``, the
+admin's change form). Until then the returned event has no ``pk``.
 """
 
+import functools
 import ipaddress
 import json
 import logging
@@ -24,7 +28,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import transaction
+from django.db import router, transaction
 
 from .context import current
 from .models import AuditEvent, AuditOutbox, Category, Result
@@ -125,6 +129,23 @@ def forwarding_configured() -> bool:
     return bool(getattr(settings, "SUPERAPP_AUDIT_FORWARDING", None))
 
 
+def _save(event: AuditEvent) -> None:
+    """The event, and its outbox row while forwarding is configured, in one transaction."""
+    if not forwarding_configured():
+        event.save(force_insert=True)
+        return
+    with transaction.atomic(using=router.db_for_write(AuditEvent)):
+        event.save(force_insert=True)
+        AuditOutbox.objects.create(event=event)
+
+
+def _held_until_the_request_ends(result: str, context: Any) -> bool:
+    """A denied or failed entry recorded in a web request's open transaction, which that failure rolls back."""
+    if result == Result.SUCCESS or context is None or context.request is None:
+        return False
+    return transaction.get_connection(router.db_for_write(AuditEvent)).in_atomic_block
+
+
 def record(  # noqa: PLR0913 - keyword-only options
     action: str,
     *,
@@ -143,7 +164,9 @@ def record(  # noqa: PLR0913 - keyword-only options
     """Append one event.
 
     ``request`` fills in the signed-in user and the client address; without it, the current request's (the
-    middleware's context) or the actor of an ``acting`` block. ``obj`` fills in the object type, ID and label.
+    middleware's context) or the actor of an ``acting`` block. ``obj`` fills in the object type, ID and label, and
+    the entry then shows in that record's "Recent activity" (ui/timeline.py), with ``details["summary"]`` (one short
+    sentence) under its label.
     """
     context = current()
     if request is None and context is not None:
@@ -173,12 +196,11 @@ def record(  # noqa: PLR0913 - keyword-only options
         "source_address": source_address if _ip(source_address) is not None else None,
         "details": bound_details(details),
     }
-    if forwarding_configured():
-        with transaction.atomic():
-            event = AuditEvent.objects.create(**fields)
-            AuditOutbox.objects.create(event=event)
+    event = AuditEvent(**fields)
+    if _held_until_the_request_ends(result, context):
+        context.held.append(functools.partial(_save, event))
     else:
-        event = AuditEvent.objects.create(**fields)
+        _save(event)
     if context is not None:
         context.recorded += 1
     elif request is not None:

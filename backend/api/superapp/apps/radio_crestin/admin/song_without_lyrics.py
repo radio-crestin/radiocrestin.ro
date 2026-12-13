@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from ..models import Songs, SongWithoutLyrics
 from ..models.songs import NotASong
-from .songs import SongsAdmin
+from .songs import LYRICS_SECTION, SongsAdmin
 
 # How far back plays count: a week evens out the stations' daily and weekly programmes.
 PLAYED_WITHIN = timedelta(days=7)
@@ -33,7 +33,11 @@ class SongsWithoutLyricsAdmin(SongsAdmin):
     A row opens the song's usual form; once it has lyrics, or is marked as not a song, it leaves
     the list. Anyone who may edit songs may use it.
     """
-    list_display = ['name', 'artist_link', 'plays', 'station_count', 'looked_up_on_lrclib']
+    ui_section = LYRICS_SECTION
+    # Not the Songs list's views, hidden columns or reviews: this list ranks by its own plays.
+    ui_quick_filters = ()
+    default_hidden_columns = ()
+    list_display = ['song_cell', 'artist_link', 'plays', 'station_count', 'looked_up_on_lrclib']
     list_filter = []
     search_fields = ['name', 'artist__name']
     actions = ['mark_not_a_song']

@@ -1,0 +1,19 @@
+{% load i18n %}{% comment %}
+A partner's home in the admin (views/home.py): a new terms version waiting for its answer, then, for a station owner,
+its dashboard of widgets (dashboard_widgets.py; ui/dashboard/overview.html: the dates, the "Station" chip, "+ Add",
+"Edit") and a footnote on how the days count; a music producer's says where its pages are. The page's h1 is for
+screen readers.
+{% endcomment %}<div class="el-page-body">
+    <h1 class="el-sr">{{ ui_page.title }}</h1>
+    {% if terms_banner %}<div class="mb-4">{% include "partners/admin/terms_banner.html" with version=terms_banner.version %}</div>{% endif %}
+    {% if stations_guide %}<div class="mb-4">{% include "partners/admin/stations_guide.html" with guide=stations_guide %}</div>{% endif %}
+    {% if dashboard %}
+        {% include "ui/dashboard/overview.html" %}
+        <p class="m-0 mt-4 text-[13px] leading-5 text-text-3">{% trans "Each day’s figures are available the following day. We show totals only, so individual listeners can’t be identified." %}</p>
+    {% else %}
+        <div class="el-dash-empty">
+            <b>{% trans "Welcome" %}</b>
+            <span>{% trans "Your pages are in the menu on the left." %}</span>
+        </div>
+    {% endif %}
+</div>

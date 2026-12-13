@@ -1,0 +1,149 @@
+/* The partners' "Reviews" (partners/admin/partner_reviews.py loads it as the admin's Media). The list's review column
+   is the table's primary one (admin_portal: it takes the room the other columns leave, ui_primary_lines = 4: the
+   stars and the song on one line, the message on at most 3); here only what is inside the cell. On a phone card the
+   review stays the card's main line, wrapped the same. No colours of its own: the theme's tokens and classes. */
+.partner-review-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.partner-review-text.is-unopened {
+  font-weight: 600;
+}
+/* The stars and the song on one line, cut with "…" (the whole review is the cell's title). */
+.partner-review-meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 639.98px) {
+  .el-dt:not(.el-dt-mini) tbody > tr > .field-review_cell[data-role] {
+    white-space: normal;
+    text-overflow: clip;
+  }
+}
+
+/* The reply box on a review's page (templates/partners/admin/review_reply.html; the page itself:
+   radio_crestin/admin/review_page.css), a mail composer: the text grows with what is written (reviews.js), the
+   box's bar holds who sees the reply and the button, the whole box takes the focus ring. */
+.partner-composer {
+  margin-top: 14px;
+}
+.partner-composer-box {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  background: var(--raised);
+  box-shadow: var(--ring);
+  transition: box-shadow 120ms var(--ease-ui);
+}
+.partner-composer-box:hover {
+  box-shadow: var(--ring-hover);
+}
+.partner-composer-box:focus-within {
+  box-shadow: var(--ring-primary), var(--focus);
+}
+.partner-composer-box.is-invalid {
+  box-shadow: var(--ring-danger);
+}
+.partner-composer-box.is-invalid:focus-within {
+  box-shadow: var(--ring-danger), var(--focus);
+}
+.partner-composer-text {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  max-height: 60vh;
+  padding: 14px 16px 10px;
+  border: 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 24px;
+  resize: none;
+}
+.partner-composer-text:focus {
+  outline: none;
+}
+.partner-composer-text::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+.partner-composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  background: var(--bg-sub);
+}
+.partner-composer-note {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.partner-composer-note svg {
+  flex: none;
+  margin-top: 1px;
+}
+.partner-composer-email {
+  display: block;
+  color: var(--text-3);
+}
+.partner-composer-count {
+  flex: none;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.partner-composer-count.is-full {
+  color: var(--danger-text);
+}
+.partner-composer-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.partner-composer .el-ff-err {
+  margin-top: 8px;
+}
+@media (hover: none) {
+  .partner-composer [data-partner-mod] {
+    display: none;
+  }
+}
+@media (max-width: 639.98px) {
+  .partner-composer-text {
+    font-size: 16px;
+  }
+  .partner-composer-bar {
+    flex-wrap: wrap;
+    padding: 10px 10px 10px 12px;
+  }
+  .partner-composer-note {
+    flex-basis: 100%;
+  }
+  .partner-composer-actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+  .partner-composer-actions .el-btn-primary {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

@@ -1,5 +1,8 @@
 """The admin portal's health check (the health app finds every app's ``health.py``): the file storage.
 
+One check, ``storage`` ("File storage"), not critical (``/readyz`` doesn't run it). A project that doesn't want it
+calls ``unregister("storage")`` (from ``superapp.apps.health``) in its own app's ``ready()``.
+
 Read-only: one ``exists()`` call on the default storage (a HEAD request on S3 with django-storages), nothing written.
 It passes when the storage answers and accepts the credentials, found or not. On S3 a missing object answers 404 only
 with ``s3:ListBucket``; without it S3 answers 403 and the check fails, so either allow it or point

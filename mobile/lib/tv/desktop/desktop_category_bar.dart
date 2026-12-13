@@ -33,7 +33,7 @@ class DesktopCategoryBar extends StatefulWidget {
   /// Called with the group the listener picked, or null for every station.
   final ValueChanged<Query$GetStations$station_groups?> onSelected;
 
-  static const String allLabel = 'Toate stațiile';
+  static const String allLabel = 'Toate posturile';
 
   @override
   State<DesktopCategoryBar> createState() => _DesktopCategoryBarState();

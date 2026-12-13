@@ -13,7 +13,7 @@ class ShareUtils {
       return 'Te invit să asculți $stationName:\n$shareUrl';
     }
 
-    return 'Instalează și tu aplicația Radio Creștin și ascultă peste 60 de stații de radio creștin:\n$shareUrl';
+    return 'Instalează Radio Creștin și ascultă peste 60 de posturi de radio creștine.\n$shareUrl';
   }
 
   static String combineMessageWithUrl(String message, String url) {

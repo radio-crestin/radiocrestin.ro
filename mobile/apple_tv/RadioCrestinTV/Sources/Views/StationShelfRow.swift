@@ -289,15 +289,15 @@ struct StationShelfRow: View {
         Button {
             endMove()
         } label: {
-            Label("Lasă aici", systemImage: "checkmark")
+            Label("Mută aici", systemImage: "checkmark")
         }
         Button {
             giveUpMove()
         } label: {
-            Label("Pune înapoi", systemImage: "arrow.uturn.backward")
+            Label("Anulează mutarea", systemImage: "arrow.uturn.backward")
         }
         Button {} label: {
-            Label("Închide", systemImage: "xmark")
+            Text("Gata")
         }
     }
 
@@ -339,7 +339,7 @@ struct StationShelfRow: View {
         // screen tells: a listener who held the button a moment too long
         // saw one choice, and no way out but to take it.
         Button {} label: {
-            Label("Închide", systemImage: "xmark")
+            Text("Gata")
         }
     }
 
@@ -436,8 +436,8 @@ struct StationShelfRow: View {
     }
 
     static let moveHintText =
-        "Stânga / dreapta mută postul  ·  Apasă ca să îl lași"
-        + "  ·  Înapoi anulează"
+        "Mută postul la stânga sau la dreapta  ·  Apasă ca să confirmi"
+        + "  ·  Apasă pe Înapoi ca să anulezi"
 
     /// A card going to its new place, and the others making room.
     private static let carrying: Animation = .easeInOut(duration: 0.25)

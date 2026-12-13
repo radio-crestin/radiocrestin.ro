@@ -1,7 +1,9 @@
 // Shared fetch helpers for the radiocrestin.ro API: base URL, timeouts and
 // the transient-error rules that keep expected failures out of PostHog.
 
-export const API_BASE = "https://api.radiocrestin.ro/api/v1";
+// PUBLIC_API_BASE (build time) points the site at a local backend or mock API.
+export const API_BASE: string =
+  import.meta.env.PUBLIC_API_BASE || "https://api.radiocrestin.ro/api/v1";
 
 // AbortSignal.timeout polyfill for older browsers (Safari < 16, older WebViews)
 export const timeoutSignal = (ms: number): AbortSignal => {

@@ -1,4 +1,5 @@
-"""System checks of the roles and scoping settings (``manage.py check``, and before every ``migrate``)."""
+"""System checks of the roles and scoping settings (``manage.py check``, and before every ``migrate``), and of the
+directory connection's row (``manage.py check --database default``, and before every ``migrate``)."""
 
 from django.conf import settings
 from django.core import checks
@@ -105,3 +106,29 @@ def check_passkey_forms(app_configs=None, **kwargs):
                 )
             )
     return problems
+
+
+@register(checks.Tags.database)
+def check_directory_sign_in(app_configs=None, databases=None, **kwargs):
+    """An enabled directory connection while the project has directory sign-in off: its accounts can't sign in."""
+    from django.db import DatabaseError
+
+    from .directory.config import row, sign_in_on
+
+    if sign_in_on() or not databases:
+        return []
+    try:
+        found = row()
+    except DatabaseError:  # not migrated yet
+        return []
+    if found is None or not found.enabled:
+        return []
+    return [
+        checks.Warning(
+            "A directory connection is enabled, but directory sign-in is off (SUPERAPP_DIRECTORY_SIGN_IN): directory "
+            "accounts can't sign in.",
+            hint="Set SUPERAPP_DIRECTORY_SIGN_IN = True (or the environment variable) to keep directory sign-in. The "
+            "connection keeps its settings either way.",
+            id="authentication.W030",
+        )
+    ]

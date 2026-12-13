@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}
+The count cards over the notifications (All · Action required · Updates): each a link to the Notifications page of
+that kind, which htmx loads in place (no page load). Arguments: cards (views.count_cards), fetch (the URL htmx asks,
+?kind= added; none: plain links, as in the gallery's sample), target (the element it fills), swap (htmx's swap,
+default innerHTML), push (keep the kind in the address: the page, not the panel).
+{% endcomment %}{% url "admin:notifications" as page_url %}<nav class="el-ncards" aria-label="{% translate 'Kinds of notifications' %}">{% for card in cards %}<a class="el-ncard" href="{{ page_url }}{% if card.kind %}?kind={{ card.kind }}{% endif %}"{% if fetch %} hx-get="{{ fetch }}{% if card.kind %}?kind={{ card.kind }}{% endif %}" hx-target="#{{ target }}" hx-swap="{{ swap|default:'innerHTML' }}"{% endif %}{% if push %} hx-push-url="{{ page_url }}{% if card.kind %}?kind={{ card.kind }}{% endif %}"{% endif %}{% if card.current %} aria-current="true"{% endif %}><span class="el-ncard-label">{{ card.label }}</span><span class="el-ncard-count el-num">{{ card.count }}</span></a>{% endfor %}</nav>

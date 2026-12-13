@@ -3,6 +3,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from .. import settings as admin_portal_settings
+from ..ui import tokens
 
 
 def _main_settings(**extra):
@@ -67,8 +68,8 @@ class UnfoldSettingsOrderTests(SimpleTestCase):
         self.assertEqual(len(unfold["SCRIPTS"]), 2)
         # the project's colours win key by key over the theme's (ui/tokens.py)
         self.assertEqual(unfold["COLORS"]["base"]["50"], "#fff")
-        self.assertEqual(unfold["COLORS"]["base"]["200"], "#EBEEF1")
-        self.assertEqual(unfold["COLORS"]["primary"]["600"], "#5851EA")
+        self.assertEqual(unfold["COLORS"]["base"]["200"], tokens.BASE["200"])
+        self.assertEqual(unfold["COLORS"]["primary"]["600"], tokens.PRIMARY["600"])
 
     def test_without_earlier_settings(self):
         main_settings = _main_settings()

@@ -1,0 +1,18 @@
+{% load i18n ui unfold %}{% comment %}
+The import in a dialog over the list (ui/containers.py; data_exchange.py `_ui_exchange`), its two steps in the same
+container: 1. the file (the form posts it with htmx into the dialog: the preview, or the file's problems with status
+422); 2. the preview, with Back (step 1 again) and "Confirm import", which saves and loads the list (HX-Redirect).
+{% endcomment %}{% if confirm_form %}
+    {% if ui_left_out %}{% trans "Step 2 of 2 · every row was checked. Confirm saves the rows without a problem; the others are left out." as step %}{% else %}{% trans "Step 2 of 2 · every row was checked. Confirm saves all of them, or none." as step %}{% endif %}
+    {% trans "Confirm import" as confirm_word %}
+    {% capture as back silent %}<button type="button" class="el-btn el-btn-sm" hx-get="{{ ui_exchange.import_url }}" hx-target="closest [data-ui-slot]" hx-swap="innerHTML">{% icon "back" size=14 %}{% trans "Back" %}</button>{% endcapture %}
+    {% component "ui/containers/frame.html" with title=ui_page.title summary=step size="lg" action=ui_exchange.confirm_url submit=confirm_word foot_start=back guard=False css="el-imp-c" %}
+        <div id="ui-import-confirm" class="el-imp-step">{% for field in confirm_form %}{{ field.as_hidden }}{% endfor %}{% include "ui/admin/import_step2.html" %}</div>
+    {% endcomponent %}
+{% else %}
+    {% trans "Step 1 of 2 · choose the file. Nothing is saved until you confirm the preview." as step %}
+    {% trans "Check the rows" as check_word %}
+    {% component "ui/containers/frame.html" with title=ui_page.title summary=step size="lg" action=ui_exchange.import_url multipart=True submit=check_word errors_shown=ui_exchange.invalid css="el-imp-c" attrs='x-data="elImportFile"' %}
+        <div id="ui-import-form" class="el-imp-step">{% include "ui/admin/import_step1.html" %}</div>
+    {% endcomponent %}
+{% endif %}

@@ -135,3 +135,23 @@ def forget(name: str) -> None:
         _cache().delete(key(name, per_user=False))
     except Exception as error:  # noqa: BLE001 - the kept value expires by itself
         _unreachable(error)
+
+
+_ROLE = "_ui_role_label"  # on the request: the account's role in the project's words, once read
+
+
+def role_label(request: HttpRequest | None) -> str:
+    """The signed-in account's role in the project's words, or "" for the theme's own ("Administrator", "Staff",
+    and "Admin" under the site's name). `SUPERAPP_ROLE_LABEL`: a callable, or its dotted path, taking the request and
+    giving a str or None; a project whose outside users are staff too (partners, clients) names them with it, as
+    is_staff alone would call them "Staff". Read once per request (the account menu and the switcher both ask)."""
+    from django.conf import settings  # noqa: PLC0415
+    from django.utils.module_loading import import_string  # noqa: PLC0415
+
+    hook = getattr(settings, "SUPERAPP_ROLE_LABEL", None)
+    if not hook or request is None or not getattr(getattr(request, "user", None), "is_authenticated", False):
+        return ""
+    if not hasattr(request, _ROLE):
+        found = (import_string(hook) if isinstance(hook, str) else hook)(request)
+        setattr(request, _ROLE, str(found) if found else "")
+    return str(getattr(request, _ROLE))

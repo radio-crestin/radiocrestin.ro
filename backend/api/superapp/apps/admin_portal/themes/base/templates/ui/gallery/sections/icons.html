@@ -1,0 +1,6 @@
+{% load i18n ui %}{% comment %}The gallery's icons (ui/icons.py): every name {% icon %} takes, Lucide's drawings, with the stroke per size.{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-icons">
+    <h2 id="g-icons" class="el-sec-title">{% trans "Icons" %}</h2>
+    <p class="el-hint">{% trans "Lucide's outline icons in the text colour: 16 px in controls, menus and tables, 20 in the top bar, 12 in small buttons and badges. The stroke follows the size: 1.25 px up to 16 px, 1.5 at 20, 1.75 at 24." %}</p>
+    <ul class="el-icon-sizes" aria-label="{% trans 'Sizes' %}">{% for size, stroke, px in icon_sizes %}<li>{% icon "gear" size=size %}<span class="el-mono">{% blocktrans %}{{ size }} px · {{ px }} px{% endblocktrans %}</span><span class="el-mono">stroke-width {{ stroke }}</span></li>{% endfor %}</ul>
+    <ul class="el-icon-grid">{% for name in icons %}<li>{% icon name size=16 %}<span class="el-mono">{{ name }}</span></li>{% endfor %}</ul>
+</section>

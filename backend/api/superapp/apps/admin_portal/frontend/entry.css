@@ -3,13 +3,16 @@
  * 1. unfold's own Tailwind source (copied next to this file by build.sh from
  *    the installed unfold package: unfold/styles.css), so every class unfold's
  *    templates and Python use is built, exactly as in unfold's shipped file.
- * 2. The theme: tokens, base, components and the skin over unfold's markup.
+ * 2. The theme: tokens, base, components and the skin over unfold's markup
+ *    (themes/base/css/), then each theme's own stylesheet, if it has one
+ *    (themes/<name>/css/index.css, listed by build.sh in themes.generated.css).
  * Tailwind scans unfold's package and the folders build.sh is given
  * (sources.generated.css: this component, or a project's whole superapp/). */
 @import "./unfold-source.css";
 @import "./sources.generated.css";
-/* The one class unfold's own build has and a scan of its package misses. */
-@source inline("shadow");
+/* The classes unfold's own build has and a scan of its package misses (its templates write left-1.5 and right-1.5
+ * only behind a group-hover variant). */
+@source inline("shadow left-1.5 right-1.5");
 
 /* Unfold's scrollbar-default utilities @apply the tailwind-scrollbar plugin's
  * classes; these few lines stand in for the plugin (no extra dependency). */
@@ -36,36 +39,58 @@
 }
 
 /* The theme's font for Tailwind's font-sans (unfold's body). */
-@theme {
-  --font-sans: "Roboto", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+@theme inline {
+  --font-sans: var(--font);
 }
-@import "./css/fonts.css";
-@import "./css/tokens.css";
-@import "./css/base.css";
+@import "../themes/base/css/fonts.css";
+/* The themes (themes/README.md): dashboard first, it is the default on :root too; then the shared names. */
+@import "../themes/dashboard/tokens.css";
+@import "../themes/unfold/tokens.css";
+@import "../themes/base/css/tokens.css";
+@import "../themes/base/css/base.css";
 /* The theme's class vocabulary (el-*), then its components (unfold overrides
  * and the theme's own). */
-@import "./css/components.css";
-@import "./css/components/icon.css";
-@import "./css/components/unfold-glyphs.css";
-@import "./css/components/button.css";
-@import "./css/components/card.css";
-@import "./css/components/modal.css";
-@import "./css/components/page-header.css";
-@import "./css/components/callout.css";
-@import "./css/components/menu.css";
-@import "./css/components/columns.css";
-@import "./css/components/structured-input.css";
-@import "./css/components/diff.css";
-@import "./css/components/combo.css";
-@import "./css/components/add.css";
-@import "./css/components/segmented.css";
-@import "./css/components/toasts.css";
-@import "./css/components/gallery.css";
-@import "./css/components/shell.css";
-@import "./css/components/page.css";
-@import "./css/components/list.css";
-@import "./css/components/detail.css";
-@import "./css/components/motion.css";
-@import "./css/components/auth.css";
-@import "./css/components/log.css";
-@import "./css/unfold-skin.css";
+@import "../themes/base/css/components.css";
+@import "../themes/base/css/components/icon.css";
+@import "../themes/base/css/components/unfold-glyphs.css";
+@import "../themes/base/css/components/button.css";
+@import "../themes/base/css/components/card.css";
+@import "../themes/base/css/components/modal.css";
+@import "../themes/base/css/components/page-header.css";
+@import "../themes/base/css/components/callout.css";
+@import "../themes/base/css/components/menu.css";
+@import "../themes/base/css/components/columns.css";
+@import "../themes/base/css/components/structured-input.css";
+@import "../themes/base/css/components/diff.css";
+@import "../themes/base/css/components/combo.css";
+@import "../themes/base/css/components/add.css";
+@import "../themes/base/css/components/containers.css";
+@import "../themes/base/css/components/forms.css";
+@import "../themes/base/css/components/segmented.css";
+@import "../themes/base/css/components/toasts.css";
+@import "../themes/base/css/components/gallery.css";
+@import "../themes/base/css/components/charts.css";
+@import "../themes/base/css/components/inputs.css";
+@import "../themes/base/css/components/date_range_picker.css";
+@import "../themes/base/css/components/elements.css";
+@import "../themes/base/css/components/shell.css";
+@import "../themes/base/css/components/page.css";
+@import "../themes/base/css/components/list.css";
+@import "../themes/base/css/components/filters.css";
+@import "../themes/base/css/components/detail.css";
+@import "../themes/base/css/components/related-list.css";
+@import "../themes/base/css/components/motion.css";
+@import "../themes/base/css/components/skeleton.css";
+@import "../themes/base/css/components/setup-guide.css";
+@import "../themes/base/css/components/auth.css";
+@import "../themes/base/css/components/log.css";
+@import "../themes/base/css/components/notifications.css";
+@import "../themes/base/css/components/settings.css";
+@import "../themes/base/css/components/dashboard.css";
+@import "../themes/base/css/components/dirty-form.css";
+@import "../themes/base/css/components/editor.css";
+@import "../themes/base/css/components/wizard.css";
+@import "../themes/base/css/unfold-skin.css";
+/* Each theme's own stylesheet (themes/README.md "Folders"): last, so it wins;
+ * its rules are scoped to :root[data-theme="<name>"]. */
+@import "./themes.generated.css";

@@ -27,7 +27,7 @@ from django.core.mail import mail_admins
 from django.db import IntegrityError, transaction
 from django.dispatch import Signal
 from django.utils import timezone
-from django.utils.translation import ngettext
+from django.utils.translation import gettext, ngettext
 
 security_logger = logging.getLogger("superapp.authentication.security")
 
@@ -153,8 +153,9 @@ def _locked(request, row, user, who: str) -> None:
         )
         repeated_lock_alert.send(sender=type(row), **details)
         mail_admins(
-            "Repeated sign-in locks",
-            f"Sign-in for {who} was locked {row.locks} times in a row; the current lock lasts {minutes} minutes.",
+            gettext("Repeated sign-in locks"),
+            gettext("Sign-in for %(who)s was locked %(locks)d times in a row; the current lock lasts %(minutes)d minutes.")
+            % {"who": who, "locks": row.locks, "minutes": minutes},
             fail_silently=True,
         )
 

@@ -1,0 +1,392 @@
+/* A review's page, staff's and its station owner's (radio_crestin/admin/review_page.py; each admin's Media): one
+   conversation. The card holds the listener's letter: who wrote it, the station and the song as chips, the date on
+   the right, the stars large (the page's one colour besides the accent), then the message, the main text, 18/30.
+   The station's reply lies in a band across the card's foot, tinted with the accent's soft shade: the station's
+   voice; hidden by the team, or not written yet, the band turns grey. The rail beside it: where to go next, the
+   station, the listener. No colours of its own: the theme's tokens only. */
+.review-card {
+  max-width: 46rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--raised);
+}
+.review-letter {
+  padding: 28px 32px 32px;
+}
+.review-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 14px;
+}
+.review-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: var(--bg-sub);
+  color: var(--text-2);
+  font-size: 16px;
+  font-weight: 600;
+}
+.review-who {
+  min-width: 0;
+}
+.review-name {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.review-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.review-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 9999px;
+  background: var(--bg-sub);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.review-chip-pic {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--raised);
+}
+.review-chip-pic.is-round {
+  border-radius: 9999px;
+}
+.review-chip-pic.is-empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+.review-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-chip-sub {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.review-date {
+  margin: 2px 0 0;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.review-stars {
+  display: flex;
+  align-items: center;
+  margin: 28px 0 0;
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: 2px;
+}
+.review-stars-on {
+  color: var(--label-yellow);
+}
+.review-stars-off {
+  color: var(--border-strong);
+}
+.review-stars-label {
+  margin-left: 10px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.review-message {
+  max-width: 62ch;
+  margin: 12px 0 0;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 30px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.review-message.is-empty {
+  color: var(--text-3);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* The station's reply: its logo, its name and when, the reply under them, in line with the name. */
+.review-reply {
+  padding: 24px 32px 28px;
+  border-top: 1px solid var(--border);
+  background: var(--primary-soft);
+  background: color-mix(in oklab, var(--primary) 6%, var(--raised));
+}
+.review-reply.is-hidden,
+.review-reply.is-none {
+  background: var(--bg-sub);
+}
+.review-reply-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.review-logo,
+.review-station-logo {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  object-fit: cover;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.review-logo.is-empty,
+.review-station-logo.is-empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.review-reply-who {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.review-reply-who strong {
+  font-weight: 600;
+}
+.review-reply-when {
+  color: var(--text-2);
+}
+.review-reply-body {
+  max-width: 62ch;
+  margin: 8px 0 0 44px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 24px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.review-reply.is-hidden .review-reply-body {
+  color: var(--text-3);
+}
+.review-hidden-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0 44px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.review-hidden-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.review-reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0 44px;
+}
+.review-reply-none {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The rail: the next unopened review (the owner's), newer / older, back to the list; the station; the listener. */
+.review-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.review-nav-next {
+  justify-content: center;
+  width: 100%;
+}
+.review-nav-note {
+  margin: -4px 0 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+.review-nav-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.review-nav-done svg {
+  flex: none;
+  color: var(--ok-dot);
+}
+.review-nav-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.review-nav-pair .el-btn {
+  justify-content: center;
+}
+.review-nav-pair .is-off {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+.review-nav-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  margin-top: 2px;
+  color: var(--primary-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.review-nav-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.review-nav-back:focus-visible {
+  outline: none;
+  border-radius: 4px;
+  box-shadow: var(--focus);
+}
+.review-station {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.review-station-logo {
+  width: 40px;
+  height: 40px;
+}
+.review-station-text {
+  min-width: 0;
+}
+.review-station-name {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.review-station-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+.review-station-star {
+  margin-right: -2px;
+  color: var(--label-yellow);
+}
+.review-station-score strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.review-rail-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.review-station-score.is-quiet,
+.review-rail-text.is-quiet {
+  color: var(--text-2);
+}
+
+/* On a wide screen the rail stands right beside the card (the theme's 9 + 3 columns would leave a gap between them);
+   narrower, the conversation comes first, the rail after it (the theme puts a record's rail first there). */
+@media (min-width: 1200px) {
+  .el-record-cols:has(.review-card) {
+    grid-template-columns: minmax(0, 46rem) minmax(16rem, 20rem);
+  }
+  .el-record-cols:has(.review-card) > .el-record-main {
+    grid-column: 1;
+  }
+  /* The right column: the rail, and under it staff's "Recent activity" and "Events" (admin_portal's .el-record-side). */
+  .el-record-cols:has(.review-card) > .el-record-side {
+    grid-column: 2;
+  }
+}
+@media (max-width: 1199.98px) {
+  .el-record-cols:has(.review-card) .el-record-rail {
+    order: 0;
+  }
+}
+@media (max-width: 639.98px) {
+  .review-card {
+    border-radius: var(--r-card);
+  }
+  .review-letter {
+    padding: 20px 18px 24px;
+  }
+  .review-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 12px;
+  }
+  .review-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+  .review-date {
+    grid-column: 2;
+    margin-top: 6px;
+  }
+  .review-stars {
+    margin-top: 22px;
+    font-size: 20px;
+  }
+  .review-message {
+    font-size: 17px;
+    line-height: 28px;
+  }
+  .review-reply {
+    padding: 20px 18px 22px;
+  }
+  .review-reply-body,
+  .review-hidden-note,
+  .review-reply-actions {
+    margin-left: 0;
+  }
+}

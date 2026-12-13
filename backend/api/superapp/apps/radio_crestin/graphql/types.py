@@ -353,6 +353,7 @@ class StationType:
             return []
 
         from ..models import Reviews as ReviewsModel
+        from ..services.review_service import reply_time
 
         reviews = ReviewsModel.objects.filter(
             station_id=self.id,
@@ -369,7 +370,9 @@ class StationType:
                 user_identifier=None,
                 created_at=r.created_at.isoformat(),
                 updated_at=r.updated_at.isoformat(),
-                verified=None
+                verified=None,
+                station_reply=r.public_reply or None,
+                station_reply_at=reply_time(r),
             )
             for r in reviews
         ]
@@ -427,10 +430,16 @@ class ReviewType:
     song_id: Optional[int]
     stars: int
     message: Optional[str]
+    # Always null: kept for older clients' queries. The device id a review was written with is private: an update
+    # from it may change the review's email.
     user_identifier: Optional[str]
     created_at: str
     updated_at: str
     verified: bool
+    # The station's public reply (plain text, newlines kept) and when it was written or last edited; null when
+    # there is none or staff hid it. The reviewer's email is never served.
+    station_reply: Optional[str] = None
+    station_reply_at: Optional[str] = None
 
 
 @strawberry.input
@@ -441,6 +450,8 @@ class SubmitReviewInput:
     stars: int = 5  # Default to 5 stars, validated in service to be 0-5
     message: Optional[str] = None
     user_identifier: Optional[str] = None
+    # Optional and private: only to email the reviewer the station's reply. Empty keeps the one given before.
+    email: Optional[str] = None
 
 
 @strawberry.type

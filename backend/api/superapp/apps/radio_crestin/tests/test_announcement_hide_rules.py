@@ -191,7 +191,10 @@ class AdminPageTests(TestCase):
         saved = Announcement.objects.get(slug='reminders')
         self.assertEqual((saved.hide_after_clicks, saved.impressions_after_click, saved.hide_click_target),
                          (2, 3, 'any'))
-        change = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(saved.pk,)))
+        record = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(saved.pk,)))
+        self.assertContains(record, 'After clicks, then a few more impressions')  # the record page reads the preset
+        # Unfold's form edits an announcement.
+        change = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(saved.pk,)) + '?_edit=1')
         self.assertContains(change, 'value="clicks_then_impressions"')
         self.assertEqual(change.context['adminform'].form['hide_preset'].value(), 'clicks_then_impressions')
 

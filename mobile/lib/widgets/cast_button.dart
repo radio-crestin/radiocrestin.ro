@@ -487,10 +487,10 @@ class _DeviceSheetState extends State<_DeviceSheet>
                   ),
               },
             ),
-            const _SectionLabel('SAU'),
+            const _SectionLabel('Sau'),
             _DeviceRow(
               icon: Icons.tv_rounded,
-              title: 'Aplicația pe televizor',
+              title: 'Pe televizor',
               subtitle: 'Android TV și Apple TV',
               beta: true,
               onTap: () => _showSheet(context, const _TvInstructionsSheet()),
@@ -656,7 +656,7 @@ class _DeviceList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionLabel(
-          'DISPOZITIVE',
+          'Dispozitive',
           padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
         ),
         if (Platform.isIOS) _AirPlayRow(devicesNearby: airPlayNearby),
@@ -852,16 +852,16 @@ class _ScanStatusLine extends StatelessWidget {
               color: colors.spinner,
             ),
           ),
-          text: 'Căutăm Chromecast în Wi-Fi…',
+          text: 'Căutăm dispozitive Chromecast prin Wi-Fi…',
         ),
       _ScanStatus.done => _StatusLine(
           leading: Icon(Icons.wifi_rounded, size: 18, color: colors.label),
-          text: 'Lipsește un Chromecast?',
+          text: 'Nu vezi dispozitivul tău?',
           button: rescan,
         ),
       _ScanStatus.empty => _StatusLine(
           leading: Icon(Icons.wifi_rounded, size: 18, color: colors.label),
-          text: 'Niciun Chromecast în acest Wi-Fi.',
+          text: 'Nu am găsit niciun Chromecast în rețeaua Wi-Fi.',
           button: rescan,
         ),
       _ScanStatus.blocked => _StatusLine(
@@ -870,7 +870,7 @@ class _ScanStatusLine extends StatelessWidget {
             size: 18,
             color: colors.accent,
           ),
-          text: 'Chromecast are nevoie de acces la rețeaua locală.',
+          text: 'Permite accesul la rețeaua locală pentru Chromecast.',
           button: _LineButton(
             label: 'Setări',
             icon: Icons.north_east_rounded,
@@ -971,7 +971,7 @@ class _ConnectedDevice extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionLabel(
-          'CONECTAT',
+          'Conectat',
           padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
         ),
         Padding(
@@ -1239,7 +1239,7 @@ class _BetaBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        'BETA',
+        'Beta',
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w800,
@@ -1281,8 +1281,8 @@ class _TvInstructionsSheet extends StatelessWidget {
                 fontSize: 20, fontWeight: FontWeight.w700, color: onSurface)),
             const SizedBox(height: 8),
             Text(
-              'Aplicația pentru TV este în versiune beta — instaleaz-o direct '
-              'pe televizor pentru cea mai bună experiență.',
+              'Aplicația pentru televizor este în versiune beta. '
+              'Instaleaz-o direct pe televizor.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: dim, height: 1.5)),
             const SizedBox(height: 24),
@@ -1293,10 +1293,10 @@ class _TvInstructionsSheet extends StatelessWidget {
               iconColor: Colors.green,
               title: 'Android TV',
               steps: const [
-                'Deschide Google Play Store pe televizor',
-                'Caută „Radio Creștin"',
-                'Apasă „Instalează"',
-                'Deschide aplicația și alege stația preferată',
+                'Deschide Google Play pe televizor',
+                'Caută „Radio Creștin”',
+                'Apasă pe „Instalează”',
+                'Deschide aplicația și alege postul preferat',
               ],
             ),
             const SizedBox(height: 12),
@@ -1308,9 +1308,9 @@ class _TvInstructionsSheet extends StatelessWidget {
               title: 'Apple TV',
               steps: const [
                 'Deschide App Store pe Apple TV',
-                'Caută „Radio Creștin"',
-                'Apasă „Obține" și instalează aplicația',
-                'Deschide aplicația și alege stația preferată',
+                'Caută „Radio Creștin”',
+                'Apasă pe „Obține” și instalează aplicația',
+                'Deschide aplicația și alege postul preferat',
               ],
             ),
           ],
@@ -1349,7 +1349,7 @@ class _CarInstructionsSheet extends StatelessWidget {
                 fontSize: 20, fontWeight: FontWeight.w700, color: onSurface)),
             const SizedBox(height: 8),
             Text(
-              'Conectează telefonul la mașină pentru a folosi aplicația pe ecranul de bord.',
+              'Folosește Radio Creștin pe ecranul mașinii.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: dim, height: 1.5)),
             const SizedBox(height: 24),
@@ -1360,10 +1360,10 @@ class _CarInstructionsSheet extends StatelessWidget {
               iconColor: Colors.green,
               title: 'Android Auto',
               steps: const [
-                'Conectează telefonul la mașină prin USB sau wireless',
+                'Conectează telefonul la mașină prin cablu USB sau fără fir',
                 'Pornește Android Auto pe ecranul mașinii',
                 'Deschide secțiunea Audio',
-                'Apasă „Radio Creștin" și alege stația',
+                'Apasă pe „Radio Creștin” și alege postul',
               ],
             ),
             const SizedBox(height: 12),
@@ -1374,15 +1374,16 @@ class _CarInstructionsSheet extends StatelessWidget {
               iconColor: onSurface,
               title: 'Apple CarPlay',
               steps: const [
-                'Conectează iPhone-ul la mașină prin USB sau wireless',
+                'Conectează iPhone-ul la mașină prin cablu USB sau fără fir',
                 'Pornește CarPlay pe ecranul mașinii',
-                'Apasă pictograma „Radio Creștin"',
-                'Alege stația și ascultă',
+                'Apasă pe pictograma „Radio Creștin”',
+                'Alege postul și ascultă',
               ],
             ),
             const SizedBox(height: 16),
             Text(
-              'Sfat: aplicația trebuie să fie instalată pe acest telefon, iar Android Auto sau CarPlay să fie activat în setările mașinii.',
+              'Instalează Radio Creștin pe telefon și activează Android Auto '
+              'sau CarPlay în setările mașinii.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: dim, height: 1.5)),
           ],

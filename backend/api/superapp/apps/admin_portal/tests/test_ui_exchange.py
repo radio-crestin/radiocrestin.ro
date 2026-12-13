@@ -1,4 +1,4 @@
-"""Import and export (README.md "Import and export"): the bounded formats, the upload store, the dialogs and pages,
+"""Import and export (ui/data_exchange.py): the bounded formats, the upload store, the dialogs and pages,
 permissions, the audit trail, the template files and the settings."""
 
 import datetime as dt
@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from import_export.formats.base_formats import CSV, JSON, TSV, XLSX
@@ -25,14 +25,16 @@ from ..admin import SuperAppModelAdmin
 from ..audit.admin import describe
 from ..audit.models import AuditEvent, Category, Result
 from ..models import ExchangeUpload
+from ..package import APP, here
 from ..ui import exchange_formats as fmt
 from ..ui.data_exchange import ImportColumn, describe_columns, template_file
 from ..ui.exchange_formats import FileRefusedError
 from ..ui.upload_store import DatabaseStorage, remove_expired
-from .urls import ExchangeGroupResource
+from .urls import ExchangeGroupResource, scoped_exchange_site
 
-URLS = "superapp.apps.admin_portal.tests.urls"
+URLS = here(".tests.urls")
 HTMX = {"HX-Request": "true", "HX-Target": "modal-content"}
+CONTAINER = {"HX-Request": "true", "X-UI-Container": "dialog"}
 
 
 def _user(name, **flags):
@@ -131,6 +133,15 @@ class FormatTests(SimpleTestCase):
         self.assertEqual(sheet["A2"].value, "'=1+1")
         self.assertEqual(sheet["B2"].value, "-5")
         self.assertEqual(dataset[0][0], "=1+1")  # the dataset itself is untouched
+
+    def test_an_export_imports_back_as_it_was(self):
+        cells = ("=1+1", "-5", "@SUM(A1)", "plain", "+49 30 1234", "'quoted", "'-5")
+        dataset = tablib.Dataset(cells, headers=list("abcdefg"))
+        for format_class in (fmt.CsvFormat, fmt.XlsxFormat):
+            with self.subTest(format_class.__name__):
+                exported = format_class().export_data(dataset)
+                exported = exported.encode() if isinstance(exported, str) else exported
+                self.assertEqual(tuple(format_class().create_dataset(exported)[0]), cells)
 
     def test_formats_follow_the_projects_settings(self):
         self.assertEqual(fmt.import_formats(), fmt.FORMATS)
@@ -240,8 +251,8 @@ class ExchangePageTests(TestCase):
 
     def test_the_list_menu_opens_dialogs(self):
         body = self.client.get(reverse("exchange_test:auth_group_changelist")).content.decode()
-        self.assertIn('hx-get="/exchange-test/auth/group/import/"', body)
-        self.assertIn('hx-get="/exchange-test/auth/group/export/"', body)
+        self.assertIn('href="/exchange-test/auth/group/import/" data-ui-dialog', body)  # a container
+        self.assertIn('href="/exchange-test/auth/group/export/" data-ui-dialog', body)  # a container (ui/containers.py)
 
     def test_import_dialog_and_page(self):
         dialog = self.client.get(reverse("exchange_test:auth_group_import"), headers=HTMX)
@@ -258,12 +269,37 @@ class ExchangePageTests(TestCase):
         self.assertIn("Import groups", page)
         self.assertIn('id="ui-import-form"', page)
 
+    def test_import_in_a_container(self):
+        url = reverse("exchange_test:auth_group_import")
+        step1 = self.client.get(url, headers=CONTAINER)
+        body = step1.content.decode()
+        self.assertIn("data-ui-frame", body)
+        self.assertIn('id="ui-import-form"', body)
+        self.assertIn('enctype="multipart/form-data"', body)
+        self.assertIn('hx-post="/exchange-test/auth/group/import/"', body)
+        upload = SimpleUploadedFile("groups.csv", b"id,name\n,Writers\n", content_type="text/csv")
+        preview = self.client.post(url, {"import_file": upload, "format": "0", "resource": "0"}, headers=CONTAINER)
+        self.assertEqual(preview.status_code, 200)
+        self.assertIn('id="ui-import-confirm"', preview.content.decode())
+        self.assertIn("Confirm import", preview.content.decode())
+        confirm = preview.context["confirm_form"]
+        data = {name: confirm[name].value() for name in confirm.fields}
+        done = self.client.post(reverse("exchange_test:auth_group_process_import"), data, headers=CONTAINER)
+        self.assertEqual(done["HX-Redirect"], reverse("exchange_test:auth_group_changelist"))  # the list loads
+        self.assertTrue(Group.objects.filter(name="Writers").exists())
+        bad = self.client.post(url, {"format": "0", "resource": "0"}, headers=CONTAINER)
+        self.assertEqual(bad.status_code, 422)  # the form again, with its problem (containers.invalid)
+        self.assertIn('id="ui-import-form"', bad.content.decode())
+
     def test_export_dialog_and_page(self):
-        dialog = self.client.get(reverse("exchange_test:auth_group_export"), headers=HTMX).content.decode()
+        dialog = self.client.get(reverse("exchange_test:auth_group_export"), headers=CONTAINER).content.decode()
         self.assertNotIn("<html", dialog[:300].lower())
+        self.assertIn("data-ui-frame", dialog)
         self.assertIn('id="ui-export-form"', dialog)
+        self.assertIn('hx-boost="false"', dialog)  # the download is a plain post
+        self.assertIn('form="ui-export-form"', dialog)  # the footer's Export posts it
         self.assertIn("Exports the 1 row.", dialog)
-        filtered = self.client.get(reverse("exchange_test:auth_group_export") + "?q=nobody", headers=HTMX)
+        filtered = self.client.get(reverse("exchange_test:auth_group_export") + "?q=nobody", headers=CONTAINER)
         self.assertIn("This view has no rows", filtered.content.decode())
         page = self.client.get(reverse("exchange_test:auth_group_export")).content.decode()
         self.assertIn("Export groups", page)
@@ -333,6 +369,10 @@ class ExchangePageTests(TestCase):
         self.assertRedirects(response, reverse("exchange_test:auth_group_import"), fetch_redirect_response=False)
         self.assertFalse(Group.objects.filter(name="Writers").exists())
 
+    def test_a_confirm_without_the_previews_fields_goes_back_to_choosing_the_file(self):
+        response = self.client.post(reverse("exchange_test:auth_group_process_import"), {})
+        self.assertRedirects(response, reverse("exchange_test:auth_group_import"), fetch_redirect_response=False)
+
     def test_export_downloads_and_is_recorded(self):
         response = self.client.post(
             reverse("exchange_test:auth_group_export"),
@@ -340,7 +380,7 @@ class ExchangePageTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn(f"groups-{timezone.localdate().isoformat()}.csv", response["Content-Disposition"])
-        self.assertIn("Editors", response.content.decode())
+        self.assertIn("Editors", b"".join(response.streaming_content).decode())  # CSV streams
         event = AuditEvent.objects.get(action="data.export")
         self.assertEqual((event.result, event.category), (Result.SUCCESS, Category.EXPORT))
         self.assertEqual((event.details["rows"], event.details["format"]), (1, "CSV"))
@@ -384,7 +424,7 @@ def _own_middleware():
     return [
         name
         for name in settings.MIDDLEWARE
-        if not name.startswith("superapp.apps.") or name.startswith("superapp.apps.admin_portal.")
+        if not name.startswith("superapp.apps.") or name.startswith(f"{APP}.")
     ]
 
 
@@ -419,10 +459,11 @@ class ExchangePermissionTests(TestCase):
         self.assertIn("/exchange-test/auth/group/export/", body)
         self.assertNotIn("/exchange-test/auth/group/import/", body)
 
-    def test_add_and_change_permissions_import(self):
-        self._grant("view_group", "add_group")
+    def test_add_or_change_permission_imports(self):
+        """Each row then needs the permission it uses (test_exchange_access)."""
+        self._grant("view_group")
         self.assertEqual(self.client.get(reverse("exchange_test:auth_group_import")).status_code, 403)
-        self._grant("change_group")
+        self._grant("add_group")
         self.assertEqual(self.client.get(reverse("exchange_test:auth_group_import")).status_code, 200)
 
     def test_no_view_permission_no_export(self):
@@ -435,6 +476,41 @@ class ExchangePermissionTests(TestCase):
         self._grant("view_group", "add_group", "change_group")
         self.assertEqual(self.client.get(reverse("exchange_test:auth_group_import")).status_code, 403)
         self.assertEqual(self.client.get(reverse("exchange_test:auth_group_export")).status_code, 403)
+
+
+@override_settings(ROOT_URLCONF=URLS)
+class ExportItemsTests(TestCase):
+    """An "export selected" POST (`export_items`) names rows of this export only (get_valid_export_item_pks): the
+    scoped admin exports only the groups named after the person."""
+
+    def setUp(self):
+        self.user = _user("ava", is_staff=True, is_superuser=True)
+        self.client.force_login(self.user)
+        self.mine = Group.objects.create(name=f"{self.user.get_username()} editors")
+        self.theirs = Group.objects.create(name="ben editors")
+
+    def _post(self, *items):
+        fields = {"exchangegroupresource_id": "on", "exchangegroupresource_name": "on", "export_items": items}
+        return self.client.post(reverse("scoped_exchange_test:auth_group_export"), {"format": "0", **fields})
+
+    def test_a_named_row_of_this_export(self):
+        rows = b"".join(self._post(str(self.mine.pk)).streaming_content).decode()
+        self.assertIn(self.mine.name, rows)
+        self.assertNotIn(self.theirs.name, rows)
+
+    def test_a_row_out_of_scope_is_refused_like_a_missing_one(self):
+        for value in (self.theirs.pk, 10**6, 2**63, "x"):
+            with self.subTest(value):
+                response = self._post(str(value))
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(response.has_header("Content-Disposition"))
+
+    def test_the_choices_are_the_posted_rows_not_the_table(self):
+        posted = [str(self.mine.pk)] * 989 + [str(self.theirs.pk)]
+        request = RequestFactory().post("/", {"export_items": posted})
+        request.user = self.user
+        admin = scoped_exchange_site._registry[Group]
+        self.assertEqual(list(admin.get_valid_export_item_pks(request)), [self.mine.pk])
 
 
 # -------------------------------------------------------------------------------------------------------- settings
@@ -478,6 +554,46 @@ class ExchangeSettingsTests(SimpleTestCase):
         self.assertEqual([problem.id for problem in check_import_limits()], ["admin_portal.E107"] * 2)
 
 
+class ExportShownImportSetUpTests(SimpleTestCase):
+    """Export what's shown, import if set up (the module's docstring)."""
+
+    def setUp(self):
+        from django.test import RequestFactory  # noqa: PLC0415
+
+        self.request = RequestFactory().get("/")
+
+    def test_import_only_with_a_resource_of_its_own(self):
+        self.assertFalse(_group_admin().import_set_up())
+        self.assertTrue(_group_admin(resource_classes=[ExchangeGroupResource]).import_set_up())
+        self.assertFalse(_group_admin(resource_classes=[ExchangeGroupResource], ui_import=False).import_set_up())
+        self.assertTrue(_group_admin(ui_import=True).import_set_up())
+
+    def test_the_default_export_holds_the_shown_fields_and_no_secret(self):
+        shown = {"list_display": ["name"], "fields": ["name", "permissions"]}
+        self.assertEqual(_group_admin(**shown).default_export_fields(self.request), ["id", "name", "permissions"])
+        self.assertEqual(_group_admin(list_display=["name"], fields=["name"]).default_export_fields(self.request),
+                         ["id", "name"])  # permissions: not shown
+        for secret in ({"secret_fields": ("name",)}, {"export_exclude": ("name",)},
+                       {"export_secret_pattern": "^name$"}):
+            with self.subTest(secret):
+                self.assertNotIn("name", _group_admin(**shown, **secret).default_export_fields(self.request))
+        resource = _group_admin(**shown).get_export_resource_classes(self.request)[0]
+        self.assertEqual([field.column_name for field in resource().get_export_fields()], ["id", "name", "permissions"])
+        named = _group_admin(resource_classes=[ExchangeGroupResource]).get_export_resource_classes(self.request)
+        self.assertEqual(list(named), [ExchangeGroupResource])
+
+    def test_the_secret_pattern(self):
+        import re  # noqa: PLC0415
+
+        from ..ui.data_exchange import EXPORT_SECRET_PATTERN  # noqa: PLC0415
+
+        caught = ["password", "fcm_token", "client_secret", "playlist_api_key", "token_hash", "key_hash", "ip",
+                  "ip_address", "device_last_ip", "visitor_ip", "session_id", "anonymous_session_id", "session_key"]
+        kept = ["name", "description", "zip_code", "email", "listening_session", "shipping"]
+        self.assertEqual([n for n in caught if not re.search(EXPORT_SECRET_PATTERN, n, re.IGNORECASE)], [])
+        self.assertEqual([n for n in kept if re.search(EXPORT_SECRET_PATTERN, n, re.IGNORECASE)], [])
+
+
 class GalleryExchangeTests(TestCase):
     """The gallery's sample dialogs draw the real templates."""
 
@@ -493,8 +609,10 @@ class GalleryExchangeTests(TestCase):
         preview = self.client.post(f"{url}?part=import", headers=HTMX).content.decode()
         self.assertIn('id="ui-import-confirm"', preview)
         self.assertIn("1 left out", preview)
-        export = self.client.get(f"{url}?part=export", headers=HTMX).content.decode()
-        self.assertIn("1 more field", export)
+        export = self.client.get(f"{url}?part=export", headers=CONTAINER).content.decode()
+        self.assertIn("data-ui-frame", export)
+        self.assertIn("Default (5)", export)
+        self.assertIn("All columns (6)", export)
         download = self.client.post(f"{url}?part=export", {"format": "0", "resource": "0"})
         self.assertIn("INV-2026-0042", download.content.decode())
         done = self.client.post(f"{url}?part=import-confirm")

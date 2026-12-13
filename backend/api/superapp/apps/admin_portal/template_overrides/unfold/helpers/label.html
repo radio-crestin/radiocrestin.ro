@@ -1,7 +1,0 @@
-{% load ui %}{% comment %}
-Unfold's status label (used by @display(label=...) and our templates) as the
-theme's pill: a word plus a colour. type/variant success|danger|warning|
-info|primary map to the theme's ok|bad|warn|info|brand; anything else is
-neutral. Same arguments as Unfold's: text, type, variant, href, icon, class,
-label_title.
-{% endcomment %}{% firstof type variant "" as kind %}<{% if href %}a href="{{ href }}"{% else %}span{% endif %} class="el-pill el-p-{{ kind|tone }}{% if class %} {{ class }}{% endif %}"{% if label_title %} title="{{ label_title }}"{% endif %}>{% if icon %}{% icon icon size=12 stroke=2.2 %}{% endif %}{{ text }}</{% if href %}a{% else %}span{% endif %}>

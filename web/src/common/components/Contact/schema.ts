@@ -69,8 +69,8 @@ const contactSection = (nameRequired: boolean): SectionDef => ({
 });
 
 /**
- * What we ask about a station to add: the new-station form's own sections (/contact/radio-nou/), also the
- * "add a station" cards of a station owner's update page (/actualizare-radio/…, `new-<n>-<field>`).
+ * What we ask about a station to add: the new-station form's own sections (/contact/radio-nou/). The partner
+ * portal (backend app `partners`) asks the same, validated by the backend's services/contact_form.py.
  */
 export const NEW_STATION_SECTIONS: SectionDef[] = [
   {

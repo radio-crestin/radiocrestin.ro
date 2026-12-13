@@ -235,7 +235,7 @@ class _Groups extends StatelessWidget {
   static String get _whatsappUrl {
     final info =
         '[RadioCrestin/Android TV/v${globals.appVersion}/${globals.deviceId}]';
-    final message = '$info\n\nBuna ziua,\n';
+    final message = '$info\n\nBună ziua,\n';
     return 'https://wa.me/$_whatsappNumber?text=${Uri.encodeComponent(message)}';
   }
 
@@ -361,7 +361,7 @@ class _Groups extends StatelessWidget {
       title: 'Scrie-ne pe WhatsApp',
       url: _whatsappUrl,
       caption: 'Scanează codul QR cu telefonul pentru a ne scrie direct pe '
-          'WhatsApp. Mesajul include automat versiunea aplicației.',
+          'WhatsApp. Mesajul include versiunea aplicației și ID-ul dispozitivului.',
       detail: '+40 766 338 046',
     );
   }

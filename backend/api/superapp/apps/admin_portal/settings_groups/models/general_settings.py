@@ -29,6 +29,16 @@ class GeneralSettings(SettingsGroup):
     settings_order = 10
     settings_icon = "settings"
     audit_values = ("site_name", "time_zone")
+    settings_fieldsets = (
+        (
+            _("Name"),
+            {"fields": ("site_name",), "description": _("What people see in the sidebar and the browser's tab.")},
+        ),
+        (
+            _("Dates and times"),
+            {"fields": ("time_zone",), "description": _("The time zone every page shows times in.")},
+        ),
+    )
 
     site_name = models.CharField(
         _("Site name"),

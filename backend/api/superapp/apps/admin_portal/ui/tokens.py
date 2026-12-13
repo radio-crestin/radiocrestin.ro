@@ -1,5 +1,6 @@
 """Unfold's colour scales, chosen so that Unfold's own markup lands on the
-theme's tokens (frontend/css/tokens.css). Unfold doesn't swap its scale
+dashboard theme's tokens (themes/dashboard/tokens.css; the Unfold theme sets Unfold's own scales in
+themes/unfold/tokens.css). Unfold doesn't swap its scale
 in dark mode: its templates pick other steps (`bg-white dark:bg-base-900`,
 `border-base-200 dark:border-base-800`), so the steps below are the
 theme's light colours at the low end and its dark colours at the high
@@ -10,36 +11,35 @@ from __future__ import annotations
 
 from typing import Final
 
-# Gray: the theme's neutrals (light: 50-700, dark: 800-950).
+# Gray: the theme's neutrals (light: 50-700, Stripe's slate; dark: 800-950, zinc).
 BASE: Final[dict[str, str]] = {
-    "50": "#F6F8FA",  # --bg-sub: page panels, the sidebar
-    "100": "#F0F2F5",  # hover, between --bg-sub and --border
-    "200": "#EBEEF1",  # --border
-    "300": "#D8DEE4",  # --border-strong
-    "400": "#A3ACBA",  # icons (--neutral-dot)
-    "500": "#687385",  # --text-3: subtle text
-    "600": "#596171",  # --text-2
-    "700": "#414552",  # --text-body
-    "800": "#262A33",  # dark --border
-    "900": "#111318",  # dark --bg
-    "950": "#0B0D11",
+    "50": "#F4F7FA",  # --bg-sub: panels, hover, the search field
+    "100": "#ECF1F6",  # hover on a panel
+    "200": "#E1EAF3",  # --border
+    "300": "#D4DEE9",  # --border-strong
+    "400": "#95A4BA",  # icons (--border-hover)
+    "500": "#50617A",  # --text-3: subtle text
+    "600": "#3C4F69",  # --text-2
+    "700": "#273951",  # --text-body
+    "800": "#27272A",  # dark --border
+    "900": "#111113",  # dark --bg
+    "950": "#09090B",
 }
 
-# The brand. Unfold writes link text in primary-600 (light) and primary-500
-# (dark), so those are the theme's --primary-text values that read at
-# 4.5:1 on its panels; our buttons use --primary (#635BFF) itself.
+# The accent (cobalt; themes/colors.py's accent_tokens("#314EF4") and its steps). Unfold writes link text in
+# primary-600 (light) and primary-500 (dark): both read at 4.5:1 on the theme's panels.
 PRIMARY: Final[dict[str, str]] = {
-    "50": "#F1F0FF",  # --primary-soft
-    "100": "#E6E4FF",
-    "200": "#CFCCFF",
-    "300": "#BDB8FF",  # dark --brand-fg
-    "400": "#ABA6FF",  # dark --primary-text (links on dark)
-    "500": "#7069FF",  # dark --primary-hover: Unfold's dark link colour
-    "600": "#5851EA",  # --primary-text: Unfold's light link and accent colour
-    "700": "#4F46D8",  # --brand-fg
-    "800": "#4338C2",
-    "900": "#3A33A8",
-    "950": "#23214A",  # dark --primary-soft
+    "50": "#F3F7FF",  # --primary-soft
+    "100": "#E3EBFF",  # --brand-bg
+    "200": "#C8D7FD",  # --brand-border
+    "300": "#AFC5FE",
+    "400": "#7FA0FB",  # dark --primary-text (links on dark)
+    "500": "#577DFB",  # Unfold's dark link colour
+    "600": "#314EF4",  # --primary, --primary-text: Unfold's light link and accent colour
+    "700": "#202AD4",  # --primary-pressed
+    "800": "#30447D",  # dark --brand-border
+    "900": "#1D2A56",  # dark --brand-bg
+    "950": "#182448",  # dark --primary-soft
 }
 
 FONT: Final[dict[str, str]] = {

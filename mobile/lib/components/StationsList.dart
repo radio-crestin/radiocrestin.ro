@@ -12,6 +12,7 @@ import '../services/analytics_service.dart';
 import '../services/playlist_controller.dart';
 import '../types/Station.dart';
 import '../types/playlist_item.dart';
+import '../utils/romanian_count.dart';
 import '../utils/station_search.dart';
 import '../utils/station_ui.dart';
 import '../widgets/re_add_station_button.dart';
@@ -374,7 +375,7 @@ class StationsList extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 1),
                                     Text(
-                                      station.averageRating.toStringAsFixed(1),
+                                      station.averageRating.toStringAsFixed(1).replaceFirst('.', ','),
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
@@ -400,7 +401,7 @@ class StationsList extends StatelessWidget {
                                     // available (see Station.isDown).
                                     child: station.isDown
                                       ? const Text(
-                                          "Stație posibil indisponibilă",
+                                          "Postul pare indisponibil",
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -442,7 +443,11 @@ class StationsList extends StatelessWidget {
                                           ),
                                           Flexible(
                                             child: Text(
-                                              '${station.totalListeners} ascultator${station.totalListeners == 1 ? "" : "i"}',
+                                              romanianCount(
+                                                station.totalListeners!,
+                                                one: 'ascultător',
+                                                many: 'ascultători',
+                                              ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -687,7 +692,7 @@ class _HiddenStationCard extends StatelessWidget {
   final Station station;
   final VoidCallback onShow;
 
-  static const String hiddenLabel = 'Ascunsă';
+  static const String hiddenLabel = 'Ascuns';
 
   /// How much of the logo shows through.
   static const double _logoOpacity = 0.35;

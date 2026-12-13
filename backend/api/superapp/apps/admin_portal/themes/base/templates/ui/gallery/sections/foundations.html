@@ -1,0 +1,26 @@
+{% load i18n %}{% comment %}The gallery's foundations (DESIGN_SYSTEM.md §2-§6): the theme's colour tokens, type scale, spacing, radii, elevation and motion, drawn from the tokens themselves.{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-foundations">
+    <h2 id="g-foundations" class="el-sec-title">{% trans "Foundations" %}</h2>
+    <p class="el-muted">{% blocktrans with theme=ui_theme.label %}The tokens of the {{ theme }} theme in this mode (switch light and dark in the account menu). Components use these names only.{% endblocktrans %}</p>
+    <h3 class="el-gallery-sub">{% trans "Colour" %}</h3>
+    {% for group, names in tokens %}<div class="el-gallery-tokens" role="list" aria-label="{{ group }}">{% for name in names %}<div class="el-gallery-token" role="listitem"><span class="el-tok el-tok-{{ name }}" aria-hidden="true"></span><span class="el-mono">--{{ name }}</span></div>{% endfor %}</div>{% endfor %}
+    <h3 class="el-gallery-sub">{% trans "Type" %}</h3>
+    <div class="el-card el-gallery-type">
+        <div><span class="el-hint">{% trans "Display · 40/48 700" %}</span><p class="text-[40px] leading-[48px] font-bold text-text">{% trans "Start collecting payments" %}</p></div>
+        <div><span class="el-hint">{% trans "Page title · 28/36 700" %}</span><p class="text-[28px] leading-9 font-bold text-text">{% trans "Customers" %}</p></div>
+        <div><span class="el-hint">{% trans "Section heading · 16/24 700" %}</span><p class="text-[16px] leading-6 font-bold text-text">{% trans "Recommendations" %}</p></div>
+        <div><span class="el-hint">{% trans "Subheading · 14/20 600" %}</span><p class="text-[14px] leading-5 font-semibold text-text">{% trans "Payment methods" %}</p></div>
+        <div><span class="el-hint">{% trans "Body · 14/20 400" %}</span><p class="text-body">{% trans "Customers appear here after their first payment." %}</p></div>
+        <div><span class="el-hint">{% trans "Metric · 24/32 600, tabular" %}</span><p class="text-[24px] leading-8 font-semibold text-text tabular-nums">€12,480.50</p></div>
+        <div><span class="el-hint">{% trans "Caption · 12/16 400" %}</span><p class="text-[12px] leading-4 text-text-3">{% trans "Updated 3:28 PM" %}</p></div>
+        <div><span class="el-hint">{% trans "Code · 13 mono" %}</span><p class="el-mono text-text">cus_Q2b8LkT1x9</p></div>
+    </div>
+    <div class="el-gallery-trio">
+        <div class="el-stack-sm"><h3 class="el-gallery-sub">{% trans "Spacing" %}</h3><div class="el-gallery-space">{% for size, css in spacing %}<div><i class="{{ css }}" aria-hidden="true"></i><span class="el-mono">{{ size }}</span></div>{% endfor %}</div></div>
+        <div class="el-stack-sm"><h3 class="el-gallery-sub">{% trans "Radius" %}</h3><div class="el-gallery-radii">{% for label, css in radii %}<div><i class="{{ css }}" aria-hidden="true"></i><span class="el-mono">{{ label }}</span></div>{% endfor %}</div></div>
+    </div>
+    <h3 class="el-gallery-sub">{% trans "Elevation" %}</h3>
+    <div class="el-gallery-elev">{% for label, css in elevation %}<div class="{{ css }}"><span class="el-mono">{{ label }}</span></div>{% endfor %}<div class="el-gallery-scrim"><span class="el-mono">--scrim</span></div></div>
+    <h3 class="el-gallery-sub">{% trans "Motion" %}</h3>
+    <p class="el-hint">{% trans "Hover or focus a row: the dot travels in that duration. Things that enter ease out; nothing moves with reduced motion." %}</p>
+    <div class="el-gallery-motion">{% for label, css in motion %}<div class="el-gallery-motion-row" tabindex="0"><span class="el-mono">{{ label }}</span><span class="el-gallery-track"><i class="{{ css }}" aria-hidden="true"></i></span></div>{% endfor %}</div>
+</section>

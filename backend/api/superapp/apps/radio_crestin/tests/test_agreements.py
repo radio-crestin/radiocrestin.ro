@@ -238,10 +238,16 @@ class ApiTests(AgreementTestCase):
         self.post(accept(session_id='<script>'))
         self.assertEqual(AgreementAnswer.objects.get().session_id, '')
 
-    def test_entities_need_a_tax_id_and_role_individuals_do_not(self):
+    def test_entities_need_a_representatives_role_individuals_do_not(self):
         errors = self.post(accept(tax_id='', representative_role='')).json()['errors']
-        self.assertEqual(errors, {'tax_id': 'required', 'representative_role': 'required'})
+        self.assertEqual(errors, {'representative_role': 'required'})  # a CUI is optional (the user, 2026-12-12)
         response = self.post(accept(owner_type='individual', tax_id='', representative_role='',
+                                    legal_name='Ion Popescu'))
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_an_address_is_optional_for_an_organization_and_a_person(self):
+        self.assertEqual(self.post(accept(address='', tax_id='')).status_code, 200)
+        response = self.post(accept(owner_type='individual', tax_id='', representative_role='', address='',
                                     legal_name='Ion Popescu'))
         self.assertEqual(response.status_code, 200, response.content)
 
@@ -272,9 +278,12 @@ class ApiTests(AgreementTestCase):
                 self.assertEqual(errors, {'stream_url': 'invalid_url'})
         self.assertEqual(self.post(accept(public_email='contact@')).json()['errors'], {'public_email': 'invalid_email'})
 
-    def test_decline_needs_only_a_name_and_email_and_keeps_nothing_else(self):
-        self.assertEqual(self.post(decline(representative_email='')).json()['errors'],
-                         {'representative_email': 'required'})
+    def test_decline_needs_only_a_name_and_keeps_nothing_else(self):
+        self.assertEqual(self.post(decline(representative_name='')).json()['errors'],
+                         {'representative_name': 'required'})
+        # No representative's email is asked any more (2026-12-11); one the old page sends is kept as evidence.
+        self.assertEqual(self.post(decline(representative_email='')).status_code, 200)
+        AgreementAnswer.objects.all().delete()
         response = self.post(decline())
         self.assertEqual(response.status_code, 200, response.content)
         submission = AgreementAnswer.objects.get()
@@ -310,8 +319,11 @@ class EmailTests(AgreementTestCase):
         email = mail.outbox[0]
         self.assertEqual(email.to, ['contact@radiosperanta.ro'])
         self.assertEqual(email.reply_to, [terms.CONTACT_EMAIL])
-        self.assertIn(terms.page_url(self.agreement), email.body)
-        self.assertFalse(getattr(email, 'alternatives', None))  # plain text only
+        link = agreement_emails.update_link(self.agreement, agreements.stations_of(self.agreement))
+        self.assertTrue(link.url.startswith(terms.site_url()))
+        self.assertTrue(link.url.endswith(f'/actualizare-date/{self.agreement.code}/'))
+        self.assertIn(link.url, email.body)
+        self.assertIn(f'<a href="{link.url}">{link.text}</a>', email.alternatives[0][0])
         self.assertNotIn('Reamintire', email.subject)
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.status, AgreementStatus.SENT)
@@ -390,10 +402,23 @@ class AdminTests(AgreementTestCase):
         with patch(REQUEST_TASK) as task:
             page = self.client.post(self.changelist, data)
             self.assertContains(page, 'contact@radiosperanta.ro')
-            self.assertContains(page, 'Actualizare date Radio Speranța')
+            self.assertContains(page, 'Actualizare stații radio')
             task.assert_not_called()
             self.client.post(self.changelist, {**data, 'confirm': 'yes'})
         task.assert_called_once_with(self.agreement.pk)
+
+    def test_sending_one_shows_its_address_plainly_and_says_send_email(self):
+        url = reverse('admin:radio_crestin_agreement_send_request_one', args=(self.agreement.pk,))
+        page = self.client.get(url).content.decode()
+        self.assertRegex(page, r'class="send-to[^"]*text-xl[^"]*">.*contact@radiosperanta\.ro')
+        self.assertIn('To: <strong class="text-text">contact@radiosperanta.ro</strong>', page)
+        self.assertIn('Send email</button>', page)
+        self.assertNotIn('Send emails', page)
+        with patch(REQUEST_TASK) as task:
+            done = self.client.post(url, {'confirm': 'yes', 'action': 'send_request',
+                                          '_selected_action': [self.agreement.pk]}, follow=True)
+        task.assert_called_once_with(self.agreement.pk)
+        self.assertContains(done, 'The email to contact@radiosperanta.ro is on its way.')
 
     def test_the_station_page_has_no_agreement_button_any_more(self):
         page = self.client.get(reverse('admin:radio_crestin_stations_change', args=(self.station.pk,)))
@@ -409,9 +434,18 @@ class AdminTests(AgreementTestCase):
         self.assertContains(report, STATION.consents[0].en)
         self.assertContains(report, '203.0.113.9')
         self.assertContains(report, 'Not accepted yet')
+        # Where the answers come from: the website's form before the partner portal, the admin since.
+        self.assertContains(report, 'Until December 2026 the link opened a form on www.radiocrestin.ro')
+        self.assertContains(report, 'the answers are given in the Radio Creștin admin, after signing in')
         csv = self.client.get(reverse('admin:radio_crestin_agreement_export_csv')).content.decode()
         self.assertIn('Asociația Speranța', csv)
         self.assertIn('waiting', csv)
+
+    def test_the_evidence_copes_with_a_person_without_an_address(self):
+        agreements.record(self.agreement, agreements.validate(self.agreement, _post(accept(
+            owner_type='individual', tax_id='', representative_role='', address='', legal_name='Ion Popescu'))))
+        report = self.client.get(reverse('admin:radio_crestin_agreement_evidence_report'))
+        self.assertContains(report, '<tr><th>Address</th><td>România</td></tr>')
 
     def test_csv_cells_cannot_become_formulas(self):
         agreements.record(self.agreement, agreements.validate(self.agreement, _post(accept(
@@ -514,8 +548,9 @@ class ProducerTests(TestCase):
         self.addCleanup(patcher.stop)
 
     def test_its_link_and_page_are_the_producers(self):
+        # The partner portal's access page, on the admin's address (the website's pages redirect there).
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://www.radiocrestin.ro/actualizare-producator/grupul-speranta/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/portal/acces/{self.agreement.code}/')
         body = self.client.get(url(self.agreement.code)).json()
         self.assertEqual(body['kind'], 'producer')
         self.assertEqual(body['subject']['title'], 'Grupul Speranța')
@@ -523,7 +558,7 @@ class ProducerTests(TestCase):
         self.assertIn('catalogue', body['values'])
         self.assertNotIn('stream_url', body['values'])
         self.assertEqual([c['text'] for c in body['consents']], [c.ro for c in PRODUCER.consents])
-        self.assertTrue(body['terms']['url'].endswith('/termeni-producatori/'))
+        self.assertTrue(body['terms']['url'].endswith('/termeni-producatori/2026-12-09/'))  # the text it accepted
 
     def test_it_must_say_where_the_songs_are_and_tick_its_own_confirmations(self):
         errors = self.client.post(url(self.agreement.code), produce(catalogue='', consents=['terms'])).json()['errors']
@@ -551,16 +586,20 @@ class ProducerTests(TestCase):
         add = reverse('admin:radio_crestin_agreement_add')
         page = self.client.post(add, {'kind': 'producer', 'title': '', 'send_to': 'x@example.com',
                                       'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertContains(page, "Write the producer")
+        # The theme's add form (a drawer, or its page without JavaScript) answers a refused post with 422 and
+        # the errors, which its script swaps in (admin_portal ui/containers.py invalid()).
+        self.assertContains(page, "Write the producer", status_code=422)
         page = self.client.post(add, {'kind': 'station', 'title': 'x', 'send_to': 'x@example.com',
                                       'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertContains(page, 'Pick the station')
-        self.client.post(add, {'kind': 'producer', 'title': 'Corul Harul', 'send_to': 'cor@example.com',
-                               'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
-        self.assertTrue(Agreement.objects.filter(kind='producer', title='Corul Harul').exists())
+        self.assertContains(page, 'Pick the station', status_code=422)
+        page = self.client.post(add, {'kind': 'producer', 'title': 'Corul Harul', 'send_to': 'cor@example.com',
+                                      'answers-TOTAL_FORMS': 0, 'answers-INITIAL_FORMS': 0})
+        added = Agreement.objects.get(kind='producer', title='Corul Harul')
+        self.assertRedirects(page, reverse('admin:radio_crestin_agreement_change', args=(added.pk,)),
+                             fetch_redirect_response=False)
 
 
 class LinkTests(AgreementTestCase):
-    def test_a_stations_link_reads_its_slug_and_opens_with_its_code(self):
+    def test_a_stations_link_is_the_portal_access_page_opened_with_its_code(self):
         self.assertEqual(terms.page_url(self.agreement),
-                         f'https://www.radiocrestin.ro/actualizare-radio/radio-speranta/{self.agreement.code}/')
+                         f'https://admin.radiocrestin.ro/portal/acces/{self.agreement.code}/')

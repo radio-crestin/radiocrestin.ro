@@ -1,0 +1,17 @@
+{% load i18n unfold ui ui_shell %}{% comment %}
+The title row of a page that doesn't draw its own header (Unfold's change lists and forms, older pages), drawn
+like ui/components/page_header.html: the breadcrumbs of its ancestors (its app, its list), the page's name as the
+title, the number of results a search left (with "Show all"), and the page's actions on the right (Unfold's
+action_list).
+{% endcomment %}{% ui_heading as heading %}<header class="el-page-header el-legacy-ph">
+    {% ui_breadcrumbs heading.crumbs %}
+    <div class="el-ph">
+        <div class="el-ph-title">
+            <h1 class="el-title">{% if heading.as_entered %}{{ heading.title }}{% else %}{{ heading.title|capfirst }}{% endif %}</h1>
+            {% if cl and cl.full_result_count != cl.result_count and cl.paginator|class_name != "InfinitePaginator" %}
+                <span class="el-hint">{% blocktranslate count counter=cl.result_count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %} (<a class="el-link" href="?{% if cl.is_popup %}_popup=1{% endif %}">{% if cl.show_full_result_count %}{% blocktranslate with full_result_count=cl.full_result_count %}{{ full_result_count }} total{% endblocktranslate %}{% else %}{% translate "Show all" %}{% endif %}</a>)</span>
+            {% endif %}
+        </div>
+        <div class="el-ph-actions">{% action_list %}{% if nav_global_side %}{{ nav_global_side }}{% endif %}</div>
+    </div>
+</header>

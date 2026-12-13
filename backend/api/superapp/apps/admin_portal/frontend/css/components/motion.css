@@ -1,6 +1,0 @@
-/* Page changes (motion.js, base.css): the person's own "Reduce motion"
- * (Settings, data-motion on <html>) turns the page's view transition off, as
- * the system setting does in base.css. */
-html[data-motion="reduced"]::view-transition-old(*),
-html[data-motion="reduced"]::view-transition-new(*),
-html[data-motion="reduced"]::view-transition-group(*) { animation: none !important; }

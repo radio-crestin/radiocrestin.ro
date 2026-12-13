@@ -37,7 +37,7 @@ struct RatingStars: View {
             .number.precision(.fractionLength(0...1))
                 .locale(Locale(identifier: "ro"))
         )
-        let rated = "Evaluare \(average) din 5"
+        let rated = "Nota medie \(average) din 5"
         guard count > 0 else { return rated }
         let reviews = RomanianCount.phrase(
             count, one: "recenzie", many: "recenzii"

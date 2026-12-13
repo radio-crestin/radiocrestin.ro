@@ -373,8 +373,8 @@ class Utils {
           if (Platform.isIOS) {
             // CupertinoAlertDialog for iOS
             return CupertinoAlertDialog(
-              title: const Text('Lasă-ne un review de 5 stele'),
-              content: const Text('Lasă-ne feedback dacă îți place\nRadio Creștin.'),
+              title: const Text('Lasă-ne o recenzie de 5 stele'),
+              content: const Text('Dacă îți place Radio Creștin, spune-ne ce apreciezi.'),
               actions: <Widget>[
                 CupertinoDialogAction(
                   child: const Text(
@@ -410,7 +410,7 @@ class Utils {
             
             return AlertDialog(
               title: Text(
-                'Lasă-ne un review de 5 stele',
+                'Lasă-ne o recenzie de 5 stele',
                 style: TextStyle(
                   fontSize: 18,
                   color: theme.textTheme.titleLarge?.color,
@@ -420,7 +420,7 @@ class Utils {
               backgroundColor: isDarkMode ? const Color(0xff1e1e1e) : Colors.white,
               surfaceTintColor: Colors.transparent,
               content: Text(
-                'Lasă-ne feedback dacă îți place\nRadio Creștin.',
+                'Dacă îți place Radio Creștin, spune-ne ce apreciezi.',
                 style: TextStyle(
                   color: theme.textTheme.bodyMedium?.color,
                 ),

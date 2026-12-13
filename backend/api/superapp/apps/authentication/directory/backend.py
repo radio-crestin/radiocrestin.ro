@@ -12,6 +12,8 @@
 - Directory sign-in on but not usable (incomplete settings, the directory down) is a failed sign-in like a wrong
   password, never a 500, and the sign-in page says nothing about it (that would tell local emails from others); the
   log and the health check say what is wrong.
+- Directory sign-in off (``SUPERAPP_DIRECTORY_SIGN_IN``): no directory is asked and nobody signs in here. The backend
+  stays installed so the sessions it signed in are still read, and ended (live.py).
 
 Timing: while directory sign-in is on, a failed password sign-in that didn't ask the directory (a local email) waits
 until it took as long as the failed ones that did (the median of the last 20 of this process, at most ``PAD_CAP``

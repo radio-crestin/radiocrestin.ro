@@ -1,0 +1,18 @@
+{% load i18n ui %}{% comment %}
+A chip of a dashboard's toolbar ("Date range | Last 7 days ▾"; ui/dashboard/overview.html): it opens a menu of its
+options, each a link to the page with that option (ui/dashboard/filters.py DashboardFilters.chips). Argument: chip
+({name, label, value, options}).
+{% endcomment %}<div class="el-menu" x-data="elMenu">
+    <span class="el-chip">
+        <button type="button" class="el-chip-main" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()">
+            {% if chip.label %}{{ chip.label }} <span class="el-chip-sep" aria-hidden="true"></span>{% endif %}<b>{{ chip.value }}</b>{% icon "chevdown" size=12 %}
+        </button>
+    </span>
+    <div class="el-pop el-menu-pop" role="menu" x-ref="pop" x-cloak x-show="open" x-transition.opacity.duration.100ms x-anchor.bottom-start.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+        <div class="el-pop-list">
+            {% for option in chip.options %}
+                <a href="?{{ option.query }}" role="menuitem" tabindex="-1" class="el-pop-opt"{% if option.current %} aria-current="true"{% endif %} x-on:click="close()"><span class="el-opt-main">{{ option.label }}</span>{% if option.current %}{% icon "check" size=14 css="text-primary-text" %}{% endif %}</a>
+            {% endfor %}
+        </div>
+    </div>
+</div>

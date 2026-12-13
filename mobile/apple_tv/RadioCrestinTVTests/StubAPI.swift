@@ -5,7 +5,8 @@ import Foundation
 /// catalog a test serves, `/stations-metadata` with the payload it serves
 /// (none by default), the private-station endpoint with an empty list,
 /// the song history and the playlist it serves (404 by default), anything
-/// else with 404.
+/// else with 404. Or every request with one answer: the maintenance notice
+/// (`serveMaintenance`) or a server fault (`answerEverything`).
 /// Notes every URL asked for.
 final class StubAPIProtocol: URLProtocol {
     private static let lock = NSLock()
@@ -21,6 +22,43 @@ final class StubAPIProtocol: URLProtocol {
     private static var requests: [URL] = []
     private static var latency: TimeInterval = 0
     private static var unreachablePaths: Set<String> = []
+    private static var everything: Answer?
+
+    /// One answer to any request.
+    struct Answer {
+        var status: Int
+        var headers: [String: String] = [:]
+        var body = Data()
+    }
+
+    /// The API's answer to a GET while the servers are under maintenance,
+    /// as Cloudflare sends it (2026-12-12).
+    static let maintenanceAnswer = Answer(
+        status: 404,
+        headers: [
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "no-store",
+            "Retry-After": "300",
+            "X-Maintenance": "radio_crestin_api",
+        ],
+        body: Data(maintenanceBody.utf8)
+    )
+
+    static let maintenanceBody = #"""
+        {"error":"maintenance","message":"Serverele Radio Creștin sunt în mentenanță. Posturile vor reveni în curând — îți mulțumim pentru răbdare.","messages":{"ro":"Serverele Radio Creștin sunt în mentenanță. Posturile vor reveni în curând — îți mulțumim pentru răbdare.","en":"Radio Crestin's servers are under maintenance. The stations will be back shortly — thank you for your patience."},"retry_after_seconds":300,"until":null,"data":null,"errors":[{"message":"Serverele Radio Creștin sunt în mentenanță. Posturile vor reveni în curând — îți mulțumim pentru răbdare.","extensions":{"code":"SERVICE_UNAVAILABLE","maintenance":true,"retry_after_seconds":300,"until":null}}],"data-maintenance-page":true}
+        """#
+
+    /// Answers every request with the maintenance notice, or with `false`,
+    /// as before.
+    static func serveMaintenance(_ isOn: Bool = true) {
+        answerEverything(with: isOn ? maintenanceAnswer : nil)
+    }
+
+    /// Answers every request with `answer`; nil answers each as before.
+    static func answerEverything(with answer: Answer?) {
+        lock.withLock { everything = answer }
+    }
 
     private static let emptyMetadata =
         Data(#"{"data":{"stations_metadata":[]}}"#.utf8)
@@ -149,6 +187,7 @@ final class StubAPIProtocol: URLProtocol {
             requests = []
             latency = 0
             unreachablePaths = []
+            everything = nil
         }
     }
 
@@ -186,21 +225,31 @@ final class StubAPIProtocol: URLProtocol {
             )
             return
         }
-        let (status, body) = Self.response(for: url)
+        let answer = Self.lock.withLock { Self.everything }
+            ?? Self.response(for: url)
         let response = HTTPURLResponse(
-            url: url, statusCode: status, httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json"]
+            url: url, statusCode: answer.status, httpVersion: "HTTP/1.1",
+            headerFields: answer.headers
         )
         if let response {
             client?.urlProtocol(
                 self, didReceive: response, cacheStoragePolicy: .notAllowed
             )
         }
-        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocol(self, didLoad: answer.body)
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    private static func response(for url: URL) -> (Int, Data) {
+    private static func response(for url: URL) -> Answer {
+        let (status, body) = routed(url)
+        return Answer(
+            status: status,
+            headers: ["Content-Type": "application/json"],
+            body: body
+        )
+    }
+
+    private static func routed(_ url: URL) -> (Int, Data) {
         switch url.path {
         case "/api/v1/stations":
             return (200, lock.withLock { stationsBody })

@@ -55,7 +55,7 @@ def _mark_in_progress(message: ContactMessage, **created):
 def create_station(message: ContactMessage) -> Stations:
     if message.kind != ContactKind.STATION:
         raise DraftError('Only a "New station" message makes a station.')
-    if message.created_station_id:
+    if message.created_station_id is not None:
         return message.created_station
     details = message.details
     next_order = (Stations.objects.aggregate(top=Max('station_order'))['top'] or 0) + 1
@@ -106,7 +106,7 @@ def _button_fields(details: dict) -> dict:
 def create_announcement(message: ContactMessage) -> Announcement:
     if message.kind != ContactKind.ANNOUNCEMENT:
         raise DraftError('Only an "Announcement request" message makes an announcement.')
-    if message.created_announcement_id:
+    if message.created_announcement_id is not None:
         return message.created_announcement
     details = message.details
     station = Stations.objects.filter(slug=details.get('station_slug')).first() if details.get('about') == 'station' else None

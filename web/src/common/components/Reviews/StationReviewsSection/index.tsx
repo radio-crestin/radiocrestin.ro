@@ -5,12 +5,19 @@ import Star from "@/icons/Star";
 import { getStationReviews } from "@/services/getStations";
 import type { IReview } from "@/models/Station";
 import { formatReviewDate } from "@/utils";
+import StationReply from "@/components/Reviews/StationReply";
 import { CONTACT_PATHS, STATION_REPORT_LINK } from "@/components/Contact/copy";
 
 // Memoized on the reviews array (only replaced by a fetch): the section
 // re-renders with every station switch and 10s metadata poll, and
 // reconciling hundreds of rows (5 stars each) on each one is wasted work.
-const ReviewsList = memo(function ReviewsList({ reviews }: { reviews: IReview[] }) {
+const ReviewsList = memo(function ReviewsList({
+  reviews,
+  stationTitle,
+}: {
+  reviews: IReview[];
+  stationTitle: string;
+}) {
   return (
     <div className={styles.reviews_list}>
       {reviews.map((review) => (
@@ -28,6 +35,7 @@ const ReviewsList = memo(function ReviewsList({ reviews }: { reviews: IReview[] 
           {review.message && (
             <p className={styles.review_message}>{review.message}</p>
           )}
+          <StationReply review={review} stationTitle={stationTitle} />
         </div>
       ))}
     </div>
@@ -100,7 +108,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
       document.execCommand("copy");
       document.body.removeChild(textArea);
     }
-    toast.success("Link copiat!");
+    toast.success("Link copiat");
   };
 
   // No client-side Review JSON-LD: the station page server-renders the
@@ -109,7 +117,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
 
   const header = (
     <div className={styles.section_header}>
-      <h2 className={styles.section_title}>Recenzii {stationTitle}</h2>
+      <h2 className={styles.section_title}>Recenzii pentru {stationTitle}</h2>
       <div className={styles.section_actions}>
         <button
           type="button"
@@ -147,9 +155,9 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
     <section id="reviews" className={styles.reviews_section}>
       {header}
       {isLoading ? (
-        <p className={styles.loading}>Se incarca recenziile...</p>
+        <p className={styles.loading}>Se încarcă recenziile…</p>
       ) : (
-        reviews.length > 0 && <ReviewsList reviews={reviews} />
+        reviews.length > 0 && <ReviewsList reviews={reviews} stationTitle={stationTitle} />
       )}
       {reportLink}
     </section>

@@ -1,0 +1,34 @@
+{% load i18n ui ui_shell unfold %}{% comment %}
+Our copy of Unfold's unfold/helpers/header.html (pinned): the theme's top bar (themes/dashboard/DESIGN_SYSTEM.md §7),
+--top-h tall, sticky; its hairline shows once the page scrolls under it (shell.js; the Unfold theme draws
+--top-border always). Left: the menu button (phone width: opens the sidebar) and the search field (opens Unfold's
+search palette; ⌘K / Ctrl K and "/" anywhere; an icon at phone width). Right, as 32 px icon buttons: help
+(SUPERAPP_HELP_URL, else an "admin:help" page; none without either), the notifications
+(ui/shell/notifications.html), the Settings page (admin:settings; in the accent with aria-current on every settings
+page), then the create button: the accent circle opening the Create menu, "New <model>" for the models the person may
+add (ui_create_entries). The page's title
+and actions are in the page (admin/base.html), not here. A held account (ui_held) has no search, settings or
+create menu: it could find or open nothing yet.
+{% endcomment %}{% ui_help_url as help_url %}{% url_or_empty "admin:settings" as settings_url %}{% ui_held as held %}
+<header id="ui-top" class="el-top {% element_classes 'header' %}">
+    <div class="el-top-in">
+        {% if is_nav_sidebar_enabled and not is_popup %}
+            <button type="button" class="el-icon-btn el-menu-btn" x-on:click="openSide()" aria-controls="nav-sidebar" x-bind:aria-expanded="sideOpen" aria-label="{% trans 'Open the menu' %}">{% icon "menu" size=20 %}</button>
+        {% endif %}
+        {% if request.user.is_staff and not held %}
+            <button type="button" class="el-search" x-on:click="$dispatch('opencommand')" aria-keyshortcuts="Meta+K Control+K /">
+                {% icon "search" size=16 css="el-search-ic-left" %}
+                <span class="el-search-text">{% trans "Search" %}</span>
+                <kbd class="js-mod-key">Ctrl K</kbd>
+            </button>
+            <button type="button" class="el-icon-btn el-search-icon" x-on:click="$dispatch('opencommand')" aria-label="{% trans 'Search' %}">{% icon "search" size=20 %}</button>
+        {% endif %}
+        <span class="el-grow"></span>
+        <div class="el-top-actions">
+            {% if help_url %}<a class="el-icon-btn" href="{{ help_url }}" aria-label="{% trans 'Help' %}" data-tip="{% trans 'Help' %}">{% icon "help" size=20 %}</a>{% endif %}
+            {% include "ui/shell/notifications.html" %}
+            {% if settings_url and request.user.is_staff and not held %}<a class="el-icon-btn el-top-settings" href="{{ settings_url }}"{% if request.path|ui_within:settings_url %} aria-current="page"{% endif %} aria-label="{% trans 'Settings' %}" data-tip="{% trans 'Settings' %}">{% icon "gear" size=20 %}</a>{% endif %}
+            {% if not held %}{% ui_create_entries as entries %}{% if entries %}{% include "ui/shell/create_menu.html" %}{% endif %}{% endif %}
+        </div>
+    </div>
+</header>

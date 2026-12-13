@@ -1,0 +1,24 @@
+{% extends "partners/onboarding/layout.html" %}
+{% load i18n %}
+{% comment %}
+Who owns it (views/onboarding.py OwnerStep): an organization or a person, then its details; an organization's codes
+show only for one, and the name and address read as the chosen type's (admin.js "partnerOwnerForm", forms
+OWNER_WORDING). Its representative is the next step.
+{% endcomment %}
+{% block card %}
+<form class="el-auth-form" method="post" novalidate x-data="partnerOwnerForm('{{ form.owner_type.value|default:'' }}')" x-on:change="pick" data-owner-wording="{{ form.owner_wording }}">
+    {% csrf_token %}
+    {% include "partners/admin/errors.html" %}
+    {% include "partners/admin/owner_type.html" %}
+    {% include "partners/admin/field.html" with field=form.legal_name %}
+    <div class="el-stack" x-show="isEntity">
+        {% include "partners/admin/field.html" with field=form.tax_id %}
+        {% include "partners/admin/field.html" with field=form.registration_number %}
+    </div>
+    {% include "partners/admin/field.html" with field=form.address %}
+    {% include "partners/admin/field.html" with field=form.country %}
+    {% include "partners/admin/field.html" with field=form.representative_phone %}
+    {% include "partners/admin/field.html" with field=form.rights_info %}
+    <button type="submit" class="el-btn el-btn-primary el-auth-submit">{% translate "Continue" %}</button>
+</form>
+{% endblock %}

@@ -80,10 +80,10 @@ class BackupAdmin(BackupStorageAdminMixin, SuperAppModelAdmin):
             # Call the process_backup function directly (not as a Celery task)
             # This will execute synchronously and raise any exceptions directly
             process_backup.apply(args=[backup.pk])
-            messages.success(request, f"Backup '{backup.name}' was successfully processed.")
+            messages.success(request, _("Backup '%(name)s' was successfully processed.") % {"name": backup.name})
         except Exception as e:
             # Capture and display the error directly to the user
-            messages.error(request, f"Error processing backup: {str(e)}")
+            messages.error(request, _("Error processing backup: %(error)s") % {"error": e})
             if settings.DEBUG:
                 raise e
 

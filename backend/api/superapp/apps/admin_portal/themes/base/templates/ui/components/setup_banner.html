@@ -1,0 +1,14 @@
+{% load i18n ui %}{% comment %}
+The dark setup banner (DESIGN_SYSTEM.md §9): what is left to set up, the next step as a link, "Dismiss" (hides it in
+this page view) and a button to all the steps. Arguments: title ("3 steps remaining to set up Billing"), next_label and
+next_href (the next step), all_href (the "View all" button; or action: captured HTML instead), icon (default
+"rocket"), dismiss.
+    {% include "ui/components/setup_banner.html" with title=_("3 steps remaining to set up Billing") next_label=_("Add your bank account") next_href=url all_href=guide_url dismiss=1 %}
+{% endcomment %}<section class="el-setup-banner" aria-label="{{ title }}"{% if dismiss %} x-data="{ gone: false }" x-show="!gone"{% endif %}>
+    <span class="el-setup-ic">{% icon icon|default:"rocket" size=16 %}</span>
+    <div class="el-setup-text"><b>{{ title }}</b>{% if next_label %}<span>{% trans "Next up:" %} {% if next_href %}<a href="{{ next_href }}">{{ next_label }}</a>{% else %}{{ next_label }}{% endif %}</span>{% endif %}</div>
+    <div class="el-setup-acts">
+        {% if dismiss %}<button type="button" class="el-setup-dismiss" hidden x-bind:hidden="false" x-on:click="gone = true">{% trans "Dismiss" %}</button>{% endif %}
+        {% if action %}{{ action }}{% elif all_href %}<a class="el-btn el-btn-sm" href="{{ all_href }}">{% trans "View all" %}{% icon "chevron" size=12 %}</a>{% endif %}
+    </div>
+</section>

@@ -264,7 +264,7 @@ class AnswerByEmailTests(TestCase):
 
         self.client.force_login(admin_user())
         page = self.client.get(reverse('admin:email_thread_change', args=(self.original.thread_id,)))
-        self.assertContains(page, 'answered by email from me@example.net')
+        self.assertContains(page, 'Answered by email from me@example.net')
         self.assertNotContains(page, 'Radio a scris')
 
     def test_telnyxs_reply_text_is_what_is_sent_when_it_found_the_quote(self):

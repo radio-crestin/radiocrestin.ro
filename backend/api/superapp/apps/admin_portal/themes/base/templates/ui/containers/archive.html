@@ -1,0 +1,5 @@
+{% load i18n ui unfold %}{% comment %}
+Archiving (or unarchiving) a record in a small dialog (ui/containers.py UIContainersMixin.archive_view): the
+question naming it, what archiving hides (the admin's ui_archive_text), Cancel and the accent button (it can be
+undone, so not red). After it, the record's page shows the change.
+{% endcomment %}{% component "ui/containers/frame.html" with title=ui_archive.title size="sm" action=ui_archive.action guard=False submit=ui_archive.submit css="el-c-confirm" %}<p>{{ ui_archive.text }}</p>{% endcomponent %}

@@ -1,14 +1,17 @@
-"""The theme on an admin: what SuperAppModelAdmin mixes in (README.md "Admin theme").
+"""The theme on an admin: what SuperAppModelAdmin mixes in.
 
-- the theme's list, record page and add dialog (ui/admin.py), each on unless the admin needs Unfold's own page
+- the theme's list, record page and add form (ui/admin.py), each on unless the admin needs Unfold's own page
   (ui/policy.py);
+- add, edit, delete and archive in a drawer or a dialog over the page (ui/containers.py);
 - the searchable selector for every choice, foreign-key and many-to-many field (UIComboMixin);
 - short messages after a save (UIMessagesMixin);
 - an empty table says what to do first: the admin's ``empty_state`` text, else "No <things> yet." with the add
   button; with a search or filter on, "Nothing matches" with "Clear filters";
 - a Save writes only what the person changed, and two Saves of one record take turns (seen.py);
 - "Columns" next to the search: each person picks the list's columns, remembered for them (ui/columns.py,
-  `default_hidden_columns`, `ui_columns`).
+  `default_hidden_columns`, `ui_columns`);
+- documents (`ui_editor = "document"`) are created and edited on the full-page editor with a live preview and a
+  review (ui/editor.py); status changes with a consequence run as drawer wizards (`ui_wizards`, ui/wizard.py).
 """
 
 from __future__ import annotations
@@ -17,23 +20,27 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from django.utils.text import capfirst
 
-from superapp.apps.admin_portal.ui import policy
-from superapp.apps.admin_portal.ui.admin import (
+from . import policy
+from .admin import (
     UIAddDialogMixin,
     UIChangeListMixin,
     UIComboMixin,
     UIDetailMixin,
     UIMessagesMixin,
 )
-from superapp.apps.admin_portal.ui.columns import UIColumnsMixin
-from superapp.apps.admin_portal.ui.seen import SEEN_FIELD, lock_row, seen_form
+from .columns import UIColumnsMixin
+from .containers import UIContainersMixin
+from .editor import UIEditorMixin
+from .seen import SEEN_FIELD, lock_row, seen_form
+from .wizard import UIWizardMixin
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
 
 
 class ThemeAdminMixin(
-    UIColumnsMixin, UIMessagesMixin, UIChangeListMixin, UIDetailMixin, UIAddDialogMixin, UIComboMixin
+    UIEditorMixin, UIWizardMixin, UIContainersMixin, UIColumnsMixin, UIMessagesMixin, UIChangeListMixin,
+    UIDetailMixin, UIAddDialogMixin, UIComboMixin,
 ):
     """The theme's pages and behaviour on a ModelAdmin (mixed in before unfold's ModelAdmin)."""
 
@@ -74,11 +81,11 @@ class ThemeAdminMixin(
         return form
 
     def get_object(self, request: HttpRequest, object_id: str, from_field: Any = None) -> Any:
-        """On a Save (a POST inside the change view's transaction) the row is locked before it is read: two Saves
-        of one record take turns, each sees the other's result. Only where the Save is the generic one
-        (`_saves_itself`)."""
-        if request.method == "POST" and from_field is None and self._ui_seen_on() and not self._saves_itself():
-            lock_row(self.model, object_id)
+        """On a Save (a POST inside the change view's transaction) the row is locked before it is read, however the
+        request names the record (its key, or the `_to_field` Django checked): two Saves of one record take turns,
+        each sees the other's result. Only where the Save is the generic one (`_saves_itself`)."""
+        if request.method == "POST" and self._ui_seen_on() and not self._saves_itself():
+            lock_row(self.model, object_id, from_field)
         return super().get_object(request, object_id, from_field)
 
     def _saves_itself(self) -> bool:

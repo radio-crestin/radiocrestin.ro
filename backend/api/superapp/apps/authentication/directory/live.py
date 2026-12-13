@@ -4,11 +4,19 @@ with the service account) for every moment that needs it:
 - a sign-in without the directory password (a passkey, a code by email, a social account: allauth's ``pre_login``,
   ``login_refusal``): only an account already pinned to its directory object, and only on "ok";
 - the session, again every ``RECHECK`` seconds (``recheck``, from ``DirectoryCheckMiddleware``);
+- an API token's request, at most every ``RECHECK`` seconds per account, kept in the cache as a token has no session
+  (``token_refusal``, from ``TokenAuthenticationMiddleware``): a "no" refuses its requests until asked again, and
+  while another of its requests asks, only a last "ok" lets one through;
 - a confirmation before a dangerous admin action (``step_up``, from step_up.require).
 
 "ok" brings the role the directory gives now. A "no" ends the session (the sign-in page says why); a directory that
 can't be asked keeps the session (asked again after ``RETRY``) but refuses a sign-in without the password and a
 confirmation. Only accounts that are already signed in or whose passkey verified are asked, never a typed email.
+
+While the project has directory sign-in off (``SUPERAPP_DIRECTORY_SIGN_IN``, config.sign_in_on) the answer is "off"
+for every directory account, at once and without asking: every sign-in and API token request is refused, and every
+session ends at its next request (whatever ``RECHECK`` says), audited like an "off" from a disabled connection. The directory backend
+(so its sessions stay readable) and DirectoryCheckMiddleware stay installed for that (settings.py).
 """
 
 from __future__ import annotations
@@ -19,7 +27,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from django.contrib import messages
-from django.contrib.auth import logout
+from django.contrib.auth import SESSION_KEY, logout
 from django.core.cache import cache
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
@@ -27,6 +35,7 @@ from django.utils.translation import gettext as _
 
 from .. import audit
 from .backend import VERIFIED, other_object
+from .config import sign_in_on
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +44,25 @@ RETRY: Final = 60
 CHECKED_AT: Final = "superapp_directory_checked_at"  # in the session
 CHECKING: Final = "superapp_directory_checking_%s"  # one check of an account at a time
 CHECKING_SECONDS: Final = 30
+# An API token's account, kept in the cache as a token has no session: the answer for RECHECK seconds ("" to go on, or
+# why not), the directory's last answer for longer, and one token check of the account at a time.
+TOKEN_CHECKED: Final = "superapp_directory_token_checked_%s"
+TOKEN_LAST: Final = "superapp_directory_token_last_%s"
+TOKEN_LAST_SECONDS: Final = 3600
+TOKEN_CHECKING: Final = "superapp_directory_token_checking_%s"
 DOWN: Final = "superapp_directory_down"  # "the directory can't be asked", for RETRY, for every account
 ENDING: Final = "_superapp_directory_ending"
 NOT_ASKED: Final = frozenset({"unreachable", "unreadable", "not_set_up"})
 DIRECTORY_DOWN: Final = frozenset({"unreachable", "not_set_up"})
 OTHER_OBJECT: Final = "other_object"
 NOT_PINNED: Final = "not_pinned"
+OFF: Final = "off"
+
+
+@dataclass(frozen=True)
+class TokenRefusal:
+    why: str
+    retry: bool = False  # another request of the account asks the directory now: try again in a moment
 
 
 @dataclass(frozen=True)
@@ -88,6 +110,8 @@ def ask(user, request, *, purpose: str, pinned: bool = False) -> Verdict:
     must be pinned to its directory object already."""
     from .standing import standing
 
+    if not sign_in_on():
+        return _no(user, request, purpose, OFF)  # before any cached "can't be asked", which would keep a session
     if pinned and not user.directory_object_id:
         return _no(user, request, purpose, NOT_PINNED)
     reason = _down()
@@ -98,7 +122,7 @@ def ask(user, request, *, purpose: str, pinned: bool = False) -> Verdict:
         if reason in DIRECTORY_DOWN:
             cache.set(DOWN, {"reason": reason, "version": _version()}, RETRY)
     if reason:
-        if reason in NOT_ASKED and purpose == "session":
+        if reason in NOT_ASKED and purpose in ("session", "token"):
             return Verdict(ok=False, reason=reason)  # not audited: a down directory would write one per minute
         return _no(user, request, purpose, reason)
     if other_object(user.directory_object_id, found.object_id):
@@ -133,7 +157,7 @@ def words(verdict: Verdict) -> str:
         return _(
             "This directory account is a different one than the one this account belongs to. Ask an administrator."
         )
-    if verdict.reason in ("off", "not_set_up"):
+    if verdict.reason in (OFF, "not_set_up"):
         return _("Directory sign-in is off, so this account can't sign in. Ask an administrator.")
     if verdict.reason == "unreachable":
         return _("The directory can't be asked right now, so this account can't sign in this way. Try again later.")
@@ -153,7 +177,7 @@ def login_refusal(request, user) -> str | None:
     checked in this request needs no second question."""
     if getattr(user, "source", "") != "directory":
         return None
-    if getattr(request, VERIFIED, None) == user.pk:
+    if getattr(request, VERIFIED, None) == user.pk and sign_in_on():
         signed_in(request, user)
         return None
     verdict = ask(user, request, purpose="sign_in", pinned=True)
@@ -172,35 +196,98 @@ def login_refusal(request, user) -> str | None:
 
 
 def recheck(request) -> HttpResponse | None:
+    """A signed-in directory account's request (DirectoryCheckMiddleware): None to go on, else the response that
+    signed it out. Off (``SUPERAPP_DIRECTORY_SIGN_IN``), every request of the account signs it out."""
     user = getattr(request, "user", None)
     session = getattr(request, "session", None)
     if session is None or not is_directory(user):
         return None
+    verdict = _asked_again(request, user, session) if sign_in_on() else ask(user, request, purpose="session")
+    if verdict is None:
+        return None
+    _end(request, verdict)
+    if request.headers.get("HX-Request") == "true":
+        response = HttpResponse("")
+        response["HX-Redirect"] = reverse("account_login")
+        return response
+    return HttpResponseRedirect(reverse("account_login"))
+
+
+def _asked_again(request, user, session) -> Verdict | None:
+    """The directory's "no" once ``RECHECK`` seconds have passed since it last said "ok"; None otherwise (not due,
+    another request of the account asks now, "ok", or the directory can't be asked)."""
     checked = session.get(CHECKED_AT)
     now = time.time()
     if isinstance(checked, int | float) and 0 <= now - checked < RECHECK:
         return None
-    lock = CHECKING % user.pk
-    if not cache.add(lock, 1, CHECKING_SECONDS) and cache.get(lock) is not None:
-        return None  # another request of this account asks now
-    try:
-        verdict = ask(user, request, purpose="session")
-    finally:
-        cache.delete(lock)
+    verdict = _ask_once(request, user, purpose="session", lock=CHECKING % user.pk)
+    if verdict is None:
+        return None
     if verdict.ok:
         session[CHECKED_AT] = now
         return None
     if verdict.not_asked:
         session[CHECKED_AT] = now - RECHECK + RETRY
         return None
+    return verdict
+
+
+def _ask_once(request, user, *, purpose: str, lock: str) -> Verdict | None:
+    """``ask``, unless another request holding ``lock`` asks now (None)."""
+    if not cache.add(lock, 1, CHECKING_SECONDS) and cache.get(lock) is not None:
+        return None
+    try:
+        return ask(user, request, purpose=purpose)
+    finally:
+        cache.delete(lock)
+
+
+def token_refusal(request, user) -> TokenRefusal | None:
+    """An API token's request of a directory account (TokenAuthenticationMiddleware): None to go on, else why not.
+
+    On, the directory is asked as for a session, at most every ``RECHECK`` seconds per account: a "no" refuses the
+    account's token requests until it is asked again. While another token request of the account asks, its last answer
+    (of the last ``TOKEN_LAST_SECONDS``) stands, and without one the request is to be tried again in a moment. A
+    directory that can't be asked keeps the last answer too, and without one lets the requests through, asked again
+    after ``RETRY``. Off, every one is refused, also right after a kept "ok"."""
+    if not is_directory(user):
+        return None
+    key = TOKEN_CHECKED % user.pk
+    kept = cache.get(key)
+    off = not sign_in_on()
+    if kept is not None and (kept or not off):
+        return TokenRefusal(kept) if kept else None
+    if off:
+        verdict = ask(user, request, purpose="token")
+    else:
+        verdict = _ask_once(request, user, purpose="token", lock=TOKEN_CHECKING % user.pk)
+    if verdict is None:
+        return _last_token_answer(user, busy=True)
+    if verdict.not_asked:
+        refusal = _last_token_answer(user)
+        cache.set(key, refusal.why if refusal else "", RETRY)
+        return refusal
+    answer = "" if verdict.ok else words(verdict)
+    cache.set(key, answer, RECHECK)
+    cache.set(TOKEN_LAST % user.pk, answer, TOKEN_LAST_SECONDS)
+    return TokenRefusal(answer) if answer else None
+
+
+def _last_token_answer(user, *, busy: bool = False) -> TokenRefusal | None:
+    """The directory's last answer about the account's token: None for "ok", or its refusal. Without one: a busy
+    check asks to try again; a directory that can't be asked lets it through."""
+    last = cache.get(TOKEN_LAST % user.pk)
+    if last:
+        return TokenRefusal(last)
+    if last is None and busy:
+        return TokenRefusal(_("The directory is being asked about this account. Try again in a moment."), retry=True)
+    return None
+
+
+def _end(request, verdict: Verdict) -> None:
     message = _("You were signed out: %(why)s") % {"why": words(verdict)}
     logout(request)
     messages.error(request, message, fail_silently=True)
-    if request.headers.get("HX-Request") == "true":
-        response = HttpResponse("")
-        response["HX-Redirect"] = reverse("account_login")
-        return response
-    return HttpResponseRedirect(reverse("account_login"))
 
 
 def step_up(request) -> str | None:
@@ -221,11 +308,24 @@ def step_up(request) -> str | None:
 
 
 def finish(request) -> None:
+    """After the response (DirectoryCheckMiddleware): ends the session a confirmation's "no" asked to end
+    (``step_up``); off (``SUPERAPP_DIRECTORY_SIGN_IN``), also the session of a directory account that signed in
+    during this request, whatever the way."""
     message = getattr(request, ENDING, None)
     if message:
         delattr(request, ENDING)
         logout(request)
         messages.error(request, message, fail_silently=True)
+        return
+    user = getattr(request, "user", None)
+    if not sign_in_on() and is_directory(user) and _in_session(request, user):
+        _end(request, ask(user, request, purpose="session"))
+
+
+def _in_session(request, user) -> bool:
+    """``user`` is the session's account (not an API token's, which has no session to end)."""
+    session = getattr(request, "session", None)
+    return session is not None and session.get(SESSION_KEY) == str(user.pk)
 
 
 def forget(user) -> int:

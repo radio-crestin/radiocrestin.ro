@@ -12,8 +12,9 @@ An app registers labels for its own keys in its ``AppConfig.ready()``:
 
     register_action_labels({"billing.export_ran": _("Invoices exported")})
 
-The labels are looked up when a page is shown, so the order in which apps start doesn't matter. Use lazy translations
-(``gettext_lazy``): ``ready()`` runs before any request picks a language.
+The labels are looked up when a page is shown, so the order in which apps start doesn't matter and older entries get
+them too. Use lazy translations (``gettext_lazy``): ``ready()`` runs before any request picks a language. A registered
+label also replaces a built-in name (``auth.sign_in``); the CSV export and the label's tooltip keep the raw key.
 """
 
 from collections.abc import Mapping

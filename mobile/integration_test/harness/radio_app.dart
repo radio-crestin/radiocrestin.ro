@@ -18,6 +18,7 @@ import 'package:radio_crestin/main.dart';
 import 'package:radio_crestin/pages/HomePage.dart';
 import 'package:radio_crestin/pages/SettingsPage.dart';
 import 'package:radio_crestin/services/announcements_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/cast_service.dart';
 import 'package:radio_crestin/services/network_service.dart';
 import 'package:radio_crestin/services/home_display.dart';
@@ -313,11 +314,16 @@ class RadioApp {
   /// Back to silence, a healthy network and default settings, after a test.
   Future<void> reset() async {
     server.reset();
+    // Out of the API's maintenance, as at its first normal answer.
+    if (ApiMaintenance.instance.isActive) {
+      await audio.stationDataService.refreshStations();
+      ApiMaintenance.instance.reset();
+    }
     if (GetIt.instance.isRegistered<CastService>() && cast.isCasting.value) {
       await cast.disconnect();
     }
     await audio.stop();
-    // Every station listed again ("Stații afișate": "Toate", nothing picked).
+    // Every station listed again ("Posturi afișate": "Toate", nothing picked).
     await audio.stationDataService.setStationFilter(const StationFilter());
     // Rows and every category ("Aranjare", "Categorii").
     await audio.stationDataService.setHomeDisplay(const HomeDisplay());
@@ -494,11 +500,11 @@ class RadioApp {
         reason: 'the full player to close');
   }
 
-  /// Opens a playlist's items from "listă" in the full player, where a
+  /// Opens a playlist's items from "Listă" in the full player, where a
   /// listener picks another one.
   Future<void> showPlaylistItems() async {
     await showFullPlayer();
-    await tapText('listă');
+    await tapText('Listă');
     await waitFor(() => find.byType(PlaylistItemsSheet).evaluate().isNotEmpty,
         reason: "the playlist's items to open");
   }
@@ -511,9 +517,18 @@ class RadioApp {
     return at;
   }
 
+  /// Taps the control a screen reader reads as [label], such as the full
+  /// player's like button, which has no tooltip.
+  Future<void> tapSemanticsLabel(String label) async {
+    final control = find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == label);
+    await tester.tap(control.hitTestable().first);
+    await pumpFor(const Duration(seconds: 1));
+  }
+
   /// Opens Settings from the home screen's app bar.
   Future<void> openSettings() async {
-    await tapTooltip('Setări aplicație');
+    await tapTooltip('Setări');
     await pumpFor(const Duration(seconds: 1));
   }
 

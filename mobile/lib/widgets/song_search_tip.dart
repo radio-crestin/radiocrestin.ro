@@ -66,7 +66,7 @@ class SongSearchTip extends StatefulWidget {
 
   static const String title = 'Caută melodia pe YouTube';
   static const String message =
-      'Atinge titlul sau artistul ca s-o asculți acolo.';
+      'Atinge titlul melodiei sau numele artistului.';
   static const String dismissLabel = 'Am înțeles';
 
   @override

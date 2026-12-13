@@ -1,5 +1,6 @@
-"""The project's name in texts: the one the admin already shows (``SUPERAPP_SITE_NAME``, else unfold's
-``SITE_HEADER``, else "SuperApp"). No second name setting.
+"""The project's name in texts: ``SUPERAPP_SITE_NAME``, else unfold's ``SITE_HEADER``, else "SuperApp". No second
+name setting. Read from the settings only, never the database: the admin's own pages show the name set in
+Settings > General over it (``site_header``, settings_groups/general.py ``SiteName``).
 
     from superapp.apps.admin_portal.ui import project
 

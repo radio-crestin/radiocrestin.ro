@@ -1,0 +1,5 @@
+{% load i18n ui %}{% comment %}
+A search field (components/inputs/search.py): magnifier, the clear button while it holds text, the shortcut key as a
+hint (CSS hides both as the field changes). elSearchInput (js/components/inputs/search.js): the key focuses the field
+from anywhere on the page, the button clears it.
+{% endcomment %}<span class="el-control el-searchbox" x-data="elSearchInput"{% if widget.shortcut %} data-shortcut="{{ widget.shortcut }}" x-on:keydown.window="shortcut($event)"{% endif %}><span class="el-control-ic">{% icon "search" size=16 %}</span>{% include "django/forms/widgets/input.html" %}<button type="button" class="el-searchbox-clear" hidden x-bind:hidden="false" x-on:click="clear()" aria-label="{% trans 'Clear search' %}">{% icon "x" size=14 %}</button>{% if widget.shortcut %}<kbd class="el-kbd el-searchbox-kbd" aria-hidden="true">{{ widget.shortcut }}</kbd>{% endif %}</span>
