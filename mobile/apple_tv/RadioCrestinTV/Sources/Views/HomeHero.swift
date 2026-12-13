@@ -1,133 +1,5 @@
 import SwiftUI
 
-/// The top of the home screen's page: the station that plays (see
-/// `HomeHeroStation`), shown large, with what its card has no room for
-/// (the artist, the listeners) over a blur of its picture. It scrolls
-/// away with the page.
-///
-/// It only draws. Its buttons (play, previous / next, favorite, the
-/// full player) stand over it in `HomeChrome`, under its lines: where it
-/// is in the page, nothing can take focus (see `HomeView`).
-struct HomeHero: View {
-    let station: Station
-    let playback: StationCard.Playback
-    /// The station is the current one and its audio is on its way.
-    let isConnecting: Bool
-    /// Nothing plays, and the station is the one played last.
-    let wasHeardLast: Bool
-    let isFavorite: Bool
-    /// The playlist's item that plays, which the title names.
-    var itemTitle: String? = nil
-    /// A video plays behind the screen (`VideoBackdrop`): no blurred
-    /// artwork over it.
-    var showsVideo = false
-    /// The line under the title is a button over the hero (`HomeChrome`):
-    /// a playlist's, which opens its items. Its room stays.
-    var subtitleIsButton = false
-
-    var body: some View {
-        details
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .frame(height: HomeLayout.heroHeight, alignment: .top)
-            // Taller than the hero: it goes on under the first row, which
-            // the page draws over it. It asks for the picture the
-            // station's card shows, so it comes from memory.
-            // One element: VoiceOver reads the station as a whole.
-            .accessibilityElement(children: .combine)
-    }
-
-    // MARK: - Details
-
-    /// The station's picture, then its lines.
-    ///
-    /// The picture is the same view from one station to the next. The new
-    /// station's, in memory when the station is one before or after (see
-    /// `PlayingStationHero.prefetchNeighbours`), replaces the last one's in
-    /// the frame its lines change; one still loading fades in over it
-    /// (`ArtworkImage`). It was replaced with the lines at first, one view
-    /// fading out as the other faded in: halfway both were half clear, the
-    /// tile turned grey for a moment, and the placeholder's radio sign
-    /// showed through the logo for as long as the fade.
-    private var details: some View {
-        HStack(alignment: .top, spacing: HomeLayout.heroGap) {
-            StationArtwork(
-                station: station,
-                cornerRadius: 28,
-                targetSize: CGSize(
-                    width: HomeLayout.heroArtworkSide,
-                    height: HomeLayout.heroArtworkSide
-                ),
-                requestWidth: HomeLayout.tilePictureWidth,
-                changesAtOnce: true
-            )
-            .shadow(color: .black.opacity(0.6), radius: 32, x: 0, y: 12)
-
-            lines
-                // A new station's lines replace the last one's at once, in
-                // the same places: no fade of one over the other, which
-                // read as a slow, shifting change. Its own song still fades
-                // from one to the next.
-                .id(station.id)
-            .padding(.top, HomeLayout.heroLinesInset)
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, HomeLayout.heroLeading)
-        .padding(.top, HomeLayout.heroContentTop)
-    }
-
-    /// As on the player: the station's line (its name always, listeners,
-    /// rating), the song in one line that slides when long, its artist.
-    /// Without a song the title is the station's name, said twice.
-    private var lines: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            StationInfoLine(station: station)
-                .frame(height: Self.statusHeight, alignment: .leading)
-            MarqueeText(text: itemTitle ?? HomeHeroText.title(station),
-                        font: .system(size: Self.titleSize, weight: .heavy))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(height: Self.titleHeight, alignment: .leading)
-                .padding(.top, Self.titleGap)
-            Text(HomeHeroText.subtitle(station))
-                .font(.system(size: Self.songSize))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .contentTransition(.opacity)
-                .opacity(subtitleIsButton ? 0 : 1)
-                .frame(height: Self.songHeight, alignment: .leading)
-                .padding(.top, 6)
-        }
-        .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
-        // Readable over a bright picture or video.
-        .shadow(color: .black.opacity(0.6), radius: 10, y: 2)
-        .animation(Self.songChange, value: itemTitle ?? HomeHeroText.title(station))
-    }
-
-    /// The app's content-change fade.
-    private static let songChange: Animation = .easeInOut(duration: 0.25)
-
-    static let titleGap: CGFloat = 8
-    static let statusHeight = lineHeight(23, .bold) + 6
-
-    private static let titleSize: CGFloat = 56
-
-    // A line's height at its full size, kept when the line is empty or
-    // its text is set smaller to fit.
-    static let titleHeight = lineHeight(titleSize, .heavy)
-    static let songHeight = lineHeight(songSize, .regular)
-    static let songSize: CGFloat = 31
-
-    /// The lines' height, from the station's line to the artist's:
-    /// the buttons stand in the middle of the room under them.
-    static let linesHeight = statusHeight + titleGap + titleHeight + 6 + songHeight
-
-    private static func lineHeight(
-        _ size: CGFloat,
-        _ weight: UIFont.Weight
-    ) -> CGFloat {
-        UIFont.systemFont(ofSize: size, weight: weight).lineHeight.rounded(.up)
-    }
-}
-
 /// The hero's lines, in words.
 enum HomeHeroText {
     /// The line over the station's name: whether it plays here, and
@@ -201,9 +73,11 @@ enum HomeHeroText {
         }
     }
 
-    /// The title line: the song on air, else the station's name.
+    /// The title line: a radio's song on air; nothing without one, nor for
+    /// a TV or playlist station (a playlist's item that plays comes in its
+    /// place): the station's name, large, over it says which.
     static func title(_ station: Station) -> String {
-        station.kind == .radio && !station.songTitle.isEmpty ? station.songTitle : station.title
+        station.kind == .radio ? station.songTitle : ""
     }
 
     /// A playlist's item plays: it has a length to move through, on a
@@ -212,9 +86,9 @@ enum HomeHeroText {
         station.kind == .playlist && isCurrent && playsItem
     }
 
-    /// Under the title: a radio's artist, blank without a song (the line
-    /// keeps its room, so nothing moves when a song comes or goes); what a
-    /// TV or playlist station is.
+    /// Over the title: a radio's artist, blank without one (the line keeps
+    /// its room, so nothing moves when a song comes or goes); what a TV or
+    /// playlist station is.
     static func subtitle(_ station: Station) -> String {
         station.kind == .radio ? station.songArtist : station.cardSubtitle
     }

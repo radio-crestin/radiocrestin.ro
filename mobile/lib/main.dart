@@ -46,6 +46,9 @@ import 'services/android_renderer.dart';
 import 'services/app_start_log.dart';
 import 'services/desktop_menu_service.dart';
 import 'services/default_settings.dart';
+import 'services/home_display.dart';
+import 'services/station_sort_service.dart';
+import 'tv/ambient/tv_ambient_settings.dart';
 import 'services/device_registration_service.dart';
 import 'services/error_filter.dart';
 import 'services/hls_health_watchdog_flag.dart';
@@ -333,7 +336,12 @@ Future<void> runRadioCrestin([
   PlaybackPreferences.initializeFromPrefs(prefs);
   // Settings the user has not changed follow PostHog's defaults (the last
   // ones seen until flags load).
-  DefaultSettings.instance.initialize(prefs);
+  DefaultSettings.instance.initialize(prefs, flagDefaults: [
+    HomeDisplay.layoutDefault,
+    HomeDisplay.categoriesDefault,
+    StationSortService.orderDefault,
+    ...TvSettingsDefaults.flagDefaults,
+  ]);
   final stationDataService = StationDataService(
     graphqlClient: graphqlClient,
     httpClient: apiHttpClient,
@@ -452,6 +460,11 @@ Future<void> runRadioCrestin([
     appVersion: packageInfo.version,
     buildNumber: packageInfo.buildNumber,
     platform: Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : Platform.isMacOS ? 'macos' : Platform.isWindows ? 'windows' : Platform.isLinux ? 'linux' : 'other',
+    formFactor: TvPlatform.isDesktop
+        ? 'desktop'
+        : TvPlatform.isTV
+            ? 'tv'
+            : 'mobile',
   );
 
   // After identify, so the open reaches the device's person.

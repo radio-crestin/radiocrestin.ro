@@ -3,8 +3,8 @@ import SwiftUI
 /// What plays, first on the list, above its rows (the user: "integrate
 /// what's playing now above for you, aligned to left and that's easy to
 /// focus and tap on it", "more native to the apple tvos ui"): a card of
-/// tvOS's own, of frosted glass, with the song's picture, the song, its
-/// artist and the station. A press opens the station's page, play in
+/// tvOS's own, of frosted glass, with the song's picture, the artist and
+/// the station over the song. A press opens the station's page, play in
 /// focus.
 struct NowPlayingRow: View {
     let station: Station
@@ -17,7 +17,7 @@ struct NowPlayingRow: View {
     static var height: CGFloat { side + 2 * inset }
 
     var body: some View {
-        let title = NowPlayingLines.title(station, player: player)
+        let title = NowPlayingLines.song(station, player: player)
         let artist = NowPlayingLines.artist(station)
         // tvOS's own card: it lifts, shines and tilts with the thumb in
         // focus, as the TV app's do.
@@ -35,6 +35,9 @@ struct NowPlayingRow: View {
             .frame(width: Self.width, height: Self.height)
             .background { backdrop }
             .animation(.easeInOut(duration: 0.4), value: title + artist)
+            // Another station is a cut, also when the list shows again
+            // under a closing station page; a new song fades.
+            .cutsOnStationChange(station.id)
         }
         .buttonStyle(.card)
         .accessibilityElement(children: .ignore)
@@ -50,12 +53,16 @@ struct NowPlayingRow: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.75))
             }
-            MarqueeText(text: title, font: .system(size: 30, weight: .bold))
-                .foregroundStyle(.white)
+            // The artist and the station over the song, as on the station's
+            // page (the user: "show the artist ABOVE the song title").
             Text([artist, station.title].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.system(size: 22))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
+            // Blank without a song, its line kept: the station's name
+            // stands once, on the line above (it was said twice).
+            MarqueeText(text: title.isEmpty ? " " : title, font: .system(size: 30, weight: .bold))
+                .foregroundStyle(.white)
         }
     }
 
@@ -70,23 +77,25 @@ struct NowPlayingRow: View {
     }
 
     private func accessibilityText(title: String, artist: String) -> String {
+        guard !title.isEmpty else { return "Se aude acum: \(station.title)" }
         let song = artist.isEmpty ? title : "\(title), \(artist)"
         return "Se aude acum: \(song), pe \(station.title)"
     }
 }
 
-/// What the now-playing blocks say: the song (a playlist's item), else the
-/// station's name; and the song's artist.
+/// What the now-playing blocks say: the song (a playlist's item) and its
+/// artist, each empty without one.
 enum NowPlayingLines {
+    /// The song, or the playlist's item; empty without one.
     @MainActor
-    static func title(_ station: Station, player: AudioPlayer) -> String {
+    static func song(_ station: Station, player: AudioPlayer) -> String {
         #if DEBUG
         if let title = DebugLaunch.songTitle { return title }
         #endif
-        if station.kind == .playlist, let item = player.currentPlaylistItem {
-            return item.title
+        if station.kind == .playlist {
+            return player.currentPlaylistItem?.title ?? ""
         }
-        return station.songTitle.isEmpty ? station.title : station.songTitle
+        return station.songTitle
     }
 
     static func artist(_ station: Station) -> String {
@@ -103,19 +112,25 @@ struct NowPlayingArtwork: View {
     @ObservedObject var player: AudioPlayer
     let side: CGFloat
     let cornerRadius: CGFloat
+    /// The station's logo, not what plays (`StationArtwork.showsLogo`).
+    var showsLogo = false
 
     var body: some View {
         Group {
-            if station.kind == .playlist,
+            if station.kind == .playlist, !showsLogo,
                let thumb = player.currentPlaylistItem?.thumbnailUrl,
                let url = URL(string: thumb) {
                 ArtworkImage(urls: [url])
                     .background(Theme.surfaceVariant)
             } else {
+                // The picture the station's card asks for: from memory,
+                // as the cards and the prefetch keep it.
                 StationArtwork(
                     station: station,
                     cornerRadius: cornerRadius,
-                    targetSize: CGSize(width: side, height: side)
+                    targetSize: CGSize(width: side, height: side),
+                    requestWidth: HomeLayout.tilePictureWidth,
+                    showsLogo: showsLogo
                 )
             }
         }

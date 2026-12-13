@@ -211,6 +211,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// Settings' "Aranjare" and "Categorii" (see [HomeDisplay]).
   late HomeDisplay _display = _stationDataService.homeDisplay.value;
   StreamSubscription<HomeDisplay>? _displaySub;
+  StreamSubscription<void>? _sortOrderSub;
 
   /// Whether the app bar is a search field: the list then shows only the
   /// stations whose names, or songs on now, match what the listener types
@@ -249,6 +250,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _sortOption = StationSortService.loadSavedSort();
     _displaySub = _stationDataService.homeDisplay.stream.listen(_onDisplay);
+    // A new default order (PostHog's) while the listener has none.
+    _sortOrderSub = _stationDataService.sortOrderChanged.stream
+        .listen((_) => _onSortOrder());
 
     // AppLinks initialization (moved from constructor to avoid async work in constructor)
     _appLinks.getInitialLink().then((uri) {
@@ -604,6 +608,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _imageCachePruneTimer?.cancel();
     _announcementsSub?.cancel();
     _displaySub?.cancel();
+    _sortOrderSub?.cancel();
     _statusSnackbar.dispose();
     _statusListInset.dispose();
     _rowTransitions.dispose();
@@ -819,6 +824,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// Takes Settings' new [display]. A chosen category it hides is let go,
   /// so the list doesn't stay narrowed to a category no longer offered.
+  void _onSortOrder() {
+    final option = StationSortService.loadSavedSort();
+    if (mounted && option != _sortOption) {
+      setState(() => _sortOption = option);
+    }
+  }
+
   void _onDisplay(HomeDisplay display) {
     if (!mounted) return;
     final group = _stationDataService.selectedStationGroup.value;

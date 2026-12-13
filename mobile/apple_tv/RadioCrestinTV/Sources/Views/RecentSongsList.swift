@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "Melodii recente": the station's last songs, listed as a playlist's
-/// items are (`PlaylistItemsList`). Up and down move among them; a press
+/// "Melodii recente": the station's last songs, one per row. Up and down
+/// move among them; a press
 /// on one opens a code that finds it on YouTube from the phone. With
 /// `onNearEnd`, older songs come in under the last ones as the focus
 /// nears them.
@@ -22,6 +22,7 @@ struct RecentSongsList: View {
     var onNearEnd: (() -> Void)?
 
     static let nearEndRows = 3
+    static let rowHeight: CGFloat = 76
     private static let rowSpacing: CGFloat = 8
     /// Room around the rows for the focused one's lift.
     private static let focusRoom: CGFloat = 18
@@ -47,7 +48,9 @@ struct RecentSongsList: View {
                             }
                             .buttonStyle(QuietRowStyle())
                             .focused($focusedEntry, equals: entry.id)
-                            .accessibilityHint("Arată codul QR pentru căutarea melodiei pe YouTube")
+                            .accessibilityHint(entry.hasYouTubeVideo
+                                ? "Arată opțiunile pentru a vedea clipul pe televizor sau pe telefon"
+                                : "Arată codul QR pentru căutarea melodiei pe YouTube")
                         }
                         if isLoadingMore {
                             LoadingMoreRow()
@@ -69,7 +72,7 @@ struct RecentSongsList: View {
     private var listHeight: CGFloat {
         let rowCount = entries.count + (isLoadingMore ? 1 : 0)
         let rows = min(CGFloat(rowCount), visibleRows)
-        return rows * (PlaylistItemsList.rowHeight + Self.rowSpacing)
+        return rows * (Self.rowHeight + Self.rowSpacing)
             - Self.rowSpacing + 2 * Self.focusRoom
     }
 
@@ -87,7 +90,7 @@ private struct LoadingMoreRow: View {
     var body: some View {
         ProgressView()
             .frame(maxWidth: .infinity)
-            .frame(height: PlaylistItemsList.rowHeight)
+            .frame(height: RecentSongsList.rowHeight)
             .accessibilityLabel("Se încarcă melodii mai vechi")
     }
 }
@@ -106,7 +109,7 @@ private struct QuietRowStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .padding(.horizontal, 16)
-                .frame(height: PlaylistItemsList.rowHeight)
+                .frame(height: RecentSongsList.rowHeight)
                 .foregroundStyle(isFocused ? Color.black : Color.white)
                 .opacity(isFocused ? 1 : 0.6)
                 .background(
@@ -179,13 +182,20 @@ private struct RecentSongRow: View {
 }
 
 /// A recent song on YouTube, as a playlist's YouTube clips are shown: on
-/// the left the song and a button that opens its search in the YouTube
-/// app, on the right a code that opens it on the phone. Back closes it.
-struct YouTubeSearchSheet: View {
+/// the left the song and "Închide", on the right a code that opens it on
+/// the phone: its own video when the API has one, else the search for it
+/// (`YouTubeLink.song(title:artist:youtubeUrl:)`). A song's own video also
+/// opens here, in the YouTube app ("Deschide în YouTube"), which takes
+/// over the sound: the radio pauses as for any other app's audio. Back
+/// closes it.
+struct SongOnYouTubeSheet: View {
     let song: SongEntry
     let onDismiss: () -> Void
     /// Dark over the whole screen; false in a sheet, which has its own.
     var fillsScreen = true
+
+    @State private var youTubeStatus: YouTubeOpenStatus?
+    @FocusState private var openButtonFocused: Bool
 
     var body: some View {
         ZStack {
@@ -194,7 +204,7 @@ struct YouTubeSearchSheet: View {
             }
             HStack(alignment: .center, spacing: 96) {
                 details
-                if let url = YouTubeLink.search(title: song.title, artist: song.artist) {
+                if let url = song.youTubeLink {
                     phoneCode(url)
                 }
             }
@@ -209,7 +219,7 @@ struct YouTubeSearchSheet: View {
                 .font(.system(size: 64, weight: .semibold))
                 .foregroundStyle(Theme.primaryBright)
                 .accessibilityHidden(true)
-            Text("Caută pe YouTube")
+            Text(song.hasYouTubeVideo ? "Deschide pe YouTube" : "Caută pe YouTube")
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
             Text(song.title)
@@ -222,12 +232,60 @@ struct YouTubeSearchSheet: View {
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
-            // The search on the phone only: the YouTube app on Apple TV
-            // opens for a search link but shows its home, not the results.
-            DoneButton(isOnlyControl: true, title: "Închide", action: onDismiss)
+            if song.hasYouTubeVideo {
+                HStack(spacing: Theme.Spacing.md) {
+                    openOnTVButton
+                    DoneButton(title: "Gata", action: onDismiss)
+                }
                 .padding(.top, Theme.Spacing.md)
+                Text(youTubeStatus?.message ?? " ")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(
+                        youTubeStatus == .failed
+                            ? Color.yellow : Theme.textSecondary
+                    )
+                    .lineLimit(2)
+                    // Two lines held whether it says something or not, so
+                    // nothing above it moves.
+                    .frame(height: 60, alignment: .topLeading)
+                    .animation(.easeInOut(duration: 0.25), value: youTubeStatus)
+            } else {
+                // Only the phone opens a search: the YouTube app on Apple
+                // TV opens for a search link but shows its home, not the
+                // results.
+                DoneButton(isOnlyControl: true, title: "Gata", action: onDismiss)
+                    .padding(.top, Theme.Spacing.md)
+            }
         }
         .frame(maxWidth: 760, alignment: .leading)
+    }
+
+    /// Opens the song's own video in the YouTube app, focused first.
+    private var openOnTVButton: some View {
+        Button(action: openOnTV) {
+            Label("Deschide în YouTube", systemImage: "arrow.up.forward.app")
+                .font(.system(size: 28, weight: .semibold))
+                .padding(.horizontal, Theme.Spacing.lg)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .focused($openButtonFocused)
+        .task {
+            // Over a screen whose control kept the focus, as DoneButton's
+            // `isOnlyControl`.
+            try? await Task.sleep(for: .milliseconds(50))
+            openButtonFocused = true
+        }
+    }
+
+    private func openOnTV() {
+        youTubeStatus = .opening
+        Task {
+            let opened = await YouTubeLink.open(
+                YouTubeLink.appURLs(forSong: song.youtubeUrl)
+            )
+            youTubeStatus = opened ? nil : .failed
+        }
     }
 
     /// The code on its white plate (scanners need the contrast), without
@@ -238,11 +296,15 @@ struct YouTubeSearchSheet: View {
                 .frame(width: 300, height: 300)
                 .padding(Theme.Spacing.lg)
                 .background(.white, in: RoundedRectangle(cornerRadius: 24))
-                .accessibilityLabel("Cod QR pentru căutarea „\(song.title)” pe YouTube")
+                .accessibilityLabel(song.hasYouTubeVideo
+                    ? "Cod QR pentru videoclipul „\(song.title)” pe YouTube"
+                    : "Cod QR pentru căutarea „\(song.title)” pe YouTube")
             Text("Scanează cu telefonul")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
-            Text("Se deschide căutarea în YouTube")
+            Text(song.hasYouTubeVideo
+                 ? "pentru a vedea clipul pe YouTube"
+                 : "pentru a căuta melodia pe YouTube")
                 .font(.system(size: 20))
                 .foregroundStyle(Theme.textSecondary)
         }

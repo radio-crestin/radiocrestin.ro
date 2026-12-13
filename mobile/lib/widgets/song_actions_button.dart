@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/song_youtube_link.dart';
 import 'menu_back_guard.dart';
 
-/// The playing song's title and artist as one button: a tap searches YouTube
-/// for the song, and a long press opens a menu to copy it or search for it.
+/// The playing song's title and artist as one button: a tap opens the song
+/// on YouTube, and a long press opens a menu to copy it or open it there.
+/// YouTube shows the song's own video when it has one ([opensVideo]), else
+/// a search for it, and the menu says which.
 ///
 /// The menu is the platform's own, opening from the song like a dropdown: on
 /// iOS the pull-down menu, which the finger can slide onto an option and
@@ -23,13 +26,18 @@ class SongActionsButton extends StatefulWidget {
   const SongActionsButton({
     super.key,
     required this.onSearch,
+    this.opensVideo = false,
     required this.onCopy,
     this.onMenuOpened,
     required this.child,
   });
 
-  /// Searches YouTube for the song, from a tap or from the menu.
+  /// Opens the song on YouTube, from a tap or from the menu.
   final VoidCallback? onSearch;
+
+  /// Whether [onSearch] opens the song's own video rather than a search:
+  /// the menu then says "Deschide pe YouTube" instead of "Caută pe YouTube".
+  final bool opensVideo;
 
   /// Copies the song, from the menu or from a screen reader's actions.
   final VoidCallback? onCopy;
@@ -41,7 +49,6 @@ class SongActionsButton extends StatefulWidget {
   final Widget child;
 
   static const String copyLabel = 'Copiază';
-  static const String searchLabel = 'Caută pe YouTube';
 
   @override
   State<SongActionsButton> createState() => _SongActionsButtonState();
@@ -70,6 +77,10 @@ class _SongActionsButtonState extends State<SongActionsButton> {
 
   bool get _enabled => widget.onSearch != null;
 
+  String get _youtubeLabel => widget.opensVideo
+      ? SongYoutubeLink.openLabel
+      : SongYoutubeLink.searchLabel;
+
   bool get _cupertino => switch (Theme.of(context).platform) {
         TargetPlatform.iOS || TargetPlatform.macOS => true,
         _ => false,
@@ -77,7 +88,7 @@ class _SongActionsButtonState extends State<SongActionsButton> {
 
   /// A touch on the song while its menu is open closes the menu, as a touch
   /// anywhere else does. The menu counts the song as part of itself, so it
-  /// would stay open while the tap also searched.
+  /// would stay open while the tap also opened YouTube.
   void _handlePointerDown(PointerDownEvent event) {
     _touchClosedMenu = _menuOpen;
     if (_touchClosedMenu) _menuController.close();
@@ -169,7 +180,7 @@ class _SongActionsButtonState extends State<SongActionsButton> {
     return MergeSemantics(
       child: Semantics(
         button: enabled,
-        hint: enabled ? SongActionsButton.searchLabel : null,
+        hint: enabled ? _youtubeLabel : null,
         customSemanticsActions: enabled && onCopy != null
             ? {
                 const CustomSemanticsAction(
@@ -195,8 +206,10 @@ class _SongActionsButtonState extends State<SongActionsButton> {
                     ),
                     CupertinoMenuItem(
                       onPressed: widget.onSearch,
-                      trailing: const Icon(CupertinoIcons.search),
-                      child: const Text(SongActionsButton.searchLabel),
+                      trailing: Icon(widget.opensVideo
+                          ? CupertinoIcons.play_rectangle
+                          : CupertinoIcons.search),
+                      child: Text(_youtubeLabel),
                     ),
                   ],
                   child: button,
@@ -215,8 +228,10 @@ class _SongActionsButtonState extends State<SongActionsButton> {
                     ),
                     MenuItemButton(
                       onPressed: widget.onSearch,
-                      leadingIcon: const Icon(Icons.search),
-                      child: const Text(SongActionsButton.searchLabel),
+                      leadingIcon: Icon(widget.opensVideo
+                          ? Icons.smart_display_outlined
+                          : Icons.search),
+                      child: Text(_youtubeLabel),
                     ),
                   ],
                   child: button,
