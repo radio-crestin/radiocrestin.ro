@@ -17,6 +17,12 @@ ffmpeg reads one continuous stream. When it does not (the source kept going
 while the connection was down) the gap is real: everything is forwarded,
 as before, and the playlist rewriter dates the gap.
 
+The relay asks for ICY metadata and takes the metadata blocks out of what it
+forwards (IcyDemuxer), so the history holds only audio: the blocks fall at a
+different place in every connection. Each StreamTitle is published the moment
+it is read (audio_titles): it is dated on the connection that carries the
+audio, so a stall delays both alike.
+
 Usage: input_relay.py URL   (audio on stdout, log lines on stderr)
 
 Exit codes: 0 ffmpeg closed the pipe, 1 the upstream stayed unreachable
@@ -37,6 +43,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+import audio_titles
+import song_titles
 
 try:
     import posthog_reporter
@@ -242,6 +251,54 @@ def _common_prefix(a, b) -> int:
     return same
 
 
+class IcyDemuxer:
+    """Splits an ICY body into its audio and its metadata blocks: after
+    every `metaint` bytes of audio come a length byte (in 16-byte units, 0
+    when nothing changed) and that much metadata. Pure, one per connection:
+    the first block comes `metaint` bytes after the headers."""
+
+    def __init__(self, metaint: int):
+        self._metaint = metaint
+        self._audio_left = metaint
+        # Bytes left in the metadata block being read; None before its
+        # length byte.
+        self._meta_left = None
+        self._meta = bytearray()
+
+    def feed(self, data: bytes) -> tuple[bytes, list[bytes]]:
+        """The audio in `data`, and the metadata blocks that end in it."""
+        audio, blocks = bytearray(), []
+        view = memoryview(data)
+        while view:
+            if self._audio_left:
+                chunk = view[:self._audio_left]
+                audio += chunk
+                self._audio_left -= len(chunk)
+            elif self._meta_left is None:
+                chunk = view[:1]
+                self._meta_left = chunk[0] * 16
+            else:
+                chunk = view[:self._meta_left]
+                self._meta += chunk
+                self._meta_left -= len(chunk)
+            view = view[len(chunk):]
+            if self._meta_left == 0:
+                if self._meta:
+                    blocks.append(bytes(self._meta))
+                self._meta.clear()
+                self._meta_left = None
+                self._audio_left = self._metaint
+        return bytes(audio), blocks
+
+
+def _metaint(response) -> int:
+    """The response's ICY metadata interval; 0 when it carries none."""
+    try:
+        return max(0, int(response.headers.get("icy-metaint") or 0))
+    except ValueError:
+        return 0
+
+
 class Unsupported(Exception):
     """An upstream only ffmpeg's own input can read."""
 
@@ -293,10 +350,10 @@ def _open(url: str):
     context.set_ciphers("DEFAULT")
     opener = urllib.request.build_opener(
         urllib.request.HTTPSHandler(context=context))
-    # No Icy-MetaData: the audio comes without interleaved titles
-    # (metadata_monitor reads those over its own connection).
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    # Icy-MetaData, as ffmpeg sends: the titles come interleaved with the
+    # audio (IcyDemuxer takes them out).
+    request = urllib.request.Request(url, headers={
+        "User-Agent": USER_AGENT, "Accept": "*/*", "Icy-MetaData": "1"})
     response = opener.open(request, timeout=READ_TIMEOUT)
     ctype = (response.headers.get("Content-Type") or "").split(";")[0]
     if ctype.strip().lower() in PLAYLIST_TYPES:
@@ -317,6 +374,7 @@ class Relay:
         self.url = url
         self.audio = audio
         self.trimmer = ReplayTrimmer()
+        self.titles = audio_titles.Announcer("relay")
         self.forwarded = 0
         # When ffmpeg got its last bytes: a reconnect whose burst was all
         # dropped does not end the silence.
@@ -358,10 +416,14 @@ class Relay:
         """Forwards one connection until it ends. Whether it did not fail:
         it gave audio, then went silent or lasted STABLE_SECONDS."""
         reconnect = self.audio_at is not None
+        metaint = _metaint(response)
+        icy = IcyDemuxer(metaint) if metaint else None
         if reconnect:
             self.trimmer.reconnected()
         else:
-            _log(f"connected ({response.headers.get('Content-Type')})")
+            titles = f"titles every {metaint} bytes" if icy else "no titles"
+            _log(f"connected ({response.headers.get('Content-Type')}, "
+                 f"{titles})")
         connected_at = time.monotonic()
         gave_audio = timed_out = False
         # Without audio until this connection's first bytes; reported once
@@ -378,6 +440,9 @@ class Relay:
                 if reconnect and not gave_audio:
                     silent_s = now - self.audio_at
                 gave_audio = True
+                if icy:
+                    data, blocks = icy.feed(data)
+                    self._titles_read(blocks)
                 self._write(self.trimmer.feed(data))
                 if self.trimmer.holding and (
                         now - connected_at >= PLACE_SECONDS):
@@ -395,6 +460,10 @@ class Relay:
             self._report_reconnect(silent_s, response)
         return gave_audio and (
             timed_out or time.monotonic() - connected_at >= STABLE_SECONDS)
+
+    def _titles_read(self, blocks: list[bytes]):
+        for block in blocks:
+            self.titles.title_read(song_titles.title_from_icy_block(block))
 
     def _write(self, chunk: bytes):
         if chunk:
