@@ -55,7 +55,7 @@ def create_posts_loader(limit: int = 1) -> DataLoader[int, List[Any]]:
             # Get all posts for requested stations
             posts = list(
                 Posts.objects.filter(
-                    station_id__in=station_ids
+                    station_id__in=station_ids, hidden=False
                 ).order_by('station_id', '-published')
             )
             
@@ -83,7 +83,7 @@ def create_posts_loader(limit: int = 1) -> DataLoader[int, List[Any]]:
                             created_at, updated_at, link_to_audio, station_id,
                             ROW_NUMBER() OVER (PARTITION BY station_id ORDER BY published DESC) as rn
                         FROM posts
-                        WHERE station_id = ANY(%s)
+                        WHERE station_id = ANY(%s) AND NOT hidden
                     )
                     SELECT * FROM ranked_posts WHERE rn <= %s
                     ORDER BY station_id, published DESC

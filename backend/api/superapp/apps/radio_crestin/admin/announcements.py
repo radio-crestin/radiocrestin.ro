@@ -70,6 +70,7 @@ def _push(a):
 # the hide rules follow the values the "Hide it after clicks" preset set).
 SHOWN_WHEN = {
     'stations': lambda a: a.placement == 'station',
+    'owner': lambda a: a.owner_id is not None,  # a station owner's (partners admin/partner_content.py)
     'action_label': _button,
     'action_url': lambda a: _http(a) or a.action_type == 'share',
     'share_text': lambda a: a.action_type == 'share',
@@ -205,6 +206,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         QuickFilter('draft', _('Draft'), q=Q(status=AnnouncementStatus.DRAFT)),
         QuickFilter('ended', _('Ended'), q=ended_q),
         QuickFilter('notifications', _('With a notification'), q=Q(push_enabled=True), more=True),
+        QuickFilter('owners', _('From station owners'), q=Q(owner__isnull=False), more=True),
     )
     ui_empty_text = _('Announcements show as a card above the stations on the website and in the apps.')
     ui_create_description = _('A card above the stations, optionally a push notification')
@@ -212,7 +214,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
     list_filter = ['status', 'placement', 'category', 'push_enabled', 'starts_at']
     search_fields = ['title', 'slug']
     autocomplete_fields = [
-        'category', 'station', 'stations', 'test_devices', 'form', 'count_stations',
+        'category', 'station', 'stations', 'test_devices', 'form', 'count_stations', 'owner',
     ]
     readonly_fields = [
         'push_status_display', 'preview_links_display',
@@ -250,7 +252,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
             'slug', 'category', 'status', 'preview_links_display', 'icon_name', 'icon_image', 'icon_size', 'title',
             'body_markdown',
         ]}),
-        (_('Where it shows'), {'classes': ['tab'], 'fields': ['placement', 'stations']}),
+        (_('Where it shows'), {'classes': ['tab'], 'fields': ['placement', 'stations', 'owner']}),
         (_('Button & page'), {'classes': ['tab'], 'fields': [
             'action_type', 'action_label', 'action_url', 'web_link_target',
             'android_intent_uri', 'fallback_url', 'station', 'form', 'share_text',

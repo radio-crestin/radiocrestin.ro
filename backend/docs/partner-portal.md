@@ -142,6 +142,7 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
 - **Home** and **Songs** (station owners): below, "Numbers: the home page and "Songs" in the admin"; a producer's
   home has no numbers.
 - **Reviews** (station owners): below, "Reviews and the station's reply".
+- **Articles** and **Announcements** (station owners): below, "Articles and announcements: live once approved".
 - **My stations** (station owners; `admin/partner_stations.py`, proxy `PartnerStation`): its stations that are
   not disabled, each with where it shows. A row opens the station's page (its review first while it waits). Its
   details: name, logo, website, Facebook, stream address, its own email / phone / WhatsApp, the description, its
@@ -314,6 +315,47 @@ Reviews admin.
   address (`ACCOUNT_RATE_LIMITS`). A review's `user_identifier` is never served (null in every answer): it is what
   lets the reviewer's own device change the review's email.
 
+## Articles and announcements: live once approved
+
+A station owner keeps what its stations publish current, and nothing it sends reaches listeners before staff approve
+it (the user, 2026-12-12: "display their articles, allow them to edit … their edit will not be overwritten, also
+announcements, all these things will be displayed after we approve it, we should receive an email for each
+approval"). The rules: partners `services/content_changes.py`; the pages: `admin/partner_content.py` (the owner's),
+`admin/content_changes.py` (staff's).
+
+- **Articles** (proxy `PartnerPost` of radio_crestin `Posts`): its stations' articles, from their RSS feeds or
+  written here ("Add an article": station, title, text, link, date). The admin's own add and edit dialogs; the edit
+  dialog shows the version waiting, if any. A feed article's link is its key in the feed: shown, never changed.
+- **Announcements** (proxy `PartnerAnnouncement` of `Announcement`, `owner` set): the owner's own, shown inside its
+  stations only (placement "Inside a station") while one of them plays. A short form: title, text (inline markdown),
+  a button (its text and link; `action_type` follows the link), which of its stations, start and end. Staff keep the
+  rest of an announcement's settings in their own Announcements admin ("From station owners" view).
+- **Saving sends a version** (`ContentChange`, `partner_content_changes`): the row listeners see stays as it is
+  until approved; a new article is hidden and a new announcement a draft (with a random slug from its first
+  station's) until then; something listeners never saw changes at once in its row, still hidden. One version waits
+  per article or announcement: a newer one replaces it; saving what listeners already see sends nothing and drops
+  the waiting one. At most 20 wait per owner (`MAX_PENDING`). The page then says "Waiting for approval", lists the
+  changes as sent and keeps the version listeners see; after a rejection, staff's reason.
+- **What only takes away needs no approval**: "Hide" an article and "Show again" one the owner hid that listeners
+  saw before; "Stop" an announcement (its end becomes now). An article staff hide in their Posts admin is theirs
+  (`Posts.hidden_by`): its owner sees "Hidden by the team" and can't show it again.
+- **Staff**: Partners › "De aprobat" (its count in the sidebar, `content_to_approve`): each version field by field,
+  before and after (a new one: every field), "Approve" or "Reject" with the reason the owner reads. Approving copies
+  the version into the row; a new article shows, a new announcement turns active.
+- **The feed never overwrites an approved version**: `Posts.owner_edited_at` (set by the approval) and an owner's
+  own article (`source` "owner") are skipped by the feed reader (radio_crestin_scraping `upsert_station_posts`), and
+  the nightly cleanup (`delete_old_data`, posts older than 30 days) keeps every article an owner wrote, changed, hid
+  or has a version waiting for.
+- **Never served while hidden**: GraphQL `posts`, `posts_by_pk`, a station's `posts` and the stations query's latest
+  post leave out `hidden` articles; `PostType`'s schema is unchanged (`source`, `hidden`, `hidden_by`,
+  `owner_edited_at` excluded). Who owns an announcement is never in the announcements' API.
+- **On the station's page**: "Articles and announcements", after Public details: its latest five of each, with their
+  status, "+" to add one for this station (`?station=` / `?stations=`) and "N results" to the list filtered to it.
+- **Emails** (Romanian, `services/emails.py`, through Celery after the commit; every one counts toward the day's
+  limit): to the team (`CONTACT_NOTIFY_EMAILS`), 5 minutes after a version is sent and only if it still waits (quick
+  fixes make one email), with its fields and the link to approve it, Reply-To the partner; to the owner's login
+  (once past its first steps), when staff approve or reject a version, with the reason and the link to it.
+
 ## Terms and their versions
 
 - **`TermsVersion`** (`partner_terms_versions`): per kind (station, producer) a version (`2026-12-09`), its title,
@@ -346,7 +388,8 @@ owner, the agreement, its answers and every decision stay, as evidence.
 
 ## Staff
 
-The admin's "Partners" (station owners, agreements) and "Terms" (versions, decisions). An owner's and an
+The admin's "Partners" (station owners, agreements), "De aprobat" (articles and announcements waiting: above) and
+"Terms" (versions, decisions). An owner's and an
 agreement's pages show the login (none, created, last sign-in), the onboarding, the terms decided and waiting, the
 answers; actions follow the state (review changes, the request email or a reminder, a new secret link, open its
 link). An owner or agreement with answers or decisions can't be deleted. Staff never open the partners' pages.

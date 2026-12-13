@@ -105,6 +105,14 @@ class Announcement(models.Model):
         AnnouncementCategory, verbose_name=_("Category"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='announcements',
     )
+    # A station owner's announcement, written in the partner admin: shown inside its stations only, and only once
+    # staff approve it (partners services/content_changes.py). Never served: who owns a station isn't public.
+    owner = models.ForeignKey(
+        'StationOwner', verbose_name=_("Station owner"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+',
+        help_text=_("Set when a station owner wrote it in the partner admin: they see and change it there, and "
+                    "their changes wait for approval."),
+    )
 
     # Where it shows
     placement = models.CharField(_("Placement"), max_length=16, choices=Placement.choices, default=Placement.HOME)

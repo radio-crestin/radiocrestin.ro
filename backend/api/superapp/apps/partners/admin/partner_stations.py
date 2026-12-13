@@ -28,7 +28,7 @@ from superapp.apps.admin_portal.ui import containers
 from superapp.apps.admin_portal.ui.containers import EDIT_VAR
 from superapp.apps.admin_portal.ui.pages import Action, DetailCard, NextStep
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
-from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage
+from superapp.apps.radio_crestin.admin.station_sections import PartnerStationPage, Section
 from superapp.apps.radio_crestin.services import agreement_artwork
 from superapp.apps.radio_crestin.widgets import allow_stream_checks
 from superapp.apps.radio_crestin.widgets.media import WIDGET_MEDIA
@@ -44,6 +44,7 @@ from ..views.station_stats import station_stats, stats_url
 from ..views.stations import (
     StationEditPage, StationLogoPage, StationRemovePage, StationSectionPage, can_ask_to_remove,
 )
+from .partner_content import station_tables
 from .partner_station_list import PartnerStationList
 
 SHOWN, HIDDEN, LEAVING = 'shown', 'hidden', 'leaving'
@@ -177,10 +178,13 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return f"{reverse('admin:partners_partnerreview_changelist')}?station={obj.pk}"
 
     def ui_record_context(self, request, obj, context):
-        """The sections without "Statistics": the numbers are in the right column."""
+        """The sections without "Statistics" (the numbers are in the right column), and the station's articles and
+        announcements after its public details (admin/partner_content.py)."""
         found = super().ui_record_context(request, obj, context)
-        found['ui_station_sections'] = [section for section in found['ui_station_sections']
-                                        if section.key != 'statistics']
+        sections = [section for section in found['ui_station_sections'] if section.key != 'statistics']
+        published = Section('published', _('Articles and announcements'), tables=station_tables(request, obj))
+        at = next((index + 1 for index, section in enumerate(sections) if section.key == 'public'), len(sections))
+        found['ui_station_sections'] = [*sections[:at], published, *sections[at:]]
         return found
 
     def get_ui_cards(self, request, obj):

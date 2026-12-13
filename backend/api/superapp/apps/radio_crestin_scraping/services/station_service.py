@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import (
     Stations, StationsNowPlaying, StationsNowPlayingHistory,
-    Songs, Posts
+    Songs, Posts, PostSource
 )
 from superapp.apps.radio_crestin.models import SongVariantSource
 from superapp.apps.radio_crestin.services import audio_identification, song_variants
@@ -144,7 +144,7 @@ class StationService:
     @staticmethod
     @transaction.atomic
     def upsert_station_posts(station_id: int, rss_data: StationRssFeedData) -> bool:
-        """Upsert station posts from RSS feed data"""
+        """Upsert station posts from RSS feed data; a post whose owner's version staff approved keeps it."""
         if not rss_data.posts:
             return True
 
@@ -160,6 +160,9 @@ class StationService:
                         link=post_data.link
                     ).first()
 
+                    if existing_post and (existing_post.owner_edited_at is not None
+                                          or existing_post.source == PostSource.OWNER):
+                        continue  # its owner's version stands (partners services/content_changes.py)
                     if existing_post:
                         # Update existing post
                         existing_post.title = post_data.title
@@ -242,10 +245,11 @@ class StationService:
         cutoff_date = timezone.now() - timedelta(days=days_to_keep)
 
         try:
-            # Delete old posts
+            # Delete old posts, never one its owner wrote, changed, hid or has changes waiting for (the feed would
+            # bring back the original)
             deleted_posts = Posts.objects.filter(
-                created_at__lt=cutoff_date
-            ).delete()
+                created_at__lt=cutoff_date, source=PostSource.FEED, owner_edited_at__isnull=True, hidden=False,
+            ).exclude(content_changes__status='pending').delete()
 
             logger.info(f"Deleted {deleted_posts[0]} old posts")
 
