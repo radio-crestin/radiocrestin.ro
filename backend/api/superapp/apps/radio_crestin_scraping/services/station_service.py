@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from superapp.apps.radio_crestin.models import (
     Stations, StationsNowPlaying, StationsNowPlayingHistory,
-    Songs, Posts
+    Songs, Posts, PostSource
 )
 from superapp.apps.radio_crestin.models import SongVariantSource
 from superapp.apps.radio_crestin.services import audio_identification, song_variants
@@ -88,9 +88,12 @@ class StationService:
                 station_id=station_id
             ).values('song_id', 'listeners', 'timestamp', 'raw_data').first()
 
-            # A scrape has no stream position, so a song is dated when it was
-            # first seen. `data.timestamp` is only when this scrape ran.
+            # A scrape has no stream position: a song is dated when its
+            # station's server began it, when the server says (Shoutcast's
+            # /played), else when the scrape first saw it, up to a scrape
+            # interval late. `data.timestamp` is only when this scrape ran.
             now = timezone.now()
+            song_start = min(data.song_started_at or now, now)
             raw_data, error = data.raw_data, data.error
             if audio_identification.holds(previous, song.id if song else None, now):
                 # The station's audio named the song and this scrape brings no new
@@ -99,7 +102,7 @@ class StationService:
                 raw_data, error = previous['raw_data'], None
             placed = place_report(station_id, previous,
                                   song.id if song else None, data.listeners,
-                                  now, now)
+                                  song_start, now)
 
             # Upsert station now playing record
             now_playing, created = StationsNowPlaying.objects.update_or_create(
@@ -141,7 +144,7 @@ class StationService:
     @staticmethod
     @transaction.atomic
     def upsert_station_posts(station_id: int, rss_data: StationRssFeedData) -> bool:
-        """Upsert station posts from RSS feed data"""
+        """Upsert station posts from RSS feed data; a post whose owner's version staff approved keeps it."""
         if not rss_data.posts:
             return True
 
@@ -157,6 +160,9 @@ class StationService:
                         link=post_data.link
                     ).first()
 
+                    if existing_post and (existing_post.owner_edited_at is not None
+                                          or existing_post.source == PostSource.OWNER):
+                        continue  # its owner's version stands (partners services/content_changes.py)
                     if existing_post:
                         # Update existing post
                         existing_post.title = post_data.title
@@ -239,10 +245,11 @@ class StationService:
         cutoff_date = timezone.now() - timedelta(days=days_to_keep)
 
         try:
-            # Delete old posts
+            # Delete old posts, never one its owner wrote, changed, hid or has changes waiting for (the feed would
+            # bring back the original)
             deleted_posts = Posts.objects.filter(
-                created_at__lt=cutoff_date
-            ).delete()
+                created_at__lt=cutoff_date, source=PostSource.FEED, owner_edited_at__isnull=True, hidden=False,
+            ).exclude(content_changes__status='pending').delete()
 
             logger.info(f"Deleted {deleted_posts[0]} old posts")
 

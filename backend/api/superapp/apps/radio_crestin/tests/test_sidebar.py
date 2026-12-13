@@ -200,7 +200,8 @@ class PartnerSidebarTests(PortalTestCase):
         partner = self.account(station_agreement('radio-unu')).user
         # The stations' work under "Stations", My account (public contacts, terms) under "Settings" (the user's decision).
         self.assertEqual(outline(partner), [
-            ('', ['Home']), ('Stations', ['My stations', 'Songs', 'Reviews']), ('Settings', ['My account']),
+            ('', ['Home']), ('Stations', ['My stations', 'Songs', 'Reviews', 'Articles', 'Announcements']),
+            ('Settings', ['My account']),
         ])
 
     def test_a_partner_page_shows_what_waits_on_it_as_a_badge(self):
