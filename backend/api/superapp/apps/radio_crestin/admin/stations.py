@@ -65,6 +65,7 @@ PLAYLIST_ROWS = 100
 STATION_TABLE_ROWS = 10
 TEMPLATES = 'admin/radio_crestin/stations'
 DOWN_VIEW = 'down'
+ATTENTION_VIEW = 'attention'
 # What each table's "+" adds, in ui_related's order.
 # Text columns that hold one line (a name, an address): a one-line input, not a three-row box.
 ONE_LINE_FIELDS = ('title', 'email', 'description_action_title', 'facebook_page_id')
@@ -195,11 +196,11 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
 
     # The uptime check's latency, when it ran and what failed are here too (the Live list is gone: the user, "everything
     # like this should have been moved in stations"), hidden until chosen.
-    list_display = ['station_cell', 'status_badge', 'type_cell', 'groups_cell', 'now_playing_cell',
+    list_display = ['station_cell', 'status_badge', 'reason_cell', 'type_cell', 'groups_cell', 'now_playing_cell',
                     'order_cell', 'latency_cell', 'checked_cell', 'problem_cell', 'note_cell', 'website', 'updated_at']
     # Until a person chooses them (Table settings): the table fits 1280 px, its primary column 10rem or wider.
     default_hidden_columns = ('website', 'updated_at', 'groups_cell', 'latency_cell', 'checked_cell', 'problem_cell',
-                              'note_cell')
+                              'note_cell', 'reason_cell')
     ui_status_column = 'status_badge'
     list_filter = [
         UpdateEmailFilter, 'disabled', 'is_public',
@@ -211,7 +212,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     search_fields = ['title', 'slug', 'website', 'email']
     ui_quick_filters = (
         QuickFilter('live', _("Live"), q=show.live_q),
-        QuickFilter('attention', _("Needs attention"), q=station_health.needs_attention_q),  # the Overview's
+        QuickFilter(ATTENTION_VIEW, _("Needs attention"), q=station_health.needs_attention_q),  # the Overview's
         QuickFilter(DOWN_VIEW, _("Down"), q=show.down_q),
         QuickFilter('stale', _("Stale metadata"), q=show.stale_metadata_q),
         QuickFilter('disabled', _("Disabled"), q=Q(disabled=True)),
@@ -220,6 +221,8 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         QuickFilter('not_reporting', _("Not reporting"), q=show.not_reporting_q, more=True),
         QuickFilter('not_checked', _("Not checked"), q=show.not_checked_q, more=True),
     )
+    # Each tab says how many stations it holds ("Needs attention 9"): one query for all of them.
+    ui_view_counts = True
     # The Down tab: the station down the longest first.
     DOWN_ORDERING = ['latest_station_uptime__status_since', 'station_order', 'title']
     ui_export_date_field = 'created_at'
@@ -392,6 +395,19 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     @unfold.decorators.display(description=_("Status"), label=show.STATION_STATUS_LABELS)
     def status_badge(self, obj):
         return show.status_with_since(obj)
+
+    @unfold.decorators.display(description=_("Reason"))
+    def reason_cell(self, obj):
+        """Why the station needs attention ("No new song for 3 weeks", "Down for 2 h"); empty when it doesn't."""
+        return station_health.reason(obj) or None
+
+    def get_list_display(self, request):
+        """The "Needs attention" tab always shows the reason, right after the station."""
+        shown = list(super().get_list_display(request))
+        if request.GET.get('view') != ATTENTION_VIEW:
+            return shown
+        shown = [column for column in shown if column != 'reason_cell']
+        return [shown[0], 'reason_cell', *shown[1:]]
 
     @unfold.decorators.display(description=_("Latency"), ordering='latest_station_uptime__latency_ms')
     def latency_cell(self, obj):

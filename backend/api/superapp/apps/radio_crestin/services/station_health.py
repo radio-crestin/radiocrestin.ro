@@ -24,6 +24,9 @@ from ..models import StationKind
 
 NOT_REPORTING_AFTER = timedelta(minutes=10)
 NO_NEW_SONG_AFTER = timedelta(hours=2)
+# A radio whose last song is older than this sends no titles at all (empty StreamTitles, no scraper): it stays in
+# the list's "Needs attention", but the sidebar's badge counts only what changed lately (badge_q).
+TITLES_GONE_AFTER = timedelta(days=7)
 
 DOWN, NOT_REPORTING, NO_NEW_SONG = 1, 2, 3  # also the order of seriousness
 LABELS = {DOWN: _("Down"), NOT_REPORTING: _("Not reporting"), NO_NEW_SONG: _("No new song")}
@@ -71,6 +74,54 @@ def issue_since(now=None) -> Case:
         When(not_reporting_q(now), then=F('latest_station_uptime__timestamp')),
         default=F('latest_station_now_playing__timestamp'),
     )
+
+
+def stalled_q(now=None) -> Q:
+    """A radio that had songs this week but none for NO_NEW_SONG_AFTER: its titles stopped lately."""
+    now = now or timezone.now()
+    return Q(station_type=StationKind.RADIO,
+             latest_station_now_playing__timestamp__lt=now - NO_NEW_SONG_AFTER,
+             latest_station_now_playing__timestamp__gte=now - TITLES_GONE_AFTER)
+
+
+def badge_q(now=None) -> Q:
+    """What the sidebar's Stations badge counts: down, not reporting, or titles stopped lately. A station that sends
+    no titles at all is left out, so the badge goes back to zero once the real problems are fixed."""
+    now = now or timezone.now()
+    return Q(disabled=False) & (down_q() | not_reporting_q(now) | stalled_q(now))
+
+
+def issue_of(station, now=None) -> int | None:
+    """The station's most serious issue, from the rows the list already loaded (as `issue()` in SQL)."""
+    now = now or timezone.now()
+    uptime, playing = station.latest_station_uptime, station.latest_station_now_playing
+    if station.disabled:
+        return None
+    if uptime is not None and not uptime.is_up:
+        return DOWN
+    if uptime is None or uptime.timestamp < now - NOT_REPORTING_AFTER:
+        return NOT_REPORTING
+    if station.station_type == StationKind.RADIO and (playing is None or playing.timestamp < now - NO_NEW_SONG_AFTER):
+        return NO_NEW_SONG
+    return None
+
+
+def reason(station, now=None) -> str:
+    """Why a station needs attention, with how long: "Down for 2 h", "Not reporting for 15 min", "No new song for
+    3 weeks" ("" when it doesn't)."""
+    now = now or timezone.now()
+    issue = issue_of(station, now)
+    if issue is None:
+        return ''
+    uptime, playing = station.latest_station_uptime, station.latest_station_now_playing
+    since = {
+        DOWN: uptime and (uptime.status_since or uptime.timestamp),
+        NOT_REPORTING: uptime and uptime.timestamp,
+        NO_NEW_SONG: playing and playing.timestamp,
+    }[issue]
+    words = LABELS[issue]
+    how_long = lasted(since, now)
+    return _('%(status)s for %(lasted)s') % {'status': words, 'lasted': how_long} if how_long else str(words)
 
 
 def lasted(since, now=None) -> str:
