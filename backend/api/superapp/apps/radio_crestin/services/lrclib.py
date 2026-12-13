@@ -1,5 +1,10 @@
 """Fills in the lyrics of songs that have none from LRCLIB (https://lrclib.net), free.
 
+Not scheduled since 2026-12-12, and what it stores is never shown: LRCLIB's lyrics often belong to
+another recording than the one played (services/song_lyrics_versions.py). `fill_in_lyrics` still runs
+it by hand. A database whose beat still lists `fill-in-song-lyrics` keeps running it until that
+periodic task is disabled in the admin (production's is).
+
 Run by `tasks/fill_in_song_lyrics.py` and the `fill_in_lyrics` command, never while an app waits:
 the apps read what is stored. Every song with an artist is looked up once (`lyrics_checked_at`):
 the ones played in the last day first, then the rest of the catalogue, newest first, so a new song
@@ -93,23 +98,24 @@ def fetch(track_name: str, artist_name: str, session: requests.Session) -> Optio
 
 
 def store(song: Songs, record: dict) -> bool:
-    """Saves what LRCLIB answered for the song as its LRCLIB version, which the song shows unless
-    it has better (services/song_lyrics_versions.py); True when the song then has lyrics."""
+    """Saves what LRCLIB answered for the song as its LRCLIB version, which the song never shows
+    (services/song_lyrics_versions.py); True when LRCLIB had lyrics for it."""
     song.lyrics_checked_at = timezone.now()
     fields = ['lyrics_checked_at']
     if record.get('instrumental'):
         song.lyrics_not_needed = True
         fields.append('lyrics_not_needed')
     song.save(update_fields=fields)
-    if not record.get('instrumental') and (record.get('plainLyrics') or record.get('syncedLyrics')):
+    found = not record.get('instrumental') and bool(record.get('plainLyrics') or record.get('syncedLyrics'))
+    if found:
         song_lyrics_versions.upsert(song, LyricsSource.LRCLIB, lyrics=record.get('plainLyrics') or '',
                                     synced_lyrics=record.get('syncedLyrics') or '',
                                     external_id=str(record.get('id') or ''))
-    return song.has_lyrics
+    return found
 
 
 def upsert(song: Songs) -> Optional[bool]:
-    """Looks one song up and stores what LRCLIB has: True with lyrics found, False with none,
+    """Looks one song up and stores what LRCLIB has: True with lyrics found (not shown), False with none,
     None when LRCLIB could not be asked (the song stays unchecked)."""
     if song.has_lyrics or not song.artist:
         return False

@@ -112,7 +112,8 @@ class StationPlaylistItemType:
         return proxy_image_url(copy_of(self.resolved_thumbnail_url))
 
 
-@strawberry_django.type(model=Posts, fields="__all__")
+# Every field but the owner's own: where it came from and whether it is hidden (hidden ones are never served).
+@strawberry_django.type(model=Posts, exclude=["source", "hidden", "hidden_by", "owner_edited_at"])
 class PostType:
     id: int = strawberry_django.field()
     station_id: int = strawberry_django.field()
@@ -202,8 +203,9 @@ class StationType:
     # Stream URLs
     @strawberry.field
     def hls_stream_url(self) -> Optional[str]:
-        """HLS stream URL (AAC 64k, .ts segments — works with hls.js/Safari)"""
-        if self.transcode_enabled:
+        """HLS stream URL (AAC 64k, .ts segments — works with hls.js/Safari); None without a live-streaming pod
+        (Stations.why_no_live_pod: a private station has none), which would answer 404."""
+        if self.has_live_pod:
             return f"https://live.radiocrestin.ro/hls/{self.slug}/index.m3u8"
         return None
 
@@ -212,9 +214,9 @@ class StationType:
         """DVR HLS playlist: same stream with a 1-hour seek-back window.
 
         Apps switch to it only when the user rewinds; absence in the payload
-        means "no DVR" (older caches / transcoding disabled).
+        means "no DVR" (older caches / no live-streaming pod).
         """
-        if self.transcode_enabled:
+        if self.has_live_pod:
             return f"https://live.radiocrestin.ro/hls/{self.slug}/dvr.m3u8"
         return None
 
@@ -287,7 +289,7 @@ class StationType:
             return posts
         else:
             # Fallback to individual query if not prefetched
-            queryset = Posts.objects.filter(station=self)
+            queryset = Posts.objects.filter(station=self, hidden=False)
 
             # Apply ordering
             if order_by and order_by.published:

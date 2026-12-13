@@ -247,7 +247,7 @@ def station_section(model_admin, request, station):
 
 def listening(model_admin, request, station, streaming_base, player_base, playlist_api, curl):
     rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url)]
-    if station.transcode_enabled:
+    if station.has_live_pod:
         base = f'{streaming_base}/{station.slug}'
         playlists = [(_("AAC+"), f'{base}/aac/index.m3u8'), (_("Master"), f'{base}/master.m3u8'),
                      (_("Compatible"), f'{base}/index.m3u8')]
@@ -257,6 +257,9 @@ def listening(model_admin, request, station, streaming_base, player_base, playli
                                                      ((label, external(url)) for label, url in playlists))),
             Row(_("Player"), external(f'{player_base}/{station.slug}/')),
         ]
+    elif station.transcode_enabled:  # no pod: its player and playlists would answer 404
+        rows.append(Row(_("Live transcoding"), _("On, without a pod"),
+                        hint=f'{station.why_no_live_pod} {_("No HLS playlists and no player.")}'))
     else:
         rows.append(Row(_("Live transcoding"), _("Off"), hint=_("No HLS playlists and no player.")))
     rows.append(Row(_("Audio gain"), f'{station.audio_gain_db:+g} dB'.replace('-', '−') if station.audio_gain_db
@@ -547,7 +550,7 @@ def partner_public_details(station):
 
 def partner_listening(station, player_base, edit=''):
     rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url), stream_check(station)]
-    if station.transcode_enabled:
+    if station.has_live_pod:
         rows.append(Row(_("Player"), external(f'{player_base}/{station.slug}/')))
     return Section('listening', LISTENING, rows, edit=edit)
 

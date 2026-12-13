@@ -220,7 +220,7 @@ def _attach_station_batch_caches(stations_list, queryset):
                         created_at, updated_at, station_id,
                         ROW_NUMBER() OVER (PARTITION BY station_id ORDER BY published DESC) as rn
                     FROM posts
-                    WHERE station_id = ANY(%s)
+                    WHERE station_id = ANY(%s) AND NOT hidden
                 )
                 SELECT * FROM ranked_posts WHERE rn = 1
                 ORDER BY station_id
@@ -518,14 +518,15 @@ class Query:
         offset: Optional[int] = None,
     ) -> List[PostType]:
         """Get posts with pagination"""
-        queryset = Posts.objects.filter(**_ON_PUBLIC_STATION).select_related('station').order_by('-published')
+        queryset = Posts.objects.filter(hidden=False, **_ON_PUBLIC_STATION).select_related('station').order_by(
+            '-published')
         return _page(queryset, limit, offset)
 
     @strawberry_django.field
     def posts_by_pk(self, id: int) -> Optional[PostType]:
         """Get post by primary key"""
         try:
-            return Posts.objects.select_related('station').get(id=id, **_ON_PUBLIC_STATION)
+            return Posts.objects.select_related('station').get(id=id, hidden=False, **_ON_PUBLIC_STATION)
         except Posts.DoesNotExist:
             return None
 

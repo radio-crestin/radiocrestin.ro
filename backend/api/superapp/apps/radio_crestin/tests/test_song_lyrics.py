@@ -228,9 +228,10 @@ class LrclibFillInTests(TestCase):
         self.assertIn('RadioCrestin', get.call_args.kwargs['headers']['User-Agent'])
         self.assertNotIn('Lrclib-Api-Key', get.call_args.kwargs['headers'])
         song.refresh_from_db()
-        self.assertEqual((song.lyrics, song.synced_lyrics), ('Doamne', '[00:01.00] Doamne'))
-        self.assertEqual(song.lyrics_source, LyricsSource.LRCLIB)
-        self.assertTrue(song.has_lyrics)
+        # Kept, never shown: LRCLIB's lyrics often belong to another recording than the one played.
+        self.assertEqual((song.lyrics, song.synced_lyrics, song.lyrics_source, song.has_lyrics), ('', '', '', False))
+        version = song.lyrics_versions.get(source=LyricsSource.LRCLIB)
+        self.assertEqual((version.lyrics, version.synced_lyrics), ('Doamne', '[00:01.00] Doamne'))
         self.assertIsNotNone(song.lyrics_checked_at)
 
     @mock.patch.object(lrclib.requests.Session, 'get')
@@ -326,7 +327,8 @@ class LrclibFillInTests(TestCase):
         self.assertEqual(totals, {'checked': 7, 'found': 1, 'unreachable': False})
         self.assertEqual(get.call_count, 7)
         self.assertEqual(Songs.objects.filter(lyrics_checked_at__isnull=True).count(), 0)
-        self.assertEqual([song.name for song in Songs.objects.filter(has_lyrics=True)], ['Cântarea 3'])
+        self.assertEqual([song.name for song in Songs.objects.filter(lyrics_versions__source=LyricsSource.LRCLIB)],
+                         ['Cântarea 3'])
         self.assertTrue(all(Songs.objects.get(id=song.id).lyrics_checked_at for song in songs))
 
     @mock.patch.object(lrclib.requests.Session, 'get')

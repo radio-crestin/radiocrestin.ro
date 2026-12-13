@@ -164,9 +164,10 @@ class LyricsVersionsTests(TestCase):
         song = Songs.objects.get(pk=self.song.pk)
         return song.lyrics_source, song.lyrics, song.synced_lyrics_on_recording
 
-    def test_ours_then_youtube_then_lrclib(self):
+    def test_ours_then_youtube_and_never_lrclib(self):
         song_lyrics_versions.upsert(self.song, LyricsSource.LRCLIB, lyrics='din lrclib')
-        self.assertEqual(self.shown(), ('lrclib', 'din lrclib', False))
+        self.assertEqual(self.shown(), ('', '', False))
+        self.assertFalse(Songs.objects.get(pk=self.song.pk).has_lyrics)
         song_lyrics_versions.upsert(self.song, LyricsSource.YOUTUBE, lyrics='din youtube', synced_to_recording=True)
         self.assertEqual(self.shown(), ('youtube', 'din youtube', True))
         song_lyrics_versions.upsert(self.song, LyricsSource.AI, lyrics='ale noastre')
@@ -174,9 +175,9 @@ class LyricsVersionsTests(TestCase):
 
     def test_words_that_are_not_what_is_sung_are_never_shown(self):
         song_lyrics_versions.upsert(self.song, LyricsSource.YOUTUBE, lyrics='alt cântec', matches_audio=False)
-        song_lyrics_versions.upsert(self.song, LyricsSource.LRCLIB, lyrics='din lrclib', matches_audio=True)
-        self.assertEqual(self.shown()[:2], ('lrclib', 'din lrclib'))
-        SongLyricsVersion.objects.filter(source=LyricsSource.LRCLIB).update(matches_audio=False)
+        song_lyrics_versions.upsert(self.song, LyricsSource.AI, lyrics='ale noastre', matches_audio=True)
+        self.assertEqual(self.shown()[:2], ('ai', 'ale noastre'))
+        SongLyricsVersion.objects.filter(source=LyricsSource.AI).update(matches_audio=False)
         song_lyrics_versions.choose(self.song)
         self.assertEqual(self.shown()[:2], ('', ''))
         self.assertFalse(Songs.objects.get(pk=self.song.pk).has_lyrics)

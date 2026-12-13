@@ -506,7 +506,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         return reverse(f'{self.admin_site.name}:radio_crestin_stations_{name}', args=(obj.pk,))
 
     def get_object_actions(self, request, obj):
-        """"Scrape now" (an enabled station) and "Open player" (live transcoding on) as buttons; the whole form
+        """"Scrape now" (an enabled station) and "Open player" (its live-streaming pod runs) as buttons; the whole form
         ("Edit station", key E: the sections' pencils edit the rest), the update email, a scrape in the background,
         the HLS playlist, a new playlist API key, history and delete in the menu."""
         found = super().get_object_actions(request, obj)
@@ -526,7 +526,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             actions.append(ObjectAction(_("Scrape now"), scrape.url, container='post', icon='refresh',
                                         disabled_reason=reason,
                                         description=_("Checks its uptime and scrapes its metadata and RSS feed.")))
-        if obj.transcode_enabled:
+        if obj.has_live_pod:
             external = {'target': '_blank', 'rel': 'noopener noreferrer'}
             actions.append(ObjectAction(_("Open player"), self._player_url(obj), icon='play', attrs=external))
             actions.append(ObjectAction(_("Open HLS playlist"), f"{STREAMING_BASE_URL}/{obj.slug}/master.m3u8",

@@ -13,7 +13,7 @@ from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.templatetags.ui import icon, pill
 from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 
-from ..management.commands.check_hls_streams import TRANSCODED_HLS_PREFIX
+from ..management.commands.check_hls_streams import is_pod_hls
 from ..models import StationStreams
 from ..services import station_order
 from . import station_display as show
@@ -23,19 +23,19 @@ ENABLED_LABELS = {True: 'success', False: ''}
 # The model's choices are in title case.
 TYPE_WORDS = {'HLS': _("HLS"), 'proxied_stream': _("Proxied stream"), 'direct_stream': _("Direct stream")}
 # A stream's health: the station's uptime check (UPTIME_LABELS' keys), or one of these.
-STREAM_OFF, NO_TRANSCODING = 'stream_off', 'no_transcoding'
-HEALTH_LABELS = {**show.UPTIME_LABELS, STREAM_OFF: '', NO_TRANSCODING: 'danger'}
+STREAM_OFF, NO_POD = 'stream_off', 'no_pod'
+HEALTH_LABELS = {**show.UPTIME_LABELS, STREAM_OFF: '', NO_POD: 'danger'}
 
 
 def stream_health(stream):
     """(key, words), or None (a "—") for a stream nothing checks. The uptime check checks only the station's stream URL:
-    its main stream shows that check; a disabled stream says so, and our HLS for a station we don't transcode is a
-    playlist nobody makes (check_hls_streams)."""
+    its main stream shows that check; a disabled stream says so, and our HLS for a station without a live-streaming
+    pod (transcoding off, private) is a playlist nobody makes (check_hls_streams)."""
     station = stream.station
     if not stream.enabled:
         return STREAM_OFF, _("Disabled")
-    if stream.stream_url.startswith(TRANSCODED_HLS_PREFIX) and not station.transcode_enabled:
-        return NO_TRANSCODING, _("No transcoding")
+    if is_pod_hls(stream.stream_url) and not station.has_live_pod:
+        return NO_POD, _("No transcoding") if not station.transcode_enabled else _("No pod")
     uptime = station.latest_station_uptime
     if uptime is None or stream.stream_url != station.stream_url:
         return None

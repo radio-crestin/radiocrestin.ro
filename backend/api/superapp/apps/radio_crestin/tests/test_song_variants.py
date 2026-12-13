@@ -130,7 +130,7 @@ class MergeTests(TestCase):
     def test_a_duplicates_plays_reviews_lyrics_recording_categories_and_spellings_go_to_the_song_kept(self):
         StationsNowPlayingHistory.objects.create(station=self.station, song=self.duplicate, timestamp='2026-12-09T10:00Z')
         Reviews.objects.create(station=self.station, song=self.duplicate, stars=5, ip_address='1.2.3.4')
-        SongLyricsVersion.objects.create(song=self.duplicate, source='lrclib', lyrics='Har, har')
+        SongLyricsVersion.objects.create(song=self.duplicate, source='youtube', lyrics='Har, har')
         SongRecording.objects.create(song=self.duplicate, status=RecordingStatus.DONE, youtube_video_id='v1')
         self.duplicate.categories.set([ContentCategory.objects.get(slug='praise')])
         page = 'https://www.resursecrestine.ro/cantece/4321/har'
@@ -147,7 +147,7 @@ class MergeTests(TestCase):
         self.assertEqual(SongRecording.objects.get().song_id, self.kept.pk)
         self.kept.refresh_from_db()
         self.assertEqual((self.kept.lyrics, self.kept.lyrics_source, self.kept.thumbnail_url),
-                         ('Har, har', 'lrclib', 'https://c/x.jpg'))
+                         ('Har, har', 'youtube', 'https://c/x.jpg'))
         self.assertEqual(list(self.kept.categories.values_list('slug', flat=True)), ['praise'])
         self.assertEqual(song_variants.find_or_create('Har (Live)', 'Elim'), self.kept)
         self.assertEqual(SongVariant.objects.get(song=self.kept).merged_song_id, duplicate_id)

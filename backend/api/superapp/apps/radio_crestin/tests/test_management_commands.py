@@ -57,8 +57,26 @@ class CheckHlsStreamsCommandTests(TestCase):
     def test_pod_hls_stream_without_transcoding_fails(self):
         station = make_station('not-transcoded', transcode_enabled=False)
         _hls(station)
-        self.assertIn('HLS stream without transcoding: not-transcoded',
-                      self._failure())
+        self.assertIn('HLS stream without a pod: not-transcoded', self._failure())
+
+    def test_the_legacy_hosts_hls_stream_without_transcoding_fails(self):
+        """Every HLS stream in production names hls.radiocrestin.ro/hls/: radio-flacara-rusaliilor's
+        played a 404 for months, re-enabled with its transcoding left off, and the check never saw it."""
+        station = make_station('flacara', transcode_enabled=False)
+        _hls(station, url='https://hls.radiocrestin.ro/hls/flacara/index.m3u8')
+        self.assertIn('HLS stream without a pod: flacara (https://hls.radiocrestin.ro/hls/flacara/index.m3u8): '
+                      'Live transcoding is off.', self._failure())
+
+    def test_a_private_stations_hls_stream_has_no_pod(self):
+        _hls(make_station('private-fm', is_public=False))
+        output = self._failure()
+        self.assertIn('HLS stream without a pod: private-fm', output)
+        self.assertIn('private', output)
+        self.assertNotIn('Transcoded without an enabled HLS stream: private-fm', output)
+
+    def test_a_private_station_without_hls_is_fine(self):
+        make_station('private-fm', is_public=False)
+        self.assertIn('agree for every station', self._run())
 
 
 @override_settings(CACHES=DUMMY_CACHE)
