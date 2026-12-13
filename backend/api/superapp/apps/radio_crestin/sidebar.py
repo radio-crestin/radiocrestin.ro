@@ -404,14 +404,15 @@ def open_contact_messages(request) -> int:
 
 
 def stations_needing_attention(request) -> int:
-    """Enabled stations that are down, not reporting or stuck on one song: the stations list's "Needs attention"."""
+    """Enabled stations that are down, not reporting, or whose titles stopped lately (station_health.badge_q); a
+    station that sends no titles at all is only in the list's "Needs attention" tab, with its reason."""
     from .models import Stations  # noqa: PLC0415
     from .services import station_health  # noqa: PLC0415
     from .services.overview_cache import STATIONS  # noqa: PLC0415
 
     # Uptime and songs move without a save: kept a minute, as the Overview's.
     return _kept("stations_needing_attention", STATIONS,
-                 lambda: Stations.objects.filter(station_health.needs_attention_q()).count(), 60)
+                 lambda: Stations.objects.filter(station_health.badge_q()).count(), 60)
 
 
 def open_lyrics_reports(request) -> int:
@@ -421,14 +422,18 @@ def open_lyrics_reports(request) -> int:
     return open_reports_count()
 
 
+# Forgotten as soon as a conversation is saved or deleted (archived, read, synced: signals/unread_emails.py), so the
+# badge follows the inbox at once; the 30 s only bound a change that skips the model.
+UNREAD_EMAILS_KEY = "radio_crestin:sidebar:unread_emails"
+
+
 def unread_emails(request) -> int:
-    """Conversations in the email inbox with unread mail. Mail arrives and is read without a save of ours (the email
-    app syncs and updates in bulk): kept 30 seconds, as the numbers that change all the time."""
+    """Conversations in the email inbox with unread mail."""
     from django.core.cache import cache  # noqa: PLC0415
 
     from superapp.apps.email.services import folders  # noqa: PLC0415
 
-    return cache.get_or_set("radio_crestin:sidebar:unread_emails", folders.unread_count, 30)
+    return cache.get_or_set(UNREAD_EMAILS_KEY, folders.unread_count, 30)
 
 
 def content_to_approve(request) -> int:
