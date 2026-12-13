@@ -144,7 +144,7 @@ class AdminPagesInRomanianTests(TestCase):
 
         with translation.override('ro'):
             hints = ' '.join(str(hint) for hint in password_validation.password_validators_help_texts())
-        self.assertIn('Parola nu trebuie să semene cu celelalte date personale.', hints)
+        self.assertIn('Parola nu trebuie să semene prea mult cu datele dumneavoastră personale.', hints)
         self.assertNotIn('parola sa fie', hints)  # Django's own, without its ă
 
     def test_the_admins_javascript_is_romanian(self):
