@@ -23142,3 +23142,23 @@ msgstr "Această parolă este folosită prea des."
 # Overrides Django's own Romanian ("Introduceți parola precedentă pentru confirmare.": the one before is the old one).
 msgid "Enter the same password as before, for verification."
 msgstr "Introduceți aceeași parolă încă o dată, pentru verificare."
+
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "Live transcoding is off."
+msgstr "Transcodarea live este oprită."
+
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "The station is private: the pods run for public stations only."
+msgstr "Stația este privată: pod-urile rulează doar pentru stațiile publice."
+
+#: superapp/apps/radio_crestin/models/stations.py
+msgid "The station shows on no platform."
+msgstr "Stația nu apare pe nicio platformă."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "On, without a pod"
+msgstr "Activat, fără pod"
+
+#: superapp/apps/radio_crestin/admin/station_streams.py
+msgid "No pod"
+msgstr "Fără pod"
