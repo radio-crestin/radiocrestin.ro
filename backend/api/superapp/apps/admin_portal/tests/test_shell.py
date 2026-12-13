@@ -9,6 +9,8 @@ from django.contrib.auth.models import Group, Permission
 from django.template import Context, Template
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
+from unfold.dataclasses import DropdownItem
+from unfold.sites import UnfoldAdminSite
 
 from .. import sites
 from ..package import here
@@ -190,6 +192,41 @@ class ShellPageTests(TestCase):
         handle = self._body().split('class="el-rail-handle"')[1].split("</button>")[0]
         self.assertIn('aria-expanded="false"', handle)
         self.assertIn('data-tip="Expand"', handle)
+
+    def _switcher(self):
+        return self._body().split('<div class="el-switch"')[1].split('<div class="el-side-nav"')[0]
+
+    def test_without_other_places_the_switcher_only_links_to_the_start_page(self):
+        # One tenant, nothing to switch to: no chevron, no menu (and never a "View site").
+        switcher = self._switcher()
+        self.assertIn(f'<a class="el-switch-btn" href="{reverse("theme_test:index")}"', switcher)
+        self.assertNotIn("aria-haspopup", switcher)
+        self.assertNotIn("el-switch-chev", switcher)
+        self.assertNotIn('role="menu"', switcher)
+        self.assertNotIn("View site", switcher)
+
+    def test_other_places_to_switch_to_make_it_a_menu(self):
+        tenants = [DropdownItem(title="North branch", link="/north/", icon=None, attrs=None)]
+        with mock.patch.object(UnfoldAdminSite, "_get_site_dropdown_items", return_value=tenants):
+            switcher = self._switcher()
+        self.assertIn('aria-haspopup="menu"', switcher)
+        self.assertIn("el-switch-chev", switcher)
+        menu = switcher.split('role="menu"')[1]
+        self.assertIn(">Overview<", menu)
+        self.assertIn('href="/north/"', menu)
+        self.assertIn(">North branch<", menu)
+        self.assertNotIn("View site", menu)
+
+    def test_the_account_menus_theme_is_one_row_of_icons_that_closes_it(self):
+        # Three words side by side don't fit the 208 px the sidebar allows: icons, named for screen readers and by
+        # their tooltips; a pick closes the menu.
+        row = self._body().split('<div class="el-acct-theme">')[1].split('<div class="el-pop-sep"')[0]
+        self.assertIn('<span class="el-acct-theme-label" id="ui-acct-theme">Theme</span>', row)
+        self.assertIn('aria-labelledby="ui-acct-theme" x-on:click="close(true)"', row)
+        for name in ("Light", "Dark", "System"):
+            with self.subTest(name):
+                self.assertIn(f'aria-label="{name}" data-tip="{name}"', row)
+                self.assertNotIn(f">{name}<", row)
 
     def test_the_top_bar(self):
         body = self._body()

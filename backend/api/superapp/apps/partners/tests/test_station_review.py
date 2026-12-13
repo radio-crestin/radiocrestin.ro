@@ -1,7 +1,7 @@
 """A station's review (views/station_review.py; the lead, 2026-12-12): first on the station's page while the station
 waits, with the progress across the owner's stations; a dialog with every detail the owner answers for as an input
 ("all the fields should be directly editable"); „Confirm datele” saves what changed and records the review in one
-step, or only confirms; `?review=1` (My stations' rows, Home's card) opens it at once."""
+step, or only confirms; it opens only from its button."""
 from unittest.mock import patch
 
 from django.urls import reverse
@@ -43,11 +43,11 @@ class StationReviewDialogTests(PortalTestCase):
     def answers_count(self) -> int:
         return AgreementAnswer.objects.filter(agreement=self.agreement).count()
 
-    def test_the_review_comes_first_on_the_page_with_the_progress_across_the_stations(self):
+    def test_the_review_comes_under_the_song_playing_with_the_progress_across_the_stations(self):
         html = self.client.get(page(self.doi.pk)).content.decode()
         self.assertIn('Check this station', html)
-        # Right under the header, before the song playing and the sections.
-        self.assertLess(html.index('el-next-first'), html.index('el-keyfacts'))
+        # Under the song playing (the user: "move in difuzare si inceput above"), before the sections.
+        self.assertLess(html.index('el-keyfacts'), html.index('el-next-first'))
         self.assertLess(html.index('Check this station'), html.index('id="ui-public"'))
         self.assertIn('0 of 3 stations checked', html)
         self.assertIn(f'href="{review(self.doi.pk)}"', html)
@@ -148,8 +148,8 @@ class StationReviewDialogTests(PortalTestCase):
         self.assertEqual(self.client.post(review(other.pk), self.standing(self.doi), **DIALOG).status_code, 404)
 
 
-class StationReviewAtOnceTests(PortalTestCase):
-    """`?review=1`: the review opens with the page (containers.js data-ui-open-now) while the station waits."""
+class StationReviewOnlyFromItsButtonTests(PortalTestCase):
+    """The review never opens by itself (the user, 2026-12-12: "don't open the verifica datele modal")."""
 
     def setUp(self):
         super().setUp()
@@ -160,16 +160,20 @@ class StationReviewAtOnceTests(PortalTestCase):
     def confirm(self, station):
         self.client.post(review(station.pk), answers.station_values(self.agreement, station))
 
-    def test_review_1_opens_the_review_while_the_station_waits(self):
-        self.assertContains(self.client.get(f'{page(self.doi.pk)}?review=1'), 'data-ui-open-now="review"')
-        self.confirm(self.doi)
-        html = self.client.get(f'{page(self.doi.pk)}?review=1').content.decode()
+    def test_the_page_shows_the_review_without_opening_it(self):
+        html = self.client.get(page(self.doi.pk)).content.decode()
+        self.assertIn('Check this station', html)
         self.assertNotIn('data-ui-open-now', html)
-        self.assertNotIn('Check this station', html)
+        self.assertNotIn('data-ui-open-now', self.client.get(f'{page(self.doi.pk)}?review=1').content.decode())
+        # The song playing first, then the review across the page, before the sections' columns.
+        self.assertLess(html.index('class="el-keyfacts"'), html.index('class="el-next-first"'))
+        self.assertLess(html.index('class="el-next-first"'), html.index('class="el-record-cols"'))
+        self.confirm(self.doi)
+        self.assertNotIn('Check this station', self.client.get(page(self.doi.pk)).content.decode())
 
-    def test_my_stations_rows_open_the_review_of_a_station_that_waits(self):
+    def test_my_stations_rows_open_the_station_page(self):
         self.confirm(self.unu)
         html = self.client.get(reverse('admin:partners_partnerstation_changelist')).content.decode()
-        self.assertIn(f'href="{page(self.doi.pk)}?review=1"', html)
+        self.assertIn(f'href="{page(self.doi.pk)}"', html)
         self.assertIn(f'href="{page(self.unu.pk)}"', html)
-        self.assertNotIn(f'href="{page(self.unu.pk)}?review=1"', html)
+        self.assertNotIn('?review=1', html)

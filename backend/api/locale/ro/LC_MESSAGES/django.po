@@ -13197,7 +13197,7 @@ msgstr "ex. radio-exemplu.ro/doneaza"
 #: superapp/apps/radio_crestin/models/agreements.py
 #: superapp/apps/radio_crestin/services/agreement_changes.py
 msgid "RSS feed"
-msgstr "Feed RSS"
+msgstr "Feed postări blog RSS"
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "e.g. radio-exemplu.ro/feed"
@@ -22733,3 +22733,32 @@ msgstr "Această adresă are deja un cont: autentificați-vă cu ea sau folosiț
 #, python-format
 msgid "The email to %(email)s is on its way."
 msgstr "E-mailul către %(email)s este în curs de trimitere."
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Tax identification code (CUI/CIF) (optional)"
+msgstr "Codul de identificare fiscală (CUI/CIF) (opțional)"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Address (optional)"
+msgstr "Adresa (opțional)"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Registered office address (optional)"
+msgstr "Adresa sediului social (opțional)"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+#, python-format
+msgid "%(body)s licence or contract number (optional)"
+msgstr "Numărul licenței sau al contractului %(body)s (opțional)"
+
+#: superapp/apps/radio_crestin/widgets/rights.py
+msgid "We obtained the composers' approval"
+msgstr "Am obținut aprobarea compozitorilor"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "e.g. radio-exemplu.ro/blog/feed"
+msgstr "ex. radio-exemplu.ro/blog/feed"
+
+#: superapp/apps/partners/forms/__init__.py
+msgid "Your blog's feed: the apps show your latest posts from it. On a WordPress site, it is the site's address followed by /feed."
+msgstr "Feedul blogului: aplicațiile arată din el ultimele postări. Pe un site WordPress, este adresa site-ului urmată de /feed."
