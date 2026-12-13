@@ -2,9 +2,10 @@
 (an answer staff review: views/stations.py) and to ask for its removal; "Add a station" asks us to add one.
 
 A row opens the station's page (the user: "you will open the station from …/partnerstation/<id>/change/ and in the
-table the station needs a review"), its review open while the station waits for it (`?review=1`, ReviewFirst;
-views/station_review.py); its columns, tabs and filters are PartnerStationList's. On the page, the review comes first,
-right under the header (its progress across the owner's stations; get_ui_next_step). Its details change section
+table the station needs a review"); its columns, tabs and filters are PartnerStationList's. On the page, the song
+playing and since when, then the review across the page, wider than the sections (its progress across the owner's
+stations; get_ui_next_step); its dialog opens only from its button (the user: "don't open the verifica datele
+modal"). Its details change section
 by section, each section's pencil opening that section's fields in a dialog (the user, 2026-12-12: no "Change
 details" and no whole form; every field the partner changes is in a section: forms.STATION_SECTIONS). The forms'
 widgets (logo, stream check, WhatsApp) need their script on the page before Alpine starts and the stream check's wider
@@ -38,7 +39,7 @@ from ..models import PartnerStation
 from ..partner_admin import PartnerModelAdmin
 from ..services import answers, station_reviews, station_summary
 from ..views.pages import terms_banner
-from ..views.station_review import REVIEW_VAR, StationReviewPage, review_skeleton, review_url
+from ..views.station_review import StationReviewPage, review_skeleton, review_url
 from ..views.station_stats import station_stats, stats_url
 from ..views.stations import (
     StationEditPage, StationLogoPage, StationRemovePage, StationSectionPage, can_ask_to_remove,
@@ -58,7 +59,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     fields = ('title', 'stream_url', 'website', 'facebook_page_id', 'email', 'phone', 'whatsapp', 'description')
     ui_details = ('stream_url', 'website')
     PERIOD = 'days'  # the station page's ?days=: the numbers' period (views/station_stats.py)
-    ui_next_step_first = True  # the review (or what waits) right under the header, before the song playing
+    ui_next_step_first = True  # the review (or what waits) across the page, under the song playing
 
     def partner_queryset(self, request, queryset):
         owner = owner_for(request)
@@ -88,9 +89,6 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
     @property
     def media(self):
         return super().media + WIDGET_MEDIA
-
-    def get_changelist(self, request, **kwargs):
-        return type('PartnerStationChangeList', (ReviewFirst, super().get_changelist(request, **kwargs)), {})
 
     def changelist_view(self, request, extra_context=None):
         return allow_stream_checks(super().changelist_view(request, extra_context))
@@ -221,11 +219,9 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return None
 
     def review_step(self, request, obj):
-        """"Check this station": the review's dialog, open at once from `?review=1`; with several stations, how many
-        the owner checked ("2 of 5 stations checked")."""
+        """"Check this station": the review's dialog, from its button; with several stations, how many the owner
+        checked ("2 of 5 stations checked")."""
         attrs = containers.opens('dialog', 'md', rows=review_skeleton())
-        if request.GET.get(REVIEW_VAR):
-            attrs['data-ui-open-now'] = REVIEW_VAR
         review = Action(_('Check the details'), href=review_url(obj.pk), icon='checklist', variant='primary',
                         attrs=attrs)
         checked, total = station_reviews.progress(obj.owner)
@@ -244,13 +240,4 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
                                                                     args=(obj.pk,)), kind='danger',
                                         container='dialog', size='sm', group=_('Removal')))
         return actions
-
-
-class ReviewFirst:
-    """My stations' rows: a station that waits for the owner's review opens with its review (`?review=1`); the
-    others open their page."""
-
-    def url_for_result(self, result):
-        url = super().url_for_result(result)
-        return url if getattr(result, 'guided', True) else f'{url}?{REVIEW_VAR}=1'
 

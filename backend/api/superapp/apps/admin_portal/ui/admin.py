@@ -768,8 +768,8 @@ class UIDetailMixin:
     ui_field_edit_url(request, obj, name) a DetailRow's `edit`: that field alone in a dialog ("Edit ✎")
     get_ui_timeline(request, obj)        [TimelineEntry]: what happened (default ui/timeline.py timeline())
     get_ui_next_step(request, obj)       NextStep: the one thing to do, on top of the main column
-    ui_next_step_first                   True: the next step right under the header, across the page, before the
-                                         key facts (a step to take before anything else: a review)
+    ui_next_step_first                   True: the next step across the page, after the key facts, before the
+                                         columns (a step to take before anything else: a review)
     get_ui_detail_title(request, obj)    the record's name (default str(obj))
     get_ui_detail_summary(request, obj)  one plain sentence under the facts
     get_ui_detail_badges(request, obj)   [(tone, text)]: the header's badges (none: the list's status column)
