@@ -183,17 +183,16 @@ class AnnouncementsExplainerTests(PortalTestCase):
         self.assertNotIn('data-ui-open-now', html)
         self.assertContains(self.client.get(explainer, **DIALOG), 'Where your announcements appear')
 
-    def test_it_says_where_announcements_show_and_shows_the_real_website(self):
+    def test_it_shows_only_the_announcement_and_says_it_shows_on_the_website_and_in_the_app(self):
         html = self.client.get(reverse(EXPLAINER), **DIALOG).content.decode()
-        self.assertIn('On radiocrestin.ro', html)
-        self.assertIn('Radio Unu', html)  # "on Radio Unu's page"
-        self.assertIn('in the card under the station', html)
-        self.assertIn('In the Radio Creștin app', html)
-        # One picture: a real screenshot of a station's page on the website, its announcement in the card.
+        # One picture: a real screenshot of an announcement's card on the website, nothing else of the page.
         self.assertEqual(html.count('<img'), 1)
-        self.assertIn('partners/announcement-on-website.webp', html)
-        self.assertIn('page on radiocrestin.ro, with an announcement in the card under the station">', html)  # its alt
-        self.assertTrue(finders.find('partners/announcement-on-website.webp'))
+        self.assertIn('partners/announcement-card.webp', html)
+        self.assertIn('alt="An announcement on radiocrestin.ro', html)
+        self.assertTrue(finders.find('partners/announcement-card.webp'))
+        # One line: where it shows.
+        self.assertIn('<b>on radiocrestin.ro</b>, on Radio Unu’s page', html)
+        self.assertIn('<b>in the Radio Creștin app</b> on Android and iPhone', html)
         # Opened directly: a page.
         self.assertContains(self.client.get(reverse(EXPLAINER)), 'Go to Announcements')
 

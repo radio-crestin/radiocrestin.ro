@@ -1,18 +1,12 @@
-{% load i18n static ui %}{% comment %}
-Where a station owner's announcements appear and how one looks (views/announcements.py), in the dialog over
-Announcements or as a page: two lines on where, then a real screenshot of a station's page on radiocrestin.ro with an
-announcement in its card (the user, 2026-12-19: "take a screenshot of the real website with Whatsapp announcement
-there"), then when they show.
+{% load i18n static %}{% comment %}
+Where a station owner's announcements appear (views/announcements.py), in the dialog over Announcements or as a
+page: only the announcement itself, as it shows on radiocrestin.ro (a real screenshot of its card), then one line
+saying it shows on the website and in the app, then when (the user, 2026-12-19: "display only the notification
+section and explain that it will appear on the website and in the app").
 {% endcomment %}<link rel="stylesheet" href="{% static guide_css %}">
 <div class="el-stack">
-    <ul class="partner-ann-where">
-        <li>{% icon "globe" size=16 %}<span>{% blocktranslate %}<b>On radiocrestin.ro</b>, on {{ station }}’s page: in the card under the station, ahead of the others; the bell next to the player opens them all.{% endblocktranslate %}</span></li>
-        <li>{% icon "phone" size=16 %}<span>{% blocktranslate %}<b>In the Radio Creștin app</b>, on Android and iPhone: the bell in the player, while the station plays.{% endblocktranslate %}</span></li>
-    </ul>
-    <figure class="partner-ann-preview m-0">
-        <figcaption>{% translate "On the website" %}</figcaption>
-        {% translate "A station's page on radiocrestin.ro, with an announcement in the card under the station" as shot_alt %}
-        <img class="partner-ann-shot" src="{% static screenshot %}" width="1230" height="1017" loading="lazy" decoding="async" alt="{{ shot_alt }}">
-    </figure>
+    {% translate "An announcement on radiocrestin.ro: a WhatsApp group, with “Intră în grup” and “Ascunde”" as shot_alt %}
+    <img class="partner-ann-shot" src="{% static screenshot %}" width="1012" height="340" decoding="async" alt="{{ shot_alt }}">
+    <p class="partner-ann-where">{% blocktranslate %}Your announcement shows like this <b>on radiocrestin.ro</b>, on {{ station }}’s page, and <b>in the Radio Creștin app</b> on Android and iPhone.{% endblocktranslate %}</p>
     <p class="partner-ann-note">{% translate "Listeners see an announcement between its start and end, once we approve it. They can hide it with “Ascunde”." %}</p>
 </div>

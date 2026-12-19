@@ -23897,10 +23897,6 @@ msgid "Your stations’ listeners, listening hours and most played songs appear 
 msgstr "Aici vor apărea ascultătorii, orele de ascultare și melodiile cele mai difuzate, după ce verificați stațiile."
 
 #: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
-msgid "<b>In the Radio Creștin app</b>, on Android and iPhone: the bell in the player, while the station plays."
-msgstr "<b>În aplicația Radio Creștin</b>, pe Android și iPhone: clopoțelul din player, cât timp se ascultă stația."
-
-#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
 msgid "Listeners see an announcement between its start and end, once we approve it. They can hide it with “Ascunde”."
 msgstr "Ascultătorii văd anunțul între data de început și cea de sfârșit, după ce îl aprobăm. Îl pot ascunde cu „Ascunde”."
 
@@ -24015,9 +24011,9 @@ msgstr "Regulile parolei"
 
 #: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
 #, python-format
-msgid "<b>On radiocrestin.ro</b>, on %(station)s’s page: in the card under the station, ahead of the others; the bell next to the player opens them all."
-msgstr "<b>Pe radiocrestin.ro</b>, pe pagina stației %(station)s: în cardul de sub stație, înaintea celorlalte; clopoțelul de lângă player le deschide pe toate."
+msgid "Your announcement shows like this <b>on radiocrestin.ro</b>, on %(station)s’s page, and <b>in the Radio Creștin app</b> on Android and iPhone."
+msgstr "Anunțul dumneavoastră apare așa <b>pe radiocrestin.ro</b>, pe pagina stației %(station)s, și <b>în aplicația Radio Creștin</b>, pe Android și iPhone."
 
 #: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
-msgid "A station's page on radiocrestin.ro, with an announcement in the card under the station"
-msgstr "Pagina unei stații pe radiocrestin.ro, cu un anunț în cardul de sub stație"
+msgid "An announcement on radiocrestin.ro: a WhatsApp group, with “Intră în grup” and “Ascunde”"
+msgstr "Un anunț pe radiocrestin.ro: un grup de WhatsApp, cu „Intră în grup” și „Ascunde”"

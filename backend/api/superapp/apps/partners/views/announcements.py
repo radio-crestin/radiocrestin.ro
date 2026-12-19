@@ -3,11 +3,11 @@ where the announcements will be displayed and how they will look like"): a dialo
 itself on the partner's first visit (`opens_by_itself`, once per partner: PartnerAccount.announcements_explained_at,
 set when the explainer is first shown) and from the list's "Where do announcements appear?" any time after.
 
-It shows a real screenshot of a station's page on radiocrestin.ro with an announcement in its card (the user,
-2026-12-19: "take a screenshot of the real website with Whatsapp announcement there"; static
-partners/announcement-on-website.webp, 820 px wide in light mode). On a station's page that station's own
-announcements take the card first (web utils/announcements.ts `stationFirst`), and the bell by the player opens them
-all (Announcements/StationAnnouncements.tsx); the app's sheet is the same, so the explainer only names it."""
+It shows only the announcement, a real screenshot of its card on radiocrestin.ro (static
+partners/announcement-card.webp: the card alone on a station's page, 520 px wide in light mode), and one line: it shows
+on the website and in the app (the user, 2026-12-19: "display only the notification section and explain that it will
+appear on the website and in the app"). On a station's page that station's own announcements take the card first (web
+utils/announcements.ts `stationFirst`); the app shows them in the player's sheet."""
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -50,7 +50,7 @@ def mark_explained(account):
             announcements_explained_at=account.announcements_explained_at)
 
 
-SCREENSHOT = 'partners/announcement-on-website.webp'  # 1230 × 1017
+SCREENSHOT = 'partners/announcement-card.webp'  # 1012 × 340
 
 
 def station_name(owner) -> str:

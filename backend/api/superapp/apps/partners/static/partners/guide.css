@@ -31,17 +31,9 @@
 .partner-welcome { margin: 0 0 4px; font-size: 28px; line-height: 36px; font-weight: 700; color: var(--text); }
 .partner-welcome-text { margin: 0 0 20px; color: var(--text-2); }
 
-/* The announcements' explainer (views/announcements.py): where they show, then a real screenshot of a station's page
-   on radiocrestin.ro. */
-.partner-ann-where { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.partner-ann-where li { display: flex; gap: 10px; align-items: flex-start; color: var(--text-2); }
-.partner-ann-where li > svg { flex: none; margin-top: 2px; color: var(--primary-text, var(--primary)); }
+/* The announcements' explainer (views/announcements.py): a real screenshot of an announcement's card on
+   radiocrestin.ro (static partners/announcement-card.webp, its own border and shadow included), then where it shows. */
+.partner-ann-where { margin: 0; color: var(--text-2); }
 .partner-ann-where b { color: var(--text); font-weight: 600; }
-.partner-ann-preview { margin-top: 4px; }
-.partner-ann-preview figcaption { margin: 0 0 6px; color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: .04em; }
 .partner-ann-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 18px; }
-
-/* The real screenshot of a station's page on radiocrestin.ro (static partners/announcement-on-website.webp). */
-.partner-ann-shot { display: block; width: 100%; height: auto; border: 1px solid var(--border, #e0e0e0); border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+.partner-ann-shot { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
