@@ -202,7 +202,11 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. Logos are kept
-in private storage with the answer. Pages are English in the code and Romanian in the admin's catalogue, as the
+in private storage with the answer. When staff apply changes (`agreement_changes.apply`), the owner's login gets one
+email for that apply, "Modificările pentru <stație> sunt live" (RADIO-047; `services/changes_live.py`, task
+`send_changes_live_email`, `emails/changes_live.txt`): what changed, by station, with the station's page on
+radiocrestin.ro and the portal. Nothing applied, nothing sent; it is queued after the commit, and a failed email never
+undoes the changes (it is logged). A login not past its first steps gets none. Pages are English in the code and Romanian in the admin's catalogue, as the
 rest of the admin ([admin-romanian.md](admin-romanian.md)); emails are plain Romanian.
 
 ## Numbers: the home page and "Songs" in the admin

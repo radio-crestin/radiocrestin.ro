@@ -2,7 +2,8 @@
 of the terms, its reminder, its tacit acceptance, and the confirmation that its account was deleted; and the team's
 notice of it. The reviews' emails: a new written review to its station's owner, the station's reply to the reviewer
 (who never sees the owner's address, nor the owner theirs). An article or announcement waiting for approval: the
-team's notice, and staff's decision to the owner (services/content_changes.py). Replies go to CONTACT_EMAIL."""
+team's notice, and staff's decision to the owner (services/content_changes.py). A partner's changes applied by staff:
+"Modificările … sunt live" (services/changes_live.py). Replies go to CONTACT_EMAIL."""
 import logging
 import os
 from zoneinfo import ZoneInfo
@@ -217,6 +218,50 @@ def content_decision(change: ContentChange, account: PartnerAccount) -> EmailMes
     else:
         subject = f'Nu am aprobat {context["what"]} „{title}”'
     return _message('content_approved' if approved else 'content_rejected', context, subject, account.user.email)
+
+
+# A partner's changes, live (services/changes_live.py) ---------------------------------------------------------------
+
+def _value(change: dict) -> str:
+    """A change's new value, as the email says it."""
+    if change['name'] == 'artwork':
+        return 'siglă nouă'
+    if change['name'] == 'remove':
+        return 'scoasă din aplicații, la cererea dumneavoastră'
+    value = _one_line(change['value'])
+    return value or 'șters'
+
+
+def _names(titles: list[str]) -> str:
+    if len(titles) <= 2:
+        return ' și '.join(titles)
+    return f'{titles[0]} și încă {len(titles) - 1} stații'
+
+
+def changes_live(agreement: Agreement, changes: list[dict], stations: dict, account: PartnerAccount) -> EmailMessage:
+    """To the owner's login, once per apply: what changed, by station (its current name and its page on
+    radiocrestin.ro, unless it was removed) and the owner's public contacts, and the portal."""
+    groups, order = {}, []
+    for change in changes:
+        target = change['target']
+        if target not in groups:
+            station = stations.get(target)
+            removed = any(other['target'] == target and other['name'] == 'remove' for other in changes)
+            groups[target] = {
+                'name': station.title if station else (change['group'] or _name(agreement)),
+                'url': f'{agreement_terms.site_url()}/{station.slug}' if station and not removed else '',
+                'items': [],
+            }
+            order.append(target)
+        groups[target]['items'].append({'label': change['label'], 'value': _value(change)})
+    titles = [groups[target]['name'] for target in order if target in stations]
+    context = {
+        'groups': [groups[target] for target in order],
+        'names': _names(titles) if titles else _name(agreement),
+        'several': len(titles) > 1,
+        'portal_url': accounts.portal_url(reverse('admin:partners_partnerstation_changelist')),
+    }
+    return _message('changes_live', context, f'Modificările pentru {context["names"]} sunt live', account.user.email)
 
 
 def send(message: EmailMessage) -> bool:
