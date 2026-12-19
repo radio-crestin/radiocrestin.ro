@@ -1,6 +1,30 @@
-{% load i18n unfold %}{% comment %}
-A station owner's stations that still wait for its review (views/home.py stations_guide: the text names the one
-station, or counts them; services/station_reviews.py), on the Home page until each was saved or confirmed: "Check"
-opens the one station, or My stations on its "To check" tab.
-    {% include "partners/admin/stations_guide.html" with guide=stations_guide %}
-{% endcomment %}{% capture as guide_action silent %}<a class="el-btn el-btn-primary el-btn-sm" href="{{ guide.url }}">{% translate "Check" context "verb, stations to review" %}</a>{% endcapture %}{% translate "Complete your stations' details" as heading %}{% component "ui/components/callout.html" with tone="info" icon="wave" heading=heading action=guide_action %}<span>{{ guide.text }}</span>{% endcomponent %}
+{% load i18n ui %}{% comment %}
+A station owner's stations as a checklist while one of them waits for its review (views/guide.py checklist: My
+stations' StationsGuidePage and Home's "First steps"): the heading and one sentence, the next station's button, the
+progress ("1 of 3 stations checked", the same words on every page), then each station with its state under its name
+(so a phone never cuts it) and its button. Styles: partners/guide.css, in the page's head.
+    {% include "partners/admin/stations_guide.html" with checklist=checklist %}
+{% endcomment %}<section class="el-card partner-guide" aria-labelledby="partner-guide-title">
+    <div class="partner-guide-head">
+        <div class="partner-guide-words">
+            <h2 id="partner-guide-title">{{ checklist.heading }}</h2>
+            <p>{{ checklist.text }}</p>
+        </div>
+        <a class="el-btn el-btn-primary partner-guide-next" href="{{ checklist.next_url }}">{{ checklist.next_label }}{% icon "arrow" size=14 %}</a>
+    </div>
+    <div class="partner-guide-progress" role="progressbar" aria-labelledby="partner-guide-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ checklist.guide.percent|floatformat:'0u' }}" aria-valuetext="{{ checklist.guide.words }}">
+        {% include "ui/components/bar.html" with percent=checklist.guide.percent css="partner-guide-bar" track="partner-guide-track" %}
+        <span>{{ checklist.guide.words }}</span>
+    </div>
+    <ul class="partner-guide-list">
+        {% for row in checklist.rows %}
+        <li>
+            <a class="partner-guide-row{% if row.done %} is-done{% endif %}" href="{{ row.url }}">
+                {{ row.logo }}
+                <span class="partner-guide-name"><b>{{ row.title }}</b>{% if row.site %}<small>{{ row.site }}</small>{% endif %}<span class="partner-guide-state">{{ row.state }}</span></span>
+                <span class="el-btn el-btn-sm{% if row.next %} el-btn-primary{% endif %}">{% if row.done %}{% translate "Open" context "a station, from the checklist" %}{% else %}{% translate "Check" context "verb, stations to review" %}{% endif %}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>

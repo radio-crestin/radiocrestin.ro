@@ -288,8 +288,8 @@ class StationReviewTests(PortalTestCase):
         self.assertContains(page, 'Check this station')
         self.assertContains(page, reverse('admin:partners_partnerstation_confirm', args=(self.doi.pk,)))
         response = self.confirm(self.doi)
-        self.assertRedirects(response, reverse('admin:partners_partnerstation_change', args=(self.doi.pk,)),
-                             fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('admin:partners_partnerstation_change', args=(self.doi.pk,)) +
+                             '?checked=same', fetch_redirect_response=False)
         review = StationReview.objects.get(station=self.doi)
         self.assertEqual((review.kind, review.reviewed_by_id), (StationReviewKind.CONFIRMED,
                                                                  self.agreement.partner_account.user_id))
@@ -303,23 +303,19 @@ class StationReviewTests(PortalTestCase):
         self.assertFalse(StationReview.objects.filter(station=other).exists())
 
     def test_home_offers_the_stations_to_review_until_none_is_left(self):
-        # The lead: one station is named and opens its page; several are counted and open the "To check" tab.
-        to_check = f"{reverse('admin:partners_partnerstation_changelist')}?view=to_check"
+        # RADIO-046: a new partner's home is "Welcome" and its first steps, the stations to check, with one count.
         home = self.client.get(reverse('admin:index'))
-        self.assertContains(home, "Complete your stations' details")
-        self.assertContains(home, 'All 3 of your stations are waiting for your review')
-        self.assertContains(home, f'href="{to_check}"')
+        self.assertContains(home, 'First steps')
+        self.assertContains(home, '0 of 3 stations checked')
         self.confirm(self.unu)
-        self.assertContains(self.client.get(reverse('admin:index')),
-                            '2 of your 3 stations are waiting for your review')
+        self.assertContains(self.client.get(reverse('admin:index')), '1 of 3 stations checked')
         self.confirm(self.doi)
         home = self.client.get(reverse('admin:index'))
-        self.assertContains(home, 'The station Radio Trei is waiting for your review: check what listeners see.')
-        # Its page, where its review waits.
+        self.assertContains(home, '2 of 3 stations checked')
+        # The one left is the next: its page, where its review waits.
         self.assertContains(home, f'href="{reverse("admin:partners_partnerstation_change", args=(self.trei.pk,))}"')
-        self.assertNotContains(home, f'href="{to_check}"')
         self.confirm(self.trei)
-        self.assertNotContains(self.client.get(reverse('admin:index')), "Complete your stations")
+        self.assertNotContains(self.client.get(reverse('admin:index')), 'First steps')
 
     def test_my_stations_counts_the_stations_that_need_a_review(self):
         # The user: "display a counter near stations with the stations needing a review" (radio_crestin/sidebar.py
@@ -414,7 +410,7 @@ class StationOwnerPortalTests(PortalTestCase):
         return reverse('admin:partners_partnerstation_change', args=(station.pk,))
 
     def test_my_stations_lists_them_and_their_record_pages_offer_the_changes(self):
-        page = self.client.get(reverse('admin:partners_partnerstation_changelist'))
+        page = self.client.get(reverse('admin:partners_partnerstation_changelist'), {'q': ''})  # not the checklist
         self.assertContains(page, 'Radio Exemplu Kids')
         self.assertContains(page, self.record(self.kids))
         self.assertContains(page, reverse('admin:partners_new_station'))
@@ -434,7 +430,8 @@ class StationOwnerPortalTests(PortalTestCase):
             response = self.client.post(edit(self.station.pk),
                                         self.station_form(name='Radio Exemplu Nou', phone='0264 123 456',
                                                           logo=png()))
-        self.assertRedirects(response, self.record(self.station), fetch_redirect_response=False)
+        # RADIO-046: the station waited, so its page says it is checked (with what changed) and offers the next.
+        self.assertRedirects(response, f'{self.record(self.station)}?checked=changed', fetch_redirect_response=False)
         emails.assert_called_once()
         self.assertEqual(emails.call_args.kwargs, {'signer': False})
         self.agreement.refresh_from_db()
@@ -559,7 +556,7 @@ class StationOwnerPortalTests(PortalTestCase):
     def test_a_station_opens_its_page_with_no_whole_form(self):
         # The user: "you will open the station from …/partnerstation/<id>/change/": a row opens the station's page;
         # "remove the button modifica datele": each section's pencil changes its fields.
-        page = self.client.get(reverse('admin:partners_partnerstation_changelist'))
+        page = self.client.get(reverse('admin:partners_partnerstation_changelist'), {'q': ''})  # not the checklist
         self.assertContains(page, reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
         self.assertNotContains(page, 'data-row-link data-ui-drawer')
         record = self.client.get(reverse('admin:partners_partnerstation_change', args=(self.kids.pk,)))
@@ -593,10 +590,11 @@ class StationOwnerPortalTests(PortalTestCase):
         with patch(EMAILS):
             saved = self.client.post(edit(self.kids.pk), self.station_form(name='Kids FM',
                                                                            stream_url=self.kids.stream_url), **DIALOG)
-        self.assertEqual((saved.status_code, saved['HX-Redirect']), (204, self.record(self.kids)))
+        self.assertEqual((saved.status_code, saved['HX-Redirect']), (204, f'{self.record(self.kids)}?checked=changed'))
         self.agreement.refresh_from_db()
         self.assertEqual(self.agreement.latest_answer.stations.get(station=self.kids).name, 'Kids FM')
-        self.assertContains(self.client.get(self.record(self.kids)), 'We’ll review them before publishing them')
+        self.assertContains(self.client.get(f'{self.record(self.kids)}?checked=changed'),
+                            'We received your changes and will approve them soon.')
 
     def test_the_whole_forms_old_addresses_open_the_station_page(self):
         with patch(EMAILS):  # a form posted from the old page, or the old drawer, still saves

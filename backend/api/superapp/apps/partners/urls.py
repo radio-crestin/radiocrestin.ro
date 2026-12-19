@@ -40,7 +40,7 @@ def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
     from superapp.apps.admin_portal.ui.views import ui_page
 
     from .partner_admin import partner_view
-    from .views import access, account, details, onboarding, terms
+    from .views import access, account, announcements, details, onboarding, terms
 
     main_admin_urlpatterns += [
         path('acces/<str:code>/', access.AccessView.as_view(), name='partners_access'),
@@ -59,6 +59,8 @@ def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
         ui_page(account.OwnerPage, 'partener/cont/titular/', 'partners_account_owner'),
         ui_page(account.EmailsPage, 'partener/cont/emailuri/', 'partners_account_emails'),
         ui_page(details.ContactsPage, 'partener/contacte/', 'partners_contacts'),
+        ui_page(announcements.AnnouncementsExplainedPage, 'partener/anunturi/unde-apar/',
+                'partners_announcements_explained'),
         ui_page(details.NewStationPage, 'partener/statie-noua/', 'partners_new_station'),
         ui_page(details.ProducerPage, 'partener/date/', 'partners_producer'),
         ui_page(details.ProducerPicturePage, 'partener/date/imagine-noua/', 'partners_producer_picture'),

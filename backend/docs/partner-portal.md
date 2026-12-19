@@ -90,19 +90,28 @@ Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views
 `templates/partners/onboarding/`), one section each under a stepper; the fields at the card's large size.
 
 1. The password (the link above): "Vă creați contul cu adresa …", in a sentence (a hidden username field keeps it for
-   password managers).
-2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
+   password managers). Under the password, its rules (Django's validators' own texts, `PartnerPasswordForm.password_rules`)
+   tick green as one types (admin.js, `data-password-rules`; RADIO-048); the server still checks them all.
+2. The owner (`/portal/partener/incepe/titular/`, "Cine deține stațiile?", with one sentence on why we ask; RADIO-048):
+   an organization (a company, an association, a church: any legal
    entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
    phone (not published) and its rights. Only the type, the name, the country and the rights are required: an
    organization's CUI, address and phone are optional too (the user, 2026-12-12), and each optional label says
    "(opțional)"; the name
    and address read as the type chosen ("Denumirea organizației" / "Numele și prenumele", `forms.OWNER_WORDING`,
-   switched at once by admin.js). The rights are a box per choice (radio_crestin `widgets/rights.py`): a licence from
+   switched at once by admin.js). The rights are a box per choice (radio_crestin `widgets/rights.py`), under one plain
+   sentence ("Bifați licențele cu care difuzați muzica…", approved by the user 2026-12-19): a licence from
    UCMR-ADA, CREDIDAM or UPFR with its number (optional), "Am obținut aprobarea compozitorilor", "Difuzăm doar
    conținut propriu" (alone), or "Altele" with a text; kept
    as text in `rights_info`, a line per choice, which reads back into them (an older free text as "Altele").
-3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
-   address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").
+   An organization names its representative on the same page (name and position, `OwnerStepForm`); the registration
+   number, address, country and phone are folded under "Adresă, nr. de înregistrare, țară, telefon (opțional)", open
+   when one has a problem or a value. The page stores what the two pages did: an owner part and a representative part
+   in the draft (`with_representative`, a hidden field, says the page names both; a post without it is the owner
+   alone, and the representative's page follows).
+3. The representative (`…/reprezentant/`), an organization's only: name and position, asked here only when the owner's
+   page didn't. No email: the account's address is the one (the user, 2026-12-11). An individual represents itself
+   (role "Titular").
 4. The terms (`…/termeni/`), accepted by the representative or the person just named ("You accept as …"): each
    confirmation ticked (`TermsDecision`, explicit). Then the owner and the representative become an accepting
    `AgreementAnswer` (evidence, with these confirmations; into the owner at once, `apply_legal_details`), and the
@@ -112,7 +121,20 @@ Until the terms, steps 2 and 3 wait in `PartnerAccount.draft`; a step done can b
 guard sends the partner to the step it is on (`services/onboarding.py`, `views/pages.py`); `onboarded_at` marks them
 done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
 
-Then a station owner goes to My stations, a producer Home. Each station waits for its owner's review until the owner
+Then a station owner goes to My stations, a producer Home. While a station waits (RADIO-046), My stations is a
+checklist instead of the list (`views/guide.py` `StationsGuidePage`): "Mai aveți un pas: verificați cele N stații", a
+progress bar, each station with its state under its name and a button to the next one (`station_reviews.ORDER`: the
+stations' order, then the name); the filters and statistics columns come once every station is checked (a link
+with a query, a tab or a station's statistics, still opens the list). Home is "Bun venit" with the same list as
+"Primii pași" (again, not for a link with a query). A review confirmed sends the owner to the station's page with
+`?checked=changed|same`: "Stația … este verificată", that changes are approved soon, the count, and "Următoarea
+stație: …"; after the last one, Home with `?checked=all` ("Toate cele N stații sunt verificate", a button to
+Announcements). Every page counts the same way: "1 din 3 stații verificate" (`station_reviews.progress_words`).
+On the first visit to Announcements a dialog explains where they appear, on the station's page on radiocrestin.ro
+and in the app, with a preview drawn as each shows it (`views/announcements.py`, `partners/guide.css`); it opens by
+itself once per partner (`PartnerAccount.announcements_explained_at`) and again from "Unde apar anunțurile?".
+
+Each station waits for its owner's review until the owner
 saves its details (one section's dialog, or its review) or confirms them in its review (the user, 2026-12-11: the
 stations guide, one station at a time, is gone; its old addresses lead to My stations or the station's review).
 Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and agreement, so a
@@ -133,7 +155,7 @@ drops it): My stations' rows and Home's card link there; a station already revie
 
 One definition, `services/station_reviews.py`, drives the station page's review, My stations' "To review" tab and
 column (`needs_review_q`, `annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
-station is reviewed, saved or deleted) and Home's "Complete your stations' details" (one station: its review; several: the list's `?view=to_check`).
+station is reviewed, saved or deleted) and the checklist on My stations and Home (`station_reviews.guide`).
 After signing in a partner always lands on Home, unless the link was to one of its own
 pages that isn't a list (`middleware.landing`, from the account adapter).
 
@@ -189,7 +211,11 @@ pages that isn't a list (`middleware.landing`, from the account adapter).
 Every save records an `AgreementAnswer` (with `AgreementAnswerStation` rows), as the website's page did, with the
 IP, browser, session and the confirmations of the partner's latest explicit acceptance; the team gets its email.
 An answer never changes a station by itself: public details wait for "Review changes" in the admin. Logos are kept
-in private storage with the answer. Pages are English in the code and Romanian in the admin's catalogue, as the
+in private storage with the answer. When staff apply changes (`agreement_changes.apply`), the owner's login gets one
+email for that apply, "Modificările pentru <stație> sunt live" (RADIO-047; `services/changes_live.py`, task
+`send_changes_live_email`, `emails/changes_live.txt`): what changed, by station, with the station's page on
+radiocrestin.ro and the portal. Nothing applied, nothing sent; it is queued after the commit, and a failed email never
+undoes the changes (it is logged). A login not past its first steps gets none. Pages are English in the code and Romanian in the admin's catalogue, as the
 rest of the admin ([admin-romanian.md](admin-romanian.md)); emails are plain Romanian.
 
 ## Numbers: the home page and "Songs" in the admin

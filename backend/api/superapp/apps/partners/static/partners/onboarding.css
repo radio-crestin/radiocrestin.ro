@@ -1,0 +1,25 @@
+/* The first steps in the sign-in card (views/onboarding.py, views/access.py; the user, 2026-12-19, RADIO-040's
+   suggestions 6 and 7): the owner's optional details folded away, and the password's rules ticking as it is typed.
+   The theme's tokens only. */
+.partner-fold { border: 1px solid var(--border); border-radius: var(--r-control, 8px); }
+.partner-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; cursor: pointer;
+  color: var(--text-2); font-weight: 500; list-style: none; }
+.partner-fold > summary::-webkit-details-marker { display: none; }
+.partner-fold > summary::before { content: "+"; display: inline-grid; place-items: center; width: 18px; height: 18px;
+  border-radius: 4px; background: var(--bg-sub); color: var(--text-2); font-weight: 700; line-height: 1; }
+.partner-fold[open] > summary::before { content: "−"; }
+.partner-fold-body { padding: 4px 14px 16px; }
+
+.partner-pw-rules { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; line-height: 18px;
+  color: var(--text-3); }
+.partner-pw-rules li { display: flex; align-items: flex-start; gap: 8px; transition: color .15s ease; }
+.partner-pw-rules li::before { content: ""; flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 50%;
+  border: 1.5px solid var(--border-strong, var(--border)); box-sizing: border-box; }
+.partner-pw-rules li.is-met { color: var(--ok-fg); }
+.partner-pw-rules li.is-met::before { border-color: var(--ok-fg); background: var(--ok-fg)
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 9px no-repeat; }
+.partner-pw-rules li.is-unmet { color: var(--bad-fg); }
+.partner-pw-rules li.is-unmet::before { border-color: var(--bad-fg); }
+
+/* The rights' one plain sentence, above the boxes (owner.html). */
+.partner-rights-lead { margin: 2px 0 8px; color: var(--text-2); font-size: 14px; line-height: 1.45; }

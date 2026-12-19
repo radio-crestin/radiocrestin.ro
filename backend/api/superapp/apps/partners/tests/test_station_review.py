@@ -107,14 +107,14 @@ class StationReviewDialogTests(PortalTestCase):
         before = self.answers_count()
         with patch(EMAILS) as emails:
             response = self.client.post(review(self.doi.pk), self.standing(self.doi), **DIALOG)
-        self.assertEqual((response.status_code, response['HX-Redirect']), (204, page(self.doi.pk)))
+        self.assertEqual((response.status_code, response['HX-Redirect']), (204, f'{page(self.doi.pk)}?checked=same'))
         recorded = StationReview.objects.get(station=self.doi)
         self.assertEqual((recorded.kind, recorded.agreement, recorded.email, recorded.ip),
                          (StationReviewKind.CONFIRMED, self.agreement, 'radio@exemplu.test', '127.0.0.1'))
         self.assertEqual(self.answers_count(), before)
         emails.assert_not_called()
         self.assertNotIn(self.doi, station_reviews.pending(self.agreement.owner))
-        self.assertContains(self.client.get(page(self.doi.pk)), 'Thank you for checking the details for Radio Doi.')
+        self.assertContains(self.client.get(f'{page(self.doi.pk)}?checked=same'), 'Thank you: the details are confirmed.')
         self.client.post(review(self.doi.pk), self.standing(self.doi), **DIALOG)  # once is enough
         self.assertEqual(StationReview.objects.filter(station=self.doi).count(), 1)
 
@@ -157,8 +157,9 @@ class StationReviewDialogTests(PortalTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="description"')
         self.assertContains(response, 'I confirm the details')
-        self.assertRedirects(self.client.post(review(self.doi.pk), self.standing(self.doi)), page(self.doi.pk),
-                             fetch_redirect_response=False)
+        # RADIO-046: the station is checked; its page says so, with the next one to check.
+        self.assertRedirects(self.client.post(review(self.doi.pk), self.standing(self.doi)),
+                             f'{page(self.doi.pk)}?checked=same', fetch_redirect_response=False)
 
     def test_another_partners_station_is_not_found(self):
         other = station_agreement('radio-altul', email='altul@exemplu.test').owner.stations.get()

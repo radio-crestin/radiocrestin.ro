@@ -8,7 +8,8 @@ from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Station
 from superapp.apps.radio_crestin.services import agreements
 
 from ..models import TermsVersion
-from ..services import accounts
+from ..services import accounts, station_reviews
+from ..services.evidence import Evidence
 
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 PASSWORD = 'Ceva-lung-si-greu-42'  # a test value only  gitleaks:allow
@@ -58,12 +59,22 @@ class PortalTestCase(TestCase):
     def account(self, agreement: Agreement):
         return accounts.activate(agreement, PASSWORD)
 
-    def ready_account(self, agreement: Agreement):
-        """A partner's account past the first steps (marked done; the steps themselves are tested apart)."""
+    def ready_account(self, agreement: Agreement, checked: bool = False):
+        """A partner's account past the first steps (marked done; the steps themselves are tested apart); `checked`:
+        its stations reviewed too, so My stations and Home are the list and the statistics, not the checklist."""
         account = self.account(agreement)
         account.onboarded_at = timezone.now()
         account.save(update_fields=['onboarded_at'])
+        if checked:
+            self.check_stations(account)
         return account
+
+    def check_stations(self, account):
+        """Each of the owner's stations confirmed in its review (services/station_reviews.py)."""
+        if account.agreement.owner_id is None:
+            return
+        for station in account.agreement.owner.stations.all():
+            station_reviews.confirm(account, station, Evidence())
 
     def sign_in(self, agreement: Agreement):
         account = self.account(agreement)

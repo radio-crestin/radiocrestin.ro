@@ -21,7 +21,7 @@ from django.urls import path, reverse
 from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.timezone import localtime
-from django.utils.translation import gettext_lazy as _, ngettext
+from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui import containers
@@ -40,6 +40,7 @@ from ..partner_admin import PartnerModelAdmin
 from ..services import answers, station_reviews, station_summary
 from ..views.pages import terms_banner
 from ..views.station_review import StationReviewPage, review_skeleton, review_url
+from ..views.guide import StationsGuidePage, checked_step
 from ..views.station_stats import station_stats, stats_url
 from ..views.stations import (
     StationEditPage, StationLogoPage, StationRemovePage, StationSectionPage, can_ask_to_remove,
@@ -92,6 +93,13 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
         return super().media + WIDGET_MEDIA
 
     def changelist_view(self, request, extra_context=None):
+        """While a station waits for its owner's review, the list is the stations' checklist (views/guide.py): its
+        tabs, filters and statistics columns, empty for a new partner, come once every station is checked. A link
+        with a query (a tab, a filter, a station's statistics) still opens the list."""
+        if request.method == 'GET' and not request.GET and self.has_view_permission(request):
+            guide = station_reviews.guide(owner_for(request))
+            if guide is not None:
+                return StationsGuidePage.as_view(model_admin=self, guide=guide)(request)
         return allow_stream_checks(super().changelist_view(request, extra_context))
 
     def change_view(self, request, object_id, form_url='', extra_context=None):
@@ -211,6 +219,9 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
 
     def get_ui_next_step(self, request, obj):
         agreement = self._agreement(obj)
+        just_checked = checked_step(request, obj)  # right after its review: the next station
+        if just_checked is not None:
+            return just_checked
         if answers.pending_removal(agreement, obj):
             return NextStep(_('Removal requested'), _("We’ll review your request within 7 days. Saving the station "
                                                       "details again cancels the request."), tone='warn')
@@ -230,8 +241,7 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
                         attrs=attrs)
         checked, total = station_reviews.progress(obj.owner)
         several = total > 1
-        progress = ngettext('%(checked)d of %(count)d station checked', '%(checked)d of %(count)d stations checked',
-                            total) % {'checked': checked, 'count': total} if several else ''
+        progress = station_reviews.progress_words(checked, total) if several else ''
         return NextStep(_('Check this station'), _("Check what listeners see, then confirm the details or change "
                                                    "what is out of date."), action=review, tone='brand',
                         progress=progress, percent=100 * checked / total if several else None)

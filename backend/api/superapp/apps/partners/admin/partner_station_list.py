@@ -217,16 +217,18 @@ class PartnerStationList:
 
     @unfold.decorators.display(description=_("Station"), ordering='title')
     def station_cell(self, obj):
-        notes = format_html_join('', ' {}', ((pill(tone, words),) for tone, words in self.station_notes(obj)))
+        notes = format_html_join('', '{}', ((pill(tone, words),) for tone, words in self.station_notes(obj)))
         site = _site(obj.website)
         under = format_html('<span class="el-muted text-xs max-sm:hidden">{}</span>', site) if site else ''
         listeners = self.listeners_cell(obj)
         if listeners is not None:
             words = ngettext('%(count)d listener now', '%(count)d listeners now', listeners) % {'count': listeners}
             under = format_html('{}<span class="el-muted text-xs sm:hidden">{}</span>', under, words)
+        # Its state goes under the name, never beside it: a phone's card would cut it ("De verifica", RADIO-040).
+        notes = format_html('<span class="flex flex-wrap gap-1">{}</span>', notes) if notes else ''
         return format_html('<span class="inline-flex items-center gap-2.5 align-middle">{}<span class="flex min-w-0 flex-col '
                            'max-sm:whitespace-normal max-sm:wrap-anywhere">'
-                           '<span>{}{}</span>{}</span></span>', show.picture(show.station_logo(obj), size=32),
+                           '<span>{}</span>{}{}</span></span>', show.picture(show.station_logo(obj), size=32),
                            obj.title, notes, under)
 
     @unfold.decorators.display(description=_("Stream"), label=STREAM_LABELS)
