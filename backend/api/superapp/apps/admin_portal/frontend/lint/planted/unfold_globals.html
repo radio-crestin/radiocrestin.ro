@@ -1,0 +1,5 @@
+{# expect 2: Unfold's global functions are globals too (only with --unfold) #}
+<b x-on:click="getCurrentTab()">tab</b>
+<b x-init="renderCharts()">charts</b>
+<b x-data="theme('auto')">registered as Alpine data: fine</b>
+<b x-on:end="sortRecords">on the page's root data (ROOT_NAMES): fine</b>

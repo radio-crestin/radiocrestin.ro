@@ -105,6 +105,14 @@ class Announcement(models.Model):
         AnnouncementCategory, verbose_name=_("Category"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='announcements',
     )
+    # A station owner's announcement, written in the partner admin: shown inside its stations only, and only once
+    # staff approve it (partners services/content_changes.py). Never served: who owns a station isn't public.
+    owner = models.ForeignKey(
+        'StationOwner', verbose_name=_("Station owner"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+',
+        help_text=_("Set when a station owner wrote it in the partner admin: they see and change it there, and "
+                    "their changes wait for approval."),
+    )
 
     # Where it shows
     placement = models.CharField(_("Placement"), max_length=16, choices=Placement.choices, default=Placement.HOME)
@@ -285,8 +293,8 @@ class Announcement(models.Model):
         managed = True
         db_table = 'announcements'
         ordering = ('position', 'id')
-        verbose_name = _("Announcement")
-        verbose_name_plural = _("Announcements")
+        verbose_name = _("announcement")
+        verbose_name_plural = _("announcements")
         indexes = [
             models.Index(fields=['status', 'ends_at'], name='announcement_status_idx'),
         ]
@@ -346,7 +354,8 @@ class Announcement(models.Model):
 class AnnouncementImage(models.Model):
     """An image uploaded for an announcement's page; paste its markdown into the page content."""
 
-    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name='images')
+    announcement = models.ForeignKey(
+        Announcement, on_delete=models.CASCADE, related_name='images', verbose_name=_("Announcement"))
     image = models.ImageField(_("Image"), storage=get_public_storage, upload_to='announcements/pages/')
     caption = models.CharField(_("Caption"), max_length=200, blank=True, default='')
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
@@ -355,8 +364,8 @@ class AnnouncementImage(models.Model):
         managed = True
         db_table = 'announcement_images'
         ordering = ('created_at',)
-        verbose_name = _("Announcement Image")
-        verbose_name_plural = _("Announcement Images")
+        verbose_name = _("page image")
+        verbose_name_plural = _("page images")
 
     def __str__(self):
         return self.caption or self.image.name

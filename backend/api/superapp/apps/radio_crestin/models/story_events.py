@@ -42,8 +42,10 @@ SLIDE_COUNTER_BY_EVENT_TYPE = {
 class StoryEvent(models.Model):
     """One raw event reported by a device. Deleted after 180 days; totals stay on the story and its slides."""
 
-    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name='events')
-    slide = models.ForeignKey(StorySlide, on_delete=models.SET_NULL, null=True, blank=True, related_name='events')
+    story = models.ForeignKey(Story, verbose_name=_("Story"), on_delete=models.CASCADE, related_name='events')
+    slide = models.ForeignKey(
+        StorySlide, verbose_name=_("Slide"), on_delete=models.SET_NULL, null=True, blank=True, related_name='events',
+    )
     type = models.CharField(_("Type"), max_length=16, choices=StoryEventType.choices)
     target = models.CharField(_("Tapped"), max_length=16, choices=StoryCtaTarget.choices, blank=True, default='')
     device_id = models.CharField(_("Device ID"), max_length=512, blank=True, default='')
@@ -74,7 +76,9 @@ class StoryEvent(models.Model):
 class StoryLike(models.Model):
     """A device's like: one per story and device; an unlike deletes it."""
 
-    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name='likes', db_index=False)
+    story = models.ForeignKey(
+        Story, verbose_name=_("Story"), on_delete=models.CASCADE, related_name='likes', db_index=False,
+    )
     device_id = models.CharField(_("Device ID"), max_length=512)
     platform = models.CharField(_("Platform"), max_length=32, blank=True, default='')
     created_at = models.DateTimeField(_("Liked at"), auto_now_add=True)
@@ -101,7 +105,9 @@ class StoryStatBucket(models.Model):
     outlive the 180-day event retention.
     """
 
-    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name='stat_buckets', db_index=False)
+    story = models.ForeignKey(
+        Story, verbose_name=_("Story"), on_delete=models.CASCADE, related_name='stat_buckets', db_index=False,
+    )
     day = models.DateTimeField(_("Day"))
     views = models.PositiveIntegerField(_("Views"), default=0)
     auto_opens = models.PositiveIntegerField(_("Auto-opens"), default=0)

@@ -83,8 +83,8 @@ class DesktopUpdateDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Radio Creștin ${release.version} e în Mac App Store. '
-                  'Tu ai versiunea $currentVersion.',
+                  'Radio Creștin ${release.version} este disponibil în Mac App Store. '
+                  'Folosești versiunea $currentVersion.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 14,

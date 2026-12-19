@@ -1,1 +1,1 @@
-posthog==7.10.3
+posthog==8.16.*

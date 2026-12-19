@@ -1,0 +1,4 @@
+{# expect 3: include arguments and any component argument carrying Alpine attributes #}
+{% include "ui/components/x.html" with attrs='x-on:click="location.reload()"' %}
+{% include "ui/components/x.html" with x_data="{ a: window.b }" %}
+{% component "ui/components/y.html" with more='x-init="history.back()"' %}{% endcomponent %}

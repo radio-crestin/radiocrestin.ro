@@ -135,7 +135,7 @@ const ReviewsModalShell: React.FC<ReviewsModalShellProps> = ({
       aria-modal="true"
       aria-label={
         shownView === "list"
-          ? `Recenzii ${stationTitle}`
+          ? `Recenzii pentru ${stationTitle}`
           : `Adaugă o recenzie pentru ${stationTitle}`
       }
     >

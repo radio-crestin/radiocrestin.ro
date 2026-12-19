@@ -36,8 +36,10 @@ import 'services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart'
     show CastMediaPlayerState;
 import 'services/tv_channel_service.dart';
+import 'services/tv_watch_next_service.dart';
 import 'package:flutter_airplay/flutter_airplay.dart' as flutter_airplay;
 import 'services/analytics_service.dart';
+import 'services/api_maintenance.dart';
 import 'services/announcements_service.dart';
 import 'services/stories_service.dart';
 import 'services/anr_reporter.dart';
@@ -252,9 +254,17 @@ Future<void> runRadioCrestin([
     prefs.setString('_reviewStatus', json.encode(defaultReviewStatus));
   }
 
+  // One client for the API's calls: the station list then reuses the
+  // connections the 60 s metadata tick keeps open, instead of a handshake.
+  // It also tells ApiMaintenance whether the API answers from its
+  // maintenance page, a POST's 405 included.
+  final apiHttpClient =
+      MaintenanceAwareClient(StationDataService.createHttpClient());
+
   // GraphQL client setup (doesn't need Firebase)
   final HttpLink httpLink = HttpLink(
     CONSTANTS.GRAPHQL_ENDPOINT,
+    httpClient: apiHttpClient,
   );
 
   final AuthLink authLink = AuthLink(
@@ -262,10 +272,6 @@ Future<void> runRadioCrestin([
   );
 
   final queryToRestMap = createGraphQLToRestMappings();
-
-  // One client for the API's REST calls: the station list then reuses the
-  // connections the 60 s metadata tick keeps open, instead of a handshake.
-  final apiHttpClient = StationDataService.createHttpClient();
 
   final graphqlToRestInterceptor = GraphQLToRestInterceptorLink(
     queryToRestMap: queryToRestMap,
@@ -614,13 +620,18 @@ Future<void> runRadioCrestin([
       final tvChannelService = TvChannelService();
       await tvChannelService.initialize();
       getIt.registerSingleton<TvChannelService>(tvChannelService);
+      // "Continue watching": the playlist items stopped partway through.
+      getIt.registerSingleton<TvWatchNextService>(
+          TvWatchNextService()..initialize());
     });
   }
 
   // Defer Chromecast/AirPlay discovery to after first frame
   if (!TvPlatform.isTV) {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final castService = CastService(prefs: getIt<SharedPreferences>());
+      final prefs = getIt<SharedPreferences>();
+      final castService =
+          options.castService?.call(prefs) ?? CastService(prefs: prefs);
       await castService.initialize();
       getIt.registerSingleton<CastService>(castService);
 
@@ -753,15 +764,8 @@ Future<void> runRadioCrestin([
         }
       });
 
-      // Auto-play on AirPlay connect (iOS only)
       if (Platform.isIOS) {
-        final airplay = flutter_airplay.AirPlayRouteState.instance;
-        airplay.isActiveStream.listen((active) async {
-          if (active && audioHandler.currentStation.value == null) {
-            final station = await audioHandler.getLastPlayedStation();
-            if (station != null) audioHandler.playStation(station);
-          }
-        });
+        unawaited(_playWhenAirPlayConnects(audioHandler, castService));
       }
     });
   }
@@ -779,15 +783,52 @@ Future<void> _applyDefaultSettings() async {
   audioHandler.refreshCurrentMetadata();
 }
 
+/// Plays when the listener sends the audio to an AirPlay device (an Apple
+/// TV, a HomePod) and nothing plays, as connecting a Chromecast does. The
+/// Apple TV then shows the station, song and artwork from the now-playing
+/// info.
+///
+/// Only a route chosen while the app runs: one already there at launch is
+/// left to the "start the last station" setting.
+Future<void> _playWhenAirPlayConnects(
+  AppAudioHandler audioHandler,
+  CastService castService,
+) async {
+  final flutter_airplay.AirPlayRouteState airplay;
+  try {
+    airplay = flutter_airplay.AirPlayRouteState.instance;
+    await airplay.ready;
+  } catch (e) {
+    debugPrint('AirPlay route state unavailable: $e');
+    return;
+  }
+  var wasActive = airplay.isActive;
+  airplay.isActiveStream.listen((active) {
+    final connected = active && !wasActive;
+    wasActive = active;
+    if (connected && !castService.isCasting.value) {
+      unawaited(_playOnNewOutput(audioHandler));
+    }
+  });
+}
+
+/// Plays the current station, else the last one played, unless one plays.
+Future<void> _playOnNewOutput(AppAudioHandler audioHandler) async {
+  if (audioHandler.playbackState.value.playing) return;
+  if (audioHandler.currentStation.value != null) return audioHandler.play();
+  final last = await audioHandler.getLastPlayedStation();
+  if (last != null) await audioHandler.playStation(last);
+}
+
 /// How far behind live a station tapped now is heard: local time-shifted
 /// HLS plays the seek offset plus how far its start trails the live edge
-/// (see [HlsTimeline.approximateLatency]); a Cast receiver and Android TV
-/// (live metadata) play live.
+/// (see [HlsTimeline.approximateLatency]), Android TV included; a Cast
+/// receiver plays live.
 Duration _listeningDelay() {
   final getIt = GetIt.instance;
   final casting =
       getIt.isRegistered<CastService>() && getIt<CastService>().isCasting.value;
-  if (casting || TvPlatform.isAndroidTV) return Duration.zero;
+  if (casting) return Duration.zero;
   final offset = SeekModeManager.currentOffset;
   return HlsTimeline.approximateLatency(
     offset,
@@ -866,7 +907,7 @@ class RadioCrestinApp extends StatelessWidget {
       return MaterialApp(
         navigatorKey: globals.navigatorKey,
         navigatorObservers: [PosthogScreenObserver()],
-        title: 'Radio Crestin',
+        title: 'Radio Creștin',
         debugShowCheckedModeBanner: false,
         theme: TvPlatform.isDesktop ? desktopTheme : tvTheme,
         darkTheme: TvPlatform.isDesktop ? desktopTheme : tvTheme,
@@ -885,7 +926,7 @@ class RadioCrestinApp extends StatelessWidget {
         return MaterialApp(
           navigatorKey: globals.navigatorKey,
           navigatorObservers: [PosthogScreenObserver()],
-          title: 'Radio Crestin',
+          title: 'Radio Creștin',
           debugShowCheckedModeBanner: false,
           theme: lightTheme,
           darkTheme: darkTheme,

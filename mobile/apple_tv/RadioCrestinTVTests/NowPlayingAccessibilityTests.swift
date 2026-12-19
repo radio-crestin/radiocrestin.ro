@@ -35,25 +35,25 @@ final class NowPlayingAccessibilityTests: XCTestCase {
         let stars = RatingStars(rating: 4.83, count: 215)
         XCTAssertEqual(
             stars.accessibilityDescription,
-            "Evaluare 4,8 din 5, 215 recenzii"
+            "Nota medie 4,8 din 5, 215 recenzii"
         )
     }
 
     func test_the_rating_counts_its_reviews_in_romanian() {
         XCTAssertEqual(
             RatingStars(rating: 5, count: 1).accessibilityDescription,
-            "Evaluare 5 din 5, 1 recenzie"
+            "Nota medie 5 din 5, 1 recenzie"
         )
         XCTAssertEqual(
             RatingStars(rating: 4.3, count: 45).accessibilityDescription,
-            "Evaluare 4,3 din 5, 45 de recenzii"
+            "Nota medie 4,3 din 5, 45 de recenzii"
         )
     }
 
     func test_a_rating_without_reviews_reads_the_average_alone() {
         XCTAssertEqual(
             RatingStars(rating: 4.5, count: 0).accessibilityDescription,
-            "Evaluare 4,5 din 5"
+            "Nota medie 4,5 din 5"
         )
     }
 }

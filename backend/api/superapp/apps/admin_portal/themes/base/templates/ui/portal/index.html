@@ -1,0 +1,6 @@
+{% extends "admin/index.html" %}
+{% comment %}The portal's home page: the dashboard an app provides through Unfold's
+   DASHBOARD_CALLBACK (guided_setup), else Unfold's default.{% endcomment %}
+{% block content %}
+  {% if dashboard_template %}{% include dashboard_template %}{% else %}{{ block.super }}{% endif %}
+{% endblock %}

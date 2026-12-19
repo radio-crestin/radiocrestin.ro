@@ -1,0 +1,9 @@
+{% load i18n %}{% comment %}
+The WhatsApp number (radio_crestin/widgets/whatsapp.py) and "the same number as the phone" under it. rcWhatsAppField
+(static/radio_crestin/widgets/widgets.js) shows the phone field's number (data-phone: its name in this form) in the
+input while the box is ticked, and locks it; the server uses the phone's number then. Without the script both work as
+they are: ticked, whatever the input holds is ignored.
+{% endcomment %}<div class="rc-whatsapp" x-data="rcWhatsAppField" data-phone="{{ widget.phone_name }}">
+<input type="{{ widget.type }}" name="{{ widget.name }}"{% if widget.value != None %} value="{{ widget.value|stringformat:'s' }}"{% endif %}{% include "django/forms/widgets/attrs.html" %} x-ref="input">
+<label class="el-check-row rc-whatsapp-same"><input type="checkbox" class="el-check" name="{{ widget.same_name }}" value="1" x-ref="same" x-on:change="toggled()"{% if widget.same %} checked{% endif %}><span>{{ widget.same_label }}</span></label>
+</div>

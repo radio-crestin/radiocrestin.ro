@@ -1,7 +1,15 @@
-django-guardian==2.4.*
-django-allauth[socialaccount] @ git+https://github.com/iosifnicolae2/django-allauth.git
-django-widget-tweaks==1.5.*
-slippers==0.6.*
-phonenumbers==9.0.*
-django-turnstile==0.1.*
-
+# Exact versions, so the security scan knows what is installed. Needs Python 3.13 and Django 6.0.
+django-guardian==3.5.2
+django-allauth[socialaccount,mfa]==65.23.0
+# allauth.mfa (second factor): passkeys/WebAuthn and the authenticator app's QR code.
+fido2==2.2.1
+qrcode==8.2
+django-widget-tweaks==1.6.0
+slippers==0.7.1
+phonenumbers==9.0.44
+# phonenumber_field is in INSTALLED_APPS; the old allauth fork pulled it in as a dependency.
+django-phonenumber-field==9.0.0
+django-turnstile==0.1.3
+# Directory sign-in (directory/): a pure-Python LDAP client, no system libraries; imported only when it is used.
+ldap3==2.9.1
+pyasn1==0.6.5

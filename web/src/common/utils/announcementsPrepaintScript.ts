@@ -1,4 +1,4 @@
-// Build-time only (imported by BaseLayout): turns the pre-paint functions into the minified
+// Build-time only (imported by BaseLayout, on demand): turns the pre-paint functions into the minified
 // inline <head> script. Kept apart so esbuild never reaches the client bundle.
 import { transformSync } from "esbuild";
 import type { IAnnouncementsSnapshot } from "@/models/Announcement";

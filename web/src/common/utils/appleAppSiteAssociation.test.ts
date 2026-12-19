@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { APP_ID, buildAssociation, stationSlugs } = require("../../../scripts/generate-apple-app-site-association.cjs");
+const { APP_ID, buildAssociation, publicComponents, stationSlugs } = require("../../../scripts/generate-apple-app-site-association.cjs");
 
 const dirs: string[] = [];
 function fakeDist(pages: string[]): string {
@@ -40,5 +40,13 @@ describe("apple-app-site-association", () => {
     expect(detail.appID).toBe(APP_ID);
     expect(detail.components.map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
     expect(detail.paths).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
+  });
+
+  it("keeps the hand-written file's components (the playlist item link) before the stories and stations", () => {
+    const kept = publicComponents();
+    expect(kept).toContainEqual(expect.objectContaining({ "/": "/*", "?": { item: "*" } }));
+    const [detail] = buildAssociation(["radio-gosen"], kept).applinks.details;
+    expect(detail.components.slice(0, kept.length)).toEqual(kept);
+    expect(detail.components.slice(kept.length).map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
   });
 });

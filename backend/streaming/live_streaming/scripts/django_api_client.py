@@ -52,3 +52,11 @@ def report_health(is_up, latency_ms=0, reason=""):
         "reason": reason,
     })
     return result
+
+
+def report_audio_signature(window):
+    """Send a fingerprint window of this station's audio (audio_signature.py); Django's answer
+    ({want, matched}), or None when it could not be sent."""
+    if not STATION_SLUG:
+        return None
+    return _request("POST", "/api/v1/pod-audio-signature/", body={"station_slug": STATION_SLUG, **window})

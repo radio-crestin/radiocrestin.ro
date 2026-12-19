@@ -1,1 +1,4 @@
 superapp_fork
+
+# IDE settings belong to each developer, not to the component or the projects copied from it.
+.idea/

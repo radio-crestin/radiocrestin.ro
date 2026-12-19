@@ -1,0 +1,22 @@
+{% load i18n ui unfold %}{% comment %}
+The line items (ui/editor.py; DESIGN_SYSTEM.md §8 Editor): the inline's formset as summary rows (line.html: "Design
+retainer × 1 …… €1,200.00 ✎"), then "Find or add an item": a search whose first option adds what was typed as a new
+line (picked with Enter), then the catalogue's matches (catalogue.html). Picking one opens the item's sub-form in place
+(a new row from the empty form's template). It stays Django's formset: the management form, a prefix per row, DELETE.
+Drawn again after each committed line (with the saved rows' keys after an autosave).
+{% endcomment %}{% with formset=block.formset %}<div class="el-ed-lines" id="ui-editor-lines-{{ formset.prefix }}" data-ed-lines data-prefix="{{ formset.prefix }}" data-title-field="{{ block.title_field }}"{% if block.open %} data-open-line="{{ block.open }}"{% endif %}>
+    {{ formset.management_form }}
+    {% if formset.non_form_errors %}{% component "ui/components/callout.html" with tone="bad" icon="error" role="alert" %}{% for error in formset.non_form_errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}{% endif %}
+    <ul class="el-ed-line-list" data-ed-line-list aria-label="{{ block.plural }}">
+        {% for row in block.rows %}{% include "ui/editor/line.html" with open=row.errors %}{% endfor %}
+    </ul>
+    <template data-ed-line-template>{% include "ui/editor/line.html" with row=block.empty open=True %}</template>
+    {% if block.can_add %}
+        <div class="el-ed-finder" data-ed-finder>
+            <input type="text" class="el-input el-ed-finder-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ui-ed-finder-{{ formset.prefix }}" autocomplete="off" placeholder="{% trans 'Find or add an item' %}" aria-label="{% trans 'Find or add an item' %}" data-ed-finder-input data-no-combo data-dirty-skip-field>
+            <ul class="el-pop el-ed-finder-pop" id="ui-ed-finder-{{ formset.prefix }}" role="listbox" aria-label="{% trans 'Items' %}" data-ed-finder-list hidden>
+                <li role="option" id="ui-ed-finder-{{ formset.prefix }}-new" class="el-ed-opt el-ed-opt-new" data-ed-new aria-selected="true">{% icon "plus" size=14 %}<span data-ed-new-text>{% trans "Add a new line item" %}</span></li>
+            </ul>
+        </div>
+    {% endif %}
+</div>{% endwith %}

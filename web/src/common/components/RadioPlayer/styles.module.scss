@@ -896,3 +896,49 @@
     animation: none;
   }
 }
+
+// A plain-http stream the browser would not open by itself: one tap opens
+// its window (above the card, where the maintenance notice sits)
+.open_stream {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  background-color: var(--radio-player-container-bg);
+  border: 1px solid #fdae1c;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  font-family: globalVariables.$inter;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid #fdae1c;
+    outline-offset: 2px;
+  }
+}
+
+.open_stream_icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: #fdae1c;
+  color: #231703;
+}
+
+.open_stream_hint {
+  display: block;
+  margin-top: 2px;
+  color: #b5b5b5;
+  font-size: 0.75rem;
+  font-weight: 400;
+}

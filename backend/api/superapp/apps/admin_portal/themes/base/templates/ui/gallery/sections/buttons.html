@@ -1,0 +1,41 @@
+{% load i18n unfold %}{% comment %}The gallery's buttons (DESIGN_SYSTEM.md §9 Button, Icon button, Kbd).{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-buttons">
+    <h2 id="g-buttons" class="el-sec-title">{% trans "Buttons" %}</h2>
+    <p class="el-muted">{% trans "One primary button per view; the rest secondary, a link or in a menu. Press one to see its shadow flip; Tab to see the focus ring." %}</p>
+    <div class="el-row">
+        {% component "unfold/components/button.html" with icon="plus" kbd="N" %}{% trans "Add customer" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" icon="download" %}{% trans "Export" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" icon_end="arrow" %}{% trans "Open" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="ghost" icon="edit" %}{% trans "Edit" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="danger" icon="trash" %}{% trans "Delete customer" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="link" %}{% trans "View all" %}{% endcomponent %}
+    </div>
+    <div class="el-row">
+        <span class="el-gallery-label">{% trans "Sizes" %}</span>
+        {% component "unfold/components/button.html" with size="sm" %}{% trans "Small" %}{% endcomponent %}
+        {% component "unfold/components/button.html" %}{% trans "Medium" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with size="lg" %}{% trans "Large" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with size="sm" variant="default" icon="clipboard" %}{% trans "Copy" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" %}{% trans "Medium" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with size="lg" variant="default" %}{% trans "Large" %}{% endcomponent %}
+    </div>
+    <div class="el-row">
+        <span class="el-gallery-label">{% trans "States" %}</span>
+        {% component "unfold/components/button.html" with icon="check" class="htmx-request" %}{% trans "Saving" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" icon="refresh" class="htmx-request" %}{% trans "Checking" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" attrs=disabled_attrs %}{% trans "Disabled" %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" kbd="E" %}{% trans "Export" %}{% endcomponent %}
+    </div>
+    <div class="el-row">
+        <span class="el-gallery-label">{% trans "Icon buttons" %}</span>
+        {% component "unfold/components/button.html" with variant="default" icon="download" title=_("Export") %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" icon="chart" title=_("Analyse") %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="default" icon="dots" title=_("More") %}{% endcomponent %}
+        {% component "unfold/components/button.html" with variant="ghost" icon="gear" title=_("Settings") %}{% endcomponent %}
+        {% component "unfold/components/button.html" with size="sm" variant="ghost" icon="x" title=_("Close") %}{% endcomponent %}
+        <span class="el-hint">{% trans "Each names itself: its label is its tooltip (hover or focus, 300 ms)." %}</span>
+    </div>
+    <div class="el-row">
+        <span class="el-gallery-label">{% trans "Keys" %}</span>
+        <kbd class="el-kbd">⌘</kbd><kbd class="el-kbd">K</kbd><kbd class="el-kbd">/</kbd><kbd class="el-kbd">Esc</kbd><kbd class="el-kbd">N</kbd>
+    </div>
+</section>

@@ -183,7 +183,9 @@ abstract final class AppDefaultSettings {
     id: 'autoStartStation',
     flagKey: 'default-auto-start-station',
     prefsKey: '_autoStartStation',
-    builtInDefault: true,
+    // Off since 1.6.2: opening the app no longer starts a station on its
+    // own (PostHog's `default-auto-start-station` gives off too).
+    builtInDefault: false,
   );
 
   /// "Notificări personalizate". Read once at launch (the `personalized_n`

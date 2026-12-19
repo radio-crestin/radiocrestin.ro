@@ -1,0 +1,7 @@
+{% load ui %}{% comment %}
+A status badge (DESIGN_SYSTEM.md §9) with an optional icon after the word: {% pill %} draws the plain one.
+Arguments: tone positive|ok · negative|bad · warning|warn (action optional) · urgent (action required) · info ·
+neutral · brand (Unfold's success|danger|primary map too), text, icon (12 px, after the text: "check" succeeded,
+"x" failed, "clock" pending), title (more words on hover), css.
+    {% include "ui/components/badge.html" with tone="positive" text=_("Succeeded") icon="check" %}
+{% endcomment %}<span class="el-pill el-p-{{ tone|tone }}{% if css %} {{ css }}{% endif %}"{% if title %} title="{{ title }}"{% endif %}>{{ text }}{% if icon %}{% icon icon size=12 %}{% endif %}</span>

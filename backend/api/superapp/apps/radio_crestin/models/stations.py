@@ -20,6 +20,24 @@ class StationKind(models.TextChoices):
     PLAYLIST = 'playlist', _('Playlist')
 
 
+# The /api/v1/station-playlist endpoint caches per 5-second window: a
+# shorter refresh would only fetch the same answer again.
+PLAYLIST_REFRESH_MIN_SECONDS = 5
+class Platform(models.TextChoices):
+    """Where Radio Creștin shows stations. The apps each know their own key; CarPlay is part of the iPhone
+    app and Android Auto (with car radios and watches) of the Android app, so they show the phone's list."""
+    WEB = 'web', _('Website')
+    IOS = 'ios', _('iPhone, iPad and CarPlay')
+    ANDROID = 'android', _('Android and Android Auto')
+    APPLE_TV = 'apple_tv', _('Apple TV')
+    ANDROID_TV = 'android_tv', _('Android TV')
+    DESKTOP = 'desktop', _('Mac, Windows and Linux')
+
+
+def all_platforms() -> list[str]:
+    return list(Platform.values)
+
+
 class Stations(models.Model):
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
@@ -48,8 +66,35 @@ class Stations(models.Model):
         db_index=True,
         help_text=_("Authorizes external playlist updates for this station only (X-Api-Key header on POST /api/v1/station-playlist/update). Auto-generated for playlist stations."),
     )
+    playlist_refresh_seconds = models.PositiveIntegerField(
+        _("Playlist Refresh (seconds)"),
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(PLAYLIST_REFRESH_MIN_SECONDS)],
+        help_text=_("Playlist stations only: how often the apps fetch the playlist again while it plays or its page is open, so new or removed items show without reopening it. Empty: the apps' default (the list refreshes only while its page is open). At least 5 seconds."),
+    )
+    hidden_platforms = models.JSONField(
+        _("Hidden on"), default=list, blank=True,
+        help_text=_("Platforms where the station never shows, whatever its agreement says."),
+    )
+    platforms = models.JSONField(
+        _("Shows on"), default=all_platforms, blank=True, editable=False,
+        help_text=_("Computed (services/station_platforms.py) from \"Hidden on\", the station's agreement and the "
+                    "Station Platform Settings. The apps show the station only on these; with none, the API leaves "
+                    "it out."),
+    )
+    owner = models.ForeignKey(
+        'radio_crestin.StationOwner', verbose_name=_("Owner"), on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='stations',
+        help_text=_("Who owns the station: its update emails go to the owner, with all the owner's stations."),
+    )
     website = models.URLField(_("Website"))
-    email = models.TextField(_("Email"), blank=True, null=False, default="")
+    email = models.TextField(_("Email"), blank=True, null=False, default="",
+                             help_text=_("For listeners. Empty: the owner's public email."))
+    phone = models.CharField(_("Public phone"), max_length=40, blank=True, default="",
+                             help_text=_("The number listeners can call. Empty: the owner's."))
+    whatsapp = models.CharField(_("WhatsApp"), max_length=40, blank=True, default="",
+                                help_text=_("The number listeners can write to on WhatsApp. Empty: the owner's."))
     transcode_enabled = models.BooleanField(_("Live Transcoding"), default=True)
     stream_url = models.URLField(_("Stream URL"))
     audio_gain_db = models.FloatField(
@@ -75,7 +120,17 @@ class Stations(models.Model):
     id3_metadata_delay_offset = models.FloatField(
         _("ID3 Metadata Delay Offset (seconds)"),
         default=0.0,
-        help_text=_("Seconds the stream's ID3/ICY title arrives after the audio change. Positive: the title arrives late, so the song is dated earlier by this much. Negative: the title arrives early, so the song is dated later. Applied to the API history and to the HLS playlist tags alike. Keep it within ±30: songs are never dated more than 45 s before they are reported."),
+        help_text=_("Seconds the stream's ID3/ICY title arrives after the audio change. Positive: the title arrives late, so the song is dated earlier by this much. Negative: the title arrives early, so the song is dated later. Applied to the API history and to the HLS playlist tags alike. Keep it within ±30: songs are never dated more than 45 s before they are reported. Set from the station's audio while \"Set the delay from the audio\" is on."),
+    )
+    id3_metadata_delay_offset_auto = models.BooleanField(
+        _("Set the delay from the audio"),
+        default=True, db_default=True,
+        help_text=_("Sets the ID3 delay offset from the station's own audio: for each song whose recording we have, when its title was read against when the song was heard, the median of the last 3 songs (services/station_metadata_delay.py). Turn it off to set the offset by hand."),
+    )
+    id3_metadata_delay_offset_measured_at = models.DateTimeField(
+        _("Delay set from the audio at"),
+        null=True, blank=True, editable=False,
+        help_text=_("When the ID3 delay offset was last set from the station's audio."),
     )
     config_version = models.PositiveIntegerField(
         _("Config Version"),
@@ -119,8 +174,8 @@ class Stations(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station")
-        verbose_name_plural = _("Stations")
+        verbose_name = _("station")
+        verbose_name_plural = _("stations")
         db_table = 'stations'
         ordering = ('station_order', 'title',)
 
@@ -135,6 +190,26 @@ class Stations(models.Model):
     def generate_hls_stream(self, value):
         self.transcode_enabled = value
 
+    @property
+    def why_no_live_pod(self) -> str:
+        """'' when the stream controller runs the station's live-streaming pod, so live.radiocrestin.ro serves its
+        player and HLS playlists; otherwise why not, in words. The controller starts one for each station of the
+        public `stations` query (enabled, public, on some platform) with live transcoding on (streaming/controller.py):
+        any other station's page and playlists there answer 404."""
+        if not self.transcode_enabled:
+            return _("Live transcoding is off.")
+        if self.disabled:
+            return _("The station is disabled.")
+        if not self.is_public:
+            return _("The station is private: the pods run for public stations only.")
+        if not self.platforms:
+            return _("The station shows on no platform.")
+        return ''
+
+    @property
+    def has_live_pod(self) -> bool:
+        return not self.why_no_live_pod
+
     def save(self, *args, **kwargs):
         self.order = round(self.station_order)
         # Playlist stations get their update API key on first save, so the
@@ -142,6 +217,13 @@ class Stations(models.Model):
         if self.station_type == StationKind.PLAYLIST and not self.playlist_api_key:
             self.playlist_api_key = secrets.token_urlsafe(32)
         super(Stations, self).save(*args, **kwargs)
-        if self.thumbnail:
+        if self._names_a_logo_not_shown():
             self.thumbnail_url = self.thumbnail.url
             super(Stations, self).save(update_fields=['thumbnail_url'])
+
+    def _names_a_logo_not_shown(self) -> bool:
+        """The logo is a file of our bucket that thumbnail_url doesn't name yet. A logo
+        missing from our bucket keeps the URL it has (services/station_logos.py)."""
+        from ..services.station_logos import logo_is_stored
+
+        return bool(self.thumbnail) and self.thumbnail_url != self.thumbnail.url and logo_is_stored(self)

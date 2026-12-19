@@ -1,0 +1,24 @@
+{% load unfold ui %}{% comment %}
+Unfold's card component as the theme's card (same arguments: title,
+description, action, footer, title_icon, icon, label, size, href, class,
+title_class, disable_border), plus flush (body without padding: a table or a
+list fills the card).
+{% endcomment %}<{% if href %}a href="{{ href }}"{% else %}section{% endif %} class="el-card{% if href %} el-card-link{% endif %}{% if class %} {{ class }}{% endif %}">
+    {% if title %}
+        <div class="el-card-head{% if title_class %} {{ title_class }}{% endif %}">
+            <div class="el-card-title">
+                {% if title_icon %}<span class="el-card-icon">{% icon title_icon size=16 %}</span>{% endif %}
+                <div class="el-stack-xs">
+                    <h2>{{ title }}</h2>
+                    {% if description %}<p class="el-hint">{{ description }}</p>{% endif %}
+                </div>
+            </div>
+            {% if label %}{% pill "brand" label %}{% endif %}
+            {% if action %}<div class="el-card-action">{{ action }}</div>{% endif %}
+        </div>
+    {% endif %}
+    <div class="{% if flush %}el-card-flush{% elif size == "md" %}el-card-body el-card-body-sm{% else %}el-card-body{% endif %}">
+        {{ children }}
+    </div>
+    {% if footer %}<div class="el-card-foot">{{ footer }}</div>{% endif %}
+</{% if href %}a{% else %}section{% endif %}>

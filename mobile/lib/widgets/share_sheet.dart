@@ -111,18 +111,19 @@ class ShareSheet extends StatefulWidget {
     required GraphQLClient client,
   }) {
     final slug = station?.slug;
+    final songId = station?.shareableSongId;
     final shareUrl = slug != null && slug.isNotEmpty
-        ? 'https://www.radiocrestin.ro/$slug'
+        ? stationPageUrl(slug, songId: songId)
         : 'https://www.radiocrestin.ro/descarca-aplicatia-radio-crestin';
     return show(
       context,
       shareUrl: shareUrl,
-      shareMessage: 'Instalează și tu aplicația Radio Creștin și ascultă peste 60 de stații de radio creștin:\n$shareUrl',
+      shareMessage: 'Instalează Radio Creștin și ascultă peste 60 de posturi de radio creștine.\n$shareUrl',
       stationName: station?.title,
       stationThumbnailUrl: station?.thumbnailUrl,
-      songName: station?.songTitle,
-      songArtist: station?.songArtist,
-      songId: station?.songId,
+      songName: songId != null ? station?.songTitle : null,
+      songArtist: songId != null ? station?.songArtist : null,
+      songId: songId,
       loader: () async {
         final prefs = await SharedPreferences.getInstance();
         final deviceId = prefs.getString('device_id');
@@ -286,7 +287,7 @@ class _ShareSheetState extends State<ShareSheet> {
               thumbnailUrl: widget.stationThumbnailUrl,
               subtitle: stationName != null
                   ? '$stationName · radio creștin, gratuit'
-                  : 'Radio Creștin · peste 60 de stații, gratuit',
+                  : 'Radio Creștin · peste 60 de posturi gratuite',
             ),
             const SizedBox(height: 28),
             _ShareActions(

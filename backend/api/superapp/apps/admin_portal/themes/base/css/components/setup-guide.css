@@ -1,0 +1,50 @@
+/* The floating setup guide (ui/components/setup_guide.html; themes/dashboard/DESIGN_SYSTEM.md §8, §9): a card at the
+ * bottom right (--raised, --sh-3, radius 8), the title, "2 of 5 done", the progress bar in the accent, "Next:"
+ * and, expanded, the steps as a task list. Full width above the bottom edge on a narrow screen; on a phone,
+ * collapsed, a one-line pill (the title and the bar; a tap anywhere on it opens the card). Above the safe area, and
+ * above a page's sticky bottom bar ([data-ui-bottom-bar], 64 px). */
+@layer components {
+  .el-guide { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px)); z-index: 60; display: flex; flex-direction: column; gap: 10px; width: 320px; max-height: calc(100vh - 120px); padding: 14px 12px 14px 16px; overflow-y: auto; border-radius: var(--r-card); background: var(--raised); box-shadow: 0 0 0 1px var(--border), var(--sh-3); }
+  .el-guide-head { display: flex; align-items: flex-start; gap: 2px; }
+  .el-guide-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .el-guide-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text); }
+  .el-guide-count { font-size: 12px; line-height: 16px; color: var(--text-3); }
+  .el-guide .el-icon-btn { width: 28px; height: 28px; margin-top: -4px; }
+  .el-guide-toggle .el-ic { transform: rotate(180deg); transition: transform var(--dur-3) var(--ease-ui); }
+  .el-guide.open .el-guide-toggle .el-ic { transform: none; }
+  .el-guide-bar { display: block; width: calc(100% - 4px); height: 6px; border: 0; border-radius: 3px; background: var(--bg-sub); overflow: hidden; appearance: none; color: var(--primary); }
+  .el-guide-bar::-webkit-progress-bar { border-radius: 3px; background: var(--bg-sub); }
+  .el-guide-bar::-webkit-progress-value { border-radius: 3px; background: var(--primary); transition: width var(--dur-6) var(--ease-out); }
+  .el-guide-bar::-moz-progress-bar { border-radius: 3px; background: var(--primary); }
+  .el-guide-next { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
+  .el-guide-next .el-link { font-weight: 500; }
+  .el-guide-steps { display: flex; flex-direction: column; margin: 2px 0 0; padding: 8px 0 0; list-style: none; border-top: 1px solid var(--border); }
+  .el-guide-step { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+  .el-guide-dot { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 9999px; box-shadow: inset 0 0 0 1.5px var(--border-strong); color: var(--on-primary); }
+  .el-guide-step.done .el-guide-dot { background: var(--primary); box-shadow: none; }
+  .el-guide-step.next .el-guide-dot { box-shadow: inset 0 0 0 1.5px var(--primary); }
+  .el-guide-step-main { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 20px; }
+  .el-guide-step-main a { color: var(--text); font-weight: 500; text-decoration: none; }
+  .el-guide-step-main a:hover { color: var(--primary-text); }
+  .el-guide-step.done .el-guide-step-main > span:first-child { color: var(--text-3); text-decoration: line-through; }
+  .el-guide-desc { font-size: 12px; line-height: 16px; color: var(--text-3); }
+  @media (max-width: 899.98px) {
+    .el-guide { right: 12px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; }
+    body:has([data-ui-bottom-bar]) .el-guide { bottom: calc(64px + 12px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (max-width: 639.98px) {
+    .el-guide:not(.open) {
+      flex-direction: row; align-items: center; gap: 12px; min-height: 44px; padding: 6px 6px 6px 16px;
+      border-radius: 9999px; overflow: visible;
+    }
+    .el-guide:not(.open) .el-guide-head { display: contents; }
+    .el-guide:not(.open) .el-guide-titles { flex: 0 1 auto; order: 0; }
+    .el-guide:not(.open) .el-guide-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .el-guide:not(.open) :is(.el-guide-count, .el-guide-next, .el-guide-head > .el-icon-btn:not(.el-guide-toggle)) { display: none; }
+    .el-guide:not(.open) .el-guide-bar { order: 1; flex: 1 1 48px; min-width: 48px; width: auto; }
+    .el-guide:not(.open) .el-guide-toggle { order: 2; position: static; flex: none; width: 32px; height: 32px; margin: 0; }
+    /* The whole pill opens it: the toggle's hit area covers the pill. */
+    .el-guide:not(.open) .el-guide-toggle::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+    .el-guide.open { max-height: calc(100dvh - var(--top-h, 60px) - 24px - env(safe-area-inset-bottom, 0px)); }
+  }
+}

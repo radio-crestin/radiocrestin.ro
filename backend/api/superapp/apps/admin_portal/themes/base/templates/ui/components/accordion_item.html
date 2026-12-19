@@ -1,0 +1,1 @@
+{% load ui %}{% comment %}One row of an accordion (accordion.html): title, open, and the body (text= or children).{% endcomment %}<details class="el-acc-item"{% if open %} open{% endif %}><summary>{% icon "chevron" size=14 %}<span>{{ title }}</span></summary><div class="el-acc-body">{% if text %}<p>{{ text }}</p>{% endif %}{{ children }}</div></details>

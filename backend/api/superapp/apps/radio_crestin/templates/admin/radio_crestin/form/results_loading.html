@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}The Results module's place while it loads (FormAdmin.results_module_view swaps it in).{% endcomment %}<section class="el-module" id="ui-form-results" hx-get="{{ url }}" hx-trigger="load" hx-swap="outerHTML" aria-labelledby="ui-form-results-title">
+    <div class="el-module-head"><h2 id="ui-form-results-title">{% trans "Results" %}</h2></div>
+    {% include "ui/components/skeleton.html" with shape="lines" rows=4 %}
+</section>

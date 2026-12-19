@@ -7,7 +7,10 @@ from enum import Enum
 from django.conf import settings
 
 from .scalars import timestamptz, jsonb
+from ..services import station_owners
 from ..utils.cdn_proxy import proxy_image_url
+from ..services import content_categories, song_recordings
+from ..services.thumbnail_copies import copy_of
 
 class OrderDirection(Enum):
     asc = "asc"
@@ -48,7 +51,8 @@ from ..models import (
 )
 
 
-@strawberry_django.type(model=Artists, fields="__all__")
+# `on_demand` is an editors' decision; the apps will get songs' availability when on demand ships.
+@strawberry_django.type(model=Artists, exclude=["on_demand"])
 class ArtistType:
     id: int = strawberry_django.field()
 
@@ -58,11 +62,30 @@ class ArtistType:
         return proxy_image_url(raw, width=250, format="webp")
 
 
-@strawberry_django.type(model=Songs, fields="__all__")
+# The lyrics have their own endpoint (/api/v1/songs/<id>/lyrics/); only `has_lyrics` rides along.
+@strawberry_django.type(
+    model=Songs, exclude=["lyrics", "synced_lyrics", "lyrics_source", "lyrics_sections", "resurse_crestine_url",
+                          "lyrics_checked_at", "categories",
+                          "synced_lyrics_on_recording", "on_demand", "on_demand_available",
+                          # The makers' audio is private; their links reach the apps when the apps show them
+                          # (youtube_url below is the resolver that prefers the song's own).
+                          "audio", "duration_seconds", "youtube_url", "spotify_url", "apple_music_url"],
+)
 class SongType:
     id: int = strawberry_django.field()
     artist_id: Optional[int] = strawberry_django.field()
     artist: Optional[ArtistType] = strawberry_django.field()
+
+    # Its moods as slugs (e.g. ["craciun"]): the TV apps show pictures of the same ones more often.
+    @strawberry_django.field(prefetch_related=["categories"])
+    def categories(self) -> List[str]:
+        return content_categories.slugs(self)
+
+    # Its own recording on YouTube (https://www.youtube.com/watch?v=...), once the lyrics worker found it: the
+    # apps play it instead of searching YouTube. Null until then.
+    @strawberry_django.field(select_related=["recording"])
+    def youtube_url(self) -> Optional[str]:
+        return song_recordings.youtube_url(self)
 
     @strawberry.field(name="thumbnail_url")
     def proxied_thumbnail_url(self) -> Optional[str]:
@@ -81,17 +104,16 @@ class StationPlaylistItemType:
     id: int = strawberry_django.field()
     station_id: int = strawberry_django.field()
 
-    # Resolved thumbnail: the uploaded image wins over the manual URL, but the
-    # wire field stays `thumbnail_url` so existing clients keep working.
+    # The uploaded image wins over the manual URL, whose picture is served from
+    # our copy once there is one, through our CDN at its full size. The wire
+    # field stays `thumbnail_url` so existing clients keep working.
     @strawberry.field(name="thumbnail_url")
-    def resolved_thumbnail_url(self) -> Optional[str]:
-        thumbnail = getattr(self, 'thumbnail', None)
-        if thumbnail:
-            return thumbnail.url
-        return getattr(self, 'thumbnail_url', None) or None
+    def served_thumbnail_url(self) -> Optional[str]:
+        return proxy_image_url(copy_of(self.resolved_thumbnail_url))
 
 
-@strawberry_django.type(model=Posts, fields="__all__")
+# Every field but the owner's own: where it came from and whether it is hidden (hidden ones are never served).
+@strawberry_django.type(model=Posts, exclude=["source", "hidden", "hidden_by", "owner_edited_at"])
 class PostType:
     id: int = strawberry_django.field()
     station_id: int = strawberry_django.field()
@@ -125,9 +147,27 @@ class StationToStationGroupType:
 # Excluded (never expose via public GraphQL): playlist_api_key is a secret
 # authorizing external playlist updates; visible_to_devices is the private
 # station allowlist, an admin-only concern.
-@strawberry_django.type(model=Stations, exclude=["playlist_api_key", "visible_to_devices"])
+# owner: who owns the station is private; only its public contacts show, through email, phone and whatsapp.
+@strawberry_django.type(model=Stations, exclude=["playlist_api_key", "visible_to_devices", "hidden_platforms", "owner"])
 class StationType:
     id: int = strawberry_django.field()
+
+    # For listeners: the station's own, else its owner's (services/station_owners.shown_contact).
+    @strawberry_django.field(name="email", select_related=["owner"])
+    def shown_email(self) -> str:
+        return station_owners.shown_contact(self, 'public_email')
+
+    @strawberry_django.field(name="phone", select_related=["owner"])
+    def shown_phone(self) -> str:
+        return station_owners.shown_contact(self, 'phone')
+
+    @strawberry_django.field(name="whatsapp", select_related=["owner"])
+    def shown_whatsapp(self) -> str:
+        return station_owners.shown_contact(self, 'whatsapp')
+
+    # Where the station shows (Platform keys: web, ios, android, apple_tv, android_tv, desktop;
+    # CarPlay and Android Auto follow ios and android); each app shows it only on its own (services/station_platforms.py).
+    platforms: List[str] = strawberry_django.field()
     latest_station_uptime_id: Optional[int] = strawberry_django.field()
     latest_station_now_playing_id: Optional[int] = strawberry_django.field()
     # Related fields optimized for the Hasura query
@@ -163,8 +203,9 @@ class StationType:
     # Stream URLs
     @strawberry.field
     def hls_stream_url(self) -> Optional[str]:
-        """HLS stream URL (AAC 64k, .ts segments — works with hls.js/Safari)"""
-        if self.transcode_enabled:
+        """HLS stream URL (AAC 64k, .ts segments — works with hls.js/Safari); None without a live-streaming pod
+        (Stations.why_no_live_pod: a private station has none), which would answer 404."""
+        if self.has_live_pod:
             return f"https://live.radiocrestin.ro/hls/{self.slug}/index.m3u8"
         return None
 
@@ -173,9 +214,9 @@ class StationType:
         """DVR HLS playlist: same stream with a 1-hour seek-back window.
 
         Apps switch to it only when the user rewinds; absence in the payload
-        means "no DVR" (older caches / transcoding disabled).
+        means "no DVR" (older caches / no live-streaming pod).
         """
-        if self.transcode_enabled:
+        if self.has_live_pod:
             return f"https://live.radiocrestin.ro/hls/{self.slug}/dvr.m3u8"
         return None
 
@@ -248,7 +289,7 @@ class StationType:
             return posts
         else:
             # Fallback to individual query if not prefetched
-            queryset = Posts.objects.filter(station=self)
+            queryset = Posts.objects.filter(station=self, hidden=False)
 
             # Apply ordering
             if order_by and order_by.published:
@@ -314,6 +355,7 @@ class StationType:
             return []
 
         from ..models import Reviews as ReviewsModel
+        from ..services.review_service import reply_time
 
         reviews = ReviewsModel.objects.filter(
             station_id=self.id,
@@ -330,7 +372,9 @@ class StationType:
                 user_identifier=None,
                 created_at=r.created_at.isoformat(),
                 updated_at=r.updated_at.isoformat(),
-                verified=None
+                verified=None,
+                station_reply=r.public_reply or None,
+                station_reply_at=reply_time(r),
             )
             for r in reviews
         ]
@@ -388,10 +432,16 @@ class ReviewType:
     song_id: Optional[int]
     stars: int
     message: Optional[str]
+    # Always null: kept for older clients' queries. The device id a review was written with is private: an update
+    # from it may change the review's email.
     user_identifier: Optional[str]
     created_at: str
     updated_at: str
     verified: bool
+    # The station's public reply (plain text, newlines kept) and when it was written or last edited; null when
+    # there is none or staff hid it. The reviewer's email is never served.
+    station_reply: Optional[str] = None
+    station_reply_at: Optional[str] = None
 
 
 @strawberry.input
@@ -402,6 +452,8 @@ class SubmitReviewInput:
     stars: int = 5  # Default to 5 stars, validated in service to be 0-5
     message: Optional[str] = None
     user_identifier: Optional[str] = None
+    # Optional and private: only to email the reviewer the station's reply. Empty keeps the one given before.
+    email: Optional[str] = None
 
 
 @strawberry.type
@@ -460,6 +512,12 @@ class StationMetadataNowPlayingType:
     timestamp: str
     listeners: Optional[int]
     song: Optional["StationMetadataSongType"]
+    # When 0:00 of the song's recording played, measured from the station's audio; synced lyrics
+    # timed on the recording (their `synced_to_recording`) count from it. Null until measured.
+    recording_started_at: Optional[str] = None
+    # Seconds of the recording the station plays each second: lyrics time = (now - recording_started_at)
+    # * recording_rate. Null until measured (then 1).
+    recording_rate: Optional[float] = None
 
 
 @strawberry.type
@@ -469,6 +527,12 @@ class StationMetadataSongType:
     name: str
     thumbnail_url: Optional[str]
     artist: Optional["StationMetadataArtistType"]
+    # Whether /api/v1/songs/<id>/lyrics/ has words for it.
+    has_lyrics: bool = False
+    # Its own recording on YouTube, once the lyrics worker found it; null until then (SongType.youtube_url).
+    youtube_url: Optional[str] = None
+    # Its moods as slugs (e.g. ["craciun"]): the TV apps show pictures of the same ones more often.
+    categories: List[str] = strawberry.field(default_factory=list)
 
 
 @strawberry.type
@@ -485,6 +549,8 @@ class StationMetadataHistoryEntryType:
     timestamp: str
     listeners: Optional[int]
     song: Optional[StationMetadataSongType]
+    recording_started_at: Optional[str] = None
+    recording_rate: Optional[float] = None
 
 
 @strawberry.type

@@ -1,0 +1,10 @@
+---
+// A station owner's update link, /<slug>/actualizare-date/<code>/, as the request email holds it behind the shown
+// /<slug>/actualizare-date: the Worker redirects to the admin's access page for the code, or to its sign-in without
+// one (utils/partnerPortal.ts). The code is the only way in.
+import { portalRedirect } from "@/utils/partnerPortal";
+
+export const prerender = false;
+
+return portalRedirect(Astro.url);
+---

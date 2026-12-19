@@ -1,0 +1,60 @@
+/* The diff view (ui/components/diff.html): added lines on the ok tint,
+ * removed ones on the bad tint, the changed words a shade stronger; light and
+ * dark from the tokens. Long lines wrap inside the card: the page never
+ * scrolls sideways. */
+@layer components {
+  .el-diff {
+    --diff-add: color-mix(in srgb, var(--ok-bg) 55%, var(--raised)); --diff-add-mark: color-mix(in srgb, var(--ok-dot) 32%, var(--raised));
+    --diff-del: color-mix(in srgb, var(--bad-bg) 60%, var(--raised)); --diff-del-mark: color-mix(in srgb, var(--bad-dot) 26%, var(--raised));
+    display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 100%; color: var(--text-body);
+  }
+  .el-diff-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .el-diff-sum { font-weight: 600; color: var(--text); }
+  .el-diff-plus { color: var(--ok-fg); font-weight: 600; }
+  .el-diff-minus { color: var(--bad-fg); font-weight: 600; }
+  .el-diff-counts { display: inline-flex; gap: 6px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+  .el-diff-modes { display: inline-flex; padding: 2px; gap: 2px; border-radius: 7px; background: var(--bg-sub); }
+  .el-diff-modes button { height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; }
+  .el-diff-modes button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: var(--ring); }
+  .el-diff-index { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .el-diff-index li { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .el-diff-index a { display: flex; gap: 8px; align-items: center; min-width: 0; color: inherit; text-decoration: none; }
+  .el-diff-index a:hover .el-diff-path { text-decoration: underline; }
+  .el-diff-path { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; min-width: 0; color: var(--text); }
+  .el-diff-title { font-family: var(--font); font-weight: 500; }
+  .el-diff-file { border-radius: 8px; background: var(--raised); box-shadow: var(--ring); min-width: 0; overflow: hidden; }
+  .el-diff-head { display: flex; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; background: var(--bg-sub2); border-bottom: 1px solid var(--border); list-style: none; }
+  .el-diff-head::-webkit-details-marker { display: none; }
+  .el-diff-file:not([open]) > .el-diff-head { border-bottom: 0; }
+  .el-diff-head .el-diff-path { font-weight: 600; flex: 1 1 auto; }
+  .el-diff-toggle { color: var(--primary-text); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .el-diff-file[open] .el-diff-when-closed, .el-diff-file:not([open]) .el-diff-when-open { display: none; }
+  .el-diff-note { padding: 10px 12px; font-size: 13px; color: var(--text-2); }
+  .el-diff-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-family: var(--mono); font-size: 12px; line-height: 1.6; }
+  .el-diff-col-no { width: 3.5em; }
+  .el-diff-col-mark { width: 1.5em; }
+  .el-diff-table td { padding: 0 6px; vertical-align: top; }
+  .el-diff-no { color: var(--text-3); text-align: right; user-select: none; }
+  .el-diff-mark { user-select: none; text-align: center; }
+  .el-diff-text { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; color: var(--text); }
+  .el-diff-add, td.el-diff-add { background: var(--diff-add); }
+  .el-diff-del, td.el-diff-del { background: var(--diff-del); }
+  .el-diff-add .el-diff-mark, td.el-diff-mark.el-diff-add { color: var(--ok-fg); font-weight: 700; }
+  .el-diff-del .el-diff-mark, td.el-diff-mark.el-diff-del { color: var(--bad-fg); font-weight: 700; }
+  .el-diff-text mark { color: inherit; border-radius: 2px; }
+  .el-diff-add mark, td.el-diff-add mark { background: var(--diff-add-mark); }
+  .el-diff-del mark, td.el-diff-del mark { background: var(--diff-del-mark); }
+  .el-diff-split td.el-diff-empty { background: var(--bg-sub); }
+  .el-diff-split td.el-diff-text + td.el-diff-no, .el-diff-split td.el-diff-empty + td.el-diff-no { border-left: 1px solid var(--border); }
+  .el-diff-fold td { background: var(--bg-sub); padding: 2px 8px; }
+  .el-diff-fold button { border: 0; background: transparent; color: var(--primary-text); font: inherit; cursor: pointer; }
+  .el-diff-fold button:hover { text-decoration: underline; }
+  .el-diff-fields-wrap { border-radius: 0; box-shadow: none; }
+  .el-diff-fields { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+  .el-diff-fields th, .el-diff-fields td { padding: 6px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+  .el-diff-fields thead th { color: var(--text-3); font-weight: 600; font-size: 12px; }
+  .el-diff-fields tbody th { font-family: var(--mono); font-weight: 600; color: var(--text); }
+  .el-diff-was { background: var(--diff-del); }
+  .el-diff-now { background: var(--diff-add); }
+  .el-diff-more > summary { padding: 8px 12px; cursor: pointer; color: var(--primary-text); font-size: 13px; font-weight: 500; }
+}

@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from ...storage.config import get_public_storage
+from ..utils.apps_order import keep_apps_order
 
 
 class PlaylistItemType(models.TextChoices):
@@ -59,14 +60,14 @@ class StationPlaylistItems(models.Model):
 
     class Meta:
         managed = True
-        verbose_name = _("Station Playlist Item")
-        verbose_name_plural = _("Station Playlist Items")
+        verbose_name = _("playlist item")
+        verbose_name_plural = _("playlist items")
         db_table = 'station_playlist_items'
         ordering = ('station', 'playlist_item_order',)
 
     def __str__(self):
         label = self.title or self.url
-        return f"{self.station} -> {label}"
+        return f"{self.station} · {label}"
 
     @property
     def resolved_thumbnail_url(self):
@@ -76,5 +77,5 @@ class StationPlaylistItems(models.Model):
         return self.thumbnail_url or None
 
     def save(self, *args, **kwargs):
-        self.order = round(self.playlist_item_order) if self.playlist_item_order is not None else 0
+        keep_apps_order(self, 'playlist_item_order', kwargs)
         super().save(*args, **kwargs)

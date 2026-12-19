@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// Circular focusable control. The play button doubles up as pause when
-/// `systemPause` is true — keeps the focused element stable across state.
-///
-/// We use `.buttonStyle(.plain)` instead of `.card` because the system
-/// card style draws a rounded *rectangle* halo around what is visually a
-/// circle, which looks like a sticker. With `.plain` we own the focus
-/// treatment: scale up + brand-pink glow that follows the circular shape.
+/// A round button in Apple TV's own style: the system's bordered button
+/// with a circle shape, so the focus looks and moves as in Apple's apps
+/// (it lifts, turns light and follows the thumb on the remote). The play
+/// button is the prominent one, in the brand's pink, and doubles up as
+/// pause when `systemPause` is true, so the focused button stays the same
+/// across the state.
 ///
 /// `onFocusChange` is fired with the supplied `label` on focus gain and
-/// loss so the parent can render a tooltip-style status line below the
-/// row.
+/// loss so the parent can show the name of the focused button.
 ///
 /// Now Playing's controls, and the home screen's under its hero.
 struct CircleControl: View {
@@ -24,61 +22,49 @@ struct CircleControl: View {
     /// What the control does, in Romanian: its tooltip and its VoiceOver
     /// name.
     var label: String = ""
-    /// False takes the control out of the focus's reach, without the
-    /// dimming of `disabled`: the home screen's buttons while its page
-    /// is scrolled (see `HomeChrome`).
+    /// False takes the control out of the focus's reach: the home
+    /// screen's buttons while its page is scrolled (see `HomeChrome`).
     var isFocusable: Bool = true
-    /// False leaves the control without a shadow while it rests: the
-    /// home screen's buttons, where the shadow showed as a dark ring
-    /// on the lit backdrop. The glow of the focused one stays.
-    var restsOnShadow: Bool = true
+    /// Its diameter: `side`, larger for a main play button, smaller for
+    /// secondary ones.
+    var size: CGFloat = CircleControl.side
+    /// A spinner in place of the symbol: the play button while the audio
+    /// connects.
+    var isLoading: Bool = false
     var onFocusChange: ((_ label: String, _ isFocused: Bool) -> Void)? = nil
     let action: () -> Void
 
     @FocusState private var isFocused: Bool
 
+    static let side: CGFloat = 80
+    /// Between two of them: the focused one lifts and grows, and must
+    /// show whole beside its neighbours.
+    static let gap: CGFloat = 26
+
     var body: some View {
-        // We use a focusable view + tap gesture instead of `Button`
-        // because tvOS draws a rounded-rectangle halo around any
-        // `Button`, regardless of `buttonStyle`. By owning the focus
-        // visual ourselves we get a circle that hugs the control
-        // (matches Apple Music's playback chrome).
-        ZStack {
-            Circle()
-                .fill(isPrimary ? Theme.primary : Theme.surfaceVariant)
-                .overlay(
-                    Circle()
-                        .stroke(
-                            Color.white.opacity(isPrimary ? 0.95 : 0.85),
-                            lineWidth: isFocused ? 3 : 0
-                        )
-                )
-            Image(systemName: systemPause ? "pause.fill" : icon)
-                .font(.system(size: 30, weight: .bold))
-                .foregroundStyle(isPrimary ? .white : tint)
-        }
-        .frame(width: 72, height: 72)
-        .scaleEffect(isFocused ? 1.08 : 1.0)
-        .shadow(
-            color: isFocused
-                ? (isPrimary
-                    ? Theme.primary.opacity(0.55)
-                    : .black.opacity(0.5))
-                : .black.opacity(restsOnShadow ? 0.25 : 0),
-            radius: isFocused ? 16 : 6,
-            x: 0,
-            y: isFocused ? 8 : 3
+        styled(
+            Button(action: action) {
+                ZStack {
+                    Image(systemName: systemPause ? "pause.fill" : icon)
+                        .font(.system(size: size * 0.375, weight: .bold))
+                        .foregroundStyle(symbolColor)
+                        .opacity(isLoading ? 0 : 1)
+                    ProgressView()
+                        .tint(symbolColor)
+                        .opacity(isLoading ? 1 : 0)
+                }
+                .frame(width: size * 0.65, height: size * 0.65)
+                .animation(.easeInOut(duration: 0.15), value: isLoading)
+            }
         )
-        .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                   value: isFocused)
-        .focusable(isFocusable)
+        .buttonBorderShape(.circle)
+        .frame(width: size, height: size)
+        // Not `focusable(_:)`: around a button it made a second focus
+        // target, which took the focus without the button's own effect.
+        .disabled(!isFocusable)
         .focused($isFocused)
-        // Siri-Remote Select fires onTapGesture on tvOS when the view
-        // is focused — same activation contract as a Button.
-        .onTapGesture(perform: action)
-        // A button named like its tooltip for VoiceOver. Not being a
-        // `Button`, it read the symbol inside as an English image
-        // ("Back", "Pause", "Love").
+        // Named like its tooltip for VoiceOver: the symbol inside read
+        // as an English image ("Back", "Pause", "Love").
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(
@@ -96,6 +82,40 @@ struct CircleControl: View {
         // descriptor follows the current action.
         .onChange(of: label) { _, newLabel in
             if isFocused { onFocusChange?(newLabel, true) }
+        }
+    }
+
+    /// The brand's pink play button; the system's gray for the others.
+    @ViewBuilder
+    private func styled(_ button: some View) -> some View {
+        button.circleButtonStyle(isPrimary: isPrimary)
+    }
+
+    /// A pink symbol (the favorite, a liked song) stays pink; the others
+    /// take the system's colors, dark on the light focus.
+    private var symbolColor: AnyShapeStyle {
+        // The play button's white symbol vanished on the light focus.
+        if isPrimary { return AnyShapeStyle(isFocused ? Theme.primary : .white) }
+        if tint != Theme.textPrimary { return AnyShapeStyle(tint) }
+        return AnyShapeStyle(.primary)
+    }
+}
+
+extension View {
+    /// Apple TV's own round button: Liquid Glass from tvOS 26 (the play
+    /// button's tinted pink), the system's bordered button before.
+    @ViewBuilder
+    func circleButtonStyle(isPrimary: Bool = false) -> some View {
+        if #available(tvOS 26.0, *) {
+            if isPrimary {
+                buttonStyle(.glassProminent).tint(Theme.primary)
+            } else {
+                buttonStyle(.glass)
+            }
+        } else if isPrimary {
+            buttonStyle(.borderedProminent).tint(Theme.primary)
+        } else {
+            buttonStyle(.bordered)
         }
     }
 }

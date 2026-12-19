@@ -18,6 +18,7 @@ class ShareLink(models.Model):
     """Model for tracking unique share links created by users."""
     
     share_id = models.CharField(
+        _("Share ID"),
         max_length=10,
         unique=True,
         db_index=True,
@@ -26,27 +27,32 @@ class ShareLink(models.Model):
     
     user = models.OneToOneField(
         'radio_crestin.AppUsers',
+        verbose_name=_("User"),
         on_delete=models.CASCADE,
         related_name='share_link',
         help_text=_("User who owns this unique share link")
     )
     
     visit_count = models.PositiveIntegerField(
+        _("Visits"),
         default=0,
         help_text=_("Number of unique visits to this share link")
     )
     
     created_at = models.DateTimeField(
+        _("Created at"),
         default=timezone.now,
         help_text=_("When the share link was created")
     )
     
     updated_at = models.DateTimeField(
+        _("Updated at"),
         auto_now=True,
         help_text=_("Last time the share link was updated")
     )
     
     is_active = models.BooleanField(
+        _("Active"),
         default=True,
         help_text=_("Whether the share link is active")
     )
@@ -58,7 +64,9 @@ class ShareLink(models.Model):
             models.Index(fields=['share_id', 'is_active']),
             models.Index(fields=['user']),
         ]
-    
+        verbose_name = _('share link')
+        verbose_name_plural = _('share links')
+
     def __str__(self):
         return f"ShareLink({self.share_id}) by User({self.user_id})"
     
@@ -84,24 +92,28 @@ class ShareLinkVisit(models.Model):
     
     share_link = models.ForeignKey(
         ShareLink,
+        verbose_name=_("Share link"),
         on_delete=models.CASCADE,
         related_name='visits',
         help_text=_("The share link that was visited")
     )
     
     visitor_ip = models.GenericIPAddressField(
+        _("IP address"),
         null=True,
         blank=True,
         help_text=_("IP address of the visitor")
     )
     
     visitor_user_agent = models.TextField(
+        _("User agent"),
         null=True,
         blank=True,
         help_text=_("User agent string of the visitor")
     )
     
     visitor_referer = models.URLField(
+        _("Referrer"),
         max_length=500,
         null=True,
         blank=True,
@@ -109,11 +121,13 @@ class ShareLinkVisit(models.Model):
     )
     
     visited_at = models.DateTimeField(
+        _("Visited at"),
         default=timezone.now,
         help_text=_("When the visit occurred")
     )
     
     visitor_session_id = models.CharField(
+        _("Session ID"),
         max_length=100,
         null=True,
         blank=True,
@@ -128,6 +142,8 @@ class ShareLinkVisit(models.Model):
             models.Index(fields=['share_link', '-visited_at']),
             models.Index(fields=['visitor_session_id', 'share_link']),
         ]
-    
+        verbose_name = _('share link visit')
+        verbose_name_plural = _('share link visits')
+
     def __str__(self):
         return f"Visit to {self.share_link.share_id} at {self.visited_at}"

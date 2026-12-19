@@ -1,0 +1,15 @@
+{% load i18n allauth_ui %}{% comment %}
+The second step's passkey form (mfa/authenticate.html): allauth's script asks the browser for the passkey when the
+button (by its id) is clicked; the answer travels in the form's hidden field. primary: the button is the page's main
+one (the account's default method is its passkeys).
+{% endcomment %}{% url 'mfa_authenticate' as action_url %}
+{% #form form=webauthn_form url=action_url use_default_button="false" %}
+{# The form component renders visible fields only; the passkey's answer travels in this hidden one. #}
+{% for field in webauthn_form.hidden_fields %}{{ field }}{% endfor %}
+<button type="button" id="mfa_webauthn_authenticate"
+        class="inline-flex w-full items-center justify-center gap-2 rounded-default px-4 py-2 text-sm {% if primary %}bg-primary-600 font-semibold text-white shadow-xs hover:bg-primary-700{% else %}border border-base-200 bg-white font-medium text-base-700 shadow-xs dark:border-base-700 dark:bg-base-800 dark:text-base-300{% endif %}">
+    <span class="material-symbols-outlined">passkey</span>
+    {% trans "Use a passkey" %}
+</button>
+{% csrf_token %}
+{% /form %}

@@ -3,10 +3,13 @@
 ## Dev Server
 - Port: **3005** (`npm run dev` runs on http://localhost:3005)
 
+## Design
+- A page with a form (the contact pages): layout, parts and wording in [`docs/design.md`](docs/design.md).
+
 ## Stack
-- Astro 6 (static output) with React islands (`client:load`)
+- Astro 7 (static output) with React islands (`client:load`); `@astrojs/cloudflare` runs the few pages that set `export const prerender = false` (only the old update links, which redirect to the partner portal) on demand
 - TypeScript, SCSS Modules, Zustand
-- Hosting: an assets-only Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`, output `dist/`; no `main`, so no Worker code runs and asset requests are free). Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/_redirects` so `/x` 308-redirects to `/x/`
+- Hosting: the Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`). `astro build` writes the static site to `dist/client/` and the Worker, with the config `wrangler deploy` uses, to `dist/server/` (`.wrangler/deploy/config.json` points wrangler there). Every request is a static asset (free, no Worker invocation) except the paths in `assets.run_worker_first`, the old update links. Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/client/_redirects` so `/x` 308-redirects to `/x/`. `public/_headers` covers only the assets: a page rendered on the Worker sets its own headers. Build-time code (Node APIs, esbuild, the announcements fetch) must never run on the Worker: import it lazily from shared layouts (see `BaseLayout`'s `announcements`) and keep clocks out of module scope (a Worker's stands at 1970 there)
 - API: https://api.radiocrestin.ro/api/v1/stations
 
 ## Project Structure
@@ -21,7 +24,7 @@
 - `scripts/` — build-time generators (sitemap, llms.txt, station thumbnails, `/.well-known/apple-app-site-association`)
 
 ## App links
-- Android: `public/.well-known/assetlinks.json`. iOS: `scripts/generate-apple-app-site-association.cjs` writes `dist/.well-known/apple-app-site-association` after `astro build` (served as JSON by `public/_headers`). It claims only what the app opens itself, `/story/<slug>/` and the built station pages (directories with a `recent-songs/` page), so the site's own pages stay in the browser. App ID: Team `2KNY2RZVGC` + bundle `com.radiocrestinsoftware.radioApp`.
+- Android: `public/.well-known/assetlinks.json`. iOS: `scripts/generate-apple-app-site-association.cjs` writes `dist/client/.well-known/apple-app-site-association` after `astro build` (served as JSON by `public/_headers`). It keeps the components of `public/.well-known/apple-app-site-association` (a playlist item's `?item=` link, the Apple TV's QR code) and adds only what the app opens itself, `/story/<slug>/` and the built station pages (directories with a `recent-songs/` page), so the site's own pages stay in the browser. App ID: Team `2KNY2RZVGC` + bundle `com.radiocrestinsoftware.radioApp`.
 
 ## SEO conventions
 - All internal URLs use the trailing-slash form (`/radio-gosen/`) to match host redirects
@@ -30,6 +33,48 @@
 - Station subpages (`/recent-songs`, `/reviews`, `/adauga-recenzie`) are modal deep-links
   excluded from the sitemap; `/recent-songs` canonicalizes to the station root, while
   `/reviews` (own "Recenzii …" title, `seoStationReviews`) and `adauga-recenzie` are noindexed
+
+## Partner links and station platforms
+- Station owners and music producers update their details in the partner portal, on the admin's address
+  (`https://admin.radiocrestin.ro/parteneri/`, backend app `partners`; [`backend/docs/partner-portal.md`](../backend/docs/partner-portal.md)).
+  The request email shows a station's `/<slug>/actualizare-date` and links `/<slug>/actualizare-date/<code>/`
+  (`pages/[station_slug]/actualizare-date/[...code].astro`); the links mailed before it, `/actualizare-radio/<slug>/<code>/`
+  and `/actualizare-producator/<slug>/<code>/` (or `?cod=<code>`), still work. The Worker answers them all
+  (`assets.run_worker_first`, `pages/actualizare-*/[...path].astro`)
+  with a 302 to the portal's access page for the code, `private, no-store`, `noindex`, `no-referrer`
+  (`utils/partnerPortal.ts`; no code: the portal's sign-in). `PUBLIC_PARTNER_PORTAL_URL` (build time) points them at a
+  local backend.
+- The full terms are `/termeni-statii/` and `/termeni-producatori/`; the portal shows and records their versions
+  (admin "Terms"). Changing terms: copy that page to `<page>/<old version>/` first, edit it, then add and publish the
+  version in the admin.
+- A station's public `phone` and `whatsapp`, when given, show beside Site and Facebook in its header, and the phone in its
+  JSON-LD `telephone`. `utils/stationContacts.ts` makes the `tel:` and `wa.me` links (a Romanian number written from home,
+  "07…", gets 40); `toIslandStations` passes them only when filled.
+- Stations carry `platforms`; the site shows only those with `"web"` (`isShownOnWeb` in `services/getStations.ts`).
+
+## Server maintenance
+- During a planned maintenance Cloudflare answers every GET to the API and the HLS hosts with a 404 whose JSON has
+  `error: "maintenance"` (or `errors[].extensions.maintenance`); POST and OPTIONS get a bare 405, so only a plain GET
+  can tell. `services/maintenance.ts` reads that body, and only that body: a network failure, a timeout or a 5xx is
+  an ordinary outage. Every API call that meets it reports it (`onMaintenance`).
+- Maintenance mode is `ctx.maintenance`, set by `useUpdateStationsMetadata`: a notification (`MaintenanceNotice`,
+  above the player, or in its place without one) with the site's own text (`utils/maintenanceNotice.ts`; the API's
+  says the stations are down while they play) and a close button that hides it for the rest of that maintenance in
+  the tab (sessionStorage); the stations on the page stay, without song, listeners or "offline" markers
+  (`withoutLiveMetadata`, the build's shape); reviews, the song history and every star rating or review count (station
+  rows, header, the app's rating in the download banner) are hidden; the 10 s metadata poll stops and the station
+  list is asked again once a minute. Its first normal answer ends it and brings all of that back.
+- The player (`utils/playerStreams.ts`) starts no station on HLS during maintenance, and the first play after it
+  starts or ends picks the stream again. Any HLS answer with the maintenance body, and any failure to load the
+  playlist before one was parsed, goes to the next stream type at once (only the start variant's plain 404 still
+  falls back to `index.m3u8`).
+- A plain-http stream plays in its own window on the https site, which browsers open only inside a click
+  (`utils/httpStreamPopup.ts`): the play and station-pick handlers open it themselves; when it can't open (reached
+  after an HLS failure, or no click), the player shows a button that opens it.
+- A build during maintenance works: the announcements read takes the maintenance answer as an empty list, and
+  `getStations` hands every page with the player the maintenance, so they render in it (notice from first paint,
+  bundled stations, no reviews); the client clears it at the API's first normal answer.
+- Try it against a mock: build or run with `PUBLIC_API_BASE=http://localhost:<port>/api/v1`.
 
 ## Announcements
 - Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.

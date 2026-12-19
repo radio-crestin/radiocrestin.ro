@@ -11,15 +11,24 @@ class StationsNowPlaying(models.Model):
     raw_data = models.JSONField(_("Raw Data"))
     error = models.JSONField(_("Error"), blank=True, null=True)
     listeners = models.IntegerField(_("Listeners"), blank=True, null=True)
+    recording_started_at = models.DateTimeField(
+        _("Recording started at"), null=True, blank=True,
+        help_text=_("When 0:00 of the song's recording played on the station, measured by matching the "
+                    "stream's audio to it (services/audio_sync.py). Empty until measured."),
+    )
+    recording_rate = models.FloatField(
+        _("Recording rate"), null=True, blank=True,
+        help_text=_("Seconds of the recording the station plays each second (1.008: 0.8% faster than our "
+                    "copy), measured from two windows of its audio. Empty until measured: then 1."),
+    )
     thumbnail_url = models.URLField(_("Thumbnail URL"), blank=True, null=True, help_text=_("Current song thumbnail for real-time HLS metadata embedding"))
 
     class Meta:
         managed = True
-        verbose_name = _("Station Now Playing")
-        verbose_name_plural = _("Station Now Playing")
+        verbose_name = _("now playing")
+        verbose_name_plural = _("now playing")
         db_table = 'stations_now_playing'
         ordering = ('-timestamp',)
 
     def __str__(self):
-        song_display = self.song if self.song else "No song"
-        return f"{self.station} - {song_display} ({self.timestamp})"
+        return f"{self.station}: {self.song or _('no song')}"

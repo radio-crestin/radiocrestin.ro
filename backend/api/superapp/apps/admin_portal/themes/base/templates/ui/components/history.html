@@ -1,0 +1,26 @@
+{% load i18n ui %}{% comment %}
+What happened to a record (every record's History):
+each event's icon and words (a link to its audit entry when there is one),
+its kind when given, who, and when. Arguments: events [{what, href, icon,
+kind (optional), by, at}].
+{% endcomment %}<div class="el-card">
+    {% if events %}
+        <div class="el-table-wrap">
+            <table class="el-table">
+                <thead><tr><th>{% trans "What" %}</th>{% if events.0.kind_label %}<th>{% trans "Kind" %}</th>{% endif %}<th>{% trans "By" %}</th><th class="text-right">{% trans "When" %}</th></tr></thead>
+                <tbody>
+                    {% for event in events %}
+                        <tr>
+                            <td><span class="el-row gap-2.5 flex-nowrap">{% icon event.icon size=16 css="text-text-3 flex-none" %}{% if event.href %}<a class="text-text" href="{{ event.href }}">{{ event.what }}</a>{% else %}{{ event.what }}{% endif %}</span></td>
+                            {% if events.0.kind_label %}<td>{% pill "neutral" event.kind_label %}</td>{% endif %}
+                            <td class="text-text-2">{{ event.by }}</td>
+                            <td class="text-right el-nowrap">{% when event.at %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="el-hint px-5 py-4">{% trans "Nothing yet." %}</p>
+    {% endif %}
+</div>

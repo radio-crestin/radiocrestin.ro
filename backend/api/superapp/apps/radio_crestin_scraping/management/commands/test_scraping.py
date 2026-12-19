@@ -1,8 +1,10 @@
 from django.core.management.base import BaseCommand
-from superapp.apps.radio_crestin_scraping.tasks.scraping_tasks import (
+from superapp.apps.radio_crestin_scraping.tasks.scrape_all_stations import (
     scrape_all_stations_metadata,
-    scrape_all_stations_rss_feeds
+    scrape_all_stations_rss_feeds,
 )
+from superapp.apps.radio_crestin_scraping.tasks.scrape_station_metadata import scrape_station_metadata
+from superapp.apps.radio_crestin_scraping.tasks.scrape_station_rss_feed import scrape_station_rss_feed
 
 
 class Command(BaseCommand):
@@ -33,13 +35,11 @@ class Command(BaseCommand):
         if station_id:
             if not rss_only:
                 self.stdout.write(f'Testing metadata scraping for station {station_id}...')
-                from superapp.apps.radio_crestin_scraping.tasks.scraping_tasks import scrape_station_metadata
                 result = scrape_station_metadata.delay(station_id)
                 self.stdout.write(f'Task queued: {result.id}')
             
             if not metadata_only:
                 self.stdout.write(f'Testing RSS scraping for station {station_id}...')
-                from superapp.apps.radio_crestin_scraping.tasks.scraping_tasks import scrape_station_rss_feed
                 result = scrape_station_rss_feed.delay(station_id)
                 self.stdout.write(f'Task queued: {result.id}')
         else:

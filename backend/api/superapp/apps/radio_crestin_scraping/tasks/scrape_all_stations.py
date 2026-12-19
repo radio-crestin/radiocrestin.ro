@@ -10,7 +10,7 @@ from .scrape_station_rss_feed import scrape_station_rss_feed
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='radio_crestin_scraping.scrape_all_stations_metadata', time_limit=30)
+@shared_task(name='radio_crestin_scraping.scrape_all_stations_metadata', time_limit=30, soft_time_limit=30)
 def scrape_all_stations_metadata() -> Dict[str, Any]:
     """
     Queue metadata scraping tasks for all enabled stations.
@@ -47,7 +47,7 @@ def scrape_all_stations_metadata() -> Dict[str, Any]:
         return {"success": False, "error": str(error)}
 
 
-@shared_task(name='radio_crestin_scraping.scrape_all_stations_rss_feeds', time_limit=30)
+@shared_task(name='radio_crestin_scraping.scrape_all_stations_rss_feeds', time_limit=30, soft_time_limit=30)
 def scrape_all_stations_rss_feeds() -> Dict[str, Any]:
     """
     Queue RSS feed scraping tasks for all stations with RSS feeds.

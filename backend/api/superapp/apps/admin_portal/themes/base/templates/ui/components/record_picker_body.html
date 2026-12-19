@@ -1,0 +1,39 @@
+{% load i18n ui unfold %}{% comment %}
+The record picker's chips and table (record_picker.html): redrawn by
+itself when a chip changes or the search does (RecordPicker.respond()).
+{% endcomment %}<div id="{{ picker.id }}-body" class="el-stack-sm" hx-get="{{ picker.url }}" hx-trigger="change from:#{{ picker.id }}-chips" hx-target="this" hx-swap="outerHTML" hx-include="#{{ picker.id }}" hx-vals='{"{{ picker.var }}": "{{ picker.id }}"}'>
+    {% if picker.chips %}
+        <div class="el-rn-tools" id="{{ picker.id }}-chips">
+            {% for chip in picker.chips %}
+                <span class="el-rn-fgroup" role="group" aria-label="{{ chip.label }}">
+                    <span class="el-rn-flabel">{{ chip.label }}</span>
+                    {% for option in chip.options %}<label class="el-rn-chip"><input type="checkbox" class="el-sr" name="{{ picker.id }}_{{ chip.key }}" value="{{ option.value }}"{% if option.on %} checked{% endif %}>{{ option.label }} <span class="el-num el-muted">{{ option.count }}</span></label>{% endfor %}
+                    {% if chip.rest %}<select name="{{ picker.id }}_{{ chip.key }}" class="el-select" aria-label="{% blocktrans with what=chip.label count n=chip.rest|length %}{{ n }} more ({{ what }}){% plural %}{{ n }} more ({{ what }}){% endblocktrans %}"><option value="">{% blocktrans count n=chip.rest|length %}{{ n }} more…{% plural %}{{ n }} more…{% endblocktrans %}</option>{% for option in chip.rest %}<option value="{{ option.value }}">{{ option.label }} ({{ option.count }})</option>{% endfor %}</select>{% endif %}
+                </span>
+            {% endfor %}
+        </div>
+    {% endif %}
+    {% for pk in picker.hidden %}<input type="hidden" name="{{ picker.name }}" value="{{ pk }}">{% endfor %}
+    {% if picker.rows %}
+        <div class="el-table-wrap el-cpick-tbl">
+            <table class="el-table" data-no-row-link>
+                <thead><tr>
+                    <th class="el-w-check"><input type="checkbox" class="el-check" aria-label="{% trans 'Select all shown' %}" x-on:change="all($event.target.checked)"{% if picker.all_on %} checked{% endif %}></th>
+                    <th>{{ picker.kind.name_column }}</th>{% for column in picker.kind.columns %}<th>{{ column }}</th>{% endfor %}
+                </tr></thead>
+                <tbody>
+                    {% for row in picker.rows %}
+                        <tr>
+                            <td class="el-w-check"><input type="checkbox" class="el-check" name="{{ picker.name }}" value="{{ row.pk }}" aria-label="{% blocktrans with name=row.name %}Pick {{ name }}{% endblocktrans %}"{% if row.on %} checked{% endif %}></td>
+                            <td><a class="el-mono el-cell-main" href="{{ row.url }}" data-peek="{{ row.peek|json_attr }}" x-on:click="peek($event, $el)">{{ row.name }}</a><div class="el-cell-sub">{{ row.sub }}</div></td>
+                            {% for cell in row.cells %}<td data-peek-tag>{{ cell }}</td>{% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if picker.more %}<p class="el-hint el-num">{% blocktrans with n=picker.total %}First 50 of {{ n }}. Search to narrow.{% endblocktrans %}</p>{% endif %}
+    {% else %}
+        {% component "ui/components/empty_state.html" with icon="search" title=picker.kind.no_match text=_("Try other words or fewer filters.") %}{% endcomponent %}
+    {% endif %}
+</div>

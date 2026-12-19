@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}A form's Results module on its record page (FormAdmin.results_module_view, loaded after the page: it reads every answer).{% endcomment %}<section class="el-module" id="ui-form-results" aria-labelledby="ui-form-results-title">
+    <div class="el-module-head"><h2 id="ui-form-results-title">{% trans "Results" %}</h2>{% if results_url %}<a class="el-btn el-btn-sm" href="{{ results_url }}">{% trans "Open results" %}</a>{% endif %}</div>
+    {% include "admin/radio_crestin/form/results_body.html" %}
+</section>

@@ -1,0 +1,6 @@
+{% load ui %}{% comment %}
+The methods to add (profile_views.py add_method), as admin-portal's choice cards: each a link to allauth's page that
+adds it (it asks who you are first, where it must). Context: choices ([{url, icon, title, text}]).
+{% endcomment %}<div class="el-choice-cards el-pro-choices">{% for choice in choices %}
+    <a class="el-choice-card" href="{{ choice.url }}"><span class="el-choice-ic">{% icon choice.icon size=16 %}</span><span class="el-choice-text"><span class="el-choice-title">{{ choice.title }}</span><span class="el-choice-desc">{{ choice.text }}</span></span>{% icon "chevron" size=16 %}</a>
+{% endfor %}</div>

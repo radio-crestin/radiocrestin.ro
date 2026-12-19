@@ -1,0 +1,12 @@
+{% load i18n ui unfold %}{% comment %}
+A list's notice above the table (UIChangeListMixin.get_ui_callout: {"tone", "icon", "heading", "text", "action":
+Action or None, "dismiss": a key}): one condition and its one fix. With a dismiss key, × hides it and a cookie
+(ui-dismissed-<key>) keeps it hidden on the next visits (js/components/data_table.js elNotice; the server leaves
+it out then, so nothing moves on load). It hides by `hidden`, not x-show: x-show is hidden until Alpine starts
+(unfold-skin.css), and a notice that then appears pushes the table down.
+{% endcomment %}{% if not notice.dismiss or not notice.dismissed %}
+<div class="el-dt-notice" id="ui-callout"{% if notice.dismiss %} x-data="elNotice" data-notice="{{ notice.dismiss }}" x-bind:hidden="!shown"{% endif %}>
+    {% capture as notice_action silent %}{% if notice.action %}{% component "ui/components/action.html" with action=notice.action size="sm" %}{% endcomponent %}{% endif %}{% if notice.dismiss %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon" x-on:click="dismiss()" title="{% trans 'Dismiss' %}" aria-label="{% trans 'Dismiss' %}">{% icon "x" size=14 %}</button>{% endif %}{% endcapture %}
+    {% component "ui/components/callout.html" with tone=notice.tone icon=notice.icon heading=notice.heading text=notice.text action=notice_action %}{% endcomponent %}
+</div>
+{% endif %}

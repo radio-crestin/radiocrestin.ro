@@ -9,7 +9,8 @@ import '../constants.dart';
 import '../types/playlist_item.dart';
 import '../utils/api_utils.dart';
 
-/// Polls the live playlist for a single "playlist" station every 5 seconds.
+/// Polls the live playlist for a single "playlist" station, every 5 seconds
+/// or at the station's own refresh interval ([startSync]).
 ///
 /// GETs `/station-playlist?station_slug=<slug>&timestamp=<ts>` where `ts` is
 /// unix-now floored to 5s (see [getRoundedTimestamp5s]) — the endpoint caches
@@ -26,11 +27,14 @@ class PlaylistSyncService {
 
   final http.Client _client;
 
-  static const Duration _interval = Duration(seconds: 5);
+  /// The cadence without a station setting, and the shortest one: the
+  /// endpoint caches its answer for 5-second windows.
+  static const Duration defaultInterval = Duration(seconds: 5);
   static const Duration _timeout = Duration(seconds: 5);
 
   Timer? _timer;
   String? _activeSlug;
+  Duration _interval = defaultInterval;
   bool _paused = false;
   bool _inFlight = false;
 
@@ -40,13 +44,21 @@ class PlaylistSyncService {
   /// Emits the full ordered playlist on every successful poll (may be empty).
   Stream<List<PlaylistItem>> get updates => _updates.stream;
 
-  /// Starts polling [stationSlug]. Fetches immediately, then every 5s. Calling
-  /// with a different slug switches targets; calling with the same slug while
-  /// already running is a no-op.
-  void startSync(String stationSlug) {
-    if (_activeSlug == stationSlug && _timer != null) return;
-    _log('startSync($stationSlug)');
+  /// Starts polling [stationSlug]. Fetches immediately, then every [interval]
+  /// (at least [defaultInterval]). Calling with a different slug or interval
+  /// switches to it; calling again with the same ones while already running is
+  /// a no-op.
+  void startSync(
+    String stationSlug, {
+    Duration interval = defaultInterval,
+  }) {
+    final cadence = interval < defaultInterval ? defaultInterval : interval;
+    if (_activeSlug == stationSlug && _interval == cadence && _timer != null) {
+      return;
+    }
+    _log('startSync($stationSlug, every ${cadence.inSeconds}s)');
     _activeSlug = stationSlug;
+    _interval = cadence;
     _paused = false;
     _restartTimer();
     unawaited(_poll());

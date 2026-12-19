@@ -568,7 +568,7 @@ def _run_scrapers(scrapers_config: list, deadline: float | None = None) -> dict:
         # return non-string values. Coerce once at the boundary so every
         # downstream string operation is safe; placeholders ("-", "N/A")
         # and ffmpeg/decoder messages are not titles at all.
-        raw_title = song_titles.clean_title(raw_result["raw_title"])
+        raw_title = song_titles.clean_title(raw_result["raw_title"], whole=True)
         if not raw_title:
             continue
 

@@ -42,7 +42,9 @@ class PodHealthApiTests(TestCase):
         first = StationsUptime.objects.get(station=self.station)
         # the station lookup and the uptime update
         with self.assertNumQueries(2):
-            self.report(is_up=False, latency_ms=0, reason='aac segments stale')
+            self.report(is_up=True, latency_ms=0, reason='steady')
+        # a flip also opens or closes the station's outage (test_uptime.py)
+        self.report(is_up=False, latency_ms=0, reason='aac segments stale')
         uptime = StationsUptime.objects.get(station=self.station)
         self.assertEqual(uptime.id, first.id)
         self.assertFalse(uptime.is_up)

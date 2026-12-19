@@ -1,0 +1,11 @@
+{% load i18n ui unfold %}{% comment %}One summary row of an inline (inline_rows.html): its title and sub line, "…" with
+Edit · Duplicate · Delete, and once deleted "Removed" with Undo. row: ui/containers.py InlineRow.{% endcomment %}<li class="el-cinl-row" data-inline-row="{{ row.prefix }}"{% if row.saved %} data-saved{% endif %}{% if row.deleted %} data-deleted{% endif %}{% if row.errors %} data-bad{% endif %}>
+    <button type="button" class="el-cinl-main" data-inline-act="edit">
+        <span class="el-cinl-title" data-inline-title>{{ row.title|default:"—" }}</span>
+        <span class="el-cinl-sub" data-inline-sub-line>{{ row.sub }}</span>
+        <span class="el-cinl-bad">{% icon "alert" size=12 %}{% translate "Needs a fix" %}</span>
+    </button>
+    <span class="el-cinl-gone">{% translate "Removed" %}</span>
+    <button type="button" class="el-btn el-btn-ghost el-btn-sm el-cinl-undo" data-inline-act="undo">{% translate "Undo" %}</button>
+    <span class="el-cinl-menu">{% component "ui/components/menu.html" with items=inline.menu size="sm" ghost=True title=_("Actions") %}{% endcomponent %}</span>
+</li>

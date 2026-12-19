@@ -1,0 +1,18 @@
+{% load i18n ui %}{% comment %}
+One notification (the bell's panel, the Notifications page): its title, its body (two lines at most), when it came,
+"Action required" when it is that kind, and the accent dot while it is unread. With a link the whole row is that link,
+and opening it marks it read (js/components/notifications.js: a POST that outlives the page); without a link an unread
+row is a button that marks it read (htmx swaps the item). Beside the row, × dismisses it (settings-shell.md: on hover
+or focus, always on a touch screen): a POST that removes it and draws the panel (panel) or the page again. Arguments:
+n (a Notification), panel (in the bell's panel), kind (the count card chosen), sample (marks nothing read, dismisses
+nothing: the gallery's).
+{% endcomment %}{% url "admin:notifications_read" n.pk as read_url %}{% url "admin:notifications_dismiss" n.pk as dismiss_url %}{% with link=n.safe_link %}<div class="el-notif-item">{% if link %}<a class="el-notif-row" href="{{ link }}"{% if n.is_unread %} data-unread{% if not sample %} data-notification-read="{{ read_url }}"{% endif %}{% endif %} data-no-prefetch>{% elif n.is_unread %}<button type="button" class="el-notif-row" data-unread{% if not sample %} hx-post="{{ read_url }}" hx-target="closest .el-notif-item" hx-swap="outerHTML"{% endif %}>{% else %}<div class="el-notif-row">{% endif %}
+    <span class="el-notif-main">
+        <span class="el-notif-title">{{ n.title }}</span>
+        {% if n.body %}<span class="el-notif-body">{{ n.body }}</span>{% endif %}
+        <span class="el-notif-meta">{% when n.created_at %}{% if n.kind == "action_required" %}{% if n.level == "critical" %}{% pill "bad" _("Action required") %}{% else %}{% pill "warn" _("Action required") %}{% endif %}{% endif %}</span>
+    </span>
+    {% if n.is_unread %}<span class="el-notif-dot" data-unread-dot><span class="el-sr">{% translate "Unread" %}</span></span>{% endif %}
+{% if link %}</a>{% elif n.is_unread %}</button>{% else %}</div>{% endif %}
+    {% if not sample %}<form class="el-notif-x-form" method="post" action="{{ dismiss_url }}{% if kind %}?kind={{ kind }}{% endif %}" hx-post="{{ dismiss_url }}{% if kind %}?kind={{ kind }}{% endif %}"{% if panel %} hx-vals='{"panel": "1"}' hx-target="#ui-notif-panel" hx-swap="innerHTML"{% else %} hx-target="#ui-content" hx-select="#ui-content" hx-swap="outerHTML"{% endif %}>{% csrf_token %}<button type="submit" class="el-notif-x" aria-label="{% blocktranslate with title=n.title %}Dismiss “{{ title }}”{% endblocktranslate %}" data-tip="{% translate 'Dismiss' %}">{% icon "x" size=14 %}</button></form>{% endif %}
+</div>{% endwith %}

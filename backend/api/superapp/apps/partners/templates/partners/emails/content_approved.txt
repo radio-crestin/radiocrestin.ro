@@ -1,0 +1,11 @@
+{% autoescape off %}Bună ziua,
+
+Am aprobat {{ what }} „{{ title }}” pentru {{ stations }}. {% if is_post %}Ascultătorii îl văd de acum pe site și în aplicații.{% else %}Ascultătorii îl văd în aplicații și pe site cât timp ascultă {% if several %}aceste stații{% else %}stația{% endif %}{% if starts_on %}, începând cu {{ starts_on }}{% endif %}.{% endif %}
+
+Îl găsiți în portal:
+{{ link }}
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

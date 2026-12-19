@@ -127,6 +127,7 @@ release-help:
 	@echo "  make release-ios           ad-hoc IPA       -> $(DIST)/  (Xcode signing)"
 	@echo "  make release-macos         unsigned DMG     -> $(DIST)/"
 	@echo "  make release-apple-tv      tvOS IPA         -> $(DIST)/  (Xcode signing)"
+	@echo "  make install-apple-tv      dev build on a paired Apple TV (TV=<udid>)"
 	@echo "  make release-windows       EXE zip          -> $(DIST)/  (Windows host)"
 	@echo
 	@echo "  make release-ios-appstore  app-store IPA (for TestFlight) -> $(DIST)/"
@@ -261,6 +262,12 @@ release-apple-tv: | $(DIST)
 	  -allowProvisioningUpdates
 	@cp build/apple_tv/export/*.ipa $(APPLE_TV_IPA)
 	@ls -lh $(APPLE_TV_IPA)
+
+# Builds with development signing and installs on a paired Apple TV
+# (the first one, or TV=<udid>). How to pair: the script's header.
+.PHONY: install-apple-tv
+install-apple-tv:
+	apple_tv/scripts/install_on_apple_tv.sh $(TV)
 
 # ----- Aggregate (Mac host) --------------------------------------------------
 # Includes apple-tv. Requires apple_tv/ExportOptions.plist (committed to

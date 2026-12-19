@@ -56,18 +56,21 @@ struct NowPlayingContent {
 
     var stationTitle: String { snapshot?.station?.title ?? "Radio Crestin" }
 
-    /// The big line: the song while playing, else the station.
+    /// The big line: the song while playing (the station's name when it
+    /// names none, as in the app), else the station.
     var title: String {
         switch state {
         case .empty: return "Radio Crestin"
-        case .playing: return snapshot?.song?.title ?? "În direct"
+        case .playing: return snapshot?.song?.title ?? stationTitle
         case .stopped: return stationTitle
         }
     }
 
-    /// The song's artist while playing.
+    /// The song's artist while playing; a blank line without one, so the
+    /// lines above it stay where they are when a song starts or ends.
     var artist: String? {
-        state == .playing ? snapshot?.song?.artist : nil
+        guard state == .playing else { return nil }
+        return snapshot?.song?.artist ?? " "
     }
 
     var listeners: Int? {

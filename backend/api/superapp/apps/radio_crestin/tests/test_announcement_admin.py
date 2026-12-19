@@ -139,22 +139,31 @@ class AnnouncementAdminPagesTests(TestCase):
         self.assertContains(response, '50.0%')
 
     def test_add_and_change_pages_render(self):
+        change = reverse('admin:radio_crestin_announcement_change', args=(self.announcement.pk,))
         with patch.dict(os.environ, NOT_CONFIGURED):
             self.assertEqual(self.client.get(reverse('admin:radio_crestin_announcement_add')).status_code, 200)
-            response = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(self.announcement.pk,)))
+            response = self.client.get(change)  # the record page
+            form = self.client.get(change + '?_edit=1')  # Unfold's form edits it
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Push is not configured')
-        self.assertContains(response, 'data-markdown-preview')
-        self.assertNotContains(response, 'secondary_kind')
         self.assertContains(response, 'Send push notification')
+        self.assertEqual(form.status_code, 200)
+        self.assertContains(form, 'data-markdown-preview')
+        self.assertNotContains(form, 'secondary_kind')
 
     def test_change_page_shows_reach_when_configured(self):
         AppUsers.objects.create(anonymous_id='p1', device_platform='android', device_fcm_token='t1')
+        self.announcement.push_enabled = True
+        self.announcement.save()
+        reach_url = reverse('admin:radio_crestin_announcement_push_reach', args=(self.announcement.pk,))
         with patch.dict(os.environ, CONFIGURED):
             response = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(self.announcement.pk,)))
-            reach = self.client.get(reverse('admin:radio_crestin_announcement_push_reach', args=(self.announcement.pk,)))
+            reach = self.client.get(reach_url)
+            text = self.client.get(reach_url, HTTP_HX_REQUEST='true')
         self.assertContains(response, 'Reach: counting…')
+        self.assertContains(response, f'hx-get="{reach_url}"')
         self.assertIn('Android 1 · iPhone 0 · without token 0', reach.json()['text'])
+        self.assertContains(text, 'Android 1 · iPhone 0 · without token 0')
 
     def test_saving_through_the_admin_form(self):
         station = make_station('radio-elim')
@@ -177,9 +186,14 @@ class AnnouncementAdminPagesTests(TestCase):
 
     def test_preview_links_and_token_rotation(self):
         settings = AnnouncementSettings.load()
-        response = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(self.announcement.pk,)))
-        self.assertContains(response, settings.website_preview_url)
-        self.assertContains(response, settings.app_preview_url)
+        change = reverse('admin:radio_crestin_announcement_change', args=(self.announcement.pk,))
+        form = self.client.get(change + '?_edit=1')
+        self.assertContains(form, settings.website_preview_url)
+        self.assertContains(form, settings.app_preview_url)
+        self.assertNotContains(self.client.get(change), settings.app_preview_url)  # only a Preview has them
+        self.announcement.status = 'preview'
+        self.announcement.save()
+        self.assertContains(self.client.get(change), settings.app_preview_url)
 
     def test_rotating_the_token_needs_a_post_with_csrf(self):
         settings = AnnouncementSettings.load()
@@ -203,8 +217,11 @@ class AnnouncementAdminPagesTests(TestCase):
 
     def test_category_and_settings_pages_render(self):
         for name in ('announcementcategory', 'announcementsettings'):
-            response = self.client.get(reverse(f'admin:radio_crestin_{name}_changelist'))
+            response = self.client.get(reverse(f'admin:radio_crestin_{name}_changelist'), follow=True)
             self.assertEqual(response.status_code, 200, name)
+        settings = AnnouncementSettings.load()
+        self.assertEqual(response.redirect_chain[-1][0],  # the one row's page: a settings page
+                         reverse('admin:radio_crestin_announcementsettings_change', args=(settings.pk,)))
 
     def test_test_device_picker_searches_app_users(self):
         AppUsers.objects.create(anonymous_id='my-phone', device_model='Pixel 8', device_platform='android',

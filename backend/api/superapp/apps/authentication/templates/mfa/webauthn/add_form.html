@@ -1,0 +1,45 @@
+{% extends "mfa/webauthn/add_form.html" %}
+{% load i18n %}
+{% load allauth_ui %}
+{% block content %}
+    {% translate "Add Security Key" as heading %}
+    {% blocktranslate asvar subheading %}Give the key a name to tell it apart from others, then follow your browser's prompt.{% endblocktranslate %}
+    {% #container heading=heading subheading=subheading %}
+    {% url 'mfa_add_webauthn' as action_url %}
+    {% #form form=form url=action_url render_fields="false" use_default_button="false" %}
+    {% #form_field field=form.name %}
+    {% /form_field %}
+    {% if form.passwordless %}
+        <label for="{{ form.passwordless.id_for_label }}" class="flex flex-row gap-2 items-start mb-6">
+            {{ form.passwordless }}
+            <span>
+                <span class="block font-semibold text-font-important-light dark:text-font-important-dark">{{ form.passwordless.label }}</span>
+                <span class="block text-xs">{{ form.passwordless.help_text }}</span>
+            </span>
+        </label>
+    {% endif %}
+    {# The form component renders visible fields only; the browser's answer travels in this hidden one. #}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    {# allauth's script asks the browser for a new passkey when this button (by its id) is clicked, then posts the form. #}
+    <button type="button" id="mfa_webauthn_add"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">
+        <span class="material-symbols-outlined">passkey</span>
+        {% translate "Add" %}
+    </button>
+    <a href="{% url "mfa_index" %}" class="mt-3 block text-center text-sm text-base-500">{% translate "Cancel" %}</a>
+    {% csrf_token %}
+    {% /form %}
+    {% /container %}
+    {% include "mfa/webauthn/snippets/scripts.html" %}
+    {{ js_data|json_script:"js_data" }}
+    {# allauth's onload.js starts the button from this data block: no inline script (the CSP blocks those). #}
+    <script data-allauth-onload="allauth.webauthn.forms.addForm" type="application/json">{
+    "ids": {
+        "add": "mfa_webauthn_add",
+        "passwordless": "{{ form.passwordless.auto_id }}",
+        "credential": "{{ form.credential.auto_id }}",
+        "data": "js_data"
+    }
+}
+    </script>
+{% endblock content %}

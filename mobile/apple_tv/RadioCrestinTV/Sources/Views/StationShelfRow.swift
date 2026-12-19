@@ -49,6 +49,9 @@ struct StationShelfRow: View {
     /// The card holding focus left the row, and no card is left in it to
     /// take the focus over.
     let onEmptied: () -> Void
+    /// Up from a card: the first row hands the focus back to the player,
+    /// which stands far over it, faded behind the page.
+    var onUp: (() -> Void)? = nil
 
     /// The card the click-and-hold menu took out of the row (a station
     /// removed from "Favorite"), kept in its place until the menu has
@@ -119,10 +122,10 @@ struct StationShelfRow: View {
     private func title(showsMoveHint: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 28) {
             HStack(spacing: 12) {
-                if shelf.id == .favorites {
-                    Image(systemName: "heart.fill")
+                if let icon = Self.titleIcon(for: shelf.id) {
+                    Image(systemName: icon.symbol)
                         .font(.system(size: 26))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(icon.tint)
                         .accessibilityHidden(true)
                 }
                 Text(shelf.title)
@@ -133,6 +136,16 @@ struct StationShelfRow: View {
             if shelf.id == .favorites {
                 moveHint(shows: showsMoveHint)
             }
+        }
+    }
+
+    /// The sign before a row's title: Favorite's heart, "Pentru tine"'s
+    /// sparkles (the phone's icon for that order).
+    static func titleIcon(for shelf: StationShelf.ID) -> (symbol: String, tint: Color)? {
+        switch shelf {
+        case .favorites: ("heart.fill", Theme.primary)
+        case .forYou: ("sparkles", Theme.recommended)
+        default: nil
         }
     }
 
@@ -220,7 +233,7 @@ struct StationShelfRow: View {
             && move?.stationId == station.id
         let carry: ((MoveCommandDirection) -> Void)? = isMoving
             ? { direction in remoteMoved(direction, on: station) }
-            : nil
+            : onUp.map { up in { direction in if direction == .up { up() } } }
         let giveUp: (() -> Void)? = isMoving ? { giveUpMove() } : nil
         return StationCard(
             station: station,
@@ -229,7 +242,6 @@ struct StationShelfRow: View {
                 isPaused: appState.isPlaybackPaused
             ),
             isFavorite: isFavorite,
-            showsFavoriteBadge: shelf.id != .favorites,
             moveSides: isMoving ? moveSides(of: station) : nil,
             // A press leaves the card being moved where it stands.
             onSelect: { isMoving ? endMove() : onSelect(station) }
@@ -277,15 +289,15 @@ struct StationShelfRow: View {
         Button {
             endMove()
         } label: {
-            Label("Lasă aici", systemImage: "checkmark")
+            Label("Mută aici", systemImage: "checkmark")
         }
         Button {
             giveUpMove()
         } label: {
-            Label("Pune înapoi", systemImage: "arrow.uturn.backward")
+            Label("Anulează mutarea", systemImage: "arrow.uturn.backward")
         }
         Button {} label: {
-            Label("Închide", systemImage: "xmark")
+            Text("Gata")
         }
     }
 
@@ -327,7 +339,7 @@ struct StationShelfRow: View {
         // screen tells: a listener who held the button a moment too long
         // saw one choice, and no way out but to take it.
         Button {} label: {
-            Label("Închide", systemImage: "xmark")
+            Text("Gata")
         }
     }
 
@@ -424,8 +436,8 @@ struct StationShelfRow: View {
     }
 
     static let moveHintText =
-        "Stânga / dreapta mută postul  ·  Apasă ca să îl lași"
-        + "  ·  Înapoi anulează"
+        "Mută postul la stânga sau la dreapta  ·  Apasă ca să confirmi"
+        + "  ·  Apasă pe Înapoi ca să anulezi"
 
     /// A card going to its new place, and the others making room.
     private static let carrying: Animation = .easeInOut(duration: 0.25)

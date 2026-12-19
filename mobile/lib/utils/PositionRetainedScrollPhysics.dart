@@ -153,8 +153,12 @@ class SliverAnchor {
   double? takePosition(double pixels) {
     final from = _heldOffset;
     _heldOffset = null;
+    // Nothing held: the sliver isn't looked up, as it may be leaving the
+    // tree in this very frame (Settings' "Doar Favorite" takes the list of
+    // every station away).
+    if (from == null) return null;
     final to = _scrollOffset;
-    if (from == null || to == null) return null;
+    if (to == null) return null;
     return math.min(pixels, from) + to - from;
   }
 

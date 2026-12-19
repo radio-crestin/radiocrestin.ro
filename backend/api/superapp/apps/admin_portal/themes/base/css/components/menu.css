@@ -1,0 +1,18 @@
+/* Menus (menu.html; DESIGN_SYSTEM.md §9): the popover on --raised with --pop, radius 8, padding 4; items 32 px with a
+ * 16 px icon and the shortcut at the right in caption grey; destructive items in red at the end. It enters with a
+ * fade, 4 px from its button and a scale from .98 and leaves faster (motion.css .el-pop-motion); placed by Alpine's
+ * anchor. */
+@layer components {
+  .el-menu { position: relative; display: inline-flex; }
+  .el-menu-pop { position: absolute; z-index: 85; transform-origin: top right; }
+  /* A list's one row menu (row_menu_host.html): fixed under the row's "…" (elRowMenu places it), its words while it
+   * loads or if it can't. */
+  .el-row-menu-pop { position: fixed; min-width: 200px; }
+  /* A popover's contents made when it first opens (<template x-if="built">): no box of its own. */
+  .el-pop-body { display: contents; }
+  .el-row-menu-note { padding: 6px 8px; color: var(--text-3); font-size: 14px; line-height: 20px; }
+  a.el-pop-opt { text-decoration: none; font-weight: 400; }
+  .el-pop-opt:hover, .el-pop-opt:focus-visible { background: var(--bg-sub); outline: none; box-shadow: none; }
+  .el-pop-opt.danger:hover, .el-pop-opt.danger:focus-visible { background: var(--bad-bg); }
+  .el-opt-key { margin-left: auto; padding: 0 0 0 16px; border: 0; background: none; box-shadow: none; font-family: var(--font); font-size: 12px; line-height: 16px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+}

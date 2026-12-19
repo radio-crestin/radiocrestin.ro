@@ -888,9 +888,10 @@
       @include mixinHelper.onTablet {
         display: flex;
         flex-basis: 100%;
+        flex-wrap: wrap; // with a phone and WhatsApp, four links outgrow a phone's width
         justify-content: center;
         align-items: center;
-        gap: 16px;
+        gap: 8px 16px;
       }
     }
 

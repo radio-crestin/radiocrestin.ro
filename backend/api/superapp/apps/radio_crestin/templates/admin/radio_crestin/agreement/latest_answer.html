@@ -1,0 +1,17 @@
+{% load i18n %}{% comment %}An agreement's latest answer as the record page shows it: its rows, each station's part, its logo, the confirmations ticked.{% endcomment %}
+<div class="el-stack-sm">
+    <dl class="el-dl">
+        {% for label, value in rows %}<dt>{{ label }}</dt><dd class="whitespace-pre-line">{{ value }}</dd>{% endfor %}
+    </dl>
+    {% for heading, section_rows in sections %}
+        <h3 class="text-[14px] leading-5 font-semibold text-text mt-2">{{ heading }}</h3>
+        <dl class="el-dl">
+            {% for label, value in section_rows %}<dt>{{ label }}</dt><dd class="whitespace-pre-line">{{ value }}</dd>{% endfor %}
+        </dl>
+    {% endfor %}
+    {% if logo %}<img src="{{ logo }}" alt="{% trans 'New logo' %}" width="96" height="96" class="rounded-card object-cover bg-bg-sub">{% endif %}
+    {% if consents %}
+        <h3 class="text-[14px] leading-5 font-semibold text-text mt-2">{% trans "Confirmations ticked" %}</h3>
+        <ul class="el-stack-sm pl-5">{% for text in consents %}<li>{{ text }}</li>{% endfor %}</ul>
+    {% endif %}
+</div>

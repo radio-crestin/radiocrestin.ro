@@ -156,16 +156,16 @@ String? hiddenInCategoryNote(
   required int total,
 }) {
   String stations(int count) =>
-      romanianCount(count, one: 'stație', many: 'stații');
+      romanianCount(count, one: 'post', many: 'posturi');
   if (hidden <= 0) return null;
   if (hidden >= total) {
     return total == 1
-        ? 'Singura stație din $category e ascunsă.'
-        : 'Toate cele ${stations(total)} din $category sunt ascunse.';
+        ? 'Singurul post din „$category” e ascuns.'
+        : 'Toate cele ${stations(total)} din „$category” sunt ascunse.';
   }
   return hidden == 1
-      ? 'O stație din $category e ascunsă.'
-      : '${stations(hidden)} din $category sunt ascunse.';
+      ? 'Un post din „$category” e ascuns.'
+      : '${stations(hidden)} din „$category” sunt ascunse.';
 }
 
 /// How many people listen to a station, in Romanian: "1 ascultător",

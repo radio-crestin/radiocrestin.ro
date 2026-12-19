@@ -1,3 +1,6 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'services/cast_service.dart';
 import 'services/network_service.dart';
 
 /// How a launch of the app reaches the outside world.
@@ -13,6 +16,7 @@ class AppLaunchOptions {
     this.reportsAnalytics = true,
     this.registersForPush = true,
     this.promptsForUpdates = true,
+    this.castService,
   });
 
   /// Replaces `CONSTANTS.API_BASE_URL`, which every API URL derives from.
@@ -33,4 +37,8 @@ class AppLaunchOptions {
 
   /// Whether the app checks the store for a newer version and offers it.
   final bool promptsForUpdates;
+
+  /// Builds the Chromecast service in place of the real one, which talks
+  /// to the Cast SDK: the e2e tests cast to a fake receiver.
+  final CastService Function(SharedPreferences prefs)? castService;
 }

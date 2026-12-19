@@ -12,8 +12,10 @@ class StoryComment(models.Model):
     It is shown under its profile's name and avatar ("Ascultător" without one). Hidden ones only the admin sees.
     """
 
-    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name='comments')
-    slide = models.ForeignKey(StorySlide, on_delete=models.SET_NULL, null=True, blank=True, related_name='comments')
+    story = models.ForeignKey(Story, verbose_name=_("Story"), on_delete=models.CASCADE, related_name='comments')
+    slide = models.ForeignKey(
+        StorySlide, verbose_name=_("Slide"), on_delete=models.SET_NULL, null=True, blank=True, related_name='comments',
+    )
     text = models.TextField(_("Comment"), max_length=MAX_COMMENT_CHARS)
     user = models.ForeignKey(AppUsers, verbose_name=_("App user"), on_delete=models.CASCADE,
                              related_name='story_comments')

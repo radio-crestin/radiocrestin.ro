@@ -102,6 +102,13 @@ class FormPageTests(TestCase):
         self.assertIn("frame-ancestors https://www.radiocrestin.ro https://radiocrestin.ro http://localhost:3005", csp)
         for directive in ("default-src 'none'", "connect-src 'self'", "form-action 'self'", 'img-src https: data:'):
             self.assertIn(directive, csp)
+        # Its one script runs with this response's nonce; no other inline script does.
+        nonce = re.search(r"script-src 'nonce-([^']+)'", csp).group(1)
+        self.assertNotIn("script-src 'unsafe-inline'", csp)
+        self.assertContains(response, f'<script nonce="{nonce}">')
+        missing = self.client.get('/api/v1/forms/no-such-form/page/')
+        nonce = re.search(r"script-src 'nonce-([^']+)'", missing['Content-Security-Policy']).group(1)
+        self.assertContains(missing, f'<script nonce="{nonce}">', status_code=404)
 
     def test_theme_accent_and_config(self):
         category = AnnouncementCategory.objects.get(slug='prayer')
@@ -147,7 +154,7 @@ class FormPageTests(TestCase):
     def test_inline_script_and_style_stay_small(self):
         make_poll()
         html = self.client.get('/api/v1/forms/morning-poll/page/').content.decode()
-        script = re.search(r'<script>\n(.*?)</script>', html, re.S).group(1)
+        script = re.search(r'<script nonce="[^"]+">\n(.*?)</script>', html, re.S).group(1)
         style = re.search(r'<style>(.*?)</style>', html, re.S).group(1)
         self.assertLess(len(script.encode()), 6 * 1024)
         self.assertLess(len(style.encode()), 6 * 1024)

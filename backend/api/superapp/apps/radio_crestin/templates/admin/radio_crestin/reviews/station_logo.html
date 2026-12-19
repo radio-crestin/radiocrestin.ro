@@ -1,0 +1,1 @@
+{% comment %}The station's logo in its reply band (32 px, round), or its initial.{% endcomment %}{% if review.station.thumbnail_url %}<img class="review-logo" src="{{ review.station.thumbnail_url }}" alt="" width="32" height="32" loading="lazy">{% else %}<span class="review-logo is-empty" aria-hidden="true">{{ review.station.title|slice:":1"|upper }}</span>{% endif %}

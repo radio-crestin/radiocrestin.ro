@@ -7,9 +7,11 @@
     {% trans "Sign In" as heading %}
     {% #container heading=heading  %}
     {% if not SOCIALACCOUNT_ONLY %}
+        {% if form.form_description %}
         <div class="py-3">
             {{ form.form_description }}
         </div>
+        {% endif %}
         {% url 'account_login' as action_url %}
         {% #form form=form url=form.action_url|default:action_url button_text=form.submit_btn_label|default:heading tags="entrance,login" %}
         <div class="flex items-center justify-between mb-4" style="margin-top: -1rem">
@@ -54,7 +56,12 @@
             {% endif %}
         {% endelement %}
     {% endif %}
+    {% if SOCIALACCOUNT_ENABLED %}
+        {% include "socialaccount/snippets/login.html" with page_layout="entrance" %}
+    {% endif %}
 
+    {% signup_is_open as signup_open %}
+    {% if signup_url and signup_open %}
     {% setvar link %}
     <a class="font-medium text-blue-600 dark:text-blue-500 hover:underline" href="{{ signup_url }}">
         {% endsetvar %}
@@ -64,6 +71,7 @@
     <div class="py-3 mt-6 mx-auto text-center">
         {% blocktranslate %}Don't have an account? {{ link }}Sign up{{ end_link }}{% endblocktranslate %}
     </div>
+    {% endif %}
 
 
     {% /container %}

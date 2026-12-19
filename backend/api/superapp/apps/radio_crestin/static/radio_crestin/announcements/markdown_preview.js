@@ -94,9 +94,15 @@
   function render(textarea, preview) {
     var value = textarea.value || '';
     var mode = textarea.getAttribute('data-markdown-preview');
-    preview.innerHTML = value.trim()
-      ? (mode === 'full' ? block(value) : '<p>' + inline(value.replace(/\s*\n\s*/g, ' ')) + '</p>')
-      : '<p class="announcement-md__empty">Preview</p>';
+    if (!value.trim()) {
+      // The word comes translated from the widget (data-empty), as text.
+      var empty = document.createElement('p');
+      empty.className = 'announcement-md__empty';
+      empty.textContent = preview.getAttribute('data-empty') || 'Preview';
+      preview.replaceChildren(empty);
+      return;
+    }
+    preview.innerHTML = mode === 'full' ? block(value) : '<p>' + inline(value.replace(/\s*\n\s*/g, ' ')) + '</p>';
   }
 
   function setup() {

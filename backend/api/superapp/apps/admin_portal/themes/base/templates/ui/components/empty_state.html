@@ -1,0 +1,14 @@
+{% load i18n ui %}{% comment %}
+Nothing here yet, and what to do about it (DESIGN_SYSTEM.md §9, §16): a 52 px tile with an outline icon, the title
+(20/28 700; say what is missing and end it with a period: "No customers yet."), one line on when data appears, an
+optional "Learn more" link (learn_more: its address; learn_more_label to name it) and one action that repeats the
+title (captured HTML or children). section=1: the section-level kind, a dashed frame with centred caption text and no
+icon, for an empty part of a page.
+{% endcomment %}<div class="el-empty{% if section %} is-section{% endif %}">
+    {% if not section %}<span class="el-empty-ic">{% icon icon|default:"check" size=24 %}</span>{% endif %}
+    <b class="el-empty-title">{{ title }}</b>
+    {% if text %}<span class="el-empty-text">{{ text }}</span>{% endif %}
+    {% if learn_more %}<a class="el-link el-empty-more" href="{{ learn_more }}">{% firstof learn_more_label _("Learn more") %}{% icon "arrow" size=14 %}</a>{% endif %}
+    {% if action %}<div class="el-empty-action">{{ action }}</div>{% endif %}
+    {{ children }}
+</div>

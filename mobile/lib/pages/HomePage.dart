@@ -21,6 +21,7 @@ import '../components/MiniAudioPlayer.dart';
 import '../components/StationsList.dart';
 import '../main.dart';
 import '../queries/getStations.graphql.dart';
+import '../services/home_display.dart';
 import '../services/home_widget_service.dart';
 import '../services/station_search_tracker.dart';
 import '../services/launch_source_service.dart';
@@ -35,6 +36,7 @@ import '../widgets/floating_sliver_header.dart';
 import '../widgets/keyboard_free_media_query.dart';
 import '../widgets/mini_player_bottom_inset.dart';
 import '../widgets/announcement_card.dart';
+import '../widgets/maintenance_notice.dart';
 import '../widgets/promo_notification_card.dart';
 import '../services/announcement_push.dart';
 import '../services/autoplay_hold.dart';
@@ -153,10 +155,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// a station just hidden.
   final StatusSnackbarController _statusSnackbar = StatusSnackbarController();
 
-  /// The station last hidden from a list, for the snackbar's "Anulează";
-  /// [favoriteIndex]: the place it had among the favorites, which hiding
-  /// took it out of.
-  ({Station station, int? favoriteIndex})? _lastHidden;
+  /// The station last hidden from a list, for the snackbar's "Anulează".
+  Station? _lastHidden;
 
   /// The category whose hidden stations the list shows in their places,
   /// dimmed: one chosen with all its stations hidden. They stay while it
@@ -202,8 +202,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   StreamSubscription? _connectionErrorSub;
   StreamSubscription? _playbackStateSub;
   StreamSubscription? _stationChangeSub;
-  StreamSubscription? _videoModeSub;
-  StreamSubscription? _videoContentSub;
+  StreamSubscription? _videoKeySub;
 
   /// Identity of the video item for which the user explicitly collapsed the
   /// full player. While it matches the currently-starting video, auto-open is
@@ -233,6 +232,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// The search text a story's call to action asked for (a song).
   String? _searchSeed;
+
+  /// Settings' "Aranjare" and "Categorii" (see [HomeDisplay]).
+  late HomeDisplay _display = _stationDataService.homeDisplay.value;
+  StreamSubscription<HomeDisplay>? _displaySub;
 
   /// Whether the app bar is a search field: the list then shows only the
   /// stations whose names, or songs on now, match what the listener types
@@ -270,6 +273,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _sortOption = StationSortService.loadSavedSort();
+    _displaySub = _stationDataService.homeDisplay.stream.listen(_onDisplay);
 
     // AppLinks initialization (moved from constructor to avoid async work in constructor)
     _appLinks.getInitialLink().then((uri) {
@@ -325,17 +329,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     });
 
-    // Auto-open the full player whenever video content starts playing (TV video
-    // mode, or a playlist advancing/resuming into a video item) so the picture
-    // is immediately visible. Tap-to-open is handled in StationsList; these
-    // cover auto-advance and background→foreground resume. `.distinct()` +
-    // reacting only to the true transition avoids re-opening on every emit.
-    _videoModeSub = _audioHandler.isVideoMode
-        .distinct()
-        .listen((on) => _maybeAutoOpenForVideo(on));
-    _videoContentSub = _playlistController.isVideoContent
-        .distinct()
-        .listen((on) => _maybeAutoOpenForVideo(on));
+    // Opens the full player each time another video starts (a TV channel,
+    // a video or YouTube playlist item; by a tap, next/previous, a playlist
+    // advancing or a resume), so its picture is never left hidden behind the
+    // mini player. Keyed on the video's identity, not a video-mode flag: going
+    // from one TV channel to the next keeps the flag on.
+    _videoKeySub = Rx.merge<Object?>([
+      _audioHandler.isVideoMode,
+      _audioHandler.currentStation,
+      _playlistController.currentItem,
+      _playlistController.isVideoContent,
+      _playlistController.isYoutubeContent,
+    ]).map((_) => _currentVideoKey()).distinct().listen(_maybeAutoOpenForVideo);
 
     // Defer non-critical work to after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -428,8 +433,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Tells that [station] left the lists, with an undo.
-  void _onStationHidden(Station station, int? favoriteIndex) {
-    _lastHidden = (station: station, favoriteIndex: favoriteIndex);
+  void _onStationHidden(Station station) {
+    _lastHidden = station;
     _statusSnackbar.showStationHidden(station);
     // Search results leave the chosen category aside.
     if (_query.isEmpty) _growInHiddenAround(station);
@@ -467,7 +472,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'station_id': station.id,
       'station_slug': station.slug,
     });
-    if (_lastHidden?.station.slug == station.slug) {
+    if (_lastHidden?.slug == station.slug) {
       _lastHidden = null;
       _statusSnackbar.clearStationHidden();
     }
@@ -475,7 +480,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// Shows the station last hidden again, back in its place among the
-  /// favorites if it was one.
+  /// favorites if it is one.
   void _undoHide() {
     final hidden = _lastHidden;
     if (hidden == null) return;
@@ -483,18 +488,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     AnalyticsService.instance.capture('button_clicked', {
       'button_name': 'station_unhide',
       'source': 'undo',
-      'station_id': hidden.station.id,
-      'station_slug': hidden.station.slug,
+      'station_id': hidden.id,
+      'station_slug': hidden.slug,
     });
     // Before the lists get it back, so its rows grow in; one listed in its
     // place lights up there instead.
-    if (!_isShownHidden(hidden.station)) {
-      _rowTransitions.enter(hidden.station.slug);
-    }
-    unawaited(_audioHandler.unhideStation(
-      hidden.station,
-      favoriteIndex: hidden.favoriteIndex,
-    ));
+    if (!_isShownHidden(hidden)) _rowTransitions.enter(hidden.slug);
+    unawaited(_audioHandler.unhideStation(hidden));
   }
 
   void _pruneImageDiskCache() {
@@ -511,7 +511,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// Playlist video items are keyed by item id; TV channels by station slug.
   String? _currentVideoKey() {
     if (_playlistController.isActive &&
-        _playlistController.isVideoContent.value) {
+        (_playlistController.isVideoContent.value ||
+            _playlistController.isYoutubeContent.value)) {
       final id = _playlistController.currentItem.value?.id;
       return id == null ? null : 'pl-$id';
     }
@@ -522,12 +523,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return null;
   }
 
-  /// Opens the full player when [videoStarting] is true, unless the user
-  /// already collapsed the panel for this exact video item.
-  void _maybeAutoOpenForVideo(bool videoStarting) {
-    if (!videoStarting || !mounted) return;
-    final key = _currentVideoKey();
-    if (key == null) return;
+  /// Opens the full player for the video [key] that just started, unless
+  /// the user already collapsed the panel for this exact video.
+  void _maybeAutoOpenForVideo(String? key) {
+    if (key == null || !mounted) return;
     if (key == _suppressVideoAutoOpenKey) return; // user chose the mini player
     final panel = slidingUpPanelController;
     if (panel.isAttached && panel.isPanelClosed) {
@@ -774,12 +773,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _connectionErrorSub?.cancel();
     _playbackStateSub?.cancel();
     _stationChangeSub?.cancel();
-    _videoModeSub?.cancel();
-    _videoContentSub?.cancel();
+    _videoKeySub?.cancel();
     _customEventSub?.cancel();
     _imageCachePruneTimer?.cancel();
     _announcementsSub?.cancel();
     _storiesSub?.cancel();
+    _displaySub?.cancel();
     _statusSnackbar.dispose();
     _statusListInset.dispose();
     _rowTransitions.dispose();
@@ -999,6 +998,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  /// Takes Settings' new [display]. A chosen category it hides is let go,
+  /// so the list doesn't stay narrowed to a category no longer offered.
+  void _onDisplay(HomeDisplay display) {
+    if (!mounted) return;
+    final group = _stationDataService.selectedStationGroup.value;
+    if (group != null &&
+        !display.showsCategory(HomeDisplay.groupKey(group.slug))) {
+      _stationDataService.selectedStationGroup.add(null);
+    }
+    setState(() => _display = display);
+  }
+
+  /// The categories the filter offers: not the ones Settings hides.
+  List<Query$GetStations$station_groups> _offeredGroups(
+    List<Query$GetStations$station_groups> groups,
+  ) => [
+        for (final group in groups)
+          if (_display.showsCategory(HomeDisplay.groupKey(group.slug))) group,
+      ];
+
   void _showFilterOptions(
     BuildContext context,
     List<Query$GetStations$station_groups> stationGroups,
@@ -1006,7 +1025,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   ) {
     StationGroupFilterSheet.show(
       context,
-      groups: stationGroups,
+      groups: _offeredGroups(stationGroups),
       // Counts what the lists show: hidden stations aside.
       stations: _stationDataService.visibleStations,
       selected: selectedGroup,
@@ -1186,10 +1205,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             final query = _query;
             final searchResults =
                 query.isEmpty ? null : _searchResultsFor(query);
-            final favoriteStations =
-                searchResults != null || selectedStationGroup != null
-                    ? const <Station>[]
-                    : _stationDataService.favoritesIn(filteredStations);
+            // Settings' "Categorii": the Favorite section and the list of
+            // every station each show as their category does, and the
+            // category filter while the list offers categories.
+            final display = _display;
+            final showsFavorites =
+                display.showsCategory(HomeDisplay.favoritesKey);
+            final onlyFavorites =
+                display.categories == HomeCategories.favoritesOnly;
+            final offersCategories =
+                display.categories == HomeCategories.all ||
+                    display.categories == HomeCategories.hideSome;
+            final tiles = display.layout == HomeLayout.grid;
+            final favoriteStations = searchResults != null ||
+                    selectedStationGroup != null ||
+                    !showsFavorites
+                ? const <Station>[]
+                : _stationDataService.favoritesIn(filteredStations);
+            final showsNoFavorites = searchResults == null &&
+                display.showsNoFavorites(favoriteStations.length);
             final hasMiniPlayer = currentStation != null && stations.isNotEmpty;
             // A favorite moved by hand stays clear of the app bar while it
             // shows, of the pinned "Favorite" header and of the mini player.
@@ -1335,13 +1369,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   const CastButton(height: _appBarHeight),
                                   BarIconButton(
                                     icon: Icons.search_rounded,
-                                    tooltip: 'Caută stații sau melodii',
+                                    tooltip: 'Caută posturi sau melodii',
                                     height: _appBarHeight,
                                     onPressed: _startSearch,
                                   ),
                                   BarIconButton(
                                     icon: Icons.settings_outlined,
-                                    tooltip: 'Setări aplicație',
+                                    tooltip: 'Setări',
                                     height: _appBarHeight,
                                     onPressed: () {
                                       AnalyticsService.instance.capture('button_clicked', {'button_name': 'settings'});
@@ -1354,6 +1388,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             ),
                           ),
                           // Search results come first.
+                          if (searchResults == null)
+                            const SliverToBoxAdapter(
+                              child: MaintenanceNoticeSlot(
+                                // As wide as the station cards under it.
+                                margin: EdgeInsets.fromLTRB(
+                                  StationsList.cardSideInset,
+                                  12,
+                                  StationsList.cardSideInset,
+                                  4,
+                                ),
+                              ),
+                            ),
                           if (searchResults == null)
                             SliverToBoxAdapter(
                               child: StoriesBar(
@@ -1413,6 +1459,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     onStationHidden: _onStationHidden,
                                     rowTransitions: _rowTransitions,
                                     reorder: _favoriteReorder,
+                                    tiles: tiles,
                                     onStationTap:
                                         _searching ? _onSearchResultTap : null,
                                   )),
@@ -1434,10 +1481,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               count: searchResults.length,
                               headerHeight: _sectionHeaderHeight,
                             )
+                          else if (showsNoFavorites)
+                            const SliverToBoxAdapter(child: _NoFavoritesNote())
                           // Also with a chosen category whose stations are
                           // all hidden: its chip is the way back.
-                          else if (filteredStations.isNotEmpty ||
-                              selectedStationGroup != null)
+                          else if (!onlyFavorites &&
+                              (filteredStations.isNotEmpty ||
+                                  selectedStationGroup != null))
                             SliverStickyHeader(
                               key: _sortRowAnchor.key,
                               header: Container(
@@ -1498,7 +1548,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     ),
                                     // The chosen category stands in for the
                                     // filter button, so it stays in view.
-                                    StationFilterSlot(
+                                    if (offersCategories) StationFilterSlot(
                                       child: selectedStationGroup == null
                                           ? KeyedSubtree(
                                               key: const ValueKey('filter'),
@@ -1574,6 +1624,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     onShowHidden: _showHiddenInPlace,
                                     onStationTap:
                                         _searching ? _onSearchResultTap : null,
+                                    // The dimmed hidden stations of a
+                                    // category stay rows, with their button.
+                                    tiles: tiles && !showsHidden,
                                   ),
                                 ],
                               ),
@@ -1654,8 +1707,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> playByStationSlug(String stationSlug) async {
-    developer.log("playByStationSlug:$stationSlug");
+  /// Plays the station [stationSlug] names; a playlist starts at the item
+  /// [playlistItemId], when the link named one it still has.
+  Future<void> playByStationSlug(
+    String stationSlug, {
+    int? playlistItemId,
+  }) async {
+    developer.log("playByStationSlug:$stationSlug item:$playlistItemId");
     await waitForStationsUpdate();
     // Look up directly from the source-of-truth (StationDataService) to avoid
     // race condition where stationsMediaItems hasn't been updated yet.
@@ -1669,7 +1727,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // The link decided what plays on this launch; a later fallback must
       // not replace it with the last-played station.
       autoPlayProcessed = true;
-      await _audioHandler.playStation(station, fromFavorites: false);
+      await _audioHandler.playStation(
+        station,
+        fromFavorites: false,
+        startPlaylistItemId: playlistItemId,
+      );
     } else {
       developer.log("station not found:$stationSlug");
       // An unknown or stale link should still open the app the way a plain
@@ -1715,7 +1777,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         playerAutoplay();
         return;
       }
-      playByStationSlug(stationSlug);
+      playByStationSlug(
+        stationSlug,
+        playlistItemId: Utils.playlistItemIdFromUri(uri),
+      );
     } catch (e) {
       developer.log("processIntentUri error:$e");
     }
@@ -1781,7 +1846,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return;
       }
       final prefs = getIt<SharedPreferences>();
-      final autoStart = prefs.getBool('_autoStartStation') ?? true;
+      final autoStart = prefs.getBool('_autoStartStation') ?? false;
       var station = await _audioHandler.getLastPlayedStation();
       if (station == null) return;
 
@@ -1820,7 +1885,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (_audioHandler.isCarConnected) return;
 
     final prefs = getIt<SharedPreferences>();
-    final autoStart = prefs.getBool('_autoStartStation') ?? true;
+    final autoStart = prefs.getBool('_autoStartStation') ?? false;
     if (!autoStart) return;
 
     final station = _audioHandler.currentStation.valueOrNull
@@ -1841,16 +1906,16 @@ String? hiddenInCategoryText(
   required int total,
 }) {
   String stations(int count) =>
-      romanianCount(count, one: 'stație', many: 'stații');
+      romanianCount(count, one: 'post', many: 'posturi');
   if (hidden == 0) return null;
   if (hidden == total) {
     return total == 1
-        ? 'Singura stație din $category e ascunsă.'
-        : 'Toate cele ${stations(total)} din $category sunt ascunse.';
+        ? 'Singurul post din „$category” e ascuns.'
+        : 'Toate cele ${stations(total)} din „$category” sunt ascunse.';
   }
   return hidden == 1
-      ? 'O stație din $category e ascunsă.'
-      : '${stations(hidden)} din $category sunt ascunse.';
+      ? 'Un post din „$category” e ascuns.'
+      : '${stations(hidden)} din „$category” sunt ascunse.';
 }
 
 /// Clips the page under the player panel to what shows above the panel,
@@ -1891,6 +1956,47 @@ class _AbovePanelClipper extends CustomClipper<Rect> {
 /// The line above a category's hidden stations shown in their places,
 /// with a crossed eye; it opens and closes as it comes and goes, and its
 /// text fades as the count changes.
+/// What the home page says when Settings' "Categorii" shows only
+/// "Favorite" and there is none yet: how to add one.
+class _NoFavoritesNote extends StatelessWidget {
+  const _NoFavoritesNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 56, 32, 24),
+      child: Column(
+        children: [
+          Icon(Icons.favorite_border_rounded,
+              size: 40, color: scheme.onSurfaceVariant),
+          const SizedBox(height: 16),
+          Text(
+            'Niciun post la Favorite',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Caută un post cu lupa de sus și apasă inima de lângă el sau '
+            'alege „Toate” în Setări → Categorii ca să vezi toate posturile.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HiddenInCategoryNote extends StatelessWidget {
   const _HiddenInCategoryNote({required this.text});
 
@@ -2011,7 +2117,7 @@ class _HomeSearchBarState extends State<_HomeSearchBar> {
               textAlignVertical: TextAlignVertical.center,
               style: TextStyle(fontSize: 16, color: scheme.onSurface),
               decoration: InputDecoration(
-                hintText: 'Caută stații sau melodii',
+                hintText: 'Caută posturi sau melodii',
                 hintStyle: TextStyle(fontSize: 16, color: faint),
                 prefixIcon: Icon(Icons.search_rounded, size: 22, color: faint),
                 prefixIconConstraints: iconBox,
@@ -2095,7 +2201,7 @@ class _SearchResults extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           child: Text(
-            'Nicio stație găsită pentru „$query”.',
+            'Nu am găsit niciun post pentru „$query”.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, height: 1.5, color: faint),
           ),
@@ -2111,7 +2217,7 @@ class _SearchResults extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Toate stațiile',
+                'Toate posturile',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
@@ -2120,7 +2226,7 @@ class _SearchResults extends StatelessWidget {
               ),
             ),
             Text(
-              romanianCount(count, one: 'stație', many: 'stații'),
+              romanianCount(count, one: 'post', many: 'posturi'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,

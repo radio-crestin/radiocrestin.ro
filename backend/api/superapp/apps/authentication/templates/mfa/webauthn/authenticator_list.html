@@ -1,0 +1,55 @@
+{% extends "mfa/webauthn/authenticator_list.html" %}
+{% load i18n %}
+{% load humanize %}
+{% load allauth_ui %}
+{% block content %}
+    {% translate "Security Keys" as heading %}
+    {% if authenticators %}
+        {% blocktranslate asvar subheading count count=authenticators|length %}You have added {{ count }} security key.{% plural %}You have added {{ count }} security keys.{% endblocktranslate %}
+    {% else %}
+        {% translate "No security keys have been added." as subheading %}
+    {% endif %}
+    {% #container heading=heading subheading=subheading %}
+    <div class="flex flex-col gap-2 my-4" id="security-keys">
+        {% for authenticator in authenticators %}
+            <div class="border border-base-200 dark:border-base-700 flex flex-col gap-1 px-3 py-2 rounded-default" data-authenticator="{{ authenticator.pk }}">
+                <div class="flex flex-row gap-2 items-center justify-between">
+                    <span class="font-semibold text-font-important-light dark:text-font-important-dark truncate">{{ authenticator }}</span>
+                    {% if authenticator.wrap.is_passwordless is True %}
+                        <span class="bg-primary-100 dark:bg-primary-500/20 font-semibold px-2 py-0.5 rounded-default shrink-0 text-primary-700 dark:text-primary-400 text-xs">{% translate "Passkey" %}</span>
+                    {% elif authenticator.wrap.is_passwordless is False %}
+                        <span class="bg-base-100 dark:bg-base-800 font-semibold px-2 py-0.5 rounded-default shrink-0 text-base-700 dark:text-base-300 text-xs">{% translate "Security key" %}</span>
+                    {% else %}
+                        <span class="bg-base-100 dark:bg-base-800 font-semibold px-2 py-0.5 rounded-default shrink-0 text-base-700 dark:text-base-300 text-xs" title="{% translate "This key does not indicate whether it is a passkey." %}">{% translate "Unspecified" %}</span>
+                    {% endif %}
+                </div>
+                <p class="text-xs">
+                    {% blocktranslate with created_at=authenticator.created_at|date:"SHORT_DATE_FORMAT" %}Added on {{ created_at }}{% endblocktranslate %}.
+                    {% if authenticator.last_used_at %}
+                        {% blocktranslate with last_used=authenticator.last_used_at|naturaltime %}Last used {{ last_used }}{% endblocktranslate %}
+                    {% else %}
+                        {% translate "Not used." %}
+                    {% endif %}
+                </p>
+                <div class="flex flex-row gap-2 justify-end">
+                    <a href="{% url "mfa_edit_webauthn" pk=authenticator.pk %}"
+                       class="inline-flex items-center gap-1 rounded-default border border-base-200 bg-white px-2 py-1 text-xs font-medium text-base-700 shadow-xs hover:bg-base-50 dark:border-base-700 dark:bg-base-800 dark:text-base-300">
+                        <span class="material-symbols-outlined text-base">edit</span>{% translate "Edit" %}
+                    </a>
+                    <a href="{% url "mfa_remove_webauthn" pk=authenticator.pk %}"
+                       class="inline-flex items-center gap-1 rounded-default border border-red-200 bg-white px-2 py-1 text-xs font-medium text-red-600 shadow-xs hover:bg-red-50 dark:border-red-500/40 dark:bg-base-900">
+                        <span class="material-symbols-outlined text-base">delete</span>{% translate "Remove" %}
+                    </a>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    <a href="{% url "mfa_add_webauthn" %}"
+       role="button"
+       class="inline-flex w-full items-center justify-center gap-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">
+        <span class="material-symbols-outlined">passkey</span>
+        {% translate "Add" %}
+    </a>
+    <a href="{% url "mfa_index" %}" class="mt-3 block text-center text-sm text-base-500">{% translate "Back" %}</a>
+    {% /container %}
+{% endblock content %}

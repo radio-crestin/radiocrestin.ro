@@ -1,0 +1,9 @@
+{% comment %}
+A connected account's body on Personal details (profile_sections.py SocialAccountSection), as Stripe's: its picture
+(the provider's https picture, loaded only on that page and without a referrer; the initials under it show when there
+is none or it can't load), then the name over the email. Nothing for a provider not connected yet. Context: section
+(the portal's ShownSection), its context's social.
+{% endcomment %}{% with social=section.context.social %}{% if social %}<div class="el-pro-account">
+    <span class="el-pro-avatar" aria-hidden="true">{{ social.initials }}{% if social.picture %}<img src="{{ social.picture }}" alt="" data-initials="{{ social.initials }}" referrerpolicy="no-referrer" loading="lazy" width="40" height="40">{% endif %}</span>
+    <div class="el-pro-who"><b>{{ social.name }}</b>{% if social.email %}<span>{{ social.email }}</span>{% endif %}</div>
+</div>{% endif %}{% endwith %}

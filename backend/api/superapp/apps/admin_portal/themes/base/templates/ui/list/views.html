@@ -1,0 +1,54 @@
+{% load i18n ui unfold %}{% comment %}
+Saved views as tabs (ui/list_views.py; DESIGN_SYSTEM.md §10 "Views"): bordered tabs, the current one with a 2 px ink
+border; "+ Save as" (accent outline) while the search or filters differ from the view, which turns into "Name your view"
+with Cancel and Save (Save waits for a name); "⋯" lists every view (✓ on the current one) and lets the person rename
+or delete their own. Their own tabs drag into another order (mouse, or Alt + ← / → on a focused tab; elViews,
+js/components/list_views.js). With `ui_view_counts` the tabs are count cards. Out of band after each results swap.
+Context: cl, request, ui_oob.
+{% endcomment %}{% with tabs=cl.ui_tabs %}<div id="ui-views" class="el-views" x-data="elViews" data-moved="{% trans 'Moved' %}"{% if ui_oob %} hx-swap-oob="true"{% endif %}>
+    {% if tabs and cl.ui_any_rows %}
+        {% if cl.model_admin.ui_view_counts %}
+            {% component "ui/components/count_cards.html" with items=tabs label=_("Saved views") swap=1 %}{% endcomponent %}
+        {% else %}
+            <nav class="el-vtabs" aria-label="{% trans 'Saved views' %}" x-ref="tabs">
+                {% for tab in tabs %}{% if not tab.more %}<a class="el-vtab{% if tab.own %} is-own{% endif %}" href="{{ tab.href }}" hx-get="{{ tab.href }}" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true"{% if tab.current %} aria-current="page"{% endif %}{% if tab.own %} draggable="true" data-pk="{{ tab.pk }}"{% else %} draggable="false"{% endif %}>{{ tab.label }}</a>{% endif %}{% endfor %}
+            </nav>
+        {% endif %}
+        {% if cl.ui_dirty and request.user.is_authenticated %}
+            <button type="button" class="el-vsave-btn" x-show="!naming" x-on:click="startNaming()">{% icon "plus" size=14 %}{% trans "Save as" %}</button>
+            <form class="el-vsave" x-cloak x-show="naming" method="post" action="{{ request.get_full_path|ui_without_drawer }}" hx-post="{{ request.get_full_path|ui_without_drawer }}" hx-swap="none" x-on:keydown.escape.prevent.stop="cancelNaming()">
+                {% csrf_token %}<input type="hidden" name="_ui_view" value="save">
+                <input class="el-vsave-input" type="text" name="name" maxlength="60" required autocomplete="off" placeholder="{% trans 'Name your view' %}" aria-label="{% trans 'Name your view' %}" x-ref="name" x-on:input="typed($event)">
+                <button type="button" class="el-vsave-cancel" x-on:click="cancelNaming()">{% trans "Cancel" %}</button>
+                <button type="submit" class="el-vsave-ok" x-bind:disabled="!named">{% trans "Save" %}</button>
+            </form>
+        {% endif %}
+        <div class="el-menu el-vmore" x-data="elMenu">
+            <button type="button" class="el-vtab el-vmore-btn" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()" aria-label="{% trans 'All views' %}" data-tip="{% trans 'All views' %}">{% icon "dots" size=16 %}</button>
+            <div class="el-pop el-menu-pop el-vmore-pop" role="menu" aria-label="{% trans 'All views' %}" x-ref="pop" x-cloak x-show="open" x-anchor.bottom-start.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)">
+                <div class="el-pop-list">
+                    {% for tab in tabs %}
+                        <div class="el-vmore-row" x-show="!isRenaming({{ tab.pk|default:0 }})">
+                            <a class="el-pop-opt" role="menuitem" tabindex="-1" href="{{ tab.href }}" hx-get="{{ tab.href }}" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true"{% if tab.current %} aria-current="page"{% endif %} x-on:click="close()"><span class="el-opt-main"><span>{{ tab.label }}</span></span>{% if tab.current %}{% icon "check" size=14 css="el-vmore-tick" %}{% endif %}</a>
+                            {% if tab.own %}
+                                <button type="button" class="el-vmore-act" x-on:click="startRename({{ tab.pk }})" aria-label="{% blocktrans with name=tab.label %}Rename the view {{ name }}{% endblocktrans %}" data-tip="{% trans 'Rename' %}">{% icon "edit" size=14 %}</button>
+                                <form method="post" action="{{ request.get_full_path|ui_without_drawer }}" hx-post="{{ request.get_full_path|ui_without_drawer }}" hx-swap="none" class="contents">
+                                    {% csrf_token %}<input type="hidden" name="_ui_view" value="delete"><input type="hidden" name="pk" value="{{ tab.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path|ui_without_drawer }}">
+                                    <button type="submit" class="el-vmore-act is-danger" x-bind:class="{ 'is-confirming': isConfirming({{ tab.pk }}) }" x-on:click="confirmDelete($event, {{ tab.pk }})" aria-label="{% blocktrans with name=tab.label %}Delete the view {{ name }}{% endblocktrans %}" data-tip="{% trans 'Delete' %}">{% icon "trash" size=14 %}<span class="el-vmore-confirm">{% trans "Delete?" %}</span></button>
+                                </form>
+                            {% endif %}
+                        </div>
+                        {% if tab.own %}
+                            <form class="el-vrename" x-cloak x-show="isRenaming({{ tab.pk }})" method="post" action="{{ request.get_full_path|ui_without_drawer }}" hx-post="{{ request.get_full_path|ui_without_drawer }}" hx-swap="none" x-on:keydown.escape.prevent.stop="stopRename()">
+                                {% csrf_token %}<input type="hidden" name="_ui_view" value="rename"><input type="hidden" name="pk" value="{{ tab.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path|ui_without_drawer }}">
+                                <input class="el-input" type="text" name="name" value="{{ tab.label }}" maxlength="60" required autocomplete="off" aria-label="{% trans 'Name your view' %}" data-rename="{{ tab.pk }}">
+                                <button type="submit" class="el-btn el-btn-sm el-btn-primary">{% trans "Save" %}</button>
+                            </form>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% csrf_token %}
+    {% endif %}
+</div>{% endwith %}

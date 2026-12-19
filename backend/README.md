@@ -79,6 +79,7 @@ make createsuperuser          # then sign in at http://localhost:8080/portal/
 | `make web-logs`, `make worker-logs` | Follow the API's or the workers' logs |
 | `make makemigrations`, `make migrate` | Create and apply database migrations |
 | `make run-all-scrapers` (in `api/`) | Scrape every station's song once, to test scrapers |
+| `make messages`, `make compilemessages` (in `api/`) | List the admin's texts left to translate; build its Romanian catalogues (`start-docker` and `manage.py runserver` build them too): [docs/admin-romanian.md](docs/admin-romanian.md) |
 | `make dev-stream` | Run one station's live-streaming pod and open its dev player |
 | `make dev-stream-test` | The same, then run the end-to-end HLS tests against it |
 
@@ -116,6 +117,12 @@ python -m pytest -q tests --ignore=tests/test_hls_stream.py --ignore=tests/test_
 
 The two ignored files test a running stream: `make dev-stream-test`.
 
+### Dependencies and the shared apps
+
+`api/constraints.txt` pins every Python package; `make lock` (in `api/`) moves them to the newest versions the
+requirements allow and checks them with pip-audit. How to update the shared apps from superapp-labs, and the
+rules their admin sets (Content Security Policy, POST-only actions, request body limits): [CLAUDE.md](CLAUDE.md#shared-apps-superapp-labs).
+
 ## 🗂️ Project structure
 
 ```
@@ -128,6 +135,7 @@ backend/
 │   ├── live_streaming/     The pod's image: FFmpeg + NGINX, with a dev player
 │   ├── station_listing.py  Lists the stations the controller should run
 │   └── tests/
+├── image_proxy/            cdn.radiocrestin.ro: resizes the images of our bucket, by path (its README)
 ├── station-thumbnails/     Original station artwork
 ├── docs/screenshots/       The images in this README
 ├── docker-compose.yaml     The local stack
@@ -139,35 +147,19 @@ Coding conventions (services, admins, i18n, file layout): [`CLAUDE.md`](CLAUDE.m
 
 ## 🚀 Deploying
 
-Production runs on the `prod-rke2` Kubernetes cluster. Its config lives in the **private**
-[`bringes-infrastructure`](https://github.com/bringes/bringes-infrastructure) repository, environment
-`environments/radio_crestin_production` (one Fleet HelmOp per component; its README is the full guide).
-To ship the backend from `main`, in `bringes-infrastructure`:
+Production runs on Kubernetes. Its configuration, secrets and deploy steps live in a private infrastructure
+repository, not here: maintainers deploy from there.
 
-1. Build the image from a checkout of `main` (tag `YYYY.MM.DD-N`):
-   `docker buildx build --load --platform linux/amd64 -f backend/api/Dockerfile -t ghcr.io/radio-crestin/radio-crestin-backend:<tag> backend/api`
-   (`cli/bringes app build --env radio_crestin_production --image backend --checkout <path> --tag <tag>` prints it).
-2. Pass the CVE gate, from `environments/bringes_production`:
-   `make admit-images IMAGES="ghcr.io/radio-crestin/radio-crestin-backend:<tag>" SOURCE=local-radio-crestin-backend-<tag> ARGS=--from-docker`
-3. Set `<tag>` on `web`, `priorityWorker` and `worker` in `environments/radio_crestin_production/config/radio_crestin.yaml`,
-   then `make generate-manifests` there.
-4. Roll it out: `scripts/reconcile_fleet_applications.py --env environments/bringes_production
-   --name radio-crestin-production-radio-crestin-backend-app --apply --verify --wait` (migrations run as a Job).
-   If Fleet reports `chart version cannot be deployed: invalid characters in version`, it is ignoring the update
-   (the chart version only hashes the chart, not the values): raise the HelmOp's `spec.forceSyncGeneration` by one.
-5. Commit the tag bump and the new `registry/images/local-radio-crestin-backend-<tag>.yaml` lock.
-
-The stream controller, streamer and station-listing images follow the same steps (their `build:` entries in
-`radio_crestin.yaml`).
-
-**A new station's hosts must be allowed first.** The cluster reaches the internet only through an egress
-proxy: add the station's stream, metadata and website hosts to `radio-streams.allow` in
-`environments/bringes_production/config/egress_proxy.yaml`, then apply it
-(`terraform -chdir=environments/bringes_production apply -target='module.infrastructure.module.egress_proxy[0]'`).
-Until then its pod logs `input_relay: upstream unreachable`, the uptime check fails with
+**A new station's hosts must be allowed first.** Production reaches the internet only through an egress proxy:
+a new station's stream, metadata and website hosts, and any new outside service the API calls, must be allowed
+there. Until then its pod logs `input_relay: upstream unreachable`, the uptime check fails with
 `Tunnel connection failed: 403 Forbidden`, and the apps show the station as unavailable.
+Two services the API calls need it too: `www.resursecrestine.ro` (the verse of the day, the WhatsApp groups'
+feed; until it is allowed, `sync-daily-verses` retries until 07:00 and the TVs keep a stand-in) and `lrclib.net`
+(song lyrics, looked up only by hand with `fill_in_lyrics` since 2026-12-12 and never shown:
+`services/song_lyrics_versions.py`; until it is allowed, a run stops at its first request and logs `LRCLIB unreachable`).
 
-The image tag is the deploy's own counter. GitHub releases carry the repository's one version, for every
-app at once: [how to release](../README.md#-releases).
+The image tag (`YYYY.MM.DD-N`) is the deploy's own counter. GitHub releases carry the repository's one version,
+for every app at once: [how to release](../README.md#-releases).
 
 Part of the [Radio Crestin monorepo](../README.md).

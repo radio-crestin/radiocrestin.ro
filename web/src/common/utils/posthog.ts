@@ -4,7 +4,7 @@ import type { AnnouncementEventType, ClickTarget, Placement } from "@/models/Ann
 
 const POSTHOG_KEY = "phc_9lTquHDSyoFxkYq4VPd8cFiQ21VZd627Lv8jSV8S7Fi";
 
-// posthog-js (~58KB gzipped) is dynamically imported on idle so it stays out
+// posthog-js (~130KB gzipped) is dynamically imported on idle so it stays out
 // of the islands' hydration bundles. Events fired before it arrives are queued
 // and flushed in order once init completes.
 let client: PostHog | null = null;
@@ -94,7 +94,7 @@ export const initPostHog = () => {
 
 // Runs `fn` once the first contentful paint is on screen. Hydration often ends
 // before the first frame is presented, and an idle callback alone can then
-// start the ~73KB posthog-js download ahead of it, competing with the page's
+// start the ~130KB posthog-js download ahead of it, competing with the page's
 // own first-render bytes. Falls back to running right away where paint timing
 // is unsupported, and after 3s where no paint comes (background tabs).
 const afterFirstPaint = (fn: () => void) => {
@@ -379,4 +379,11 @@ export const trackAnnouncement = (
 
 export const trackContactSubmitted = (kind: string, source: string) => {
   withPostHog((ph) => ph.capture("contact_submitted", { kind, source }));
+};
+
+export type SharedSongAction = "shown" | "play_station" | "open_app" | "youtube" | "dismissed";
+
+/** A song shared from the apps (`/<slug>/melodie/<id>/`): seen, and what the visitor did with it. */
+export const trackSharedSong = (action: SharedSongAction, songId: number, stationSlug: string) => {
+  withPostHog((ph) => ph.capture("shared_song", { action, song_id: songId, station_slug: stationSlug }));
 };

@@ -1,69 +1,65 @@
 import 'dart:math' as math;
 
-/// A station's loudness correction (`audio_gain_db`, -20..+20 dB) as the
-/// player applies it.
+import 'hls_start_variant.dart';
+
+/// The station's loudness gain (`audio_gain_db`), where the app must apply
+/// it itself.
 ///
-/// The backend bakes the gain into the station's live HLS stream, so every
-/// station plays at about -16 LUFS there. A direct stream (the station's own
-/// Icecast/Shoutcast URL, played as a fallback) has none, so the app applies
-/// it itself: HLS ⇄ direct of the same station, and one station to the next,
-/// sound the same.
+/// Every station broadcasts at its own loudness, so the backend gives each
+/// one a fixed gain that brings it to about -16 LUFS. Its HLS pipeline
+/// applies the gain to the radio HLS it publishes on the origin's hosts
+/// ([HlsStartVariant.hosts]), so that stream already carries it and must
+/// not get it twice. Everything else a live radio station plays, its
+/// direct MP3/AAC stream above all, arrives as the station broadcasts it:
+/// there the app applies the gain.
 ///
-/// The gain splits in two, since a player's volume can't go above 1:
-/// - [volumeFactor], the part at or below 0 dB: it scales the player's
-///   volume, on top of the listener's volume and the sleep timer's fade.
-/// - [boostDb], the part above 0 dB: a real gain, where the platform has
-///   one with a limiter (Android's LoudnessEnhancer); elsewhere it is not
-///   applied, and the station plays at the volume it has (clamped at 1.0).
+/// An attenuation is the player's volume. A boost needs a gain stage after
+/// the decoder: Android's `LoudnessEnhancer`, which has its own limiter;
+/// the other platforms have none, and play a boost at 0 dB.
+///
+/// Playlist items, TV and video are not live radio: the gain is measured on
+/// a station's live audio, and they play as they are.
 class StationGain {
-  /// The loudness correction the stream plays with, in dB.
-  final double db;
+  const StationGain._();
 
-  const StationGain(this.db);
-
-  /// No correction.
-  static const StationGain none = StationGain(0);
-
-  /// The range the backend accepts (`Stations.audio_gain_db`).
-  static const double minDb = -20;
-  static const double maxDb = 20;
-
-  /// The `type` of a station's HLS stream in `station_streams`.
-  static const String hlsStreamType = 'HLS';
-
-  /// The gain for a stream of [streamType] of a station whose gain is
-  /// [stationGainDb].
-  ///
-  /// None on HLS (the gain is already in the stream), with nothing loaded
-  /// (a null type), or when the station has no gain (an API or cache from
-  /// before the field: null). Out-of-range or non-finite values are
-  /// clamped to the backend's range, or dropped.
-  factory StationGain.forStream({
+  /// The gain in dB the app applies to the stream of [streamType] at
+  /// [streamUrl] of a station whose gain is [stationGainDb]: the station's
+  /// gain, or 0 for a stream that carries it already ([carriesGain]) and
+  /// for a station without one.
+  static double decibelsToApply({
     required double? stationGainDb,
     required String? streamType,
+    required String streamUrl,
   }) {
-    if (streamType == null || streamType == hlsStreamType) return none;
-    final db = stationGainDb;
-    if (db == null || !db.isFinite || db == 0) return none;
-    return StationGain(db.clamp(minDb, maxDb).toDouble());
+    final gain = stationGainDb;
+    if (gain == null || !gain.isFinite) return 0;
+    if (carriesGain(streamType: streamType, streamUrl: streamUrl)) return 0;
+    return gain;
   }
 
-  /// The gain as an amplitude ratio: 10^(dB/20).
-  double get linear => math.pow(10, db / 20).toDouble();
+  /// Whether the stream already carries the station's gain: the radio HLS
+  /// the backend publishes on one of the origin's hosts. Another host's HLS
+  /// does not go through the backend's pipeline.
+  static bool carriesGain({
+    required String? streamType,
+    required String streamUrl,
+  }) {
+    if (streamType != 'HLS') return false;
+    final host = Uri.tryParse(streamUrl)?.host.toLowerCase();
+    return host != null && HlsStartVariant.hosts.contains(host);
+  }
 
-  /// What the player's volume is multiplied by: [linear] up to 1.0.
-  double get volumeFactor => db >= 0 ? 1.0 : linear;
+  /// The amplitude factor of [decibels]: 10^(dB/20), so -6 dB halves it.
+  static double linear(double decibels) =>
+      math.pow(10, decibels / 20).toDouble();
 
-  /// The part above 0 dB, for a gain effect with a limiter; 0 when the gain
-  /// is 0 or negative.
-  double get boostDb => db > 0 ? db : 0;
+  /// The volume factor that applies [decibels]: their factor for an
+  /// attenuation, 1 for 0 dB or a boost, which a volume cannot raise.
+  static double attenuation(double decibels) =>
+      decibels.isFinite && decibels < 0 ? linear(decibels) : 1;
 
-  @override
-  bool operator ==(Object other) => other is StationGain && other.db == db;
-
-  @override
-  int get hashCode => db.hashCode;
-
-  @override
-  String toString() => 'StationGain(${db}dB)';
+  /// The boost in dB a gain stage applies for [decibels]: 0 for an
+  /// attenuation, which the volume applies.
+  static double boost(double decibels) =>
+      decibels.isFinite && decibels > 0 ? decibels : 0;
 }

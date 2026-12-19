@@ -112,11 +112,11 @@ class DesktopStationCard extends StatefulWidget {
   static const double _titleGap = 10;
   static const double _lineGap = 2;
 
-  static const String hiddenLabel = 'Ascunsă';
+  static const String hiddenLabel = 'Ascuns';
   static const String unhideLabel = 'Reafișează';
   static const String playingLabel = 'Se redă';
   static const String pausedLabel = 'În pauză';
-  static const String downLabel = 'Stație posibil indisponibilă';
+  static const String downLabel = 'Postul pare indisponibil';
 
   @override
   State<DesktopStationCard> createState() => _DesktopStationCardState();
@@ -158,7 +158,7 @@ class _DesktopStationCardState extends State<DesktopStationCard> {
       if (!widget.hidden && station.isDown) DesktopStationCard.downLabel,
       if (!widget.hidden && !station.isDown && station.songLine.isNotEmpty)
         station.songLine,
-      if (widget.isFavorite) 'favorită',
+      if (widget.isFavorite) 'favorit',
     ];
     return parts.join(', ');
   }
@@ -793,7 +793,7 @@ class _Subtitle extends StatelessWidget {
       tvLiveFallback: true,
     );
     return _Line(
-      text: subtitle == null || subtitle.isEmpty ? 'Live' : subtitle,
+      text: subtitle == null || subtitle.isEmpty ? 'În direct' : subtitle,
     );
   }
 }
@@ -853,7 +853,7 @@ class _MetaLine extends StatelessWidget {
             ),
             const SizedBox(width: 2),
             Text(
-              rating.toStringAsFixed(1),
+              rating.toStringAsFixed(1).replaceFirst('.', ','),
               style: style.copyWith(
                 color: DesktopTokens.rating,
                 fontWeight: FontWeight.w600,

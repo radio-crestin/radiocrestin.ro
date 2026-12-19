@@ -1,0 +1,32 @@
+{% load i18n ui unfold %}{% comment %}The gallery's cards and modules (DESIGN_SYSTEM.md §9 Card, Property list), numbers and bars.{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-cards">
+    <h2 id="g-cards" class="el-sec-title">{% trans "Cards" %}</h2>
+    <div class="el-layout-side">
+        <div class="el-stack">
+            {% capture as card_action silent %}<a class="el-link" href="#g-cards">{% trans "View all" %}</a>{% endcapture %}
+            {% component "unfold/components/card.html" with title=_("Recommendations") description=_("Ways to get more out of the platform.") action=card_action %}
+                <p>{% trans "A module: the title 16/24 bold, links on the right, the body. A border, no shadow." %}</p>
+            {% endcomponent %}
+            {% component "unfold/components/card.html" with title=_("Facts in rows") %}
+                <div class="el-erows">
+                    {% component "ui/components/row.html" with label=_("Price list") hint=_("From the customer group.") %}<a class="el-link" href="#g-cards">{% trans "Retail" %}</a> <span class="el-mono">v3</span>{% endcomponent %}
+                    {% component "ui/components/row.html" with label=_("Delivery window") %}{% trans "Every day, all day" %} <span class="el-hint">{% trans "(default)" %}</span>{% endcomponent %}
+                </div>
+            {% endcomponent %}
+            <div class="el-offset">
+                <div class="el-gallery-pair">
+                    <div class="el-card el-card-pad"><b class="el-strong">{% trans "In an offset frame" %}</b><p class="el-muted">{% trans "White cards on the grey frame, no borders." %}</p></div>
+                    <div class="el-card el-card-pad"><b class="el-strong">{% trans "Balance" %}</b><p class="text-[20px] leading-7 font-semibold text-text tabular-nums">€8,200.00</p></div>
+                </div>
+            </div>
+        </div>
+        {% component "unfold/components/card.html" with title=_("Details") %}
+            {% component "ui/components/details_list.html" with rows=details %}{% endcomponent %}
+        {% endcomponent %}
+    </div>
+    {% component "ui/components/stat_strip.html" with stats=stats label=_("At a glance") %}{% endcomponent %}
+    <div class="el-gallery-fields">
+        <div class="el-stack-sm"><span class="el-strong">{% trans "Progress" %}</span>{% component "ui/components/bar.html" with percent=64 label=_("64% shipped") %}{% endcomponent %}</div>
+        <div class="el-stack-sm"><span class="el-strong">{% trans "A meter that needs a look" %}</span>{% component "ui/components/bar.html" with percent=91 fill="fill-warn-dot" %}{% endcomponent %}</div>
+        <div class="el-stack-sm"><span class="el-strong">{% trans "Parts of a whole" %}</span>{% component "ui/components/bar.html" with segments=bar_pieces height=2 css="h-2 w-full rounded-sm" label=_("6 paid, 2 open, 1 overdue") %}{% endcomponent %}</div>
+    </div>
+</section>

@@ -1,21 +1,25 @@
 /**
- * Writes dist/.well-known/apple-app-site-association: the file iOS fetches to let
- * the Radio Crestin app open www.radiocrestin.ro links (universal links), as
+ * Writes dist/client/.well-known/apple-app-site-association: the file iOS fetches to
+ * let the Radio Crestin app open www.radiocrestin.ro links (universal links), as
  * public/.well-known/assetlinks.json does for Android.
  *
- * It claims only the paths the app opens on its own:
+ * It keeps the components of public/.well-known/apple-app-site-association (a
+ * playlist item's ?item= link, the Apple TV's QR code), then claims the paths the
+ * app opens on its own:
  *   - /story/<slug>/  a story (the app's storySlugFromUri; /story/ alone is not one)
  *   - /<station>/...  a station page and its subpages (the app's stationSlugFromUri)
  * Every other page (FAQ, contact, statistici, ...) stays in Safari.
  *
  * The station list is read from the built pages (each station page has a
  * recent-songs subpage, no other page does), so it always matches what was built.
- * Served as application/json by public/_headers. Run after `astro build`.
+ * Served as application/json by public/_headers. Run after `astro build` (its assets
+ * are in dist/client/; the Worker in dist/server/).
  */
 const fs = require("node:fs");
 const path = require("node:path");
 
-const DIST = path.join(__dirname, "..", "dist");
+const DIST = path.join(__dirname, "..", "dist", "client");
+const PUBLIC_FILE = path.join(__dirname, "..", "public", ".well-known", "apple-app-site-association");
 
 // Apple Team ID + bundle ID of the Runner target (mobile/ios/Runner.xcodeproj).
 const APP_ID = "2KNY2RZVGC.com.radiocrestinsoftware.radioApp";
@@ -29,10 +33,18 @@ function stationSlugs(dist) {
     .sort();
 }
 
-function buildAssociation(slugs) {
+// The hand-written file's components (public/.well-known/), which the built one keeps first.
+function publicComponents(file = PUBLIC_FILE) {
+  if (!fs.existsSync(file)) return [];
+  const details = JSON.parse(fs.readFileSync(file, "utf8")).applinks?.details ?? [];
+  return details.filter((detail) => (detail.appIDs ?? []).includes(APP_ID)).flatMap((detail) => detail.components ?? []);
+}
+
+function buildAssociation(slugs, extraComponents = []) {
   // iOS 13+ reads appIDs + components ("?*": at least one character, so the
   // /story/ index itself is left out); older iOS reads appID + paths.
   const components = [
+    ...extraComponents,
     { "/": `${STORY_PREFIX}?*`, comment: "A story" },
     ...slugs.flatMap((slug) => [
       { "/": `/${slug}` },
@@ -55,8 +67,8 @@ if (require.main === module) {
   }
   const out = path.join(DIST, ".well-known", "apple-app-site-association");
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(buildAssociation(slugs)) + "\n");
+  fs.writeFileSync(out, JSON.stringify(buildAssociation(slugs, publicComponents())) + "\n");
   console.log(`[apple-app-site-association] wrote ${slugs.length} stations + stories to ${path.relative(process.cwd(), out)}`);
 }
 
-module.exports = { APP_ID, buildAssociation, stationSlugs };
+module.exports = { APP_ID, buildAssociation, publicComponents, stationSlugs };

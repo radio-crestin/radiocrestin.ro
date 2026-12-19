@@ -34,17 +34,24 @@ final class PlaybackCoordinator: ObservableObject {
     let player = AudioPlayer()
 
     private weak var appState: AppState?
+    private var songRatings: SongRatings?
     private let nowPlaying = NowPlayingCenter()
     private var stationChange: AnyCancellable?
     private var stationUpdate: AnyCancellable?
     private var seekModeChange: AnyCancellable?
+    private var maintenanceChange: AnyCancellable?
     private var pauseChange: AnyCancellable?
     private var connectingChange: AnyCancellable?
+    private var playingChange: AnyCancellable?
+    /// When a picked station loads: at once, or once a run of quick
+    /// presses stops.
+    private var loadSchedule = StationLoadSchedule()
 
     /// Wires everything once; later calls do nothing.
-    func start(appState: AppState) {
+    func start(appState: AppState, songRatings: SongRatings) {
         guard self.appState == nil else { return }
         self.appState = appState
+        self.songRatings = songRatings
         connectMetadataSync(appState: appState, player: player)
         // Restart playback only when the *station* changes, not when its
         // metadata does: every metadata merge re-publishes the station,
@@ -52,13 +59,14 @@ final class PlaybackCoordinator: ObservableObject {
         stationChange = appState.$currentStation
             .compactMap { $0 }
             .removeDuplicates { $0.id == $1.id }
-            .sink { [weak self] station in self?.player.play(station) }
+            .sink { [weak self] station in self?.tuneIn(to: station) }
         // New stream URLs for the same station reach the engine for its
-        // next retry round.
+        // next retry round, a new playlist refresh at once.
         stationUpdate = appState.$currentStation
             .compactMap { $0 }
             .removeDuplicates {
                 $0.id == $1.id && $0.stationStreams == $1.stationStreams
+                    && $0.playlistRefreshSeconds == $1.playlistRefreshSeconds
             }
             .sink { [weak self] station in
                 self?.player.stationDidUpdate(station)
@@ -69,6 +77,12 @@ final class PlaybackCoordinator: ObservableObject {
         seekModeChange = appState.$seekMode
             .removeDuplicates()
             .sink { [weak self] mode in self?.player.setSeekMode(mode) }
+        // Under maintenance the stations start on their own streams, HLS
+        // being down (see `AudioPlayer.skipsHls`).
+        maintenanceChange = appState.$maintenance
+            .map { $0 != nil }
+            .removeDuplicates()
+            .sink { [weak self] skips in self?.player.skipsHls = skips }
         // The engine publishes often during on-demand playback; the rows
         // only need to know whether the current station is paused.
         pauseChange = player.$state
@@ -80,6 +94,16 @@ final class PlaybackCoordinator: ObservableObject {
             .sink { [weak appState] paused in
                 appState?.isPlaybackPaused = paused
             }
+        // A play counts for "Pentru tine" once it has played 30 s.
+        playingChange = player.$state
+            .map { state in
+                if case .playing = state { return true }
+                return false
+            }
+            .removeDuplicates()
+            .sink { [weak appState] playing in
+                appState?.audioPlayingChanged(playing)
+            }
         connectingChange = player.$state
             .map { state in
                 if case .connecting = state { return true }
@@ -89,7 +113,18 @@ final class PlaybackCoordinator: ObservableObject {
             .sink { [weak appState] connecting in
                 appState?.isPlaybackConnecting = connecting
             }
-        nowPlaying.start(appState: appState, player: player, handler: self)
+        // A playlist played to its end hands over to the next station,
+        // as a radio would go on; with none after it, it plays again.
+        player.onPlaylistFinished = { [weak self] in
+            self?.skip(by: 1) ?? false
+        }
+        player.onPlaylistFetched = { [weak appState] stationId, items in
+            appState?.playlistFetched(items, forStationId: stationId)
+        }
+        nowPlaying.start(
+            appState: appState, player: player,
+            songRatings: songRatings, handler: self
+        )
     }
 
     /// The Siri Remote Play/Pause press handled in the app (the home
@@ -100,6 +135,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// played last, as Apple Music resumes its last item, without opening
     /// Now Playing over the screen the listener is on.
     func togglePlayback() {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let appState else { return }
         guard let station = appState.currentStation else {
             if let last = appState.lastPlayedStation {
@@ -122,6 +160,7 @@ final class PlaybackCoordinator: ObservableObject {
     /// failure: a press on its card on the home screen. Nothing to do
     /// while it plays or connects.
     func resume() {
+        StationStartTimeline.shared.pressed()
         guard let station = appState?.currentStation, !player.wantsToPlay
         else { return }
         if case .idle = player.state {
@@ -135,6 +174,9 @@ final class PlaybackCoordinator: ObservableObject {
     /// one was opened from. Returns false when there is none.
     @discardableResult
     func skip(by step: Int) -> Bool {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
         guard let appState, let current = appState.currentStation else {
             return false
         }
@@ -146,7 +188,45 @@ final class PlaybackCoordinator: ObservableObject {
         return true
     }
 
+    /// Previous / next as the player's buttons go: through a playlist's
+    /// items (`PlaylistStep`), then on to the station before or after.
+    /// Returns false when there is nothing that way.
+    @discardableResult
+    func step(by step: Int) -> Bool {
+        let timeline = StationStartTimeline.shared
+        timeline.pressed()
+        defer { timeline.handled() }
+        guard let station = appState?.currentStation else { return false }
+        guard station.kind == .playlist else { return skip(by: step) }
+        var moved = true
+        let toStation = { moved = self.skip(by: step) }
+        step > 0
+            ? PlaylistStep.next(player, orStation: toStation)
+            : PlaylistStep.previous(player, orStation: toStation)
+        return moved
+    }
+
     // MARK: - Private
+
+    /// Starts `station`, the one just picked, once the frame that shows it
+    /// is drawn: the audio's first steps (AVPlayer's items, the hold
+    /// proxy) and what they published made that frame wait. In a run of
+    /// quick presses only the station the listener stops on loads (see
+    /// `StationLoadSchedule`).
+    private func tuneIn(to station: Station) {
+        let load = loadSchedule.picked(at: ProcessInfo.processInfo.systemUptime)
+        RunLoopFrame.afterCommit { [weak self] in
+            // Another pick came within the frame: it starts instead.
+            guard let self, appState?.currentStation?.id == station.id
+            else { return }
+            switch load {
+            case .now:
+                player.play(station)
+            case .afterSettling(let seconds):
+                player.play(station, afterSettling: seconds)
+            }
+        }
+    }
 
     private func connectMetadataSync(appState: AppState, player: AudioPlayer) {
         // Wired before the first fetch so an HLS stream already playing
@@ -222,10 +302,27 @@ extension PlaybackCoordinator: RemoteCommandHandling {
             // Connecting counts: pausing cancels a connection or a pending
             // retry, as the on-screen button does.
             if player.wantsToPlay { player.togglePlayPause() }
-        case .nextStation:
-            return skip(by: 1) ? .success : .noSuchContent
-        case .previousStation:
-            return skip(by: -1) ? .success : .noSuchContent
+        case .next:
+            // Among a playlist's items; after its last, the next station.
+            return step(by: 1) ? .success : .noSuchContent
+        case .previous:
+            return step(by: -1) ? .success : .noSuchContent
+        case .skip(let seconds):
+            // A live station has nothing to skip through: fast-forward
+            // and rewind change the station, as on Android TV.
+            guard station.kind == .playlist else {
+                return skip(by: seconds > 0 ? 1 : -1) ? .success : .noSuchContent
+            }
+            player.seek(by: seconds)
+        case .seek(let position):
+            guard station.kind == .playlist else { return .commandFailed }
+            player.seek(to: position)
+        case .rate(let rating):
+            guard let songRatings, !station.songTitle.isEmpty else {
+                return .commandFailed
+            }
+            songRatings.press(rating, for: station)
+            nowPlaying.ratingChanged(for: station)
         }
         return .success
     }

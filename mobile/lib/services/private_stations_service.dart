@@ -6,6 +6,7 @@ import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:radio_crestin/constants.dart';
 import 'package:radio_crestin/globals.dart' as globals;
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/utils/api_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -160,7 +161,10 @@ class PrivateStationsService {
             rawStations: raw);
       }
 
-      if (response.statusCode == 404) {
+      // The maintenance page's 404 says nothing about the endpoint: asked
+      // again once the servers are back.
+      final maintenance = ApiMaintenance.instance.observeResponse(response);
+      if (response.statusCode == 404 && !maintenance) {
         _sessionGateClosed = true;
         _log('404 (not deployed) → keep last known, gate closed');
         return const PrivateStationsResult(PrivateFetchOutcome.notDeployed);

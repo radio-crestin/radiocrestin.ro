@@ -1,0 +1,8 @@
+{% load i18n ui %}{% comment %}
+The toast region, on every page (skeleton.html): Django messages of level
+success and info show here (warnings and errors stay in the page, as
+callouts: unfold/helpers/messages.html). htmx responses add theirs out of
+band. ui.js fades each out after a few seconds; × closes it.
+`data-failed`: what motion.js says here when an action the page sent by itself
+got no usable answer; such a toast stays until closed.
+{% endcomment %}<div id="ui-toasts" class="el-toasts" aria-live="polite" data-failed="{% translate 'That did not go through: the platform gave no proper answer. Reload the page to see what was done, then try again.' %}" data-dismiss="{% translate 'Dismiss' %}">{% for message in messages|toast_messages %}{% include "ui/components/toast.html" %}{% endfor %}</div>

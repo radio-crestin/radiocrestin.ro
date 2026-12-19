@@ -1,0 +1,354 @@
+@use "public/styles/mixinHelper";
+
+// Sits under the station header, above its announcements, in its frame:
+// same width, surface and rounding family, so it reads as part of the
+// page rather than a banner.
+.card {
+  position: relative;
+  max-width: 1350px;
+  box-sizing: border-box;
+  margin: 15px auto 0;
+  padding: 26px 35px;
+  border-radius: 32px;
+  background: var(--bg-header-container);
+  border: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
+  animation: cardIn 0.3s ease both;
+
+  @include mixinHelper.onTablet {
+    margin: 12px 12px 0;
+    padding: 18px 18px 20px;
+    border-radius: 24px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  max-width: 1230px;
+  margin: 0 auto;
+
+  @include mixinHelper.onTablet {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 16px;
+    // Room for the close button beside the text
+    padding-right: 22px;
+  }
+}
+
+.artwork {
+  width: 132px;
+  height: 132px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-color) 8%, transparent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  @include mixinHelper.onTablet {
+    width: 88px;
+    height: 88px;
+    border-radius: 14px;
+  }
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fdae1c;
+
+  // The play button's amber, deepened to read on the light cream frame
+  :global([data-theme="light"]) & {
+    color: #a86400;
+  }
+
+  @include mixinHelper.onTablet {
+    font-size: 11px;
+  }
+}
+
+.title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--text-color);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+
+  @include mixinHelper.onTablet {
+    font-size: 19px;
+  }
+}
+
+.artist {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--header-subtext-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @include mixinHelper.onTablet {
+    font-size: 15px;
+  }
+}
+
+.heard_on {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--header-subtext-color);
+  min-width: 0;
+
+  img {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  span {
+    color: var(--header-subtext-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  strong {
+    color: var(--text-color);
+    font-weight: 600;
+  }
+
+  @include mixinHelper.onTablet {
+    font-size: 13px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 230px;
+  // Clear of the close button in the corner
+  padding-right: 34px;
+
+  @include mixinHelper.onTablet {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
+    padding-right: 0;
+    gap: 8px;
+    margin-right: -22px;
+  }
+
+  // A phone: one button a line, the full width, easy to tap.
+  @include mixinHelper.onMobile {
+    flex-direction: column;
+    margin-right: 0;
+
+    .button {
+      width: 100%;
+      min-height: 46px;
+    }
+  }
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-sizing: border-box;
+  padding: 11px 20px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  img,
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text-color);
+    outline-offset: 3px;
+  }
+
+  @include mixinHelper.onTablet {
+    flex: 1 1 0;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+}
+
+// The page's play button: flat yellow, darker on hover and press
+.primary {
+  border: none;
+  background: #fdae1c;
+  color: #1a1a1a;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #f3a30f;
+    }
+  }
+
+  &:active {
+    background: #e2960a;
+  }
+
+  @include mixinHelper.onTablet {
+    flex-basis: 100%;
+  }
+}
+
+.secondary {
+  border: 1px solid color-mix(in srgb, var(--text-color) 18%, transparent);
+  background: color-mix(in srgb, var(--bg-body) 55%, transparent);
+  color: var(--text-color);
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, var(--text-color) 10%, transparent);
+    }
+  }
+
+  &:active {
+    background: color-mix(in srgb, var(--text-color) 16%, transparent);
+  }
+}
+
+// Fixed 18px stage for the play, pause and spinner glyphs, so the label
+// never moves when the state changes
+.icon_slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--header-subtext-color);
+  cursor: pointer;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, var(--text-color) 10%, transparent);
+      color: var(--text-color);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text-color);
+  }
+
+  @include mixinHelper.onTablet {
+    top: 10px;
+    right: 10px;
+  }
+}
+
+.shimmer {
+  background: color-mix(in srgb, var(--text-color) 9%, transparent);
+  animation: pulse 1.4s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.line,
+.line_big {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+}
+
+.line_big {
+  height: 28px;
+  margin: 4px 0;
+
+  @include mixinHelper.onTablet {
+    height: 20px;
+  }
+}

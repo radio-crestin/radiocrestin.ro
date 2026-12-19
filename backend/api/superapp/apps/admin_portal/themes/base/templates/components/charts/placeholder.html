@@ -1,0 +1,29 @@
+{% load l10n %}{% comment %}
+An empty chart's stand-in (components/charts/placeholder.py): its kind's shape in grey at low opacity, always the same
+drawing, hidden from screen readers and the pointer. line / area: a gentle line (filled) over faint gridlines; bar: a
+row of bars; meter: a bar and three legend rows; donut: a ring; metric: a number bar over a line; list: three rows.
+SVGs fill their box (viewBox stretched, strokes kept thin); the words over it are the caller's.
+{% endcomment %}{% localize off %}<div class="el-chart-ph is-{{ kind }}" aria-hidden="true">
+{% if kind == "line" or kind == "area" or kind == "metric" %}
+    {% if kind == "metric" %}<span class="el-ph-bar is-value"></span><span class="el-ph-bar is-sub"></span>{% endif %}
+    <svg class="el-ph-plot" viewBox="0 0 100 60" preserveAspectRatio="none" focusable="false">
+        <line class="el-ph-grid" x1="0" x2="100" y1="20" y2="20" vector-effect="non-scaling-stroke"/>
+        <line class="el-ph-grid" x1="0" x2="100" y1="40" y2="40" vector-effect="non-scaling-stroke"/>
+        <line class="el-ph-base" x1="0" x2="100" y1="59.5" y2="59.5" vector-effect="non-scaling-stroke"/>
+        {% if kind != "line" %}<path class="el-ph-fill" d="{{ area }}"/>{% endif %}
+        <path class="el-ph-line" d="{{ line }}" vector-effect="non-scaling-stroke"/>
+    </svg>
+{% elif kind == "bar" %}
+    <svg class="el-ph-plot" viewBox="0 0 100 60" preserveAspectRatio="none" focusable="false">
+        {% for bar in bars %}<rect class="el-ph-shape" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.w }}" height="{{ bar.h }}"/>{% endfor %}
+        <line class="el-ph-base" x1="0" x2="100" y1="59.5" y2="59.5" vector-effect="non-scaling-stroke"/>
+    </svg>
+{% elif kind == "donut" %}
+    <svg class="el-ph-ring" viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="50" r="36" class="el-ph-ring-track"/></svg>
+{% elif kind == "meter" %}
+    <span class="el-ph-bar is-meter"></span>
+    {% for _ in "123" %}<span class="el-ph-row"><span class="el-ph-dot is-square"></span><span class="el-ph-bar is-w{{ forloop.counter }}"></span><span class="el-ph-bar is-end"></span></span>{% endfor %}
+{% else %}
+    {% for _ in "123" %}<span class="el-ph-row"><span class="el-ph-dot"></span><span class="el-ph-lines"><span class="el-ph-bar is-w{{ forloop.counter }}"></span><span class="el-ph-bar is-sub"></span></span><span class="el-ph-bar is-end"></span></span>{% endfor %}
+{% endif %}
+</div>{% endlocalize %}

@@ -1,0 +1,42 @@
+{% load i18n ui unfold %}{% comment %}
+"Add charts" (ui/dashboard/views.py CatalogueView; payments.md "Home overview customisation"): every widget the person
+may add, grouped, each a live preview (its own fragment, loaded as it comes into view) with a tick: ⊕ when it isn't on
+the dashboard, ✓ when it is. The whole card toggles it (elDashCatalogue). Nothing changes until Apply (LayoutView,
+mode "choose"): kept widgets stay in place, new ones go at the end.
+In a container (R1's large dialog, 944 px: ui/containers/frame.html) Apply posts back into it and closes it, and the
+dashboard's grid loads again; Esc, × or the scrim with changed ticks ask first, Cancel discards. Without one (a page
+of its own, no JavaScript) the form posts and Cancel goes back to next.
+Context: groups ([{title, items: [{widget, url, chosen}]}]), layout_url, next, container, errors.
+{% endcomment %}{% capture as cards silent %}
+    <input type="hidden" name="mode" value="choose"><input type="hidden" name="next" value="{{ next }}">
+    <div class="el-dcat-body" x-data="elDashCatalogue">
+        {% for group in groups %}
+            <section class="el-dcat-group" aria-labelledby="ui-dcat-g{{ forloop.counter }}">
+                <h3 id="ui-dcat-g{{ forloop.counter }}" class="el-dcat-group-title">{{ group.title }}</h3>
+                <ul class="el-dcat-list">
+                    {% for item in group.items %}
+                        <li class="el-dcat-card el-span-{{ item.widget.span }}" x-on:click="pick($event)">
+                            <input type="checkbox" class="el-dcat-check el-sr" id="ui-dcat-{{ item.widget.slug }}" name="widgets" value="{{ item.widget.slug }}"{% if item.chosen %} checked{% endif %}>
+                            <label class="el-dcat-tick" for="ui-dcat-{{ item.widget.slug }}"><span class="el-sr">{% if item.chosen %}{% blocktrans with title=item.widget.title %}{{ title }}, on your overview{% endblocktrans %}{% else %}{{ item.widget.title }}{% endif %}</span>{% icon "plus" size=14 css="el-dcat-off" %}{% icon "check" size=14 css="el-dcat-on" %}</label>
+                            <div class="el-dcat-preview" inert>
+                                <div hx-get="{{ item.url }}" hx-trigger="intersect once" hx-target="this" hx-swap="outerHTML" hx-select="unset" hx-push-url="false">{% include item.widget.skeleton_template with widget=item.widget %}</div>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% empty %}
+            <p class="el-muted">{% trans "No charts to add." %}</p>
+        {% endfor %}
+    </div>
+{% endcapture %}{% if container %}
+{% component "ui/containers/frame.html" with title=_("Add charts") summary=_("Pick the charts for your overview. New ones go at the end.") action=layout_url submit=_("Apply") size="lg" css="el-dcat" errors=errors errors_shown=errors %}{{ cards }}{% endcomponent %}
+{% else %}
+<form class="el-dcat-form" method="post" action="{{ layout_url }}" data-dirty-guard x-data="elDirtyForm">
+    {% csrf_token %}{{ cards }}
+    <div class="el-dcat-foot">
+        <a class="el-btn" href="{{ next }}" data-dirty-skip>{% trans "Cancel" %}</a>
+        <button type="submit" class="el-btn el-btn-primary">{% trans "Apply" %}</button>
+    </div>
+</form>
+{% endif %}

@@ -56,7 +56,7 @@ class DesktopStationMenu extends StatefulWidget {
   static const String removeFavoriteLabel = 'Elimină din favorite';
   static const String shareLabel = 'Distribuie…';
   static const String copyLinkLabel = 'Copiază linkul';
-  static const String hideLabel = 'Ascunde stația';
+  static const String hideLabel = 'Ascunde postul';
 
   @override
   State<DesktopStationMenu> createState() => DesktopStationMenuState();

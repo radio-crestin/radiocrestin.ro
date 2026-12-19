@@ -1,0 +1,254 @@
+import SwiftUI
+
+/// The menu that opens under Settings in the top right corner while the
+/// focus is on Settings or in the menu (the user: "melodii recente,
+/// distribuie, semineu, somn should be moved in an automatically opened
+/// menu when going to settings"). A glass platter that grows out of the
+/// button with the system's spring, as tvOS's own menus do; its rows light
+/// up white under the focus.
+struct CornerMenuPanel<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) { content }
+            // Room for the focused row's lift inside the platter.
+            .padding(16)
+            .frame(width: CornerMenuLayout.width)
+            .menuPlatter()
+            .shadow(color: .black.opacity(0.35), radius: 30, y: 14)
+    }
+}
+
+enum CornerMenuLayout {
+    static let width: CGFloat = 540
+    /// From the buttons' line to the menu: close under them (the user:
+    /// "make it a bit closer to the buttons"). The focus goes past
+    /// Settings to the first row, so no name shows under it.
+    static let gap: CGFloat = 22
+}
+
+extension AnyTransition {
+    /// Out of the button above it: grows from its top right corner and
+    /// fades in; shrinks back into it.
+    static var cornerMenu: AnyTransition {
+        .asymmetric(
+            insertion: .scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity),
+            removal: .scale(scale: 0.85, anchor: .topTrailing).combined(with: .opacity)
+        )
+    }
+}
+
+extension Animation {
+    /// The system menus' quick spring.
+    static var cornerMenu: Animation { .spring(response: 0.32, dampingFraction: 0.86) }
+}
+
+private extension View {
+    /// Clear Liquid Glass from tvOS 26 (the system's thinnest material
+    /// before): what is behind shows through (the user: "the background
+    /// easier to see"), over a light dim that keeps the rows legible, as
+    /// Apple asks of clear glass, and a fine light edge that draws the
+    /// platter on a dark picture.
+    @ViewBuilder
+    func menuPlatter() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
+        Group {
+            if #available(tvOS 26.0, *) {
+                glassEffect(.clear, in: shape)
+            } else {
+                background(.ultraThinMaterial, in: shape)
+            }
+        }
+        .background(Color.black.opacity(0.22), in: shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.22), lineWidth: 1.5))
+    }
+}
+
+/// A row of the menu: a symbol, a name, and on the right what it is set
+/// to (the sleep timer's end, the fire's download).
+struct CornerMenuRowLabel: View {
+    let icon: String
+    let title: String
+    var detail: String? = nil
+    var isLoading = false
+    /// Pink while what it turns on is on (the fire, the sleep timer).
+    var isOn = false
+
+    var body: some View {
+        HStack(spacing: 18) {
+            ZStack {
+                if isLoading {
+                    ProgressView().scaleEffect(0.7)
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: 26, weight: .semibold))
+                }
+            }
+            .frame(width: 36)
+            Text(title)
+                .font(.system(size: 26, weight: .semibold))
+                .lineLimit(1)
+            Spacer(minLength: 12)
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 22, weight: .medium))
+                    .lineLimit(1)
+                    .opacity(0.7)
+            }
+        }
+        .modifier(OnTint(isOn: isOn))
+    }
+
+    /// The symbol and name pink while on, as the corner's buttons were;
+    /// dark on the focus's white, which pink would not read on.
+    private struct OnTint: ViewModifier {
+        let isOn: Bool
+        @Environment(\.isFocused) private var isFocused
+
+        func body(content: Content) -> some View {
+            content.foregroundStyle(isOn && !isFocused ? Theme.primary : Color.primary)
+        }
+    }
+}
+
+/// The rows' look: clear at rest, a white rounded row under the focus,
+/// with the text turned dark, lifted a little, as in the system's menus.
+struct CornerMenuRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .environment(\.colorScheme, isFocused ? .light : .dark)
+                .padding(.horizontal, 22)
+                .frame(height: 68)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(.white)
+                        .opacity(isFocused ? 1 : 0)
+                        .shadow(color: .black.opacity(isFocused ? 0.25 : 0), radius: 12, y: 6)
+                }
+                .scaleEffect(configuration.isPressed ? 0.98 : (isFocused ? 1.02 : 1))
+                .animation(.snappy(duration: 0.18), value: isFocused)
+                .animation(.snappy(duration: 0.12), value: configuration.isPressed)
+        }
+    }
+}
+
+/// A row that does one thing on a press.
+struct CornerMenuRow: View {
+    let icon: String
+    let title: String
+    var detail: String? = nil
+    var isLoading = false
+    var isOn = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            CornerMenuRowLabel(icon: icon, title: title, detail: detail,
+                               isLoading: isLoading, isOn: isOn)
+        }
+        .buttonStyle(CornerMenuRowStyle())
+        .accessibilityLabel(detail.map { "\(title), \($0)" } ?? title)
+    }
+}
+
+/// "Pornește șemineul" / "Oprește șemineul" (the user: "make sure the label
+/// is like porneste semineul, opreste semineul"); while the fire's files
+/// download, how far along; once they failed, a press tries again.
+struct FireplaceMenuRow: View {
+    @ObservedObject var settings: FireplaceSettings
+    @ObservedObject private var videos = Fireplace.shared.videos
+
+    var body: some View {
+        let isOn = settings.isOn
+        let files = videos.files
+        CornerMenuRow(
+            icon: isOn && files != .failed ? "flame.fill" : "flame",
+            title: Self.title(isOn: isOn, files: files),
+            detail: Self.detail(isOn: isOn, files: files),
+            isLoading: isOn && files.isDownloading,
+            isOn: isOn && files == .ready,
+            action: press
+        )
+    }
+
+    private func press() {
+        if settings.isOn, videos.files == .failed {
+            Fireplace.shared.retryDownload()
+        } else {
+            settings.toggle()
+        }
+    }
+
+    /// What a press does.
+    static func title(isOn: Bool, files: BackgroundVideoStore.FilesState) -> String {
+        guard isOn else { return "Pornește șemineul" }
+        return files == .failed ? "Reîncearcă șemineul" : "Oprește șemineul"
+    }
+
+    /// How the fire's files are, while it burns: downloading, failed.
+    static func detail(isOn: Bool, files: BackgroundVideoStore.FilesState) -> String? {
+        guard isOn else { return nil }
+        switch files {
+        case let .downloading(fraction): return "Se descarcă · \(Int((fraction * 100).rounded()))%"
+        case .failed: return "Nu s-a descărcat"
+        case .idle, .ready: return nil
+        }
+    }
+}
+
+/// "Somn", its delays in the system's own menu; on the right, when the
+/// timer ends while it runs.
+struct SleepMenuRow: View {
+    @ObservedObject var nightModes: NightModes
+
+    var body: some View {
+        Menu {
+            ForEach(NightModes.sleepChoices, id: \.self) { delay in
+                Button {
+                    nightModes.setSleep(after: delay)
+                } label: {
+                    if nightModes.sleepDelay == delay {
+                        Label(DelayLabel.text(delay), systemImage: "checkmark")
+                    } else {
+                        Text(DelayLabel.text(delay))
+                    }
+                }
+            }
+        } label: {
+            CornerMenuRowLabel(
+                icon: nightModes.sleepsAt == nil ? "moon.zzz" : "moon.zzz.fill",
+                title: "Somn",
+                detail: Self.detail(nightModes),
+                isOn: nightModes.sleepsAt != nil
+            )
+        }
+        .menuStyle(.button)
+        .buttonStyle(CornerMenuRowStyle())
+        .accessibilityLabel(SleepTimerName.text(nightModes))
+    }
+
+    /// "Oprit", or "până la 23:10" while it runs.
+    @MainActor
+    static func detail(_ nightModes: NightModes) -> String {
+        guard let sleepsAt = nightModes.sleepsAt else { return "Oprit" }
+        return "până la \(sleepsAt.formatted(date: .omitted, time: .shortened))"
+    }
+}
+
+/// The sleep timer's name for VoiceOver: "Somn", and when it ends.
+@MainActor
+enum SleepTimerName {
+    static func text(_ nightModes: NightModes) -> String {
+        guard let sleepsAt = nightModes.sleepsAt else { return "Somn" }
+        return "Somn · până la \(sleepsAt.formatted(date: .omitted, time: .shortened))"
+    }
+}

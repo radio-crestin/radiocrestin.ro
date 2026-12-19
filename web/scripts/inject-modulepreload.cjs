@@ -12,7 +12,8 @@
 const fs = require("fs");
 const path = require("path");
 
-const DIST = path.join(__dirname, "..", "dist");
+// The static site, as `astro build` writes it for the Cloudflare adapter (the Worker is in dist/server/).
+const DIST = path.join(__dirname, "..", "dist", "client");
 
 // Static `import ... from "x"` / `import "x"` / `export ... from "x"` in the
 // minified output. Dynamic `import("x")` never matches: the "(" after import

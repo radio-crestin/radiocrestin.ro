@@ -72,7 +72,7 @@ abstract final class AppStartLog {
       'timezone_offset_minutes': now.timeZoneOffset.inMinutes,
       'seek_mode': SeekModeManager.seekMode.value.name,
       'unstable_connection': SeekModeManager.isUnstableConnection,
-      'auto_start': prefs.getBool('_autoStartStation') ?? true,
+      'auto_start': prefs.getBool('_autoStartStation') ?? false,
       'notifications': prefs.getBool('_notificationsEnabled') ?? true,
       'developer_mode': prefs.getBool('developer_mode_enabled') ?? false,
       'hls_watchdog': HlsHealthWatchdogFlag.instance.enabled,

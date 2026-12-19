@@ -13,8 +13,8 @@ class StationSortLabels {
     StationSortOption.recommended: 'Pentru tine',
     StationSortOption.mostPlayed: 'Cele mai ascultate de tine',
     StationSortOption.listeners: 'După numărul de ascultători',
-    StationSortOption.rating: 'După rating',
-    StationSortOption.alphabetical: 'Sortate alfabetic',
+    StationSortOption.rating: 'După notele ascultătorilor',
+    StationSortOption.alphabetical: 'Alfabetic',
   };
 
   static const Map<StationSortOption, IconData> icons = {

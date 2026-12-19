@@ -100,14 +100,16 @@ final class SongHistoryStoreTests: XCTestCase {
         XCTAssertEqual(store.entries(for: "s").count, 1)
     }
 
-    func test_seed_caps_at_20_entries() {
+    /// The plays keep to the timeline's capacity, but "Melodii recente"
+    /// lists every song of the API's hour (`SongHistoryStore.archives`).
+    func test_seed_lists_every_play_of_the_hour_past_the_capacity() {
         let store = SongHistoryStore()
         let now = Date()
         let entries = (0..<30).map {
             SongEntry(title: "S\($0)", artist: "A",
-                      timestamp: now.addingTimeInterval(Double(-$0)))
+                      timestamp: now.addingTimeInterval(Double(-$0 * 60)))
         }
         store.seed(entries, for: "s")
-        XCTAssertEqual(store.entries(for: "s").count, 20)
+        XCTAssertEqual(store.entries(for: "s").map(\.title), entries.map(\.title))
     }
 }

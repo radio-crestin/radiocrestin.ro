@@ -1,0 +1,5 @@
+{% comment %}
+Structured input (ui/structured_input.py): the textarea is what the form submits
+and what works without JavaScript; the theme's script builds the editor in this
+container from data-structured (an attribute, so it survives htmx swaps).
+{% endcomment %}<div class="el-si" data-structured="{{ widget.structured_json }}">{% include "django/forms/widgets/textarea.html" %}</div>
