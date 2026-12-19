@@ -82,6 +82,7 @@ class BoundDetailsTests(TestCase):
 
 
 class ClientAddressTests(TestCase):
+    @override_settings(SUPERAPP_AUDIT_TRUSTED_PROXIES=None)
     def test_forwarded_header_ignored_without_trusted_proxies(self):
         request = _request(REMOTE_ADDR="10.0.0.5", HTTP_X_FORWARDED_FOR="203.0.113.9")
         self.assertEqual(client_address(request), "10.0.0.5")

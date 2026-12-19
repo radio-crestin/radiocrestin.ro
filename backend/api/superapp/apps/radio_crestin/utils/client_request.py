@@ -22,10 +22,15 @@ CLOUDFLARE_CIDRS = (
 )
 
 
+def trusted_proxy_cidrs() -> list[str]:
+    """Every proxy network whose forwarded hops are believed (the cluster's, then Cloudflare's)."""
+    cidrs = os.environ.get('TRUSTED_PROXY_CIDRS') or PRIVATE_PROXY_CIDRS
+    return [c.strip() for c in f'{cidrs},{CLOUDFLARE_CIDRS}'.split(',') if c.strip()]
+
+
 @functools.cache
 def _trusted_networks():
-    cidrs = os.environ.get('TRUSTED_PROXY_CIDRS') or PRIVATE_PROXY_CIDRS
-    return tuple(ipaddress.ip_network(c.strip()) for c in f'{cidrs},{CLOUDFLARE_CIDRS}'.split(',') if c.strip())
+    return tuple(ipaddress.ip_network(cidr) for cidr in trusted_proxy_cidrs())
 
 
 def _is_trusted_proxy(ip: str) -> bool:

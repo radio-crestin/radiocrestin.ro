@@ -35,14 +35,21 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
 ALLOWED_HOSTS = environ.get("ALLOWED_HOSTS", "").split(",") + ['localhost', '127.0.0.1']
-ALLOWED_HOSTS = [host for host in ALLOWED_HOSTS if host.strip()]
+ALLOWED_HOSTS = [host.strip() for host in ALLOWED_HOSTS if host.strip()]
 if DEBUG:
     ALLOWED_HOSTS = ['*']
 
 CSRF_TRUSTED_ORIGINS = environ.get(
     "CSRF_TRUSTED_ORIGINS", ""
 ).split(",") + ['http://localhost:8080', 'http://localhost:3000']
-CSRF_TRUSTED_ORIGINS = [host for host in CSRF_TRUSTED_ORIGINS if host.strip()]
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in CSRF_TRUSTED_ORIGINS if origin.strip()]
+
+# Behind the proxy (Cloudflare, then Traefik, which keeps the scheme only from Cloudflare and sets it otherwise):
+# HTTPS is what the visitor used, so request.is_secure() and absolute links say https. Without DEBUG (production)
+# the session and CSRF cookies are sent over HTTPS only: the admin is public, and a typed http:// link would
+# otherwise carry the session in clear before the redirect.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 # A refused form gets the admin's page, in its language (handlers 400-500: superapp/urls.py).
 CSRF_FAILURE_VIEW = "superapp.apps.admin_portal.errors.csrf_failure"
 
@@ -452,6 +459,12 @@ cap_daily_mail(globals())
 # account with that address"): fewer than allauth's default 20/m/ip, 5/m/key, so they can't use up the day's account
 # mail (mail/capped_backend.py). allauth keeps its defaults for the other actions.
 ACCOUNT_RATE_LIMITS = {"reset_password": "10/h/ip,3/h/key"}
+
+# The visitor's address behind Cloudflare and Traefik, for the audit trail as for the rate limits (allauth's go
+# through PartnerAccountAdapter.get_client_ip): the proxies radio_crestin/utils/client_request.py believes.
+from superapp.apps.radio_crestin.utils.client_request import trusted_proxy_cidrs
+
+SUPERAPP_AUDIT_TRUSTED_PROXIES = trusted_proxy_cidrs()
 
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
