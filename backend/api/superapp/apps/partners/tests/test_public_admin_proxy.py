@@ -41,6 +41,14 @@ class VisitorAddressTests(SimpleTestCase):
     def test_the_audit_trail_records_the_visitor(self):
         self.assertEqual(client_address(through_cloudflare()), VISITOR)
 
+    def test_a_visitor_on_a_cloudflare_address_cannot_forge_one(self):
+        # WARP's and Workers' addresses are Cloudflare's: the hop they send further left is not believed.
+        warp = '104.28.12.34'
+        request = RequestFactory().get('/accounts/login/', REMOTE_ADDR=TRAEFIK,
+                                       HTTP_X_FORWARDED_FOR=f'203.0.113.66, {warp}, {CLOUDFLARE_EDGE}')
+        self.assertEqual(get_adapter().get_client_ip(request), warp)
+        self.assertEqual(client_address(request), warp)
+
 
 @override_settings(ALLOWED_HOSTS=['admin.radiocrestin.ro'])
 class HttpsBehindTheProxyTests(SimpleTestCase):
