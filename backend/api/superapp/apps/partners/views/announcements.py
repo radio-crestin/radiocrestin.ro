@@ -3,10 +3,10 @@ where the announcements will be displayed and how they will look like"): a dialo
 itself on the partner's first visit (`opens_by_itself`, once per partner: PartnerAccount.announcements_explained_at,
 set when the explainer is first shown) and from the list's "Where do announcements appear?" any time after.
 
-The previews copy how listeners see an announcement placed inside a station: on its page on radiocrestin.ro, the bell
-by the player opens "Anunțuri ale postului" with a card per announcement (web Announcements/StationAnnouncements.tsx,
-StaticCard.tsx); in the app, the bell in the player opens the same sheet (mobile widgets/station_announcements.dart,
-announcement_card.dart). The partner's newest announcement fills them, else an example."""
+The preview is one sample, drawn as a screenshot of the station's page on radiocrestin.ro (the user, 2026-12-19: "show
+only one sample notification with kind of a screenshot from the website"): the bell by the player opens "Anunțuri ale
+postului" with a card per announcement (web Announcements/StationAnnouncements.tsx, StaticCard.tsx); the app's sheet
+is the same, so the explainer only names it. The partner's newest announcement fills it, else an example."""
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -54,16 +54,18 @@ def mark_explained(account):
 
 
 def sample(owner) -> dict:
-    """What the previews show: the owner's newest announcement, else an example; and its first station's name."""
+    """What the preview shows: the owner's newest announcement, else an example; and its first station's name and
+    address on the website."""
     stations = list(Stations.objects.filter(owner=owner, disabled=False).order_by(*station_reviews.ORDER)[:1]) \
         if owner is not None else []
     station = stations[0].title if stations else 'Radio Exemplu'
+    slug = stations[0].slug if stations else 'radio-exemplu'
     newest = (Announcement.objects.filter(owner=owner).order_by('-starts_at', '-pk').first()
               if owner is not None else None)
     if newest is not None and newest.title:
-        return {'station': station, 'title': newest.title, 'button': newest.action_label,
+        return {'station': station, 'slug': slug, 'title': newest.title, 'button': newest.action_label,
                 'body': mark_safe(announcement_html.body_html(newest.body_markdown))}  # sanitized: b, i, a, br
-    return {'station': station, 'title': gettext('Christmas concert, live'),
+    return {'station': station, 'slug': slug, 'title': gettext('Christmas concert, live'),
             'body': format_html(gettext('Join us on {} for carols sung live in the studio.'),
                                 format_html('<strong>{}</strong>', gettext('Sunday at 18:00'))),
             'button': gettext('Details')}
