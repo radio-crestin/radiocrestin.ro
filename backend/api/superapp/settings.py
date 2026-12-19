@@ -475,8 +475,8 @@ MIDDLEWARE = [
 # song artwork from the CDN, presigned private-bucket links and some remote thumbnails. Scripts stay this site's own
 # (or its static bucket's) and nonce'd.
 SECURE_CSP["img-src"] = [*SECURE_CSP["img-src"], "https:"]
-# In production the storage app serves static files from the public bucket (STATIC_URL is its address there): the
-# admin's scripts, styles and fonts come from it. Audio and video previews (background videos from the CDN, song
+# Static files are served by the app itself (the storage app's StaticFilesStorage, /static/); a STATIC_URL on another
+# host (a CDN) would add itself to the scripts', styles' and fonts' sources here. Audio and video previews (background videos from the CDN, song
 # recordings through presigned private-bucket links) play from any https host, as images show.
 if STATIC_URL.startswith(("https://", "http://")):
     for _directive in ("script-src", "style-src", "font-src"):
