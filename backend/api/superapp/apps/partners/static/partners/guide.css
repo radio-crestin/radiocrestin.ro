@@ -31,8 +31,8 @@
 .partner-welcome { margin: 0 0 4px; font-size: 28px; line-height: 36px; font-weight: 700; color: var(--text); }
 .partner-welcome-text { margin: 0 0 20px; color: var(--text-2); }
 
-/* The announcements' explainer (views/announcements.py): a real screenshot of an announcement's card on
-   radiocrestin.ro (static partners/announcement-card.webp, its own border and shadow included), then where it shows. */
+/* The announcements' explainer (views/announcements.py): where they show, then a real screenshot of an announcement's
+   card on radiocrestin.ro (static partners/announcement-card.webp, its own border and shadow included). */
 .partner-ann-where { margin: 0; color: var(--text-2); }
 .partner-ann-where b { color: var(--text); font-weight: 600; }
 .partner-ann-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 18px; }
