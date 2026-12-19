@@ -94,8 +94,9 @@ class PartnerStationAdmin(PartnerStationList, PartnerStationPage, PartnerModelAd
 
     def changelist_view(self, request, extra_context=None):
         """While a station waits for its owner's review, the list is the stations' checklist (views/guide.py): its
-        tabs, filters and statistics columns, empty for a new partner, come once every station is checked."""
-        if request.method == 'GET' and self.has_view_permission(request):
+        tabs, filters and statistics columns, empty for a new partner, come once every station is checked. A link
+        with a query (a tab, a filter, a station's statistics) still opens the list."""
+        if request.method == 'GET' and not request.GET and self.has_view_permission(request):
             guide = station_reviews.guide(owner_for(request))
             if guide is not None:
                 return StationsGuidePage.as_view(model_admin=self, guide=guide)(request)

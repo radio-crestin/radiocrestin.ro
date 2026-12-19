@@ -112,7 +112,20 @@ Until the terms, steps 2 and 3 wait in `PartnerAccount.draft`; a step done can b
 guard sends the partner to the step it is on (`services/onboarding.py`, `views/pages.py`); `onboarded_at` marks them
 done. A partner whose agreement was already accepted with its owner (the website's old page) has none to do.
 
-Then a station owner goes to My stations, a producer Home. Each station waits for its owner's review until the owner
+Then a station owner goes to My stations, a producer Home. While a station waits (RADIO-046), My stations is a
+checklist instead of the list (`views/guide.py` `StationsGuidePage`): "Mai aveți un pas: verificați cele N stații", a
+progress bar, each station with its state under its name and a button to the next one (`station_reviews.ORDER`: the
+stations' order, then the name); the filters and statistics columns come once every station is checked (a link
+with a query, a tab or a station's statistics, still opens the list). Home is "Bun venit" with the same list as
+"Primii pași" (again, not for a link with a query). A review confirmed sends the owner to the station's page with
+`?checked=changed|same`: "Stația … este verificată", that changes are approved soon, the count, and "Următoarea
+stație: …"; after the last one, Home with `?checked=all` ("Toate cele N stații sunt verificate", a button to
+Announcements). Every page counts the same way: "1 din 3 stații verificate" (`station_reviews.progress_words`).
+On the first visit to Announcements a dialog explains where they appear, on the station's page on radiocrestin.ro
+and in the app, with a preview drawn as each shows it (`views/announcements.py`, `partners/guide.css`); it opens by
+itself once per partner (`PartnerAccount.announcements_explained_at`) and again from "Unde apar anunțurile?".
+
+Each station waits for its owner's review until the owner
 saves its details (one section's dialog, or its review) or confirms them in its review (the user, 2026-12-11: the
 stations guide, one station at a time, is gone; its old addresses lead to My stations or the station's review).
 Each review is a `StationReview` row (saved or confirmed, who, when, IP, browser), per station and agreement, so a
@@ -133,7 +146,7 @@ drops it): My stations' rows and Home's card link there; a station already revie
 
 One definition, `services/station_reviews.py`, drives the station page's review, My stations' "To review" tab and
 column (`needs_review_q`, `annotate`), the sidebar's count by "My stations" (`badges.stations_to_review`, cached per owner, forgotten when a
-station is reviewed, saved or deleted) and Home's "Complete your stations' details" (one station: its review; several: the list's `?view=to_check`).
+station is reviewed, saved or deleted) and the checklist on My stations and Home (`station_reviews.guide`).
 After signing in a partner always lands on Home, unless the link was to one of its own
 pages that isn't a list (`middleware.landing`, from the account adapter).
 

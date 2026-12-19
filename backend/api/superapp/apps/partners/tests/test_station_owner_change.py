@@ -69,7 +69,7 @@ class OwnerChangeTestCase(PortalTestCase):
 
     def my_stations(self, user):
         self.client.force_login(user)
-        response = self.client.get(MY_STATIONS)
+        response = self.client.get(MY_STATIONS, {'q': ''})  # the list (the bare address: the checklist)
         self.assertEqual(response.status_code, 200)
         return {station.slug for station in response.context['cl'].result_list}
 

@@ -22,6 +22,7 @@ from superapp.apps.radio_crestin.overview_widgets import PAGE as OVERVIEW
 from superapp.apps.radio_crestin.services import listening_days, overview_cache, uptime
 
 from ..dashboard_widgets import DEFAULTS, EMPTY_TEXTS, PAGE
+from ..models import PartnerAccount
 from ..services import stats
 from .helpers import producer_agreement, station_agreement
 from .test_partner_admin import PartnerAdminTestCase
@@ -84,6 +85,8 @@ class StatsTestCase(PartnerAdminTestCase):
     def setUp(self):
         super().setUp()
         cache.clear()
+        for agreement in (self.agreement, self.other):  # Home is the statistics, not the stations' checklist
+            self.check_stations(PartnerAccount.objects.get(agreement=agreement))
         self.main, self.kids = self.station('radio-unu'), self.station('radio-unu-copii')
         self.stranger = self.station('radio-doi')
 
@@ -374,7 +377,7 @@ class HomeTests(StatsTestCase):
 
     def test_an_owner_of_one_station_sees_it_and_no_stations_list(self):
         single = station_agreement('radio-singur', email='singur@exemplu.test')
-        user = self.ready_account(single).user
+        user = self.ready_account(single, checked=True).user
         page = self.home(user)
         self.assertIn('Radio Singur', str(page.context['dashboard'].title))
         chip = page.context['dashboard'].chips[-1]
@@ -384,7 +387,7 @@ class HomeTests(StatsTestCase):
 
     def test_many_stations_get_a_list_with_a_search(self):
         many = station_agreement(*(f'radio-{index}' for index in range(9)), email='multe@exemplu.test')
-        page = self.home(self.ready_account(many).user)
+        page = self.home(self.ready_account(many, checked=True).user)
         self.assertTrue(page.context['dashboard'].chips[-1]['search'])
         self.assertContains(page, 'hx-get="/portal/"')
         self.assertContains(page, '<option value="all" selected>All (9)</option>')

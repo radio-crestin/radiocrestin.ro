@@ -33,7 +33,7 @@ def partner_home(request, context):
                    terms_banner=terms_banner(request), guide_css=guide.CSS)
     if not access.is_station_owner(request):
         return context
-    first_steps = station_reviews.guide(access.owner_for(request))
+    first_steps = None if request.GET else station_reviews.guide(access.owner_for(request))  # a link's period, station
     if first_steps is not None:
         # A new partner: "Welcome" and its stations' checklist instead of statistics with nothing in them yet.
         context.update(title=WELCOME, ui_page=PageHeader(title=WELCOME), checklist=guide.home_checklist(first_steps))
