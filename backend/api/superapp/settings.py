@@ -460,11 +460,9 @@ cap_daily_mail(globals())
 # mail (mail/capped_backend.py). allauth keeps its defaults for the other actions.
 ACCOUNT_RATE_LIMITS = {"reset_password": "10/h/ip,3/h/key"}
 
-# The visitor's address behind Cloudflare and Traefik, for the audit trail as for the rate limits (allauth's go
-# through PartnerAccountAdapter.get_client_ip): the proxies radio_crestin/utils/client_request.py believes.
-from superapp.apps.radio_crestin.utils.client_request import trusted_proxy_cidrs
-
-SUPERAPP_AUDIT_TRUSTED_PROXIES = trusted_proxy_cidrs()
+# The visitor's address behind Cloudflare and Traefik, for the audit trail and admin_portal's body limit as for
+# allauth's rate limits (PartnerAccountAdapter.get_client_ip): radio_crestin/utils/client_request.py says whom it believes.
+SUPERAPP_AUDIT_CLIENT_ADDRESS = "superapp.apps.radio_crestin.utils.client_request.client_ip"
 
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
