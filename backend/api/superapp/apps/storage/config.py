@@ -135,7 +135,7 @@ class PublicS3Storage(S3Storage):
 class StaticFilesStorage(CompressedManifestStaticFilesStorage):
     """The image's static files, served by the app itself (WhiteNoise), never from a bucket.
 
-    The build's collectstatic gives every file a copy named by its content's hash, with gzip and brotli copies: pages
+    The build's collectstatic gives every file a copy named by its content's hash, with a gzip copy: pages
     name the hashed copies, which WhiteNoise sends with a year's Cache-Control (immutable), so a browser fetches a
     file once per release. The admin's files came from the object storage before: uncompressed, without
     Cache-Control and 0.3-14 s each, which made every admin page take seconds to open.
