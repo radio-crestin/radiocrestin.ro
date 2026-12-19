@@ -3,6 +3,9 @@
 # Open it when a task's worktree is missing packages. The website's npm packages, the app's Dart packages and,
 # on Linux, the backend's Python venvs (created, or reused when their requirements did not change).
 set -euo pipefail
+# Setup may start from any folder: work from the repo root (this script's ../.., else git's top level).
+here=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || here=
+if [ -n "$here" ] && [ -f "$here/../../superfactory.yaml" ]; then cd "$here/../.."; else cd "$(git rev-parse --show-toplevel)"; fi
 export PATH="$HOME/.local/bin:$PATH"
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -12,7 +15,7 @@ if [ "$(uname)" = Linux ] && have npm; then
   (cd web && npm ci --prefer-offline --no-audit --no-fund)
 fi
 if [ "$(uname)" = Linux ]; then
-  bash scripts/superfactory/python-venvs.sh
+  bash "$PWD/scripts/superfactory/python-venvs.sh"
 fi
 if have flutter; then
   (cd mobile && flutter pub get)

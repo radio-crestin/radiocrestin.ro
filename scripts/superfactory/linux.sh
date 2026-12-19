@@ -6,6 +6,9 @@
 # JDK 17 and the Android SDK with an x86_64 emulator, plus Docker for backend/docker-compose.yaml. System packages need sudo
 # (SUPERFACTORY_SETUP_SUDO=1); everything else goes into the user's home, linked from ~/.local/bin.
 set -euo pipefail
+# Setup may start from any folder: work from the repo root (this script's ../.., else git's top level).
+here=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || here=
+if [ -n "$here" ] && [ -f "$here/../../superfactory.yaml" ]; then cd "$here/../.."; else cd "$(git rev-parse --show-toplevel)"; fi
 
 NODE_MAJOR=24
 FLUTTER_VERSION=$(sed -n 's/.*"flutter": *"\([^"]*\)".*/\1/p' mobile/.fvmrc)
@@ -63,7 +66,7 @@ install_node() {
 }
 
 install_python() {
-  bash scripts/superfactory/python-venvs.sh
+  bash "$PWD/scripts/superfactory/python-venvs.sh"
 }
 
 install_flutter() {
