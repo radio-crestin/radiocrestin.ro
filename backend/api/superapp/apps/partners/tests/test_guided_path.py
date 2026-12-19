@@ -187,8 +187,11 @@ class AnnouncementsExplainerTests(PortalTestCase):
         self.assertIn('On radiocrestin.ro', html)
         self.assertIn('In the Radio Creștin app', html)
         self.assertIn('Radio Unu', html)  # the station's sheet: "De la Radio Unu"
-        self.assertIn('Anunțuri ale postului', html)  # the website's and the app's own heading
-        self.assertEqual(html.count('class="pa-card"'), 2)  # the website's and the app's card
+        self.assertIn('Anunțuri ale postului', html)  # the website's own heading
+        self.assertEqual(html.count('class="pa-card"'), 1)  # one sample, as on the website
+        self.assertIn('class="partner-ann-shot"', html)  # drawn as a screenshot of the station's page
+        self.assertIn('radiocrestin.ro/radio-unu/', html)  # its address bar
+        self.assertNotIn('partner-ann-app', html)
         self.assertIn('Christmas concert, live', html)  # an example until the partner writes one
         # Opened directly: a page.
         self.assertContains(self.client.get(reverse(EXPLAINER)), 'Go to Announcements')
