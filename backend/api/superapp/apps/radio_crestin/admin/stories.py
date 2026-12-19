@@ -93,7 +93,7 @@ class StoryAdmin(SuperAppModelAdmin):
     ordering = ['position', 'id']
     ordering_field = 'position'
     hide_ordering_field = True
-    list_before_template = 'admin/radio_crestin/announcement/list_before.html'
+    list_before_template = 'admin/radio_crestin/story/list_before.html'
     autocomplete_fields = ['author']
     MAX_REORDER_ROWS = 1000
     list_filter = ['status', 'auto_open', 'comments_enabled']

@@ -23859,3 +23859,7 @@ msgstr "Aprecieri retrase"
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
 msgid "No events yet (the history is updated every 5 minutes)."
 msgstr "Încă nu există evenimente (istoricul se actualizează la fiecare 5 minute)."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/list_before.html:4
+msgid "Drag rows to change the order, then press Save. The apps show the live stories in this order."
+msgstr "Trageți rândurile pentru a schimba ordinea, apoi apăsați Salvează. Aplicațiile arată poveștile active în această ordine."

@@ -391,7 +391,7 @@ class StoryCommentsAdminTests(TemporaryMediaMixin, TestCase):
     def test_a_comment_page_edits_only_hidden(self):
         item = self.comments[1]
         url = reverse('admin:radio_crestin_storycomment_change', args=(item.pk,))
-        page = self.client.get(url).content.decode()
+        page = self.client.get(url, {'_edit': '1'}).content.decode()  # the record page is read-only
         self.assertIn('name="is_hidden"', page)
         self.assertNotIn('name="text"', page)
 
@@ -411,13 +411,13 @@ class StoryCommentsAdminTests(TemporaryMediaMixin, TestCase):
         page = self.client.get(reverse('admin:radio_crestin_profile_change', args=(self.ana.pk,))).content.decode()
         self.assertIn('Ana', page)
         settings = self.client.get(reverse('admin:radio_crestin_storysettings_change',
-                                           args=(StorySettings.load().pk,))).content.decode()
+                                           args=(StorySettings.load().pk,)), {'_edit': '1'}).content.decode()
         self.assertIn('name="comments_need_profile"', settings)
 
     def test_one_profile_per_app_user(self):
         response = self.client.post(reverse('admin:radio_crestin_profile_add'),
                                     {'name': 'Again', 'app_user': self.ana.app_user.pk})
-        self.assertEqual(response.status_code, 200)  # the form shows the error
+        self.assertEqual(response.status_code, 422)  # the form shows the error
         self.assertFalse(Profile.objects.filter(name='Again').exists())
 
 
