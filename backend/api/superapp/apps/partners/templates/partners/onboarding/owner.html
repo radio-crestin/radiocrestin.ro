@@ -1,9 +1,9 @@
 {% extends "partners/onboarding/layout.html" %}
-{% load i18n %}
+{% load i18n ui ui_forms %}
 {% comment %}
 Who owns it (views/onboarding.py OwnerStep; the user, 2026-12-19: shorter and friendlier): why we ask in the summary,
 an organization or a person, its name, an organization's CUI and who signs for it, the optional details folded away
-(open when one has a problem or a value), then its rights. An organization's fields show only for one, and the name
+(open when one has a problem or a value), then its rights, with one plain sentence above the boxes. An organization's fields show only for one, and the name
 and address read as the chosen type's (admin.js "partnerOwnerForm", forms OWNER_WORDING); without scripts they show
 and are ignored for a person. Styles: partners/onboarding.css (the form's media).
 {% endcomment %}
@@ -28,7 +28,14 @@ and are ignored for a person. Styles: partners/onboarding.css (the form's media)
             {% include "partners/admin/field.html" with field=form.representative_phone %}
         </div>
     </details>
-    {% include "partners/admin/field.html" with field=form.rights_info %}
+    {% with field=form.rights_info %}{# its one plain sentence above the boxes (the user, 2026-12-19) #}
+    <fieldset class="el-field{% if field.errors %} el-field-bad{% endif %}">
+        <legend class="el-label">{{ field.label }}</legend>
+        <p class="partner-rights-lead" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+        {{ field|ui_widget }}
+        {% if field.errors %}<p class="el-err" id="{{ field.auto_id }}_error">{% icon "error" size=14 %}<span>{% for error in field.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}</span></p>{% endif %}
+    </fieldset>
+    {% endwith %}
     <button type="submit" class="el-btn el-btn-primary el-auth-submit">{% translate "Continue" %}</button>
 </form>
 {% endblock %}

@@ -13442,8 +13442,8 @@ msgid "For us only: not published."
 msgstr "Folosim acest număr doar pentru a vă contacta. Nu îl publicăm."
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "What lets the owner broadcast its content: tick each licence and write its number. It helps us show that the owner holds the rights needed."
-msgstr "Bifați fiecare licență care îi permite titularului să difuzeze conținutul și introduceți numărul licenței. Aceste informații ne ajută să dovedim că titularul deține drepturile necesare."
+msgid "Tick the licences you broadcast music with, and write their numbers if you have them at hand."
+msgstr "Bifați licențele cu care difuzați muzica și scrieți numărul lor, dacă îl aveți la îndemână."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "What lets you give us the songs: tick each that applies. It helps us show that the rights are held."

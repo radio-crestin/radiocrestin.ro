@@ -188,8 +188,9 @@ OWNER_WORDING = {
 
 # What the rights' list is for (radio_crestin widgets/rights.py has each kind's choices).
 RIGHTS_HINTS = {
-    AgreementKind.STATION: _('What lets the owner broadcast its content: tick each licence and write its number. It '
-                             'helps us show that the owner holds the rights needed.'),
+    # One plain sentence (the user approved its Romanian, 2026-12-19, RADIO-048); the sign-up shows it above the boxes.
+    AgreementKind.STATION: _('Tick the licences you broadcast music with, and write their numbers if you have them at '
+                             'hand.'),
     AgreementKind.PRODUCER: _('What lets you give us the songs: tick each that applies. It helps us show that the '
                               'rights are held.'),
 }

@@ -99,7 +99,8 @@ Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views
    organization's CUI, address and phone are optional too (the user, 2026-12-12), and each optional label says
    "(opțional)"; the name
    and address read as the type chosen ("Denumirea organizației" / "Numele și prenumele", `forms.OWNER_WORDING`,
-   switched at once by admin.js). The rights are a box per choice (radio_crestin `widgets/rights.py`): a licence from
+   switched at once by admin.js). The rights are a box per choice (radio_crestin `widgets/rights.py`), under one plain
+   sentence ("Bifați licențele cu care difuzați muzica…", approved by the user 2026-12-19): a licence from
    UCMR-ADA, CREDIDAM or UPFR with its number (optional), "Am obținut aprobarea compozitorilor", "Difuzăm doar
    conținut propriu" (alone), or "Altele" with a text; kept
    as text in `rights_info`, a line per choice, which reads back into them (an older free text as "Altele").

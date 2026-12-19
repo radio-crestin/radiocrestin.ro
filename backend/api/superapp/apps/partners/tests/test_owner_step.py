@@ -108,6 +108,9 @@ class OwnerStepTests(PortalTestCase):
         for name in ('legal_name', 'tax_id', 'rights_info'):
             self.assertNotIn(f'name="{name}"', fold)
         self.assertIn('partners/onboarding.css', page)
+        # The rights' one plain sentence (the user approved it), above the boxes.
+        sentence = page.index('Tick the licences you broadcast music with, and write their numbers if you have them')
+        self.assertLess(sentence, page.index('name="rights_info"'))
 
     def test_a_folded_detail_with_a_problem_opens_the_fold(self):
         self.start(self.one)
