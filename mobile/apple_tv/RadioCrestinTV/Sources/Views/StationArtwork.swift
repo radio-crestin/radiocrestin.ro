@@ -25,6 +25,9 @@ struct StationArtwork: View {
     /// (the home hero, a card's) asks at that view's width and gets it
     /// from memory, instead of a second download at its own size.
     var requestWidth: CGFloat? = nil
+    /// Another station's picture in memory shows in the frame the station
+    /// changes, with no fade (see `ArtworkImage.changesAtOnce`).
+    var changesAtOnce = false
 
     @Environment(\.displayScale) private var displayScale
 
@@ -48,7 +51,8 @@ struct StationArtwork: View {
                             width: (requestWidth ?? geometry.size.width)
                                 * focusScale,
                             scale: displayScale
-                        )
+                        ),
+                        changesAtOnce: changesAtOnce
                     )
                 }
             }

@@ -21,14 +21,22 @@ class AirPlayRouteState {
   bool _isActive = false;
   bool _isAvailable = false;
   String? _routeName;
+  final _ready = Completer<void>();
 
   AirPlayRouteState._() {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       _channel.setMethodCallHandler(_handleNativeCall);
       // Query initial state
       _queryInitialState();
+    } else {
+      _ready.complete();
     }
   }
+
+  /// Completes once the route at launch is known (or its query failed):
+  /// from then on [isActive] is the route's, and a change on
+  /// [isActiveStream] is the listener's doing.
+  Future<void> get ready => _ready.future;
 
   /// Singleton instance.
   static AirPlayRouteState get instance {
@@ -58,6 +66,8 @@ class AirPlayRouteState {
       _routeNameController.add(_routeName);
     } catch (e) {
       developer.log('AirPlayRouteState: initial query failed: $e');
+    } finally {
+      if (!_ready.isCompleted) _ready.complete();
     }
   }
 

@@ -55,7 +55,7 @@ const MoonIcon = ({ size = 18 }: { size?: number }) => (
 );
 
 const THEME_OPTIONS = [
-  { value: "system", label: "Temă sistem", Icon: MonitorIcon },
+  { value: "system", label: "Tema sistemului", Icon: MonitorIcon },
   { value: "light", label: "Temă deschisă", Icon: SunIcon },
   { value: "dark", label: "Temă închisă", Icon: MoonIcon },
 ];

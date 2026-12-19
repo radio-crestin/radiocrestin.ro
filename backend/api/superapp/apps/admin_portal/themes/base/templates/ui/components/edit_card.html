@@ -1,0 +1,52 @@
+{% load i18n ui %}{% comment %}
+A card that edits in place, for a UIPage (ui/views.py UIEditCardsMixin):
+read mode shows the form's saved values, Edit shows the same rows with their
+fields (no layout shift), Save / Cancel in the head, in the same room as
+Edit (the head keeps its width: .el-ecard-btns, .el-ecard-edit). Save posts only this
+card's form with htmx and swaps only this card (its partial is named after
+its id); without JavaScript it is a plain form post. Arguments: id (the
+element's and the partial's name), card (the form's key), form, title,
+description, open (start in edit mode: a card that came back with errors),
+read_only (no Edit button). Both modes switch with the `hidden` attribute
+(server-drawn start, then bound), so they change in the same frame.
+Children go under the rows. A card of one record (a ModelForm with its
+instance) carries what it showed (`_ui_seen`, utilities/seen.py).
+{% endcomment %}
+<section class="el-card el-ecard" id="{{ id }}" x-data="elEditCard('{{ id }}', {% if open %}true{% else %}false{% endif %})" x-bind:class="{ editing: editing }" aria-labelledby="{{ id }}-title">
+    <form method="post" action="{{ request.get_full_path }}" novalidate hx-post="{{ request.get_full_path }}" hx-target="#{{ id }}" hx-swap="outerHTML"{% if form.is_multipart %} enctype="multipart/form-data" hx-encoding="multipart/form-data"{% endif %}>
+        {% csrf_token %}
+        <input type="hidden" name="_card" value="{{ card }}">
+        {% if form.ui_seen_token %}<input type="hidden" name="_ui_seen" value="{{ form.ui_seen_token }}">{% endif %}
+        <div class="el-card-head">
+            <h2 id="{{ id }}-title">{{ title }}</h2>
+            {% if not read_only %}
+                <span class="el-ecard-btns">
+                    <button type="button" class="el-btn el-btn-sm el-ecard-edit" {% if open %}hidden {% endif %}x-bind:hidden="editing" x-on:click="edit()">{% icon "edit" size=14 %}{% trans "Edit" %}</button>
+                    <button type="button" class="el-btn el-btn-sm el-btn-ghost" {% if not open %}hidden {% endif %}x-bind:hidden="!editing" x-on:click="cancel()">{% icon "x" size=14 %}{% trans "Cancel" %}</button>
+                    <button type="submit" class="el-btn el-btn-sm el-btn-primary" {% if not open %}hidden {% endif %}x-bind:hidden="!editing"><span class="el-btn-ic">{% icon "check" size=14 %}</span><span class="el-spinner" aria-hidden="true"></span>{% trans "Save" %}</button>
+                </span>
+            {% endif %}
+        </div>
+        {% if description %}<p class="el-hint el-ecard-desc">{{ description }}</p>{% endif %}
+        <div class="el-card-body">
+            {% if form.non_field_errors %}<p class="el-err" role="alert">{% for error in form.non_field_errors %}{{ error }} {% endfor %}</p>{% endif %}
+            <div class="el-erows">
+                {% for field in form.visible_fields %}
+                    <div class="el-erow{% if field.errors %} el-erow-bad{% endif %}">
+                        <div class="el-erow-l">
+                            <label for="{{ field.id_for_label }}">{{ field.label|capfirst }}</label>
+                            {% if field.help_text %}<span class="el-hint">{{ field.help_text|safe }}</span>{% endif %}
+                        </div>
+                        <div class="el-erow-v">
+                            <span class="el-erow-read" {% if open %}hidden {% endif %}x-bind:hidden="editing">{{ field|ui_value }}</span>
+                            <span class="el-erow-input" {% if not open %}hidden {% endif %}x-bind:hidden="!editing">{{ field }}</span>
+                            {% if field.errors %}<span class="el-erow-msg el-err" role="alert">{% for error in field.errors %}{{ error }} {% endfor %}</span>{% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+                {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+            </div>
+            {{ children }}
+        </div>
+    </form>
+</section>

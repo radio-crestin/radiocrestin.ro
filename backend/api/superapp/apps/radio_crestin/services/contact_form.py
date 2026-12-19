@@ -171,6 +171,14 @@ def _check_station(data: dict, errors: dict):
         errors['station_slug'] = 'unknown_station'
 
 
+def _check_new_station(data: dict, errors: dict):
+    """A new station's own rules: a link to it, and its denomination spelled out when "other"."""
+    if not data.get('website') and not data.get('listen_url') and not errors.keys() & {'website', 'listen_url'}:
+        errors['listen_url'] = 'need_website_or_listen_url'
+    if data.get('denomination') == 'other' and not data.get('denomination_other') and 'denomination_other' not in errors:
+        errors['denomination_other'] = 'required'
+
+
 def _check_rules(kind: str, data: dict, errors: dict):
     """Rules that span fields."""
     def require(name, code='required'):
@@ -179,10 +187,7 @@ def _check_rules(kind: str, data: dict, errors: dict):
 
     if kind == ContactKind.STATION:
         require('name')
-        if not data.get('website') and not data.get('listen_url') and not errors.keys() & {'website', 'listen_url'}:
-            errors['listen_url'] = 'need_website_or_listen_url'
-        if data.get('denomination') == 'other':
-            require('denomination_other')
+        _check_new_station(data, errors)
     elif kind == ContactKind.ANNOUNCEMENT:
         require('name')
         if data.get('about') == 'station':
@@ -225,6 +230,41 @@ def validate(kind: str, post, files) -> Result:
     if not result.errors:
         _clean_files(FILES[kind], files, result)
     return result
+
+
+def validate_new_station(post, files, prefix: str = '') -> Result:
+    """One station to add, as the contact page's new-station form asks it (without who sends it): its fields and
+    its logo, read as `<prefix><field>`. The station owners' update page sends several (`new-<n>-…`)."""
+    result = Result()
+    for spec in FIELDS[ContactKind.STATION]:
+        value, error = _clean_field(spec, post.get(prefix + spec.name, ''))
+        if error:
+            result.errors[spec.name] = error
+        else:
+            result.data[spec.name] = value
+    _check_new_station(result.data, result.errors)
+    if not result.errors:
+        _clean_files(FILES[ContactKind.STATION], _Prefixed(files, prefix), result)
+    return result
+
+
+def has_new_station(post, files, prefix: str) -> bool:
+    """Whether anything was filled in for the station to add at `prefix`."""
+    filled = any(clean_text(post.get(prefix + spec.name, '')) for spec in FIELDS[ContactKind.STATION])
+    return filled or bool(files and files.getlist(prefix + FILES[ContactKind.STATION].name))
+
+
+class _Prefixed:
+    """The uploaded files under `<prefix><name>`, read as `<name>`."""
+
+    def __init__(self, files, prefix: str):
+        self.files, self.prefix = files, prefix
+
+    def getlist(self, name):
+        return self.files.getlist(self.prefix + name) if self.files else []
+
+    def __bool__(self):
+        return bool(self.files)
 
 
 def _subject(kind: str, data: dict) -> str:

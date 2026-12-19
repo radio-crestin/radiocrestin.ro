@@ -23,6 +23,9 @@ enum StationList: Hashable, CaseIterable {
     /// others). No row of its own: the rows show it by category.
     case all
     case favorites
+    /// Every station in the phone's "Pentru tine" order, whatever the
+    /// chosen sort: the row of that name.
+    case forYou
 }
 
 /// App-wide state, scoped to the lifetime of the SwiftUI App. Holds the
@@ -55,14 +58,57 @@ final class AppState: ObservableObject {
     private let reportListening: ListeningReporter
 
     // MARK: - Published state
+    /// Every station of the catalog, hidden ones too: what the metadata
+    /// syncs keep fresh. The screens list `shownStations`.
     @Published private(set) var stations: [Station] = []
+
+    /// Which stations the listener has the app show (Settings' "Posturi
+    /// afișate"). Every list derives from `shownStations`, so a hidden
+    /// station leaves them all at once.
+    @Published var stationFilter = StationFilter() {
+        didSet {
+            guard stationFilter != oldValue else { return }
+            StationFilterStore(defaults: defaults).save(stationFilter)
+            refreshListOrders()
+        }
+    }
+
+    /// How the home screen lays out its rows and which categories it shows
+    /// (Settings' "Aranjare" and "Categorii"), applied after
+    /// `stationFilter` in `homeShelves`.
+    @Published var homeDisplay = HomeDisplay() {
+        didSet {
+            guard homeDisplay != oldValue else { return }
+            HomeDisplayStore(defaults: defaults).save(homeDisplay)
+        }
+    }
+
+    /// The stations the listener has the app show (see `StationFilter`).
+    /// The station that plays keeps playing when it gets hidden; only the
+    /// lists, and stepping through them, leave it out.
+    var shownStations: [Station] {
+        stationFilter.apply(stations)
+    }
+
     /// The catalog's categories ("Copii", "Muzica"…), as the API sent
     /// them. The home screen shows one row for each (see `HomeShelves`).
     @Published private(set) var stationGroups: [StationGroup] = []
+    /// A full refresh is under way while there is no station to show yet:
+    /// the loading screen.
     @Published private(set) var isLoading = false
     /// Why the catalog failed to load, in words for the listener (see
     /// `loadErrorMessage(for:)`). Shown only while there is no catalog.
     @Published private(set) var loadError: String?
+
+    /// What the API said the last time it answered with its maintenance
+    /// notice (`MaintenanceNotice`); nil once it answers normally again.
+    /// Meanwhile the screens show the app's maintenance notice
+    /// (`MaintenanceBanner`), the stations play from the catalog saved
+    /// last on their own streams (`PlaybackCoordinator` leaves HLS out),
+    /// and nothing that needs the API shows: the screens get every
+    /// station `withoutLiveData`. The syncs keep asking, a
+    /// minute apart, and the first normal answer brings it all back.
+    @Published private(set) var maintenance: MaintenanceNotice?
 
     @Published private(set) var favorites = FavoriteList()
     @Published private(set) var recentSlugs: [String] = []
@@ -80,7 +126,9 @@ final class AppState: ObservableObject {
         didSet { defaults.set(seekMode.rawValue, forKey: Keys.seekMode) }
     }
 
-    @Published var currentStation: Station?
+    @Published var currentStation: Station? {
+        didSet { HeardSongCategories.shared.update(from: currentStation) }
+    }
     let songHistory = SongHistoryStore()
 
     /// True while the listener has the current station paused. Set by
@@ -134,6 +182,23 @@ final class AppState: ObservableObject {
     /// answer all session. Launch and app-resume always recheck.
     private var privateFetchDisabled = false
 
+    // MARK: - Live playlist
+
+    /// The items the live playlist sync fetched last, from
+    /// `/station-playlist`, whose answer is at most 5 s old.
+    private struct LivePlaylist {
+        let stationId: Int
+        let items: [PlaylistItem]
+        let fetchedAt: Date
+    }
+    private var livePlaylist: LivePlaylist?
+
+    /// How long the live list stands over the catalog's. The catalog and
+    /// the private payload are cached for up to a minute each, so a list
+    /// fetched since may be newer than theirs; once the sync has stopped
+    /// that long, theirs is the newer one.
+    static let livePlaylistLifetime: TimeInterval = 120
+
     // MARK: - Audio sync hooks (set by RootView after AudioPlayer init)
 
     /// Returns the 10s-aligned PROGRAM-DATE-TIME of the audio currently
@@ -179,8 +244,8 @@ final class AppState: ObservableObject {
 
     /// Mutex over the sync pipeline. All paths funnel through
     /// `enqueueSync`, so a single in-flight call is enough — overlapping
-    /// triggers coalesce into [pendingReason].
-    private var isSyncing: Bool = false
+    /// triggers coalesce into [pendingReason]. Readable for tests.
+    private(set) var isSyncing: Bool = false
 
     /// Highest-priority reason queued while a sync is in flight. Drained on
     /// completion of the current sync. `nil` means nothing pending.
@@ -237,6 +302,26 @@ final class AppState: ObservableObject {
     /// (`recordLiveSongs`), so a merge records only the songs that changed.
     private var recordedLiveSongs: [Int: NowPlaying] = [:]
 
+    /// Each station's newest live song, from the catalog and every live
+    /// payload. A live diff names a station only in the minute or two
+    /// after its song changed, before an HLS listener two or five minutes
+    /// behind live has reached that song; kept here, the song still shows
+    /// once the audio gets there, when no fetch at the audio's moment
+    /// brought it (`StationMetadataMerge.audibleSong`).
+    private var latestLiveSongs: [Int: NowPlaying] = [:]
+
+    /// The listening timeline: each station's song at the moment a tune-in
+    /// to it is heard, `assumedHlsLag` behind live, as of
+    /// `listeningTimestamp`. The cards of the radio stations heard over
+    /// HLS show it, so a station shows the song tapping it plays, and the
+    /// tune-in starts with that song (`tunedInPlay`). The live song ran up
+    /// to the buffer (2 or 5 minutes) ahead of the audio.
+    private var listeningSongs: [Int: NowPlaying] = [:]
+
+    /// The 10 s-rounded moment `listeningSongs` describe; 0 before the
+    /// first fetch. The next one is a diff from it.
+    private var listeningTimestamp: Int = 0
+
     /// Fixed cadence for the periodic safety-net poll.
     private static let periodicInterval: TimeInterval = 60
 
@@ -279,7 +364,7 @@ final class AppState: ObservableObject {
     init(
         repository: StationRepository = StationRepository(),
         defaults: UserDefaults = .standard,
-        catalogCache: StationCatalogCache = StationCatalogCache(),
+        catalogCache: StationCatalogCache = .app,
         reportListening: @escaping ListeningReporter = AppState.reportToAnalytics
     ) {
         self.repository = repository
@@ -290,6 +375,8 @@ final class AppState: ObservableObject {
             defaults.stringArray(forKey: Keys.favorites) ?? []
         )
         self.recentSlugs = defaults.stringArray(forKey: Keys.recents) ?? []
+        self.stationFilter = StationFilterStore(defaults: defaults).load()
+        self.homeDisplay = HomeDisplayStore(defaults: defaults).load()
         if let saved = defaults.string(forKey: Keys.sort),
            let opt = StationSort(rawValue: saved) {
             self.sortOption = opt
@@ -402,7 +489,8 @@ final class AppState: ObservableObject {
                 wakes += 1
                 guard Self.isPeriodicSyncDue(
                     afterWakes: wakes,
-                    playingDirectStream: self.isPlayingDirectStream
+                    playingDirectStream: self.isPlayingDirectStream,
+                    underMaintenance: self.maintenance != nil
                 ) else { continue }
                 wakes = 0
                 await self.enqueueSync(.periodic)
@@ -411,12 +499,15 @@ final class AppState: ObservableObject {
     }
 
     /// Whether the periodic loop syncs after `wakes` wakes of
-    /// `directStreamInterval` since its last sync.
+    /// `directStreamInterval` since its last sync. Under maintenance no
+    /// song shows, so a direct stream's quicker cadence has nothing to
+    /// follow: the loop only checks, once a minute, whether it is over.
     static func isPeriodicSyncDue(
         afterWakes wakes: Int,
-        playingDirectStream: Bool
+        playingDirectStream: Bool,
+        underMaintenance: Bool = false
     ) -> Bool {
-        playingDirectStream
+        (playingDirectStream && !underMaintenance)
             || Double(wakes) * directStreamInterval >= periodicInterval
     }
 
@@ -469,8 +560,11 @@ final class AppState: ObservableObject {
     /// The catalog is saved for the next launch (`StationCatalogCache`).
     private func doFullRefresh(reason: SyncReason, promoted: Bool) async {
         logSync("full refresh: \(reason)\(promoted ? " (promoted: 10-min window)" : "")")
-        isLoading = true
-        defer { isLoading = false }
+        // Only a screen with no station to show waits for it (`RootView`):
+        // set on every refresh, it drew every screen twice per tune-in.
+        let isFirstLoad = stations.isEmpty
+        if isFirstLoad { isLoading = true }
+        defer { if isFirstLoad { isLoading = false } }
         do {
             let liveTs = roundedTimestamp()
             async let catalogResult = repository.fetchCatalog(timestamp: liveTs)
@@ -478,10 +572,13 @@ final class AppState: ObservableObject {
             async let privateRefresh: Void = refreshPrivateStations(
                 reason: reason
             )
+            async let listening: Void = syncListeningTimeline(full: true)
 
             let fresh = try await catalogResult
             let live = (try? await liveMetaResult) ?? [:]
             await privateRefresh
+            await listening
+            rememberLiveSongs(of: fresh.stations)
 
             stations = mergeMetadata(
                 into: withPrivate(fresh.stations), live: live, offset: nil
@@ -506,12 +603,14 @@ final class AppState: ObservableObject {
             await catalogCache.save(fresh)
         } catch {
             loadError = Self.loadErrorMessage(for: error)
-            Analytics.captureError(error, context: "full_refresh")
+            apiFailed(error, context: "full_refresh")
+            showBundledCatalogIfNoneShows()
             // With stations on screen (the catalog the last launch saved)
             // the app stays usable, so it keeps trying in the background:
             // the catalog and the songs come back by themselves with the
-            // API.
-            if !stations.isEmpty {
+            // API. So it does under maintenance with none: the stations
+            // come back by themselves when it ends.
+            if !stations.isEmpty || maintenance != nil {
                 startPeriodicLoop()
             }
         }
@@ -522,13 +621,16 @@ final class AppState: ObservableObject {
     /// from API", "The request timed out."); analytics still gets the
     /// error itself.
     static func loadErrorMessage(for error: Error) -> String {
+        if let notice = APIError.maintenanceNotice(of: error) {
+            return notice.text
+        }
         if let urlError = error as? URLError,
            offlineErrorCodes.contains(urlError.code) {
-            return "Nu ai conexiune la internet. "
+            return "Apple TV nu se poate conecta la internet. "
                 + "Verifică rețeaua și încearcă din nou."
         }
-        return "Serverul nu răspunde acum. "
-            + "Încearcă din nou în câteva momente."
+        return "Serverul nu răspunde. "
+            + "Încearcă din nou peste puțin timp."
     }
 
     /// Failures that mean the device cannot reach the internet, as
@@ -537,6 +639,20 @@ final class AppState: ObservableObject {
         .notConnectedToInternet, .networkConnectionLost,
         .cannotFindHost, .dnsLookupFailed, .dataNotAllowed,
     ]
+
+    /// The catalog the app ships, when the API did not answer and no
+    /// catalog was saved (a first launch during a maintenance, a purged
+    /// cache): the stations play from their own streams meanwhile. Never
+    /// saved over the cache; the first catalog the API sends replaces it.
+    /// The rows keep no fixed order until then: ranked without listeners
+    /// or reviews, it would hold until the app went to the background.
+    private func showBundledCatalogIfNoneShows() {
+        guard stations.isEmpty, let bundled = catalogCache.loadBundled()
+        else { return }
+        logSync("showing the bundled catalog")
+        stationGroups = bundled.groups
+        stations = withPrivate(bundled.stations)
+    }
 
     /// Runs once, when the session's first catalog is on screen: the
     /// favorites of an old save take the order they were shown in, and
@@ -585,6 +701,7 @@ final class AppState: ObservableObject {
                 changesFromTimestamp: changesFrom
             )
         } catch {
+            apiFailed(error, context: nil)
             // The song the audio just reached is still unknown (the API out
             // of reach at the change): the safety net of the next periodic
             // tick asks for the audio's moment again. A direct stream that
@@ -612,9 +729,39 @@ final class AppState: ObservableObject {
     }
 
     /// The API answered a sync: a history it left unanswered may be asked
-    /// for again as the station beside it is tuned in to.
+    /// for again as the station beside it is tuned in to, and a
+    /// maintenance is over.
     private func apiAnswered() {
         failedSongHistory.subtract(unansweredSongHistory)
+        setMaintenance(nil)
+    }
+
+    /// A sync failed with `error`: its maintenance answer starts (or
+    /// keeps) the maintenance; any other failure, an outage the app rides
+    /// out as before, goes to analytics under `context`. A maintenance
+    /// answer does not: every Apple TV would report it each minute.
+    private func apiFailed(_ error: Error, context: String?) {
+        if let notice = APIError.maintenanceNotice(of: error) {
+            setMaintenance(notice)
+        } else if let context {
+            Analytics.captureError(error, context: context)
+        }
+    }
+
+    /// Starts, updates or ends the maintenance. The current station is
+    /// shown again as the screens get it, without or with its live data.
+    private func setMaintenance(_ notice: MaintenanceNotice?) {
+        guard maintenance != notice else { return }
+        logSync(notice == nil ? "maintenance over" : "API under maintenance")
+        maintenance = notice
+        refreshCurrentStation()
+    }
+
+    /// `station` as the screens show it: without its live data under
+    /// maintenance (`Station.withoutLiveData`), as it is otherwise. The
+    /// list itself keeps that data, so the rows keep their ranking.
+    func presented(_ station: Station) -> Station {
+        maintenance == nil ? station : station.withoutLiveData
     }
 
     /// 60s safety-net diff: refreshes the visible station list at the live
@@ -660,10 +807,12 @@ final class AppState: ObservableObject {
             async let privateRefresh: Void = refreshPrivateStations(
                 reason: .periodic
             )
+            async let listening: Void = syncListeningTimeline(full: false)
 
             let live = try await liveResult
             let offset = await offsetResult
             await privateRefresh
+            await listening
 
             lastFetchTimestamp = liveTs
             apiAnswered()
@@ -675,8 +824,34 @@ final class AppState: ObservableObject {
             applyMerge(live: live, offset: offset)
             loadMissingSongHistory()
         } catch {
-            Analytics.captureError(error, context: "periodic_sync")
+            apiFailed(error, context: "periodic_sync")
         }
+    }
+
+    /// Moves the listening timeline to `assumedHlsLag` behind now: a diff
+    /// from its last moment, or the whole list when `full`, before the
+    /// first fetch, or when the moment moved back (a longer buffer was
+    /// chosen). A failed fetch keeps the rows it had.
+    private func syncListeningTimeline(full: Bool) async {
+        let timestamp = roundedTimestamp(
+            at: Date().addingTimeInterval(-assumedHlsLag)
+        )
+        let canDiff = !full && listeningTimestamp > 0
+            && listeningTimestamp <= timestamp
+        guard let fetched = try? await repository.fetchMetadata(
+            timestamp: timestamp,
+            changesFromTimestamp: canDiff ? listeningTimestamp : nil
+        ) else { return }
+        var songs = canDiff ? listeningSongs : [:]
+        for (id, metadata) in fetched {
+            songs[id] = metadata.now_playing.map {
+                NowPlaying(id: 0, timestamp: $0.timestamp, song: $0.song,
+                           recordingStartedAt: $0.recording_started_at,
+                           recordingRate: $0.recording_rate)
+            }
+        }
+        listeningSongs = songs
+        listeningTimestamp = timestamp
     }
 
     /// The playing station's song history, when the fetch at its tune-in
@@ -733,6 +908,8 @@ final class AppState: ObservableObject {
                 songId: nowPlaying.song?.id ?? 0,
                 startedAt: startedAt,
                 thumbnailUrl: station.songThumbnailUrl,
+                hasLyrics: station.songHasLyrics,
+                categories: station.songCategories,
                 for: station.slug
             )
         }
@@ -744,7 +921,7 @@ final class AppState: ObservableObject {
         guard let current = currentStation,
               let updated = stations.first(where: { $0.id == current.id })
         else { return }
-        currentStation = updated
+        currentStation = presented(updated)
     }
 
     /// Adds the song the playing station shows to its history — never a
@@ -759,6 +936,8 @@ final class AppState: ObservableObject {
             songId: station.nowPlaying?.song?.id ?? 0,
             startedAt: station.songStartDate,
             thumbnailUrl: station.songThumbnailUrl,
+            hasLyrics: station.songHasLyrics,
+            categories: station.songCategories,
             heardAt: songClock(for: station).heardAt,
             for: station.slug
         )
@@ -812,23 +991,49 @@ final class AppState: ObservableObject {
     /// wins (its metadata flows through `/stations-metadata` normally).
     /// Recomputes `privateStationIds` as a side effect so the pinned
     /// ordering always matches the catalog it was derived from.
+    /// The station whose playlist the live sync fetched keeps that list
+    /// (`withLivePlaylist`).
     private func withPrivate(_ publicStations: [Station]) -> [Station] {
         let publicIds = Set(publicStations.map(\.id))
         let exclusives = privateStations.filter { !publicIds.contains($0.id) }
         privateStationIds = Set(exclusives.map(\.id))
-        return publicStations + exclusives
+        return (publicStations + exclusives).map(withLivePlaylist)
+    }
+
+    /// The live sync fetched a playlist station's items: its card and its
+    /// page list them at once, YouTube clips included. Nothing else of the
+    /// station changes, so nothing that plays is touched.
+    func playlistFetched(_ items: [PlaylistItem], forStationId id: Int) {
+        livePlaylist = LivePlaylist(stationId: id, items: items, fetchedAt: Date())
+        guard let index = stations.firstIndex(where: { $0.id == id }),
+              stations[index].playlistItems != items
+        else { return }
+        stations[index].playlistItems = items
+        refreshCurrentStation()
+    }
+
+    /// `station` with the live sync's list, while that is the newer one.
+    private func withLivePlaylist(_ station: Station) -> Station {
+        guard let live = livePlaylist, live.stationId == station.id,
+              Date().timeIntervalSince(live.fetchedAt) < Self.livePlaylistLifetime
+        else { return station }
+        var copy = station
+        copy.playlistItems = live.items
+        return copy
     }
 
     /// Merges each station with its payloads under its `SongClock`:
-    /// the playing HLS station's song follows its audio, every other
-    /// station follows the live timeline, and listeners and uptime always
-    /// come from the live payload when there is one.
+    /// the playing HLS station's song follows its audio, the other radio
+    /// stations heard over HLS the moment a tune-in to them is heard at,
+    /// the rest the live timeline; listeners and uptime always come from
+    /// the live payload when there is one.
     private func mergeMetadata(
         into source: [Station],
         live: [Int: StationMetadata],
         offset: [Int: StationMetadata]?
     ) -> [Station] {
-        source.map { station in
+        rememberLiveSongs(in: live)
+        return source.map { station in
             merged(
                 station,
                 live: live[station.id],
@@ -848,6 +1053,13 @@ final class AppState: ObservableObject {
         offset: StationMetadata?,
         clock: SongClock
     ) -> Station {
+        if clock == .live, let listening = listeningSong(of: station) {
+            var copy = StationMetadataMerge.merged(
+                station, live: live, offset: nil, clock: .live
+            )
+            copy.nowPlaying = listening
+            return copy.withoutStaleSong
+        }
         var shown: NowPlaying?
         var heardPlay: NowPlaying?
         if case .audio(let heardAt, let uncertainty) = clock {
@@ -865,12 +1077,85 @@ final class AppState: ObservableObject {
             live: live,
             offset: offset,
             history: heardPlay,
+            latestLive: latestLiveSongs[station.id],
             tunedInAt: tunedInPlay.flatMap {
                 $0.stationId == station.id ? $0.startedAt : nil
             },
             clock: clock
         )
         .withoutStaleSong
+    }
+
+    /// The song a tune-in to `station` would be heard in, for a radio
+    /// station heard over HLS that is not the one playing: the newer of its
+    /// listening-timeline song and its live song once that started
+    /// `assumedHlsLag` ago (the listening rows are up to a minute old).
+    /// Nil for the playing station, a direct stream, TV and playlists, and
+    /// before the listening timeline has the station: those show the live
+    /// song.
+    private func listeningSong(of station: Station) -> NowPlaying? {
+        guard station.id != currentStation?.id,
+              startsOnHls(station),
+              let listening = listeningSongs[station.id]
+        else { return nil }
+        return StationMetadataMerge.audibleSong(
+            shown: nil,
+            catalog: nil,
+            live: nil,
+            offset: NowPlayingMetadata(
+                timestamp: listening.timestamp,
+                listeners: nil,
+                song: listening.song,
+                recording_started_at: listening.recordingStartedAt,
+                recording_rate: listening.recordingRate
+            ),
+            latestLive: latestLiveSongs[station.id],
+            heardAt: Date().addingTimeInterval(-assumedHlsLag)
+        )
+        .map {
+            NowPlaying(
+                id: station.nowPlaying?.id ?? 0,
+                timestamp: $0.timestamp,
+                song: $0.song,
+                recordingStartedAt: $0.recordingStartedAt,
+                recordingRate: $0.recordingRate
+            )
+        }
+    }
+
+    /// Keeps the catalog's songs, which are the live ones, as the
+    /// stations' newest live songs.
+    private func rememberLiveSongs(of catalog: [Station]) {
+        for station in catalog {
+            rememberLiveSong(station.nowPlaying, for: station.id)
+        }
+    }
+
+    /// Keeps the songs of a live payload as the stations' newest live songs.
+    private func rememberLiveSongs(in live: [Int: StationMetadata]) {
+        for (id, metadata) in live {
+            guard let song = metadata.now_playing else { continue }
+            rememberLiveSong(
+                NowPlaying(id: 0, timestamp: song.timestamp, song: song.song,
+                           recordingStartedAt: song.recording_started_at,
+                           recordingRate: song.recording_rate),
+                for: id
+            )
+        }
+    }
+
+    /// `song` as the newest live song of station `id`, unless the one kept
+    /// started later: a catalog copy a cache kept can be older.
+    private func rememberLiveSong(_ song: NowPlaying?, for id: Int) {
+        guard let song else { return }
+        let start = { (play: NowPlaying?) in
+            play?.timestamp.flatMap(SongTimestamp.date(from:))
+        }
+        if let kept = start(latestLiveSongs[id]),
+           let new = start(song), kept > new {
+            return
+        }
+        latestLiveSongs[id] = song
     }
 
     /// Which timeline may set this station's song: the audio's for the
@@ -901,9 +1186,10 @@ final class AppState: ObservableObject {
     }
 
     /// Whether `station` starts on radio HLS, which the engine plays
-    /// behind live.
+    /// behind live; under maintenance it starts on another stream.
     private func startsOnHls(_ station: Station) -> Bool {
-        station.kind == .radio && station.primaryStreamIsHls
+        station.kind == .radio
+            && station.liveStreams(skippingHls: maintenance != nil).first?.isHls == true
     }
 
     /// How far behind live HLS audio is assumed to be until its playhead
@@ -965,6 +1251,9 @@ final class AppState: ObservableObject {
                 // aligned payload can bring for a song shown from the
                 // history.
                 o.nowPlaying?.song?.id != n.nowPlaying?.song?.id ||
+                // The lyrics button: a payload can bring the lyrics of a
+                // song shown from the history, or ones added meanwhile.
+                o.songHasLyrics != n.songHasLyrics ||
                 o.totalListeners != n.totalListeners ||
                 o.isUp != n.isUp ||
                 // Private stations refresh wholesale from the private
@@ -985,7 +1274,10 @@ final class AppState: ObservableObject {
     /// - Parameter browsingOrder: ids of the row the station was opened
     ///   from, as shown; previous / next walk it. Nil when stepping
     ///   (Now Playing, remote commands) keeps the current one.
-    func selectStation(_ station: Station, browsingOrder: [Int]? = nil) {
+    func selectStation(_ picked: Station, browsingOrder: [Int]? = nil) {
+        // The list's own copy: the screens hand over the one they show,
+        // which under maintenance has none of its live data.
+        let station = stations.first { $0.id == picked.id } ?? picked
         let previous = currentStation
         if let browsingOrder {
             self.browsingOrder = browsingOrder
@@ -1000,12 +1292,17 @@ final class AppState: ObservableObject {
         // station's song follows its audio (`tunedInPlay`). The station
         // already playing keeps its value, which every merge keeps fresh.
         if station.id != previous?.id {
-            tunedInPlay = station.songStartDate.map { (station.id, $0) }
+            // The audio fetches' cursor is the station before's moment: a
+            // diff from it leaves out this station, whose song has not
+            // changed since. The refresh at the tune-in reset it, and
+            // when that failed the first fetch here missed the song.
+            lastOffsetFetchTimestamp = 0
+            tunedInPlay = presented(station).songStartDate.map { (station.id, $0) }
             let tunedIn = merged(
                 station, live: nil, offset: nil,
                 clock: tuneInClock(for: station)
             )
-            currentStation = tunedIn
+            currentStation = presented(tunedIn)
             // The list holds the station as Now Playing shows it, as every
             // merge leaves it: a merge whose song the card's copy already
             // had changed nothing, and Now Playing kept no song, then the
@@ -1017,8 +1314,19 @@ final class AppState: ObservableObject {
         }
         recordShownSong()
         recordRecent(slug: station.slug)
-        incrementPlayCount(slug: station.slug)
+        playCountTracker.stationPicked(station.slug)
 
+        // Once the frame that shows the station is drawn: started here,
+        // the fetches' first steps ran before it and drew the screen
+        // again, and the analytics events took their time too.
+        RunLoopFrame.afterCommit { [weak self] in
+            self?.fetchAfterTuningIn(to: station)
+            self?.reportListening(previous, station)
+        }
+    }
+
+    /// What a tune-in to `station` fetches.
+    private func fetchAfterTuningIn(to station: Station) {
         // Eagerly seed song history for this station so the
         // "Melodii recente" list in NowPlayingView is already
         // populated by the time the user lands on it. No-op while
@@ -1035,8 +1343,6 @@ final class AppState: ObservableObject {
         Task { [weak self] in
             await self?.enqueueSync(.stationPlayed)
         }
-
-        reportListening(previous, station)
     }
 
     /// Previous / next walk `order` from now on: the row Now Playing was
@@ -1084,14 +1390,23 @@ final class AppState: ObservableObject {
     /// at the next tune-in.
     func loadSongHistoryIfNeeded(for slug: String) async {
         guard !slug.isEmpty,
-              !songHistory.hasCurrentHistory(for: slug),
-              songHistoryRequests.insert(slug).inserted
+              !songHistory.hasCurrentHistory(for: slug)
         else { return }
+        // Under maintenance no history shows, and the API would only say
+        // so again: it is fetched once the maintenance ends, as one the
+        // API left unanswered.
+        guard maintenance == nil else {
+            failedSongHistory.insert(slug)
+            unansweredSongHistory.insert(slug)
+            return
+        }
+        guard songHistoryRequests.insert(slug).inserted else { return }
         defer { songHistoryRequests.remove(slug) }
         let history: [SongHistoryItem]
         do {
             history = try await repository.fetchSongHistory(stationSlug: slug)
         } catch {
+            apiFailed(error, context: nil)
             failedSongHistory.insert(slug)
             if Self.isAnsweredWithoutHistory(error) {
                 unansweredSongHistory.remove(slug)
@@ -1102,21 +1417,53 @@ final class AppState: ObservableObject {
         }
         failedSongHistory.remove(slug)
         unansweredSongHistory.remove(slug)
-        let entries: [SongEntry] = history.compactMap { item in
+        songHistory.seed(Self.songEntries(history), for: slug)
+        // The plays can tell the song an HLS listener hears before the
+        // audio-aligned payload does (`StationMetadataMerge.audibleSong`).
+        if slug == currentStation?.slug {
+            applyMerge(live: nil, offset: nil)
+        }
+    }
+
+    /// Adds the older songs of `slug` under "Melodii recente" as the
+    /// listener nears its end: the hour before the oldest one fetched
+    /// (`SongHistoryPaging`), and the ones before it while they bring no
+    /// song, until the paging stops. One request at a time per station; a
+    /// call meanwhile does nothing. A history older than its lifetime is
+    /// fetched again first, so the list runs on from the songs since.
+    func loadOlderSongHistory(for slug: String) async {
+        guard !slug.isEmpty else { return }
+        await loadSongHistoryIfNeeded(for: slug)
+        while let range = songHistory.beginOlderPage(for: slug) {
+            let history: [SongHistoryItem]
+            do {
+                history = try await repository.fetchSongHistory(
+                    stationSlug: slug, from: range.start, to: range.end
+                )
+            } catch {
+                songHistory.olderPageFailed(for: slug)
+                return
+            }
+            let newPlays = songHistory.appendOlder(
+                Self.songEntries(history), covering: range, for: slug
+            )
+            if newPlays > 0 { return }
+        }
+    }
+
+    /// The history's songs as plays; an entry without a song is none.
+    private static func songEntries(_ history: [SongHistoryItem]) -> [SongEntry] {
+        history.compactMap { item in
             guard let song = item.song else { return nil }
             return SongEntry(
                 title: song.name,
                 artist: song.artist?.name ?? "",
                 songId: song.id,
                 timestamp: item.date,
-                thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl
+                thumbnailUrl: song.thumbnailUrl ?? song.artist?.thumbnailUrl,
+                hasLyrics: song.hasLyrics,
+                categories: song.categories
             )
-        }
-        songHistory.seed(entries, for: slug)
-        // The plays can tell the song an HLS listener hears before the
-        // audio-aligned payload does (`StationMetadataMerge.audibleSong`).
-        if slug == currentStation?.slug {
-            applyMerge(live: nil, offset: nil)
         }
     }
 
@@ -1158,12 +1505,24 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Every station in the phone's "Pentru tine" order (see
+    /// `StationSortService.recommended`), private stations first.
+    var forYouStations: [Station] {
+        StationSortService.sort(
+            shownStations,
+            by: .recommended,
+            playCounts: playCounts,
+            favoriteSlugs: favorites.members,
+            privateIds: privateStationIds
+        )
+    }
+
     /// Stations sorted using the user's saved preference. Private
     /// stations pin to the very top in every sort mode; favorites bubble
     /// to the top of the recommended list (matches the Flutter behavior).
     var sortedStations: [Station] {
         StationSortService.sort(
-            stations,
+            shownStations,
             by: sortOption,
             playCounts: playCounts,
             favoriteSlugs: favorites.members,
@@ -1186,17 +1545,25 @@ final class AppState: ObservableObject {
 
     /// Walks the browsing snapshot; a station outside it (e.g. reached
     /// some other way), or alone in it, walks every station in the
-    /// chosen sort's order instead. Ids of stations that left the catalog are skipped.
+    /// chosen sort's order instead. Ids of stations that left the catalog,
+    /// or that the listener hid, are skipped; `station` itself keeps its
+    /// place, so stepping from a station hidden while it plays goes on
+    /// from where it stood.
     private func adjacentStation(to station: Station, step: Int) -> Station? {
         let byId = Dictionary(
-            stations.map { ($0.id, $0) },
+            shownStations.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
+        // The fallback keeps to the stations the home screen's categories
+        // show (`homeDisplay`).
+        let onHome = Set(homeShelves.flatMap { $0.stations.map(\.id) })
         guard let id = StationOrder.neighbor(
             of: station.id,
             step: step,
-            in: browsingOrder.filter { byId[$0] != nil },
-            orElseIn: displayedStations(in: .all).map(\.id)
+            in: browsingOrder.filter { byId[$0] != nil || $0 == station.id },
+            orElseIn: displayedStations(in: .all).map(\.id).filter {
+                onHome.contains($0) || $0 == station.id
+            }
         ) else { return nil }
         return byId[id]
     }
@@ -1206,16 +1573,27 @@ final class AppState: ObservableObject {
     /// A list as its row shows it: in its fixed order, with every
     /// station's current values (song, listeners, uptime).
     func displayedStations(in list: StationList) -> [Station] {
-        guard let order = listOrders[list] else { return ranked(list) }
-        return order.arrange(members(of: list))
+        guard let order = listOrders[list] else {
+            return ranked(list).map(presented)
+        }
+        return order.arrange(members(of: list)).map(presented)
     }
 
     /// The home screen's rows, each in its fixed order (see
-    /// `HomeShelves.build`).
+    /// `HomeShelves.build`): the stations `stationFilter` shows, in the
+    /// categories and the layout of `homeDisplay`. The one place the rows
+    /// come from: the page, previous / next and the hero all follow it.
     var homeShelves: [StationShelf] {
+        homeDisplay.arrange(categoryShelves)
+    }
+
+    /// Every row the stations shown fill, before `homeDisplay` picks
+    /// among them: what Settings' category list offers.
+    var categoryShelves: [StationShelf] {
         HomeShelves.build(
             all: displayedStations(in: .all),
             favorites: displayedStations(in: .favorites),
+            forYou: displayedStations(in: .forYou),
             groups: stationGroups
         )
     }
@@ -1225,7 +1603,7 @@ final class AppState: ObservableObject {
     func homeHero(in shelves: [StationShelf]) -> HomeHeroStation? {
         HomeHeroStation.pick(
             current: currentStation,
-            heardLast: lastPlayedStation,
+            heardLast: lastPlayedStation.map(presented),
             shelves: shelves
         )
     }
@@ -1234,7 +1612,24 @@ final class AppState: ObservableObject {
     /// lists it.
     var lastPlayedStation: Station? {
         guard let slug = recentSlugs.first else { return nil }
-        return stations.first { $0.slug == slug }
+        return shownStations.first { $0.slug == slug }
+    }
+
+    /// The station of `slug`, which a link opened (`StationDeepLink`, the
+    /// Top Shelf's), with the home screen row it then plays in, as if its
+    /// card there were pressed: "Favorite" for a favorite, the Top Shelf
+    /// listing those first; else the first category row that lists it,
+    /// not "Pentru tine", which lists every station.
+    /// Nil when the catalog does not list the station.
+    func linkedStation(slug: String) -> (station: Station, shelf: StationShelf?)? {
+        guard let station = stations.first(where: { $0.slug == slug }) else {
+            return nil
+        }
+        let shelf = homeShelves.first { shelf in
+            shelf.id != .forYou
+                && shelf.stations.contains { $0.id == station.id }
+        }
+        return (station, shelf)
     }
 
     /// Ranks one list again. Called at natural boundaries only:
@@ -1263,6 +1658,7 @@ final class AppState: ObservableObject {
         switch list {
         case .all: return sortedStations
         case .favorites: return favoriteStations
+        case .forYou: return forYouStations
         }
     }
 
@@ -1271,9 +1667,21 @@ final class AppState: ObservableObject {
     /// ranking to skip.
     private func members(of list: StationList) -> [Station] {
         switch list {
-        case .all: return stations
+        case .all, .forYou: return shownStations
         case .favorites: return ranked(list)
         }
+    }
+
+    /// Counts a play once the station picked has played for 30 s, as on
+    /// the phone (see `PlayCountTracker`).
+    private lazy var playCountTracker = PlayCountTracker { [weak self] slug in
+        self?.incrementPlayCount(slug: slug)
+    }
+
+    /// Whether the current station's audio plays (not connecting, not
+    /// paused, not failed). Set by `PlaybackCoordinator`.
+    func audioPlayingChanged(_ playing: Bool) {
+        playCountTracker.playingChanged(playing)
     }
 
     private func incrementPlayCount(slug: String) {
@@ -1297,9 +1705,11 @@ final class AppState: ObservableObject {
         )
     }
 
-    /// In the listener's order (see `FavoriteList`).
+    /// In the listener's order (see `FavoriteList`). A hidden station
+    /// leaves "Favorite" too, yet stays a favorite in `favorites`: shown
+    /// again, it comes back to the row in its place.
     var favoriteStations: [Station] {
-        favorites.stations(among: stations)
+        favorites.stations(among: shownStations)
     }
 
     /// Moves a favorite `step` places along "Favorite" as the row shows
@@ -1385,7 +1795,9 @@ final class AppState: ObservableObject {
 /// Now Playing flip between them and the history read A, B, A.
 enum SongClock: Equatable {
     /// The song follows the live timeline: every station that is not
-    /// playing, and a playing direct (MP3/AAC) stream, which is live.
+    /// playing, and a playing direct (MP3/AAC) stream, which is live. A
+    /// radio station heard over HLS that is not playing then shows the
+    /// song a tune-in to it is heard in (`AppState.listeningSongs`).
     case live
     /// The playing HLS station: its song follows the audio, which is at
     /// `heardAt` on the broadcast timeline — the playhead's
@@ -1435,6 +1847,8 @@ enum StationMetadataMerge {
     ///   - history: the play the song history knows the audio to be in
     ///     (`SongHistoryStore.play(heardAt:uncertainty:for:)`); only the
     ///     `.audio` clock uses it.
+    ///   - latestLive: the station's newest live song, kept from the live
+    ///     payloads that no longer name it; only the `.audio` clock uses it.
     ///   - tunedInAt: the start of the play the listener tuned in to (see
     ///     `audibleSong`); only the `.audio` clock uses it.
     static func merged(
@@ -1443,6 +1857,7 @@ enum StationMetadataMerge {
         live: StationMetadata?,
         offset: StationMetadata?,
         history: NowPlaying? = nil,
+        latestLive: NowPlaying? = nil,
         tunedInAt: Date? = nil,
         clock: SongClock
     ) -> Station {
@@ -1458,6 +1873,7 @@ enum StationMetadataMerge {
                 live: live?.now_playing,
                 offset: offset?.now_playing,
                 history: history,
+                latestLive: latestLive,
                 tunedInAt: tunedInAt,
                 heardAt: heardAt
             )
@@ -1473,8 +1889,14 @@ enum StationMetadataMerge {
     ///
     /// Every source can know it. The audio-aligned payload was asked for
     /// the audio's own moment, so its song is heard by definition; the
-    /// live payload, the catalog, the screen and the song history count
-    /// once the audio has reached their song's start. A song the audio has
+    /// live payload, the catalog, the screen, the song history and the
+    /// newest live song kept from earlier payloads count once the audio has
+    /// reached their song's start. The kept one moves the title on when
+    /// the fetch at the moment the audio reached the song brought nothing:
+    /// a live diff names a station only for a minute or two after its
+    /// change, before a listener two or five minutes behind gets there,
+    /// and without it the title waited up to 5 minutes for the safety-net
+    /// fetch. A song the audio has
     /// not reached is not taken, whoever brought it: the title would run
     /// ahead of the audio and flip back. Ignoring live payloads altogether
     /// instead left the title a song behind whenever no aligned fetch
@@ -1503,6 +1925,7 @@ enum StationMetadataMerge {
         live: NowPlayingMetadata?,
         offset: NowPlayingMetadata?,
         history: NowPlaying? = nil,
+        latestLive: NowPlaying? = nil,
         tunedInAt: Date? = nil,
         heardAt: Date
     ) -> NowPlaying? {
@@ -1513,6 +1936,7 @@ enum StationMetadataMerge {
             catalog.map(AudibleCandidate.init),
             shown.map(AudibleCandidate.init),
             history.map(AudibleCandidate.init),
+            latestLive.map(AudibleCandidate.init),
         ].compactMap { $0 }
         var best: (candidate: AudibleCandidate, start: Date)?
         for candidate in candidates {
@@ -1529,10 +1953,20 @@ enum StationMetadataMerge {
                 AudibleCandidate($0).start == nil
             }
         }
+        // The play's recording start, then its rate, are measured after it
+        // starts: a source fetched before lacks them while another of the
+        // same play has them. Start and rate come from the same source.
+        let samePlay = candidates.filter {
+            $0.timestamp == winner.timestamp && $0.song?.id == winner.song?.id
+        }
+        let measured = samePlay.first { $0.recordingRate != nil }
+            ?? samePlay.first { $0.recordingStartedAt != nil }
         return NowPlaying(
             id: (shown ?? catalog)?.id ?? 0,
             timestamp: winner.timestamp,
-            song: winner.song
+            song: winner.song,
+            recordingStartedAt: measured?.recordingStartedAt,
+            recordingRate: measured?.recordingRate
         )
     }
 }
@@ -1551,7 +1985,9 @@ private extension NowPlaying {
                 thumbnailUrl: play.thumbnailUrl,
                 artist: play.artist.isEmpty
                     ? nil
-                    : Artist(id: 0, name: play.artist, thumbnailUrl: nil)
+                    : Artist(id: 0, name: play.artist, thumbnailUrl: nil),
+                hasLyrics: play.hasLyrics,
+                categories: play.categories
             )
         )
     }
@@ -1561,18 +1997,24 @@ private extension NowPlaying {
 private struct AudibleCandidate {
     let timestamp: String?
     let song: Song?
+    let recordingStartedAt: String?
+    let recordingRate: Double?
     /// Asked for at the audio's own moment, so heard by definition.
     let isAudioAligned: Bool
 
     init(_ payload: NowPlayingMetadata, isAudioAligned: Bool) {
         timestamp = payload.timestamp
         song = payload.song
+        recordingStartedAt = payload.recording_started_at
+        recordingRate = payload.recording_rate
         self.isAudioAligned = isAudioAligned
     }
 
     init(_ nowPlaying: NowPlaying) {
         timestamp = nowPlaying.timestamp
         song = nowPlaying.song
+        recordingStartedAt = nowPlaying.recordingStartedAt
+        recordingRate = nowPlaying.recordingRate
         isAudioAligned = false
     }
 

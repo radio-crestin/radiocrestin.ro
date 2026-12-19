@@ -3,21 +3,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:radio_crestin/theme.dart';
-import 'package:sliding_up_panel2/sliding_up_panel2.dart';
+import 'package:rxdart/rxdart.dart';
 
 import '../appAudioHandler.dart';
 import '../services/playlist_controller.dart';
-import '../types/Station.dart';
 import '../types/playlist_item.dart';
 import '../utils.dart';
-import 'animated_play_button.dart';
-import 'bottom_toast.dart';
-import 'player_video_surface.dart';
-import 'video_overlay_controls.dart';
-import 'youtube_iframe_player.dart';
+import 'seek_slider.dart';
 
-/// Formats a duration as `m:ss` (or `h:mm:ss` past an hour) for the VOD
-/// scrubber labels. Top-level and pure so it is trivially unit-testable.
+// The playlist's parts of the full player, which lays a playlist station
+// out as a radio: the same media box, title lines, seek bar slot, transport
+// and actions in the same places. Here: what plays now
+// (`PlaylistNowPlaying`), the seek bar (`PlaylistSeekBar`) and the items, in
+// a sheet (`PlaylistItemsSheet`).
+
+/// Formats a duration as `m:ss` (or `h:mm:ss` past an hour) for the seek
+/// bar's labels and the items' lengths.
 String formatPlaylistDuration(Duration d) {
   if (d.isNegative) d = Duration.zero;
   final totalSeconds = d.inSeconds;
@@ -32,107 +33,109 @@ String formatPlaylistDuration(Duration d) {
   return '$minutes:$ss';
 }
 
-/// The playlist-specific body of the full player: media surface (audio / video
-/// / YouTube), current-item counter + title, a VOD scrubber, transport controls
-/// and a live-reconciling track list.
-///
-/// Subscribes to [PlaylistController] streams and drives playback through it
-/// (and the routed [AppAudioHandler] transport). The inline YouTube player is
-/// kept mounted by the full player so YouTube audio survives collapsing to the
-/// mini player. Play/pause for every item type (including YouTube) goes through
-/// [AppAudioHandler], so `playbackState` is the single source of truth.
-class PlaylistPlayerSection extends StatefulWidget {
-  const PlaylistPlayerSection({
-    super.key,
-    required this.audioHandler,
-    required this.station,
-    this.panelExpanded = true,
+/// What the full player shows of the playlist that plays: its item, where
+/// that is in the list, and whether it is a YouTube clip.
+@immutable
+class PlaylistNowPlaying {
+  const PlaylistNowPlaying({
+    this.item,
+    this.index = -1,
+    this.count = 0,
+    this.isYoutube = false,
   });
 
-  final AppAudioHandler audioHandler;
-  final Station station;
+  static const none = PlaylistNowPlaying();
 
-  /// Whether the sliding panel is expanded. When false (collapsed to the mini
-  /// player) the inline YouTube surface is hidden — the iframe stays mounted and
-  /// keeps playing, only its visible surface is suppressed.
-  final bool panelExpanded;
+  final PlaylistItem? item;
+  final int index;
+  final int count;
 
-  @override
-  State<PlaylistPlayerSection> createState() => _PlaylistPlayerSectionState();
+  /// Whether [item] plays in the inline YouTube player.
+  final bool isYoutube;
+
+  /// "3 din 12", under the item's title; empty for a list of one.
+  String get position =>
+      count > 1 && index >= 0 ? '${index + 1} din $count' : '';
+
+  /// What [controller] plays, now and as it changes.
+  static Stream<PlaylistNowPlaying> watch(PlaylistController controller) =>
+      Rx.combineLatest4(
+        controller.currentItem,
+        controller.currentIndex,
+        controller.items,
+        controller.isYoutubeContent,
+        (PlaylistItem? item, int index, List<PlaylistItem> items,
+                bool youtube) =>
+            PlaylistNowPlaying(
+          item: item,
+          index: index,
+          count: items.length,
+          isYoutube: youtube && item != null,
+        ),
+      ).distinct(
+        (a, b) =>
+            a.item?.id == b.item?.id &&
+            a.item?.title == b.item?.title &&
+            a.index == b.index &&
+            a.count == b.count &&
+            a.isYoutube == b.isYoutube,
+      );
 }
 
-class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
-  final List<StreamSubscription<dynamic>> _subs = [];
-  final _playButtonKey = GlobalKey<AnimatedPlayButtonState>();
-  final ScrollController _listController = ScrollController();
+/// The seek bar of a playlist's audio clip, for the slot every station's
+/// player keeps under its title (the player sizes the slot): nothing for a
+/// YouTube clip (it has its own) and for a video on the phone (its bar is
+/// over the picture), so the transport under the slot never moves.
+class PlaylistSeekBar extends StatefulWidget {
+  const PlaylistSeekBar({super.key, required this.audioHandler});
 
-  static const double _rowExtent = 64.0;
+  final AppAudioHandler audioHandler;
 
+  @override
+  State<PlaylistSeekBar> createState() => _PlaylistSeekBarState();
+}
+
+class _PlaylistSeekBarState extends State<PlaylistSeekBar> {
   final PlaylistController _controller = GetIt.instance<PlaylistController>();
+  final List<StreamSubscription<dynamic>> _subs = [];
 
-  List<PlaylistItem> _items = const [];
-  int _currentIndex = -1;
-  PlaylistItem? _currentItem;
-  bool _isVideoContent = false;
-  bool _isYoutubeContent = false;
+  PlaylistItem? _item;
+  bool _isVideo = false;
+  bool _isYoutube = false;
   bool _audioOnlyFallback = false;
-  Set<int> _failedIds = const {};
-  OverlayEntry? _skipToast;
+  bool _onAirPlay = false;
 
-  /// The persistent below-video scrubber is shown only for audio items: video
-  /// items carry their scrubber on the video overlay, and YouTube items use the
-  /// native iframe controls (both would otherwise be a confusing duplicate).
-  bool get _showBelowScrubber =>
-      _currentItem?.type == PlaylistItemType.audio;
+  /// Audio and video clips can be sought; a YouTube clip has its player's
+  /// own controls.
+  bool get _hasSeekBar =>
+      !_isYoutube &&
+      (_item?.type == PlaylistItemType.audio ||
+          _item?.type == PlaylistItemType.video);
+
+  /// While a video shows on the phone its bar is the one over the picture;
+  /// this one shows for audio, a video on AirPlay or fallen back to audio.
+  bool get _visible =>
+      _hasSeekBar && (!_isVideo || _onAirPlay || _audioOnlyFallback);
 
   @override
   void initState() {
     super.initState();
-    final c = _controller;
-    _items = c.items.value;
-    _currentIndex = c.currentIndex.value;
-    _currentItem = c.currentItem.value;
-    _isVideoContent = c.isVideoContent.value;
-    _isYoutubeContent = c.isYoutubeContent.value;
+    final video = widget.audioHandler.videoService;
+    _item = _controller.currentItem.value;
+    _isVideo = _controller.isVideoContent.value;
+    _isYoutube = _controller.isYoutubeContent.value;
     _audioOnlyFallback = widget.audioHandler.audioOnlyFallback.value;
-    _failedIds = c.failedItemIds.value;
-
-    _subs.add(c.items.stream.listen((v) {
-      if (mounted) setState(() => _items = v);
-    }));
-    _subs.add(widget.audioHandler.audioOnlyFallback.stream.listen((v) {
-      if (mounted) setState(() => _audioOnlyFallback = v);
-    }));
-    _subs.add(c.failedItemIds.stream.listen((v) {
-      if (mounted) setState(() => _failedIds = v);
-    }));
-    _subs.add(c.transientMessages.stream.listen((message) {
-      if (!mounted) return;
-      removeBottomToast(_skipToast);
-      _skipToast = showBottomToast(
-        context,
-        title: 'Element indisponibil',
-        message: message,
-        icon: Icons.skip_next_rounded,
-        duration: const Duration(seconds: 2),
-        onDismissed: () => _skipToast = null,
-      );
-    }));
-    _subs.add(c.currentIndex.stream.listen((v) {
-      if (mounted) {
-        setState(() => _currentIndex = v);
-        _scrollToCurrent();
-      }
-    }));
-    _subs.add(c.currentItem.stream.listen((v) {
-      if (mounted) setState(() => _currentItem = v);
-    }));
-    _subs.add(c.isVideoContent.stream.listen((v) {
-      if (mounted) setState(() => _isVideoContent = v);
-    }));
-    _subs.add(c.isYoutubeContent.stream.listen((v) {
-      if (mounted) setState(() => _isYoutubeContent = v);
-    }));
+    _onAirPlay = video.isOnAirPlay;
+    void listen<T>(Stream<T> stream, void Function(T) apply) =>
+        _subs.add(stream.listen((value) {
+          if (mounted) setState(() => apply(value));
+        }));
+    listen(_controller.currentItem.stream, (v) => _item = v);
+    listen(_controller.isVideoContent.stream, (v) => _isVideo = v);
+    listen(_controller.isYoutubeContent.stream, (v) => _isYoutube = v);
+    listen(widget.audioHandler.audioOnlyFallback.stream,
+        (v) => _audioOnlyFallback = v);
+    listen(video.onAirPlayStream, (v) => _onAirPlay = v);
   }
 
   @override
@@ -140,257 +143,26 @@ class _PlaylistPlayerSectionState extends State<PlaylistPlayerSection> {
     for (final s in _subs) {
       s.cancel();
     }
-    removeBottomToast(_skipToast);
-    _listController.dispose();
     super.dispose();
   }
 
-  void _scrollToCurrent() {
-    if (_currentIndex < 0 || !_listController.hasClients) return;
-    final target = (_currentIndex * _rowExtent)
-        .clamp(0.0, _listController.position.maxScrollExtent);
-    _listController.animateTo(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
-  }
-
+  /// Hidden, the bar leaves the tree; the player's slot keeps its room.
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Edge-to-edge (minus a ~12px margin) 16:9 media area.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          child: _MediaSurface(
-            audioHandler: widget.audioHandler,
-            controller: _controller,
-            station: widget.station,
-            item: _currentItem,
-            isVideoContent: _isVideoContent,
-            isYoutubeContent: _isYoutubeContent,
-            audioOnlyFallback: _audioOnlyFallback,
-            panelExpanded: widget.panelExpanded,
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Current item title. The old "n / total" counter row was removed to
-        // give the track list more vertical room; the highlighted current row
-        // in the list below already conveys position.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            transitionBuilder: (child, animation) =>
-                FadeTransition(opacity: animation, child: child),
-            child: Text(
-              _currentItem?.title ?? 'Element indisponibil',
-              key: ValueKey('pl-title-${_currentItem?.id}'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        // Persistent scrubber for audio items only (video → overlay scrubber,
-        // YouTube → native controls). Same styling as the overlay seek bar.
-        if (_showBelowScrubber)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: _VodProgressBar(
-              controller: _controller,
-              seekable: true,
-            ),
-          ),
-        const SizedBox(height: 6),
-        // Transport: prev | play/pause | next. Duplicates the video overlay for
-        // accessibility (always visible even when the overlay auto-hides).
-        // Play/pause routes through the handler for every item type.
-        _Transport(
-          audioHandler: widget.audioHandler,
-          playButtonKey: _playButtonKey,
-        ),
-        const SizedBox(height: 12),
-        // Track list — live-reconciling, current item highlighted.
-        // Wrapped in [IgnoreDraggableWidget] so touches that start on the list
-        // scroll it instead of dragging the sliding panel; the drag handle and
-        // the non-list areas above keep dragging the panel as usual.
-        Expanded(
-          child: IgnoreDraggableWidget(
-            child: _TrackList(
-              controller: _listController,
-              items: _items,
-              currentIndex: _currentIndex,
-              failedIds: _failedIds,
-              rowExtent: _rowExtent,
-              stationThumbnailUrl: widget.station.thumbnailUrl,
-              onTap: (index) => _controller.playItemAt(index),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      _visible ? _SeekBar(controller: _controller) : const SizedBox.shrink();
 }
 
-/// 16:9 media area that crossfades between the audio artwork, the media_kit
-/// video output and the inline YouTube player as the current item changes.
-class _MediaSurface extends StatelessWidget {
-  const _MediaSurface({
-    required this.audioHandler,
-    required this.controller,
-    required this.station,
-    required this.item,
-    required this.isVideoContent,
-    required this.isYoutubeContent,
-    required this.audioOnlyFallback,
-    required this.panelExpanded,
-  });
-
-  final AppAudioHandler audioHandler;
-  final PlaylistController controller;
-  final Station station;
-  final PlaylistItem? item;
-  final bool isVideoContent;
-  final bool isYoutubeContent;
-
-  /// True when this (video) item is playing audio-only because video rendering
-  /// failed — overlays a subtle "Doar audio" chip on the artwork.
-  final bool audioOnlyFallback;
-  final bool panelExpanded;
-
-  @override
-  Widget build(BuildContext context) {
-    final Widget child;
-    final String kind;
-    if (isYoutubeContent && item != null) {
-      kind = 'yt-${item!.id}';
-      // The webview lives in the app overlay and follows an inline placeholder;
-      // Offstage stops the placeholder compositing so the overlay unlinks and
-      // hides while collapsed, WITHOUT unmounting the iframe — audio keeps
-      // playing (the play/pause command channel is unaffected). The rounded
-      // clip matches the media_kit video frame for a consistent maximized look.
-      child = ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(16)),
-        child: Offstage(
-          offstage: !panelExpanded,
-          child: YoutubeIframePlayer(
-            item: item!,
-            controller: controller,
-          ),
-        ),
-      );
-    } else if (isVideoContent) {
-      kind = 'video-${item?.id}';
-      // Big video with the YouTube-style overlay: draggable seek bar, prev/next,
-      // double-tap ±10s and fullscreen. VOD (playlist items are not live).
-      child = VideoPlayerStage(
-        videoService: audioHandler.videoService,
-        title: item?.title ?? station.displayTitle,
-        isLive: false,
-        showTransport: true,
-        onPlay: audioHandler.play,
-        onPause: audioHandler.pause,
-        onSkipNext: audioHandler.skipToNext,
-        onSkipPrevious: audioHandler.skipToPrevious,
-        onSeek: (d) => controller.seek(d),
-        // Enable the seek bar right away using the item's known length, before
-        // libmpv reports its own duration.
-        fallbackDuration: item?.durationSeconds != null
-            ? Duration(seconds: item!.durationSeconds!)
-            : null,
-      );
-    } else {
-      kind = 'audio-${item?.id}';
-      child = _AudioArtwork(
-        thumbnailUrl: item?.thumbnailUrl ?? station.thumbnailUrl,
-      );
-    }
-
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
-              child: KeyedSubtree(key: ValueKey(kind), child: child),
-            ),
-          ),
-          // "Doar audio" chip when video content fell back to audio-only.
-          if (audioOnlyFallback && !isYoutubeContent)
-            const Positioned(
-              top: 8,
-              left: 8,
-              child: AudioOnlyChip(),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Centered rounded artwork on a dark backdrop, used for audio-only items so
-/// the media area stays a stable 16:9 across item-type changes.
-class _AudioArtwork extends StatelessWidget {
-  const _AudioArtwork({required this.thumbnailUrl});
-
-  final String? thumbnailUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius:
-          const BorderRadius.all(Radius.circular(AppRadius.artwork)),
-      child: ColoredBox(
-        color: Colors.black,
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: ClipRRect(
-                // Concentric corners: inner radius = outer minus the 10px
-                // padding gap, so the two rounded edges stay parallel.
-                borderRadius: const BorderRadius.all(
-                    Radius.circular(AppRadius.artwork - 10)),
-                child: (thumbnailUrl != null && thumbnailUrl!.isNotEmpty)
-                    ? Utils.displayImage(thumbnailUrl!,
-                        cache: true, cacheWidth: 400)
-                    : const ColoredBox(
-                        color: Color(0xFF1E1E1E),
-                        child: Icon(Icons.music_note_rounded,
-                            color: Colors.white54, size: 40),
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// VOD scrubber with elapsed / total labels and drag-to-seek.
-class _VodProgressBar extends StatefulWidget {
-  const _VodProgressBar({required this.controller, required this.seekable});
+/// The elapsed time, the bar and the length on one line; a drag seeks.
+class _SeekBar extends StatefulWidget {
+  const _SeekBar({required this.controller});
 
   final PlaylistController controller;
-  final bool seekable;
 
   @override
-  State<_VodProgressBar> createState() => _VodProgressBarState();
+  State<_SeekBar> createState() => _SeekBarState();
 }
 
-class _VodProgressBarState extends State<_VodProgressBar> {
+class _SeekBarState extends State<_SeekBar> {
   final List<StreamSubscription<dynamic>> _subs = [];
   Duration _position = Duration.zero;
   Duration? _duration;
@@ -417,6 +189,15 @@ class _VodProgressBarState extends State<_VodProgressBar> {
     super.dispose();
   }
 
+  void _seekTo(double value) {
+    final to = Duration(milliseconds: value.round());
+    widget.controller.seek(to);
+    setState(() {
+      _position = to;
+      _dragValue = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final totalMs = _duration?.inMilliseconds ?? 0;
@@ -424,57 +205,46 @@ class _VodProgressBarState extends State<_VodProgressBar> {
     final positionMs = _position.inMilliseconds
         .clamp(0, hasDuration ? totalMs : _position.inMilliseconds)
         .toDouble();
-    final sliderValue = _dragValue ?? positionMs;
     final maxValue = hasDuration ? totalMs.toDouble() : 1.0;
-
     final elapsed = formatPlaylistDuration(
         Duration(milliseconds: (_dragValue ?? positionMs).round()));
-    final total = hasDuration
-        ? formatPlaylistDuration(_duration!)
-        : '--:--';
+    final total = hasDuration ? formatPlaylistDuration(_duration!) : '--:--';
 
-    return Column(
-      children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 3.0,
-            activeTrackColor: AppColors.primary,
-            inactiveTrackColor:
-                Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.25),
-            thumbColor: AppColors.primary,
-            overlayColor: AppColors.primary.withValues(alpha: 0.18),
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.35,
+      child: Row(
+        children: [
+          Text(elapsed, style: _labelStyle(context)),
+          Expanded(
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3.0,
+                activeTrackColor: AppColors.primary,
+                inactiveTrackColor: Theme.of(context)
+                    .colorScheme
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.25),
+                thumbColor: AppColors.primary,
+                overlayColor: AppColors.primary.withValues(alpha: 0.18),
+                thumbShape:
+                    const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape:
+                    const RoundSliderOverlayShape(overlayRadius: 14),
+              ),
+              // Never disabled, also before the clip's length is known:
+              // see [SeekSlider].
+              child: SeekSlider(
+                value: (_dragValue ?? positionMs).clamp(0.0, maxValue),
+                max: maxValue,
+                canSeek: hasDuration,
+                onChanged: (v) => setState(() => _dragValue = v),
+                onChangeEnd: _seekTo,
+              ),
+            ),
           ),
-          child: Slider(
-            value: sliderValue.clamp(0.0, maxValue),
-            max: maxValue,
-            onChanged: hasDuration && widget.seekable
-                ? (v) => setState(() => _dragValue = v)
-                : null,
-            onChangeEnd: hasDuration && widget.seekable
-                ? (v) {
-                    widget.controller
-                        .seek(Duration(milliseconds: v.round()));
-                    setState(() {
-                      _position = Duration(milliseconds: v.round());
-                      _dragValue = null;
-                    });
-                  }
-                : null,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(elapsed, style: _labelStyle(context)),
-              Text(total, style: _labelStyle(context)),
-            ],
-          ),
-        ),
-      ],
+          Text(total, style: _labelStyle(context)),
+        ],
+      ),
     );
   }
 
@@ -485,113 +255,194 @@ class _VodProgressBarState extends State<_VodProgressBar> {
       );
 }
 
-/// Transport row shared by every playlist item type. Play/pause is the standard
-/// [AnimatedPlayButton] routed through [AppAudioHandler] — for YouTube items the
-/// handler forwards to the inline iframe, so `playbackState` is the one source
-/// of truth for the icon and the action.
-class _Transport extends StatelessWidget {
-  const _Transport({
-    required this.audioHandler,
-    required this.playButtonKey,
-  });
+/// The playlist's items in a sheet over the player, the one playing marked
+/// and in view; a tap plays an item and closes the sheet. It follows the
+/// list as it changes (the 5 s refresh, the next item starting).
+class PlaylistItemsSheet extends StatefulWidget {
+  const PlaylistItemsSheet({super.key, this.stationThumbnailUrl});
 
-  final AppAudioHandler audioHandler;
-  final GlobalKey<AnimatedPlayButtonState> playButtonKey;
+  /// The picture of an item without its own.
+  final String? stationThumbnailUrl;
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () {
-            playButtonKey.currentState?.notifyWillPlay();
-            audioHandler.skipToPrevious();
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10.0),
-            child: Icon(Icons.skip_previous_rounded,
-                size: 30, color: Theme.of(context).colorScheme.onSurface),
-          ),
-        ),
-        const SizedBox(width: 24),
-        AnimatedPlayButton(
-          key: playButtonKey,
-          playbackStateStream: audioHandler.playbackState,
-          iconSize: 48,
-          iconColor: Theme.of(context).colorScheme.onPrimary,
-          backgroundColor: Theme.of(context).bottomAppBarTheme.color,
-          onPlay: audioHandler.play,
-          onPause: audioHandler.pause,
-        ),
-        const SizedBox(width: 24),
-        InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () {
-            playButtonKey.currentState?.notifyWillPlay();
-            audioHandler.skipToNext();
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10.0),
-            child: Icon(Icons.skip_next_rounded,
-                size: 30, color: Theme.of(context).colorScheme.onSurface),
-          ),
-        ),
-      ],
+  static Future<void> show(
+    BuildContext context, {
+    String? stationThumbnailUrl,
+  }) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) =>
+          PlaylistItemsSheet(stationThumbnailUrl: stationThumbnailUrl),
     );
   }
+
+  @override
+  State<PlaylistItemsSheet> createState() => _PlaylistItemsSheetState();
 }
 
-/// Scrollable, tappable playlist track list. Live updates from the 5s sync
-/// reconcile in place (stable keys per item id), so no jumps.
-class _TrackList extends StatelessWidget {
-  const _TrackList({
-    required this.controller,
-    required this.items,
-    required this.currentIndex,
-    required this.failedIds,
-    required this.rowExtent,
-    required this.stationThumbnailUrl,
-    required this.onTap,
-  });
+class _PlaylistItemsSheetState extends State<PlaylistItemsSheet> {
+  static const double _rowExtent = 64.0;
 
-  final ScrollController controller;
-  final List<PlaylistItem> items;
-  final int currentIndex;
-  final Set<int> failedIds;
-  final double rowExtent;
-  final String? stationThumbnailUrl;
-  final ValueChanged<int> onTap;
+  final PlaylistController _controller = GetIt.instance<PlaylistController>();
+  final List<StreamSubscription<dynamic>> _subs = [];
+  late final ScrollController _list;
+
+  List<PlaylistItem> _items = const [];
+  int _currentIndex = -1;
+  Set<int> _failedIds = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _items = _controller.items.value;
+    _currentIndex = _controller.currentIndex.value;
+    _failedIds = _controller.failedItemIds.value;
+    // Opens on the item playing, with the one before it above.
+    _list = ScrollController(initialScrollOffset: _offsetOf(_currentIndex));
+    _subs.add(_controller.items.stream.listen((v) {
+      if (mounted) setState(() => _items = v);
+    }));
+    _subs.add(_controller.failedItemIds.stream.listen((v) {
+      if (mounted) setState(() => _failedIds = v);
+    }));
+    _subs.add(_controller.currentIndex.stream.skip(1).listen((v) {
+      if (!mounted) return;
+      setState(() => _currentIndex = v);
+      _scrollToCurrent();
+    }));
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _list.dispose();
+    super.dispose();
+  }
+
+  double _offsetOf(int index) =>
+      index <= 0 ? 0 : (index - 1) * _rowExtent;
+
+  void _scrollToCurrent() {
+    if (_currentIndex < 0 || !_list.hasClients) return;
+    _list.animateTo(
+      _offsetOf(_currentIndex).clamp(0.0, _list.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  void _play(int index) {
+    _controller.playItemAt(index);
+    Navigator.of(context).pop();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return Center(
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const _SheetHeader(title: 'Listă de redare'),
+            Flexible(child: _buildList(theme)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(ThemeData theme) {
+    if (_items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(32),
         child: Text(
           'Lista este goală',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
       );
     }
     return ListView.builder(
-      controller: controller,
-      itemExtent: rowExtent,
-      padding: const EdgeInsets.only(bottom: 12),
-      itemCount: items.length,
+      controller: _list,
+      shrinkWrap: true,
+      itemExtent: _rowExtent,
+      padding: EdgeInsets.only(
+        bottom: 12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      itemCount: _items.length,
       itemBuilder: (context, index) {
-        final item = items[index];
+        final item = _items[index];
         return _TrackRow(
           key: ValueKey('pl-row-${item.id}'),
           item: item,
-          isCurrent: index == currentIndex,
-          hasFailed: failedIds.contains(item.id),
-          fallbackThumbnailUrl: stationThumbnailUrl,
-          onTap: () => onTap(index),
+          isCurrent: index == _currentIndex,
+          hasFailed: _failedIds.contains(item.id),
+          fallbackThumbnailUrl: widget.stationThumbnailUrl,
+          onTap: () => _play(index),
         );
       },
+    );
+  }
+}
+
+/// The sheet's grabber, then its title with a close button.
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 6),
+          child: Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: isDark ? Colors.white24 : Colors.black12,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 20,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Închide',
+                icon: Icon(Icons.close,
+                    size: 22, color: theme.colorScheme.onSurfaceVariant),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

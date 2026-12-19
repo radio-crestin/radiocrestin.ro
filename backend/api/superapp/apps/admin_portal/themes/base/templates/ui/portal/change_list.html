@@ -1,0 +1,10 @@
+{% extends "admin/change_list.html" %}
+{% comment %}
+Unfold's list page with the column chooser next to the search (ui/columns.py),
+for an admin that keeps Unfold's list (ui/policy.py) and has no list template
+of its own. django-import-export draws its list inside this one.
+{% endcomment %}
+{% block search %}
+    {{ block.super }}
+    {% if column_choice and not is_popup %}<div class="el-colpick-unfold">{% include "ui/portal/columns.html" %}</div>{% endif %}
+{% endblock %}

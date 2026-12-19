@@ -1,0 +1,12 @@
+{% load i18n ui %}{% comment %}
+Two dates and a menu of periods (components/inputs/date_range.py). The periods' dates are worked out on the server
+(data-start, data-end); elDateRange (js/components/inputs/date_range.js) copies a picked one into the fields and marks
+the period the dates match. The menu stays hidden without JavaScript.
+{% endcomment %}<div class="el-daterange" x-data="elDateRange" x-on:change="sync()">{% with start=widget.subwidgets.0 end=widget.subwidgets.1 %}<span class="el-daterange-dates">{% include start.template_name with widget=start %}<span class="el-daterange-sep" aria-hidden="true">–</span>{% include end.template_name with widget=end %}</span>{% endwith %}{% if widget.presets %}
+    <div class="el-menu el-daterange-menu" hidden x-bind:hidden="false">
+        <button type="button" class="el-btn" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()">{% icon "calendar" size=16 %}<span x-ref="label" data-default="{% trans 'Period' %}">{% trans "Period" %}</span>{% icon "chevdown" size=14 %}</button>
+        <div class="el-pop el-menu-pop el-pop-motion" role="menu" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-pop-in" x-transition:enter-start="el-pop-from" x-transition:leave="el-pop-out" x-transition:leave-end="el-pop-from" x-anchor.bottom-end.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+            <div class="el-pop-list">{% for preset in widget.presets %}<button type="button" role="menuitemradio" aria-checked="false" tabindex="-1" class="el-pop-opt" data-key="{{ preset.key }}" data-start="{{ preset.start_iso }}" data-end="{{ preset.end_iso }}" x-on:click="pick($el)"><span class="el-opt-main">{{ preset.label }}</span>{% icon "check" size=14 css="el-tick" %}</button>{% endfor %}</div>
+        </div>
+    </div>{% endif %}
+</div>

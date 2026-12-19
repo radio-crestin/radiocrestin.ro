@@ -1,0 +1,12 @@
+{% load i18n %}{% comment %}
+The bell's popover body (notifications/views.py _panel), loaded the first time the panel opens and again after a poll
+brought something new: the heading and "Mark all as read", the count cards (they reload this body with that kind),
+the newest 20 rows, and "View all". After "Mark all as read" the bell's new state comes along out of band.
+{% endcomment %}{% url "admin:notifications_panel" as panel_url %}<div class="el-notif-head">
+    <h2 id="ui-notif-title" class="el-notif-heading">{% translate "Notifications" %}</h2>
+    {% if unread %}<button type="button" class="el-link el-notif-all" hx-post="{% url 'admin:notifications_read_all' %}{% if kind %}?kind={{ kind }}{% endif %}" hx-vals='{"panel": "1"}' hx-target="#ui-notif-panel" hx-swap="innerHTML">{% translate "Mark all as read" %}</button>{% endif %}
+</div>
+<div class="el-notif-filter">{% include "notifications/_cards.html" with fetch=panel_url target="ui-notif-panel" %}</div>
+<div class="el-notif-scroll">{% if notifications %}<ul class="el-notif-list">{% for n in notifications %}<li>{% include "notifications/_row.html" with panel=True %}</li>{% endfor %}</ul>{% else %}{% include "notifications/_empty.html" %}{% endif %}</div>
+<div class="el-notif-foot"><a class="el-link" href="{% url 'admin:notifications' %}{% if kind %}?kind={{ kind }}{% endif %}">{% translate "View all" %}</a></div>
+{% if state %}{% include "notifications/_state.html" with oob=True %}{% endif %}

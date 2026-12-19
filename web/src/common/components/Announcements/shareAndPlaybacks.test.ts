@@ -94,7 +94,7 @@ describe("share action", () => {
     expect(writeText).toHaveBeenCalledWith("https://www.radiocrestin.ro/?utm_source=copy_link&utm_medium=share");
     const [notice] = doc.body.children;
     expect([notice.textContent, notice.className, notice.attrs.role, notice.hidden]).toEqual([
-      "Linkul a fost copiat", "ann-notice", "status", false,
+      "Link copiat", "ann-notice", "status", false,
     ]);
   });
 

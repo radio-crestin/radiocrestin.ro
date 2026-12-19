@@ -52,7 +52,7 @@ function DescarcaContent() {
   return (
     <div className={styles.container}>
       <a href="/" className={styles.back_button}>
-        ← Înapoi la website
+        ← Înapoi la posturile de radio
       </a>
 
       <div className={styles.content}>
@@ -71,9 +71,9 @@ function DescarcaContent() {
         </div>
 
         <p className={styles.subtitle}>
-          Scanează codul QR sau descarcă direct. Aplicația Radio Creștin îți
-          oferă gratuit peste 60 de posturi de radio creștine, pe iPhone,
-          Android și Apple CarPlay.
+          Scanează codul QR cu telefonul sau alege magazinul de mai jos.
+          Ascultă gratuit peste 60 de posturi de radio creștine pe iPhone,
+          pe Android sau în mașină, prin Apple CarPlay.
         </p>
 
         <div className={styles.store_links}>
@@ -87,7 +87,7 @@ function DescarcaContent() {
 
         <div className={styles.rating}>
           <span className={styles.stars}>★★★★★</span>
-          <span className={styles.rating_text}>{APP_RATING} ({APP_REVIEW_COUNT}+ recenzii)</span>
+          <span className={styles.rating_text}>{APP_RATING.replace(".", ",")} (peste {APP_REVIEW_COUNT} de recenzii)</span>
         </div>
       </div>
 
@@ -97,7 +97,7 @@ function DescarcaContent() {
             <svg className={styles.toast_icon} viewBox="0 0 20 20" fill="currentColor">
               <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5Zm3.707 8.207-4 4a1 1 0 0 1-1.414 0l-2-2a1 1 0 0 1 1.414-1.414L9 10.586l3.293-3.293a1 1 0 0 1 1.414 1.414Z" />
             </svg>
-            <span>Link-ul a fost copiat!</span>
+            <span>Link copiat</span>
           </div>
         </div>
       )}

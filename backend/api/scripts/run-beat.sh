@@ -8,7 +8,7 @@ set -e
 BEAT="celery -A superapp beat --loglevel=INFO --scheduler django_celery_beat.schedulers:DatabaseScheduler --pidfile="
 
 if [ "$DEBUG" = "true" ] || [ "$DEBUG" = "1" ] || [ "$DEBUG" = "t" ]; then
-    exec watchmedo auto-restart --directory=./ --pattern=*.py --recursive -- $BEAT
+    exec watchmedo auto-restart --directory="$PWD" --patterns="**/*.py" --recursive -- $BEAT
 else
     exec $BEAT
 fi

@@ -1,0 +1,59 @@
+{
+  "about": "Third-party browser files served from this app's static folder (never a CDN): GraphiQL and what it needs, at the versions Strawberry's own GraphiQL page names. npm package and exact version, the file inside its tarball, licence, and the SHA-256 of the file as committed. vendor.py checks and refreshes them.",
+  "files": [
+    {
+      "path": "static/graphql/vendor/graphiql/react.production.min.js",
+      "package": "react",
+      "version": "18.2.0",
+      "member": "package/umd/react.production.min.js",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/react/-/react-18.2.0.tgz",
+      "sha256": "4b4969fa4ef3594324da2c6d78ce8766fbbc2fd121fff395aedf997db0a99a06"
+    },
+    {
+      "path": "static/graphql/vendor/graphiql/react-dom.production.min.js",
+      "package": "react-dom",
+      "version": "18.2.0",
+      "member": "package/umd/react-dom.production.min.js",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/react-dom/-/react-dom-18.2.0.tgz",
+      "sha256": "21758ed084cd0e37e735722ee4f3957ea960628a29dfa6c3ce1a1d47a2d6e4f7"
+    },
+    {
+      "path": "static/graphql/vendor/graphiql/graphiql.min.js",
+      "package": "graphiql",
+      "version": "3.8.3",
+      "member": "package/graphiql.min.js",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/graphiql/-/graphiql-3.8.3.tgz",
+      "sha256": "22faab94067b695e5f7959619fbe686ebcc8955002a0c97d986bcbba4ad4bc2c"
+    },
+    {
+      "path": "static/graphql/vendor/graphiql/graphiql.min.css",
+      "package": "graphiql",
+      "version": "3.8.3",
+      "member": "package/graphiql.min.css",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/graphiql/-/graphiql-3.8.3.tgz",
+      "sha256": "b1868247f8e0502cd869e581f5f3cb55b334862e7f51b1d6cbace11059b9adc2"
+    },
+    {
+      "path": "static/graphql/vendor/graphiql/plugin-explorer.umd.js",
+      "package": "@graphiql/plugin-explorer",
+      "version": "1.0.2",
+      "member": "package/dist/index.umd.js",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@graphiql/plugin-explorer/-/plugin-explorer-1.0.2.tgz",
+      "sha256": "083e37e501d3e3920a60e627b82191af056009124dce82a332e8ac74db6ca38b"
+    },
+    {
+      "path": "static/graphql/vendor/graphiql/plugin-explorer.css",
+      "package": "@graphiql/plugin-explorer",
+      "version": "1.0.2",
+      "member": "package/dist/style.css",
+      "license": "MIT",
+      "source": "https://registry.npmjs.org/@graphiql/plugin-explorer/-/plugin-explorer-1.0.2.tgz",
+      "sha256": "762850cb69873400d0ab1737c6158aee91f5c38195bc4a30ee02a3c5d5af4e01"
+    }
+  ]
+}

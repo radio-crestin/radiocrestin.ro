@@ -68,6 +68,42 @@ const contactSection = (nameRequired: boolean): SectionDef => ({
   ],
 });
 
+/**
+ * What we ask about a station to add: the new-station form's own sections (/contact/radio-nou/). The partner
+ * portal (backend app `partners`) asks the same, validated by the backend's services/contact_form.py.
+ */
+export const NEW_STATION_SECTIONS: SectionDef[] = [
+  {
+    title: "station",
+    fields: [
+      { name: "station_name", type: "text", required: true, maxLength: 120 },
+      { name: "website", type: "url", maxLength: 500, half: true },
+      { name: "listen_url", type: "url", maxLength: 500, half: true },
+      { name: "description", type: "textarea", maxLength: 1500, rows: 3 },
+      { name: "denomination", type: "select", required: true, options: DENOMINATIONS },
+      {
+        name: "denomination_other",
+        type: "text",
+        required: true,
+        maxLength: 100,
+        showIf: otherDenomination,
+      },
+      { name: "mission", type: "textarea", maxLength: 1000, rows: 3 },
+      { name: "logo", type: "images", maxFiles: 1 },
+    ],
+  },
+  {
+    title: "extra",
+    fields: [
+      { name: "station_email", type: "email", maxLength: 254 },
+      { name: "facebook_url", type: "url", maxLength: 500 },
+      { name: "note", type: "textarea", maxLength: 2000, rows: 3 },
+    ],
+  },
+];
+
+export const NEW_STATION_FIELDS: FieldDef[] = NEW_STATION_SECTIONS.flatMap((section) => section.fields);
+
 export const FORMS: Record<ContactKind, SectionDef[]> = {
   general: [
     {
@@ -108,36 +144,7 @@ export const FORMS: Record<ContactKind, SectionDef[]> = {
     },
     contactSection(false),
   ],
-  station: [
-    {
-      title: "station",
-      fields: [
-        { name: "station_name", type: "text", required: true, maxLength: 120 },
-        { name: "website", type: "url", maxLength: 500, half: true },
-        { name: "listen_url", type: "url", maxLength: 500, half: true },
-        { name: "description", type: "textarea", maxLength: 1500, rows: 3 },
-        { name: "denomination", type: "select", required: true, options: DENOMINATIONS },
-        {
-          name: "denomination_other",
-          type: "text",
-          required: true,
-          maxLength: 100,
-          showIf: otherDenomination,
-        },
-        { name: "mission", type: "textarea", maxLength: 1000, rows: 3 },
-        { name: "logo", type: "images", maxFiles: 1 },
-      ],
-    },
-    {
-      title: "extra",
-      fields: [
-        { name: "station_email", type: "email", maxLength: 254 },
-        { name: "facebook_url", type: "url", maxLength: 500 },
-        { name: "note", type: "textarea", maxLength: 2000, rows: 3 },
-      ],
-    },
-    contactSection(true),
-  ],
+  station: [...NEW_STATION_SECTIONS, contactSection(true)],
   announcement: [
     {
       title: "what",
@@ -168,7 +175,7 @@ export const fieldsOf = (kind: ContactKind): FieldDef[] =>
 export const isVisible = (field: FieldDef, values: Values) =>
   !field.showIf || field.showIf(values);
 
-const isRequired = (field: FieldDef, values: Values) =>
+export const isRequired = (field: FieldDef, values: Values) =>
   typeof field.required === "function" ? field.required(values) : !!field.required;
 
 /** Same rule as the API: an email has one @, no spaces, and a dotted domain. */
@@ -197,7 +204,7 @@ export interface FieldError {
 
 export type Errors = Record<string, FieldError>;
 
-function checkField(field: FieldDef, value: string, fileCount: number): FieldError | null {
+export function checkField(field: FieldDef, value: string, fileCount = 0): FieldError | null {
   if (field.type === "images") {
     return field.maxFiles && fileCount > field.maxFiles
       ? { code: "too_many_files", params: { max: field.maxFiles } }
@@ -215,14 +222,9 @@ function checkField(field: FieldDef, value: string, fileCount: number): FieldErr
   return null;
 }
 
-/** Errors for the visible fields of a form; `fileCounts` maps image fields to how many files they hold. */
-export function validate(
-  kind: ContactKind,
-  values: Values,
-  fileCounts: Record<string, number> = {},
-): Errors {
+function validateFields(fields: FieldDef[], values: Values, fileCounts: Record<string, number>): Errors {
   const errors: Errors = {};
-  for (const field of fieldsOf(kind)) {
+  for (const field of fields) {
     if (!isVisible(field, values)) continue;
     const value = (values[field.name] ?? "").trim();
     if (!value && field.type !== "images" && isRequired(field, values)) {
@@ -232,9 +234,29 @@ export function validate(
     const error = checkField(field, value, fileCounts[field.name] ?? 0);
     if (error) errors[field.name] = error;
   }
-  if (kind === "station" && !values.website?.trim() && !values.listen_url?.trim()) {
+  return errors;
+}
+
+/** A station to add needs a link: its website or where it can be heard. */
+function checkStationLinks(values: Values, errors: Errors): Errors {
+  if (!values.website?.trim() && !values.listen_url?.trim()) {
     errors.listen_url ??= { code: "need_website_or_listen_url" };
   }
+  return errors;
+}
+
+/** Errors for a station to add (NEW_STATION_FIELDS), as the contact form checks it. */
+export const validateNewStation = (values: Values, fileCounts: Record<string, number> = {}): Errors =>
+  checkStationLinks(values, validateFields(NEW_STATION_FIELDS, values, fileCounts));
+
+/** Errors for the visible fields of a form; `fileCounts` maps image fields to how many files they hold. */
+export function validate(
+  kind: ContactKind,
+  values: Values,
+  fileCounts: Record<string, number> = {},
+): Errors {
+  const errors = validateFields(fieldsOf(kind), values, fileCounts);
+  if (kind === "station") checkStationLinks(values, errors);
   if (kind === "announcement" && values.starts_on && values.ends_on && !errors.ends_on) {
     if (values.ends_on < values.starts_on) errors.ends_on = { code: "end_before_start" };
   }

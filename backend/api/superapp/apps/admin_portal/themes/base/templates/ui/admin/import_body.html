@@ -1,0 +1,55 @@
+{% load i18n ui unfold %}{% comment %}
+An import in two steps (import.html):
+1. the file and its format (picked from the file's name), the template files to start from and what goes in each
+   column; problems of the file or of its rows in plain words;
+2. the preview: how many rows are new, change something or stay as they are, each row with what happens (rows with a
+   problem are listed and left out: the others can be imported); Confirm saves all of them or none (a full page load
+   to the list, which says what was imported).
+In the dialog step 1 posts into the dialog; Confirm loads the list. The steps' fields are import_step1.html and
+import_step2.html; over the theme's list the import opens as a container (import_container.html), this is the page
+(and the gallery's sample in Unfold's modal).
+{% endcomment %}{% if confirm_form %}
+    <form id="ui-import-confirm" class="el-add" method="post" action="{{ ui_exchange.confirm_url }}" data-xwide>
+        {% csrf_token %}
+        {% for field in confirm_form %}{{ field.as_hidden }}{% endfor %}
+        {% if ui_left_out %}{% trans "Step 2 of 2 · every row was checked. Confirm saves the rows without a problem; the others are left out." as step %}{% else %}{% trans "Step 2 of 2 · every row was checked. Confirm saves all of them, or none." as step %}{% endif %}
+        {% if dialog %}
+            <div class="el-dialog-head">
+                <h2>{{ ui_page.title }}</h2>
+                <p class="el-muted">{{ step }}</p>
+            </div>
+        {% else %}
+            <p class="el-muted el-exchange-step">{{ step }}</p>
+        {% endif %}
+        <div class="el-dialog-body">{% include "ui/admin/import_step2.html" %}</div>
+        <div class="el-dialog-foot">
+            {% if dialog %}
+                <button type="button" class="el-btn" hx-get="{{ ui_exchange.import_url }}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset"><span class="el-btn-ic">{% icon "back" size=14 %}</span><span class="el-spinner" aria-hidden="true"></span>{% trans "Back" %}</button>
+                <span class="el-grow"></span>
+                <button type="button" class="el-btn" x-on:click="openModal = false">{% trans "Cancel" %}</button>
+            {% else %}
+                <a class="el-btn" href="{{ ui_exchange.import_url }}">{% icon "back" size=14 %}{% trans "Back" %}</a>
+                <span class="el-grow"></span>
+            {% endif %}
+            <button type="submit" class="el-btn el-btn-primary"><span class="el-btn-ic">{% icon "check" size=14 %}</span><span class="el-spinner" aria-hidden="true"></span>{% trans "Confirm import" %}</button>
+        </div>
+    </form>
+{% else %}
+    <form id="ui-import-form" class="el-add" method="post" action="{{ ui_exchange.import_url }}" enctype="multipart/form-data" novalidate data-xwide{% if dialog %} hx-post="{{ ui_exchange.import_url }}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-encoding="multipart/form-data"{% endif %} x-data="elImportFile">
+        {% csrf_token %}
+        {% trans "Step 1 of 2 · choose the file. Nothing is saved until you confirm the preview." as step %}
+        {% if dialog %}
+            <div class="el-dialog-head">
+                <h2>{{ ui_page.title }}</h2>
+                <p class="el-muted">{{ step }}</p>
+            </div>
+        {% else %}
+            <p class="el-muted el-exchange-step">{{ step }}</p>
+        {% endif %}
+        <div class="el-dialog-body">{% include "ui/admin/import_step1.html" %}</div>
+        <div class="el-dialog-foot">
+            {% if dialog %}<button type="button" class="el-btn" x-on:click="openModal = false">{% trans "Cancel" %}</button>{% else %}<a class="el-btn" href="{{ ui_exchange.list_url }}">{% trans "Cancel" %}</a>{% endif %}
+            <button type="submit" class="el-btn el-btn-primary"><span class="el-btn-ic">{% icon "check" size=14 %}</span><span class="el-spinner" aria-hidden="true"></span>{% trans "Check the rows" %}</button>
+        </div>
+    </form>
+{% endif %}

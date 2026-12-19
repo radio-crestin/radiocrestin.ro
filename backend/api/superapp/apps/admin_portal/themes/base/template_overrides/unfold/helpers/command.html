@@ -1,0 +1,62 @@
+{% load i18n ui %}{% comment %}
+Our copy of Unfold's search palette (unfold/helpers/command.html, pinned), in
+the theme's look: a centred box, the search field with its spinner, the
+results grouped by kind (ui/utilities/search.py), keys at the bottom. Unfold's own
+Alpine logic (searchCommand: ⌘K / Ctrl K, arrows, Enter) and ids stay. Before
+anything is typed it suggests the sidebar's pages and the actions (in the
+place Unfold keeps its history, so the keys work on them too). The first row
+is always the active one, so Enter opens it at once; a
+record's row says what the search callback adds to it. Once results come in, shell.js points the keys at them and
+hides the suggestions (Unfold's handleContentLoaded expects htmx 1's events).
+{% endcomment %}
+{% ui_held as held %}{% if request.user.is_staff and not held %}
+    {% palette_suggestions as suggestions %}
+    <div class="el-palette-wrap" x-data="searchCommand()" x-show="openCommandResults" x-transition.opacity.duration.140ms x-transition:leave.duration.0ms x-cloak x-on:opencommand.window="handleOpen()" x-on:keydown.window="handleShortcut($event)" x-trap.noautofocus.noscroll="openCommandResults">
+        <div class="el-dialog el-palette" role="dialog" aria-modal="true" aria-label="{% trans 'Search' %}" x-on:click.outside="handleOutsideClick()">
+            <div class="el-pop-search">
+                <span id="command-submit" class="el-search-ic" aria-hidden="true">{% icon "search" size=16 %}<span class="el-spinner"></span></span>
+                <input
+                    autocomplete="off"
+                    type="search"
+                    role="combobox"
+                    aria-controls="command-results"
+                    aria-expanded="true"
+                    aria-label="{% trans 'Search' %}"
+                    placeholder="{% trans 'Search records, pages and actions' %}"
+                    name="s"
+                    id="search-input-command"
+                    x-ref="searchInputCommand"
+                    hx-indicator="#command-submit"
+                    x-on:keydown.escape.prevent="handleClear()"
+                    x-on:keydown.arrow-down.prevent="nextItem()"
+                    x-on:keydown.arrow-up.prevent="prevItem()"
+                    x-on:keydown.meta.enter.prevent="selectItem(false, true)"
+                    x-on:keydown.ctrl.enter.prevent="selectItem(false, true)"
+                    x-on:keydown.meta.k.prevent="handleOpen()"
+                    x-on:keydown.ctrl.k.prevent="handleOpen()"
+                    x-on:keydown.enter.prevent="!$event.metaKey && !$event.ctrlKey && selectItem(false, false)"
+                    hx-get="{% url "admin:search" %}"
+                    hx-trigger="input changed delay:250ms"
+                    hx-sync="this:replace"
+                    hx-select="#command-results-list"
+                    hx-select-oob="#command-results-note"
+                    hx-target="#command-results">
+                <kbd>Esc</kbd>
+            </div>
+
+            <div class="el-pop-list el-palette-list" x-effect="currentIndex = openCommandResults && totalItems && currentIndex === 0 ? 1 : currentIndex">
+                <div id="command-results" role="listbox" aria-label="{% trans 'Results' %}"></div>
+                <div id="command-history" x-show="!hasResponse">
+                    {% include "ui/shell/palette_list.html" with results=suggestions offset=0 search_term="" %}
+                </div>
+            </div>
+
+            <div class="el-palette-foot">
+                <span><kbd>↑</kbd> <kbd>↓</kbd> {% trans "move" %}</span>
+                <span><kbd>↵</kbd> {% trans "open" %}</span>
+                <span><kbd>Esc</kbd> {% trans "close" %}</span>
+                <span id="command-results-note" class="el-grow el-palette-note"></span>
+            </div>
+        </div>
+    </div>
+{% endif %}

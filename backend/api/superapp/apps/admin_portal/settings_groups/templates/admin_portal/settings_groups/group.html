@@ -1,0 +1,31 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+A settings group's page (settings_groups/views.py SettingsGroupPage; DESIGN_SYSTEM.md §15): the breadcrumb "Settings",
+the group's title, then its sections (_group_section.html), each saved alone with its own Cancel and Save. Leaving
+with a changed section asks first (ui/components/leave_guard.html). A person who may only see the group sees a
+callout saying so and the values read only; a secret shows only whether one is set. Mail adds "Send a test mail" (a
+form of its own); "Last saved" ends the page once someone saved the group.
+{% endcomment %}
+{% block page %}
+    <div class="el-set-page" data-settings-group="{{ group.key }}">
+        {% if not may_change %}{% component "ui/components/callout.html" with icon="lock" text=_("You can view these settings. Ask an administrator to change them.") %}{% endcomponent %}{% endif %}
+        {% for section in sections %}{% include "admin_portal/settings_groups/_group_section.html" %}{% endfor %}
+        {% if mail_test %}
+            <form class="el-set-section" method="post" action="{% url 'admin:settings_mail_test' %}" aria-labelledby="section-test-title">
+                {% csrf_token %}
+                <div class="el-set-head">
+                    <h2 id="section-test-title" class="el-set-heading">{% translate "Test mail" %}</h2>
+                    <p class="el-set-desc">{% translate "A mail to you, sent with the saved settings." %}</p>
+                </div>
+                <div class="el-set-rows">
+                    {% component "admin_portal/settings_groups/_row.html" with label=_("Send to") %}
+                        <div class="el-set-inline"><span class="el-set-value">{{ request.user.email|default:"-" }}</span><button type="submit" class="el-btn el-btn-sm">{% icon "mail" size=14 %}{% translate "Send a test mail" %}</button></div>
+                    {% endcomponent %}
+                </div>
+            </form>
+        {% endif %}
+        {% if changed_at %}<p class="el-set-saved-at">{% translate "Last saved" %} {% when changed_at %}</p>{% endif %}
+    </div>
+    {% if may_change %}{% include "ui/components/leave_guard.html" with leave=_("Leave settings") %}{% endif %}
+{% endblock %}

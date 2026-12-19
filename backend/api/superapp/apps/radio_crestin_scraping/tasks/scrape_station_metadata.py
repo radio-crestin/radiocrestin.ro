@@ -13,7 +13,7 @@ from .utils import run_scraper, merge_metadata_results
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='radio_crestin_scraping.scrape_station_metadata', time_limit=30)
+@shared_task(name='radio_crestin_scraping.scrape_station_metadata', time_limit=30, soft_time_limit=30)
 def scrape_station_metadata(station_id: int) -> Dict[str, Any]:
     """
     Scrape metadata for a single station.
@@ -30,9 +30,11 @@ def scrape_station_metadata(station_id: int) -> Dict[str, Any]:
             logger.info(f"Station {station_id} is disabled - skipping")
             return {"success": True, "scraped_count": 0, "station_disabled": True}
 
+        # Equal priorities in the order they were added, so the merge picks
+        # the same source on every run.
         metadata_fetchers = station.station_metadata_fetches.select_related(
             'station_metadata_fetch_category'
-        ).order_by('-priority')
+        ).order_by('-priority', 'id')
 
         if not metadata_fetchers.exists():
             logger.info(f"No metadata fetchers configured for station {station_id}")
@@ -138,6 +140,7 @@ def scrape_station_metadata(station_id: int) -> Dict[str, Any]:
             timestamp=timezone.now().isoformat(),
             current_song=current_song,
             listeners=listeners,
+            song_started_at=merged_data.get('song_started_at'),
             raw_data=json.loads(json.dumps({
                 'results': results,
                 'merged_data': merged_data,

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
   <meta name="theme-color" content="#000000" />
-  <title>Radio Crestin: what's new</title>
+  <title>What’s new in Radio Creștin</title>
   <link rel="icon" href="/favicon/favicon.ico" />
   <!--
     Plays a release's narrated video ("What's new") full-window. GitHub serves release files as
@@ -28,11 +28,11 @@
 </head>
 <body>
   <video id="video" controls playsinline preload="auto"></video>
-  <button class="sound" id="sound" type="button" aria-label="Turn the sound on">
+  <button class="sound" id="sound" type="button" aria-label="Turn on sound">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
       stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" />
       <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg>
-    Sound on
+    Turn on sound
   </button>
   <script>
     (() => {
@@ -44,12 +44,12 @@
       if (!/^(mobile\/)?v\d+\.\d+\.\d+$/.test(tag)) {
         video.remove();
         document.body.innerHTML =
-          `<p class="missing">No video picked. <a href="${RELEASES}">See every release</a></p>`;
+          `<p class="missing">No video selected. <a href="${RELEASES}">View all releases</a></p>`;
         return;
       }
 
       const base = `${RELEASES}/download/${tag}/radio-crestin-whats-new`;
-      document.title = `Radio Crestin ${tag.replace("mobile/", "")}: what's new`;
+      document.title = `What’s new in Radio Creștin ${tag.replace("mobile/", "")}`;
       video.poster = `${base}.jpg`;
       video.src = `${base}.mp4`;
 

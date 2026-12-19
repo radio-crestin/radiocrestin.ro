@@ -1,0 +1,7 @@
+{# expect 6: globals htmx, Alpine, crypto, Reflect; property names the CSP build refuses #}
+<b x-on:click="htmx.ajax('GET', '/')">htmx</b>
+<b x-init="Alpine.store('a')">Alpine</b>
+<b x-text="crypto.randomUUID()">crypto</b>
+<b x-text="Reflect.ownKeys(a)">Reflect</b>
+<b x-on:click="$el.setAttribute('a', 'b')">setAttribute</b>
+<b x-on:click="$refs.list.appendChild(item)">appendChild</b>

@@ -1,0 +1,42 @@
+/* Element defaults and keyframes, from the theme's base.css. In the base layer: every utility and component class
+ * wins. Page changes have no transition: a page shows the moment it arrives (motion.js). */
+@layer base {
+  html { scrollbar-gutter: stable; }
+  /* overflow-wrap: a word longer than its line, a host name or an address
+   * from another record, breaks instead of pushing the page sideways at 390
+   * px. It never changes how wide a box wants to be, so tables keep theirs. */
+  body {
+    background: var(--bg);
+    color: var(--text-body);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-wrap: break-word;
+  }
+  /* No colour for bare links: Unfold's markup expects them to inherit. Our
+   * components colour their links (el-link). */
+  :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
+  h1, h2, h3 { color: var(--text); text-wrap: balance; font-family: var(--font-head); }
+  kbd {
+    font-family: var(--font); font-size: 11px; line-height: 16px; font-weight: 600;
+    padding: 0 5px; min-width: 18px; text-align: center; border-radius: 4px;
+    color: var(--text-3); background: var(--bg); box-shadow: 0 0 0 1px var(--border-strong);
+  }
+
+  @keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes live-flash { 0%, 30% { background: color-mix(in srgb, var(--primary) 18%, transparent); } 100% { background: transparent; } }
+  /* The step you came for: a soft brand tint with a bar on the left, pulsing twice, then fading away. */
+  @keyframes step-flash { 0% { background: transparent; box-shadow: inset 3px 0 0 transparent; } 15%, 35% { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); } 50% { background: transparent; } 65%, 80% { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
+  @keyframes step-tint { 0%, 40% { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
+  @keyframes focus-ring { 0% { box-shadow: 0 0 0 3px var(--warn-dot), var(--ring); } 100% { box-shadow: var(--ring); } }
+  @keyframes sheet-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+  /* The tutorial's ring around the step's element (help guide). */
+  @keyframes gd-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+  }
+}

@@ -293,7 +293,7 @@ class _PlatformBadge extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Works with',
+                  'Funcționează cu',
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w400,

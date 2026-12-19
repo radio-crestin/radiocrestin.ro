@@ -1,0 +1,9 @@
+{% load i18n ui %}{% comment %}
+No notifications (of the chosen kind): what is missing, ending in a period, and when they appear.
+Argument: kind ("" for all).
+{% endcomment %}<div class="el-notif-empty">
+    <span class="el-notif-empty-ic">{% icon "bell" size=20 %}</span>
+    {% if kind == "action_required" %}<b>{% translate "Nothing needs your action." %}</b><span>{% translate "Things you must do, like a failed payout, appear here." %}</span>
+    {% elif kind == "update" %}<b>{% translate "No updates yet." %}</b><span>{% translate "News and finished jobs appear here." %}</span>
+    {% else %}<b>{% translate "No notifications yet." %}</b><span>{% translate "Updates about your account appear here." %}</span>{% endif %}
+</div>

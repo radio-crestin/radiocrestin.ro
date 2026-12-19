@@ -1,0 +1,14 @@
+{% load i18n ui %}{% comment %}
+An admin form's fields in a container or on the edit page (admin_form.html, admin_page.html; ui/containers.py): the
+hidden values a save needs (ui_seen: only what changed is written), the locked strip, the sections, the inlines
+(summary rows, or an editable table), and the inlines' own forms (the "sub" view their rows swap in).
+{% endcomment %}{% if ui_seen %}<input type="hidden" name="{{ ui_seen_field }}" value="{{ ui_seen }}">{% endif %}{% if is_popup %}<input type="hidden" name="{{ is_popup_var }}" value="1">{% endif %}{% if to_field %}<input type="hidden" name="{{ to_field_var }}" value="{{ to_field }}">{% endif %}{% for bound in ui_c.hidden %}{{ bound }}{% endfor %}
+<div class="el-c-view" data-ui-view="main">
+    {% include "ui/forms/locked.html" with rows=ui_c.locked %}
+    {% for section in ui_c.sections %}{% include "ui/forms/section.html" with mixed=ui_c.mixed %}{% endfor %}
+    {% for inline in ui_c.inlines %}{% if inline.own %}{% include inline.formset.opts.template with inline_admin_formset=inline.formset %}{% elif inline.table %}{% include "ui/forms/inline_table.html" %}{% else %}{% include "ui/forms/inline_rows.html" %}{% endif %}{% endfor %}
+</div>
+{% if ui_c.rows_inlines %}<div class="el-c-view" data-ui-view="sub" hidden data-required-words="{% translate '%(label)s is required.' %}">
+    <h3 class="el-fsec-title el-c-subhead" data-inline-heading></h3>
+    {% for inline in ui_c.inlines %}{% if not inline.table and not inline.own %}<div data-inline-panels="{{ inline.formset.formset.prefix }}">{% for row in inline.rows %}{% include "ui/forms/inline_panel.html" %}{% endfor %}</div>{% endif %}{% endfor %}
+</div>{% endif %}

@@ -1,0 +1,4 @@
+{% load i18n l10n %}{% comment %}
+A chart's skeleton, exactly `height` pixels tall like the chart it stands for (ChartSkeleton(height), or
+{% include "components/charts/skeleton.html" with height=180 %}): columns of varied height under one shimmer.
+{% endcomment %}{% localize off %}<div class="el-chart-skel" aria-busy="true" role="status"><span class="el-sr">{% trans "Loading chart…" %}</span><svg class="el-chart-spacer" width="1" height="{{ height|default:180 }}" aria-hidden="true" focusable="false"></svg><div class="el-chart-skel-plot" aria-hidden="true">{% for _ in "123456789012" %}<span class="el-skel"></span>{% endfor %}</div></div>{% endlocalize %}

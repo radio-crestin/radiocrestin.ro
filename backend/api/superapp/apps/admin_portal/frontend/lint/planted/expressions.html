@@ -1,0 +1,8 @@
+{# expect 4: an arrow function, a global, a DOM assignment, x-html #}
+<div x-data="{ a: 1 }">
+  <button x-on:click="() => a++">arrow</button>
+  <button x-on:click="window.alert(1)">global</button>
+  <span x-init="$el.style.width = '10px'">dom</span>
+  <span x-html="a">html</span>
+  <span x-text="a">fine</span>
+</div>

@@ -1,0 +1,16 @@
+{% load unfold unfold_list %}
+{% comment %}Unfold 0.111.0's unfold/helpers/change_list_filter_horizontal.html, with one change: the form sends
+itself on input through an Alpine handler, not an inline oninput (the Content Security Policy blocks inline
+handlers). Keep in step with Unfold.{% endcomment %}
+
+{% with horizontal_filters=cl|unfold_horizontal_filters %}
+    {% if horizontal_filters|length > 0 %}
+        <form id="vertical-filter-form" method="get" class="flex flex-col flex-wrap gap-3 grow *:mb-0 [&_.form-field]:min-w-[260px] lg:flex-row" x-on:input="$el.submit()">
+            {% preserve_filters "horizontal" %}
+
+            {% for spec in horizontal_filters %}
+                {% unfold_admin_list_filter cl spec True %}
+            {% endfor %}
+        </form>
+    {% endif %}
+{% endwith %}

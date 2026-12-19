@@ -61,7 +61,7 @@ final class NowPlayingSnapshotTests: XCTestCase {
             station: station(), state: .paused("Eldad")
         )
         let failed = NowPlayingSnapshot(
-            station: station(), state: .failed("Nu s-a putut conecta la post")
+            station: station(), state: .failed("Postul nu este disponibil. Alege alt post.")
         )
         XCTAssertEqual(paused?.isPlaying, false)
         XCTAssertEqual(failed?.isPlaying, false)
@@ -78,13 +78,15 @@ final class NowPlayingSnapshotTests: XCTestCase {
         XCTAssertTrue(snapshot.isLiveStream)
     }
 
-    func test_without_a_song_the_station_is_the_title() throws {
+    /// As in the app: the station's name as the song, and the station
+    /// under it, where a song's station stands.
+    func test_without_a_song_the_station_is_the_title_and_the_album() throws {
         let snapshot = try XCTUnwrap(NowPlayingSnapshot(
             station: station(), state: .playing("Eldad")
         ))
         XCTAssertEqual(snapshot.title, "Eldad")
         XCTAssertNil(snapshot.artist)
-        XCTAssertNil(snapshot.album)
+        XCTAssertEqual(snapshot.album, "Eldad")
     }
 
     func test_a_playlist_is_not_a_live_stream() throws {
@@ -94,5 +96,31 @@ final class NowPlayingSnapshotTests: XCTestCase {
         ))
         XCTAssertEqual(snapshot.title, "Eldad")
         XCTAssertFalse(snapshot.isLiveStream)
+    }
+
+    func test_a_playlist_item_shows_with_its_playlist_and_length() throws {
+        let item = PlaylistItem(
+            id: 3, order: 1, type: "audio", url: "https://a/x.mp3",
+            title: "Predica de duminică", thumbnailUrl: nil, durationSeconds: 600
+        )
+        let snapshot = try XCTUnwrap(NowPlayingSnapshot(
+            station: station(stationType: "playlist"),
+            state: .playing("Eldad"), item: item, duration: 600
+        ))
+        XCTAssertEqual(snapshot.title, "Predica de duminică")
+        XCTAssertEqual(snapshot.album, "Eldad")
+        XCTAssertTrue(snapshot.isOnDemand)
+        XCTAssertEqual(snapshot.duration, 600)
+        XCTAssertFalse(snapshot.canRate)
+    }
+
+    func test_a_radio_song_can_be_rated_and_is_live() throws {
+        let snapshot = try XCTUnwrap(NowPlayingSnapshot(
+            station: station(song: "Ce mare ești", artist: "Corul"),
+            state: .playing("Eldad")
+        ))
+        XCTAssertTrue(snapshot.canRate)
+        XCTAssertFalse(snapshot.isOnDemand)
+        XCTAssertEqual(snapshot.duration, 0)
     }
 }

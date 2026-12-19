@@ -1,0 +1,10 @@
+{% load i18n ui unfold %}{% comment %}
+A section of My account in admin_portal's centered dialog (views/pages.py SectionDialogMixin, inside
+ui/containers/frame.html): its fields (`dialog_fields`, else every field), Cancel and Save; it posts back into the
+dialog. The page under it carries the fields' scripts (account.html `dialog_media`).
+{% endcomment %}{% translate "Save" as save %}{% component "ui/containers/frame.html" with title=title summary=summary size=dialog_size action=request.get_full_path submit=submit|default:save errors=form.non_field_errors errors_shown=form.is_bound %}
+    <div class="el-stack">
+        {% if dialog_fields %}{% include dialog_fields %}{% else %}{% for field in form.visible_fields %}{% include "partners/admin/field.html" with field=field %}{% endfor %}{% endif %}
+        {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    </div>
+{% endcomponent %}

@@ -80,7 +80,26 @@ def clean_svg(data: bytes) -> bytes:
     if _local_name(root.tag) != 'svg' or _namespace(root.tag) not in ('', SVG_NS):
         raise ImageRejected('invalid_svg')
     _clean_element(root)
+    _spell_out_namespaces(root)
     return ET.tostring(root, encoding='utf-8', xml_declaration=False)
+
+
+def _spell_out_namespaces(root):
+    """Plain tag names, with xmlns and the xlink: prefix written out. ElementTree's prefix map is process-wide:
+    qrcode (the second-factor QR codes) registers "svg" for the SVG namespace, which made every tag svg:-prefixed."""
+    uses_xlink = False
+    for element in root.iter():
+        element.tag = _local_name(element.tag)
+        for name in list(element.attrib):
+            if _namespace(name) == XLINK_NS:
+                element.attrib[f'xlink:{_local_name(name)}'] = element.attrib.pop(name)
+                uses_xlink = True
+    attributes = dict(root.attrib)
+    root.attrib.clear()
+    root.set('xmlns', SVG_NS)
+    if uses_xlink:
+        root.set('xmlns:xlink', XLINK_NS)
+    root.attrib.update(attributes)
 
 
 def _read(upload, limit: int) -> bytes:

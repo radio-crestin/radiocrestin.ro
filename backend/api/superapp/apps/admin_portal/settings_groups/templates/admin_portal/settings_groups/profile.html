@@ -1,0 +1,14 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui unfold %}
+{% comment %}
+Personal details (settings_groups/personal_pages.py ProfileSettingsPage; profile.py; DESIGN_SYSTEM.md §15), Stripe's
+page of the same name: the breadcrumb "Settings", the title, then the sections the person may see, in their order
+(_profile_section.html): the portal's User, Sign-in and Language and those other apps register (passkeys, two-step
+authentication, sessions). A section with a form saved on the page itself (Language) asks before leaving with a change.
+{% endcomment %}
+{% block page %}
+    <div class="el-set-page el-pro-page">
+        {% for section in sections %}{% include "admin_portal/settings_groups/_profile_section.html" %}{% endfor %}
+    </div>
+    {% if guarded %}{% include "ui/components/leave_guard.html" with leave=_("Leave settings") %}{% endif %}
+{% endblock %}

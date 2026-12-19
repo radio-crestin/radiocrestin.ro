@@ -8,7 +8,7 @@ set -e
 # Check the DEBUG environment variable
 if [ "$DEBUG" = "true" ] || [ "$DEBUG" = "1" ] || [ "$DEBUG" = "t" ]; then
     # Run watchmedo auto-restart
-    watchmedo auto-restart --directory=./ --pattern=*.py --recursive -- celery -A superapp worker --loglevel=INFO --concurrency=5
+    watchmedo auto-restart --directory="$PWD" --patterns="**/*.py" --recursive -- celery -A superapp worker --loglevel=INFO --concurrency=5
 else
     # Run the celery worker
     celery -A superapp worker --loglevel=INFO --concurrency=5

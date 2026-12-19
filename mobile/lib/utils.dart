@@ -126,6 +126,18 @@ class Utils {
   /// segment and often a query string (`?s=…`, `?ref=nfc`) that must not
   /// leak into it. The custom `radiocrestin://<slug>` scheme carries the
   /// slug as the host.
+  /// The playlist item a link names (`?item=<id>`), or null: the Apple TV's
+  /// QR code opens a playlist at the clip it showed.
+  static int? playlistItemIdFromUri(Uri uri) =>
+      int.tryParse(uri.queryParameters['item'] ?? '');
+
+  /// Where in that item a link starts (`&t=<seconds>`), or null: Android
+  /// TV's "Continue watching" row resumes where the listener stopped.
+  static Duration? playlistPositionFromUri(Uri uri) {
+    final seconds = int.tryParse(uri.queryParameters['t'] ?? '');
+    return seconds == null || seconds <= 0 ? null : Duration(seconds: seconds);
+  }
+
   static String stationSlugFromUri(Uri uri) {
     // A story's link (`/story/<slug>`) names no station.
     if (storySlugFromUri(uri) != null) return '';
@@ -364,8 +376,8 @@ class Utils {
           if (Platform.isIOS) {
             // CupertinoAlertDialog for iOS
             return CupertinoAlertDialog(
-              title: const Text('Lasă-ne un review de 5 stele'),
-              content: const Text('Lasă-ne feedback dacă îți place\nRadio Creștin.'),
+              title: const Text('Lasă-ne o recenzie de 5 stele'),
+              content: const Text('Dacă îți place Radio Creștin, spune-ne ce apreciezi.'),
               actions: <Widget>[
                 CupertinoDialogAction(
                   child: const Text(
@@ -401,7 +413,7 @@ class Utils {
             
             return AlertDialog(
               title: Text(
-                'Lasă-ne un review de 5 stele',
+                'Lasă-ne o recenzie de 5 stele',
                 style: TextStyle(
                   fontSize: 18,
                   color: theme.textTheme.titleLarge?.color,
@@ -411,7 +423,7 @@ class Utils {
               backgroundColor: isDarkMode ? const Color(0xff1e1e1e) : Colors.white,
               surfaceTintColor: Colors.transparent,
               content: Text(
-                'Lasă-ne feedback dacă îți place\nRadio Creștin.',
+                'Dacă îți place Radio Creștin, spune-ne ce apreciezi.',
                 style: TextStyle(
                   color: theme.textTheme.bodyMedium?.color,
                 ),

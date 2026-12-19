@@ -68,8 +68,8 @@ class PromoNotificationService {
     id: carCardId,
     kind: PromoKind.car,
     title: 'Ascultă Radio Creștin în mașină',
-    message: 'Conectează telefonul prin Apple CarPlay sau Android Auto și '
-        'bucură-te de toate stațiile tale preferate pe drum.',
+    message: 'Conectează telefonul la mașină prin CarPlay sau Android Auto '
+        'și ascultă pe drum posturile preferate.',
     minActions: 25,
   );
 
@@ -77,9 +77,8 @@ class PromoNotificationService {
     id: shareCardId,
     kind: PromoKind.share,
     title: 'Distribuie aplicația',
-    message: 'Ajută la răspândirea Evangheliei prin intermediul radioului '
-        'creștin. Apasă aici pentru a trimite această aplicație prietenilor '
-        'tăi.',
+    message: 'Ajută-ne să răspândim Evanghelia prin radio. '
+        'Trimite-le prietenilor tăi linkul aplicației.',
     minActions: 40,
     redisplayAfterActions: [150, 400, 800],
   );

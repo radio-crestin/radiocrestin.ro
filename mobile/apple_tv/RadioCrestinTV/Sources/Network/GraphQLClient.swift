@@ -19,6 +19,8 @@ enum APIError: Error, LocalizedError {
     case http(Int)
     case empty
     case decoding(underlying: Error)
+    /// The servers are under maintenance (`MaintenanceNotice`).
+    case maintenance(MaintenanceNotice)
 
     var errorDescription: String? {
         switch self {
@@ -26,7 +28,14 @@ enum APIError: Error, LocalizedError {
         case .http(let code): return "HTTP \(code) from API"
         case .empty: return "Empty response from API"
         case .decoding(let err): return "Decoding failed: \(err)"
+        case .maintenance: return "API under maintenance"
         }
+    }
+
+    /// The notice of a maintenance answer; nil for any other error.
+    static func maintenanceNotice(of error: Error) -> MaintenanceNotice? {
+        guard case APIError.maintenance(let notice) = error else { return nil }
+        return notice
     }
 }
 
@@ -71,6 +80,9 @@ struct RestClient {
             throw APIError.empty
         }
         guard (200..<300).contains(http.statusCode) else {
+            if let notice = MaintenanceNotice(response: http, body: data) {
+                throw APIError.maintenance(notice)
+            }
             throw APIError.http(http.statusCode)
         }
         guard !data.isEmpty else { throw APIError.empty }

@@ -1,0 +1,4 @@
+{% load i18n unfold %}{% comment %}
+The keyboard shortcuts drawer (ui/shortcuts.py ShortcutsPage, in R1's small drawer: 385 px, from the right; the whole
+screen on a phone). "?" opens it (shell.js); Esc, ×, the scrim or Close closes it.
+{% endcomment %}{% component "ui/containers/frame.html" with title=_("Keyboard shortcuts") size="sm" cancel=_("Close") css="el-keys-frame" %}{% include "ui/shell/_shortcuts_list.html" %}{% endcomponent %}

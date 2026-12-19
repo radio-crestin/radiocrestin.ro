@@ -1,34 +1,30 @@
 {% extends "admin/base_site.html" %}
-{% load i18n unfold %}
-
+{% load i18n unfold ui %}
 {% comment %}
-  A confirmation step for an admin action that changes something: GET shows this page,
-  only the POST (with the CSRF token) acts. Context: title, lines, items, confirm_label, cancel_url.
+  A confirmation step for an admin action that changes something, as a page: GET shows this page, only the POST
+  (with the CSRF token) acts. Context: title, lines, items, confirm_label, cancel_url. In a dialog over the record
+  instead: admin/confirm.py.
 {% endcomment %}
-
 {% block breadcrumbs %}{% endblock %}
-
+{% block page_title %}{% endblock %}
 {% block content %}
-    <div class="max-w-2xl">
-        {% component "unfold/components/card.html" with title=title %}
-            <form method="post" class="flex flex-col gap-4">
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=title %}{% endcomponent %}
+        <section class="el-card el-c-page el-rdialog">
+            <form class="el-c-form" method="post" novalidate>
                 {% csrf_token %}
-                <input type="hidden" name="confirm" value="yes">
-                {% for line in lines %}<p>{{ line }}</p>{% endfor %}
-                {% if items %}
-                    <ul class="list-disc pl-6">
-                        {% for item in items %}<li>{{ item }}</li>{% endfor %}
-                    </ul>
-                {% endif %}
-                <div class="flex flex-row gap-2">
-                    {% if confirm_label %}
-                        {% component "unfold/components/button.html" with submit=1 %}{{ confirm_label }}{% endcomponent %}
-                    {% endif %}
-                    {% component "unfold/components/button.html" with href=cancel_url variant="default" %}
-                        {% trans "Cancel" %}
-                    {% endcomponent %}
+                <div class="el-c-body">
+                    <input type="hidden" name="confirm" value="yes">
+                    <div class="flex flex-col gap-4">
+                        {% for line in lines %}<p>{{ line }}</p>{% endfor %}
+                        {% if items %}<ul class="flex flex-col gap-1">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
                 </div>
+                <footer class="el-c-foot">
+                    <a class="el-btn el-btn-sm" href="{{ cancel_url }}">{% trans "Cancel" %}</a>
+                    {% if confirm_label %}<button type="submit" class="el-btn el-btn-sm el-btn-primary">{{ confirm_label }}</button>{% endif %}
+                </footer>
             </form>
-        {% endcomponent %}
+        </section>
     </div>
 {% endblock %}

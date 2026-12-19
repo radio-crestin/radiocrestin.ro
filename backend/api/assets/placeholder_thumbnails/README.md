@@ -2,7 +2,7 @@
 
 Images that metadata APIs send in place of a song's cover: a station or site
 logo, or a generic placeholder. A song thumbnail whose file is byte-identical
-to one of these is not shown (`radio_crestin/tasks/check_song_thumbnail.py`).
+to one of these is not shown (`radio_crestin/tasks/copy_thumbnail.py`).
 
 To add one, save the file exactly as its source serves it (`curl -o`), not a
 re-saved or resized copy: only identical bytes match.

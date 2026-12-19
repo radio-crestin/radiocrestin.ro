@@ -1,0 +1,9 @@
+{% load ui %}{% comment %}A record dialog's body (dialog.html, dialog_page.html): the notice, the quoted note, the fields or the form's own rows.{% endcomment %}<div class="el-rdialog-body">
+    {% if notice %}<p class="el-rdialog-notice">{{ notice }}</p>{% endif %}
+    {% if quote %}<blockquote class="el-note-card el-note-card-body">{{ quote }}</blockquote>{% endif %}
+    {% if template %}
+        {% include template %}
+    {% elif form %}
+        {% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}{% include "ui/forms/field.html" with field=field %}{% endif %}{% endfor %}
+    {% endif %}
+</div>

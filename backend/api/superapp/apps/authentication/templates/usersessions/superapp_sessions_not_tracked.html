@@ -1,0 +1,28 @@
+{% extends "allauth/layouts/base.html" %}
+{% load i18n %}
+{% load allauth_ui %}
+{% comment %}
+Account › Sessions with signed cookie sessions (views.sessions_not_tracked): the server keeps no session list, so the
+page says so and points to what does end sessions, instead of the 404 of a missing allauth.usersessions.
+{% endcomment %}
+{% block head_title %}{% trans "Sessions" %}{% endblock head_title %}
+{% block content %}
+    {% trans "Sessions" as heading %}
+    {% #container heading=heading %}
+    <div class="flex flex-col gap-3 text-sm" id="sessions-not-tracked">
+        <p>{% blocktranslate %}This site keeps your sign-in in a signed cookie in this browser. The server has no list of the browsers you are signed in on, so it can't show them here or sign them out one by one.{% endblocktranslate %}</p>
+        <ul class="pl-5" style="list-style: disc">
+            <li>{% translate "Signing out ends the session in this browser." %}</li>
+            <li>{% translate "Changing your password signs out every other browser at its next request." %}</li>
+            {% if idle %}<li>{% blocktranslate %}A session without activity for {{ idle }} is signed out.{% endblocktranslate %}</li>{% endif %}
+            {% if absolute %}<li>{% blocktranslate %}Every session ends {{ absolute }} after its sign-in.{% endblocktranslate %}</li>{% endif %}
+        </ul>
+    </div>
+    <div class="flex flex-col mt-4">
+        <a href="{% url 'account_change_password' %}"
+           class="w-full inline-flex items-center justify-center mt-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">{% translate "Change password" %}</a>
+        <a href="{% url 'account_logout' %}"
+           class="w-full inline-flex items-center justify-center mt-2 rounded-default border border-base-200 dark:border-base-700 px-4 py-2 text-sm font-semibold text-font-important-light dark:text-font-important-dark">{% translate "Sign out" %}</a>
+    </div>
+    {% /container %}
+{% endblock content %}

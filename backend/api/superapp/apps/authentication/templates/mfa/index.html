@@ -10,16 +10,16 @@
             <p class="my-2">
                 {% translate "Authentication using an authenticator app is active." %}
                 <div>
-                    <a href="{% url "mfa_activate_totp" %}"
+                    <a href="{% url "mfa_deactivate_totp" %}"
                        role="button"
-                       class="my-3 btn btn-warning">{% translate "Deactivate" %}</a>
+                       class="inline-flex items-center justify-center mt-2 rounded-default border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 shadow-xs hover:bg-red-50 dark:border-red-500/40 dark:bg-base-900">{% translate "Deactivate" %}</a>
                 </div>
             </p>
         {% else %}
             <p class="my-2">{% translate "An authenticator app is not active." %}</p>
             <a href="{% url "mfa_activate_totp" %}"
                role="button"
-               class="btn btn-neutral">{% translate "Activate" %}</a>
+               class="inline-flex items-center justify-center mt-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">{% translate "Activate" %}</a>
         {% endif %}
     {% endif %}
     {% if "webauthn" in MFA_SUPPORTED_TYPES %}
@@ -31,12 +31,12 @@
             </p>
             <a href="{% url "mfa_list_webauthn" %}"
                role="button"
-               class="btn btn-neutral">{% translate "Manage" %}</a>
+               class="inline-flex items-center justify-center mt-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">{% translate "Manage" %}</a>
         {% else %}
             <p class="my-2">{% translate "No security keys have been added." %}</p>
             <a href="{% url "mfa_add_webauthn" %}"
                role="button"
-               class="btn btn-neutral">{% translate "Add" %}</a>
+               class="inline-flex items-center justify-center mt-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">{% translate "Add" %}</a>
         {% endif %}
     {% endif %}
     {% if "recovery_codes" in MFA_SUPPORTED_TYPES %}
@@ -56,18 +56,29 @@
                         {% if unused_count > 0 %}
                             <a href="{% url "mfa_view_recovery_codes" %}"
                                role="button"
-                               class="btn btn-neutral">{% translate "View" %}</a>
+                               class="inline-flex items-center justify-center mt-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">{% translate "View" %}</a>
                             <a href="{% url "mfa_download_recovery_codes" %}"
                                role="button"
-                               class="btn btn-neutral">{% translate "Download" %}</a>
+                               class="inline-flex items-center justify-center mt-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">{% translate "Download" %}</a>
                         {% endif %}
                     {% endif %}
                     <a href="{% url "mfa_generate_recovery_codes" %}"
                        role="button"
-                       class="btn btn-neutral">{% translate "Generate" %}</a>
+                       class="inline-flex items-center justify-center mt-2 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">{% translate "Generate" %}</a>
                 </div>
             {% endif %}
         {% endwith %}
+    {% endif %}
+    {% if authenticators.totp or authenticators.webauthn %}
+        {# Once a factor is set up: on to where the sign-in was headed (views.second_factor_continue). #}
+        <div class="divider divider-neutral"></div>
+        <a href="{% url "superapp_mfa_continue" %}"
+           id="mfa_continue"
+           role="button"
+           class="inline-flex w-full items-center justify-center gap-2 mt-6 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">
+            {% translate "Continue" %}
+            <span class="material-symbols-outlined text-lg">arrow_forward</span>
+        </a>
     {% endif %}
     {% /container %}
 {% endblock content %}

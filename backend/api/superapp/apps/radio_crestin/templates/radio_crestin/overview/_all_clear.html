@@ -1,0 +1,8 @@
+{% load ui %}{% comment %}
+A list widget's good news (services/all_clear.py AllClear): a check in green, what is true (the title) and a line under
+it, in the middle of the card's body, instead of the faded placeholder of a widget with no data. Context: data.
+{% endcomment %}<div class="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center" data-all-clear>
+    <span class="grid h-10 w-10 place-items-center rounded-full bg-ok-bg text-ok-fg" aria-hidden="true">{% icon "check" size=20 %}</span>
+    <b class="text-[14px] font-semibold leading-5 text-text">{{ data.title }}</b>
+    {% if data.text %}<span class="max-w-[40ch] text-[13px] leading-[18px] text-text-2">{{ data.text }}</span>{% endif %}
+</div>

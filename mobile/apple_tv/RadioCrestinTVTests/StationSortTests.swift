@@ -137,42 +137,111 @@ final class StationSortTests: XCTestCase {
         XCTAssertTrue(["alpha", "bravo", "charlie"].contains(stationOfDay))
     }
 
-    func test_recommended_promotes_top_3_played() {
-        let stations = (0..<10).map {
-            station(slug: "s\($0)", title: "S\($0)", listeners: 0)
-        }
-        let plays = ["s7": 100, "s4": 50, "s2": 25, "s9": 5]
+    // MARK: - Recommended, as the phone orders it
 
-        let sorted = StationSortService.sort(
-            stations, by: .recommended,
-            playCounts: plays,
-            favoriteSlugs: []
-        )
-
-        // Top three played slugs (excluding station of day & favorites)
-        // must appear in positions 1..3.
-        let top3 = Array(sorted[1...3]).map(\.slug)
-        let stationOfDay = sorted[0].slug
-        let expected = ["s7", "s4", "s2"].filter { $0 != stationOfDay }
-        for s in expected {
-            XCTAssertTrue(top3.contains(s),
-                          "expected \(s) in top 3 (got \(top3))")
+    /// Ten stations "a" to "j", "a" with the most listeners, "j" with the
+    /// fewest, so the score order is a, b, c… j.
+    private var tenStations: [Station] {
+        "abcdefghij".enumerated().map { index, letter in
+            station(slug: String(letter), title: String(letter).uppercased(),
+                    listeners: 100 - index * 10)
         }
     }
 
-    func test_recommended_excludes_favorites_from_top3() {
-        let stations = (0..<10).map {
-            station(slug: "s\($0)", title: "S\($0)", listeners: 0)
-        }
-        // s7 is most-played but also a favorite — should not appear in top3.
-        let plays = ["s7": 100, "s4": 50, "s2": 25]
-        let sorted = StationSortService.sort(
-            stations, by: .recommended,
-            playCounts: plays,
-            favoriteSlugs: ["s7"]
+    private func bucharest(
+        _ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0
+    ) -> Date {
+        var components = DateComponents(
+            year: 2026, month: month, day: day, hour: hour, minute: minute
         )
-        let top3 = Array(sorted[1...3]).map(\.slug)
-        XCTAssertFalse(top3.contains("s7"))
+        components.timeZone = TimeZone(identifier: "Europe/Bucharest")
+        return Calendar(identifier: .gregorian).date(from: components)!
+    }
+
+    private var bucharestCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Bucharest")!
+        return calendar
+    }
+
+    /// Jan 3 at noon in Bucharest: day 3, so of the ten sorted by slug,
+    /// "d" is the station of the day, wherever the tests run.
+    private func forYou(
+        plays: [String: Int],
+        favorites: Set<String>
+    ) -> [String] {
+        StationSortService.sort(
+            tenStations, by: .recommended,
+            playCounts: plays, favoriteSlugs: favorites,
+            now: bucharest(1, 3, 12)
+        ).map(\.slug)
+    }
+
+    /// The phone's `_sortRecommended`: the station of the day, the five
+    /// played most without the favorites and the station of the day
+    /// (equal counts by score), topped up by score, then the rest by
+    /// score with the favorites among them.
+    func test_recommended_pins_the_five_most_played_after_the_station_of_the_day() {
+        let order = forYou(
+            plays: ["g": 9, "b": 7, "e": 7, "c": 20, "d": 50, "j": 2],
+            favorites: ["c"]
+        )
+
+        XCTAssertEqual(order, ["d", "g", "b", "e", "j", "a", "c", "f", "h", "i"])
+    }
+
+    /// A new install: nothing played, the five best scored after the
+    /// station of the day, the favorites left for the rest.
+    func test_recommended_without_plays_pins_the_best_scored() {
+        XCTAssertEqual(
+            forYou(plays: [:], favorites: ["c"]),
+            ["d", "a", "b", "e", "f", "g", "c", "h", "i", "j"]
+        )
+        XCTAssertEqual(
+            forYou(plays: [:], favorites: []),
+            ["d", "a", "b", "c", "e", "f", "g", "h", "i", "j"]
+        )
+    }
+
+    /// Plays of stations the catalog no longer lists take no place.
+    func test_recommended_ignores_plays_of_stations_that_left() {
+        XCTAssertEqual(
+            forYou(plays: ["gone": 99, "i": 1], favorites: []),
+            ["d", "i", "a", "b", "c", "e", "f", "g", "h", "j"]
+        )
+    }
+
+    func test_recommended_keeps_every_station_once() {
+        let order = forYou(plays: ["d": 3, "a": 1], favorites: ["a", "d"])
+
+        XCTAssertEqual(order.count, 10)
+        XCTAssertEqual(Set(order).count, 10)
+    }
+
+    // MARK: - Station of the day
+
+    /// Days counted as the phone counts them: Jan 1 is day 1, and in
+    /// summer time the day turns at 1:00, the elapsed hours being one
+    /// fewer.
+    func test_the_day_of_the_year_is_the_phones() {
+        func day(_ date: Date) -> Int {
+            StationSortService.dayOfYear(of: date, calendar: bucharestCalendar)
+        }
+        XCTAssertEqual(day(bucharest(1, 1, 0, 30)), 1)
+        XCTAssertEqual(day(bucharest(1, 3, 12)), 3)
+        XCTAssertEqual(day(bucharest(4, 1, 0, 30)), 90)
+        XCTAssertEqual(day(bucharest(4, 1, 12)), 91)
+    }
+
+    func test_the_station_of_the_day_rotates_by_slug() {
+        let slugs = (1...4).map { day in
+            StationSortService.stationOfTheDaySlug(
+                tenStations, now: bucharest(1, day, 12),
+                calendar: bucharestCalendar
+            )
+        }
+
+        XCTAssertEqual(slugs, ["b", "c", "d", "e"])
     }
 
     // MARK: - Private stations pinned first
@@ -245,5 +314,67 @@ final class StationSortTests: XCTestCase {
     func test_scoreSnapshot_returns_empty_for_empty_input() {
         let snap = StationSortService.scoreSnapshot(for: [])
         XCTAssertTrue(snap.isEmpty)
+    }
+}
+
+// MARK: - Play counts
+
+/// A pick counts as a play once its audio has run 30 s without stopping
+/// (here 50 ms), as on the phone.
+@MainActor
+final class PlayCountTrackerTests: XCTestCase {
+    private var counted: [String] = []
+
+    private func tracker() -> PlayCountTracker {
+        PlayCountTracker(threshold: .milliseconds(50)) { [weak self] slug in
+            self?.counted.append(slug)
+        }
+    }
+
+    private func wait() async throws {
+        try await Task.sleep(for: .milliseconds(200))
+    }
+
+    func test_a_station_played_long_enough_counts_once() async throws {
+        let tracker = tracker()
+        tracker.stationPicked("a")
+        tracker.playingChanged(true)
+        try await wait()
+        tracker.playingChanged(false)
+        tracker.playingChanged(true)
+        try await wait()
+
+        XCTAssertEqual(counted, ["a"])
+    }
+
+    func test_a_station_stopped_before_the_threshold_does_not_count() async throws {
+        let tracker = tracker()
+        tracker.stationPicked("a")
+        tracker.playingChanged(true)
+        tracker.playingChanged(false)
+        try await wait()
+
+        XCTAssertEqual(counted, [])
+    }
+
+    /// Passing through "a" on the way to "b".
+    func test_a_station_skipped_over_does_not_count() async throws {
+        let tracker = tracker()
+        tracker.stationPicked("a")
+        tracker.playingChanged(true)
+        tracker.stationPicked("b")
+        tracker.playingChanged(false)
+        tracker.playingChanged(true)
+        try await wait()
+
+        XCTAssertEqual(counted, ["b"])
+    }
+
+    func test_nothing_counts_without_a_pick() async throws {
+        let tracker = tracker()
+        tracker.playingChanged(true)
+        try await wait()
+
+        XCTAssertEqual(counted, [])
     }
 }

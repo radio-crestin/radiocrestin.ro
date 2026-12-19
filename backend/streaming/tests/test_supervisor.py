@@ -1,15 +1,21 @@
 """supervisor.sh: ffmpeg_loop keeps the real exit code, backs off
 2 → 20 s and resets after a stable run; supervise restarts helpers; SIGTERM
-stops a loop together with its child. Runs the real shell functions with
-start_ffmpeg / backoff_sleep / report_event stubbed."""
+stops a loop together with its child; spawn_ffmpeg wires the relay and the
+log filter. Runs the real shell functions with start_ffmpeg / backoff_sleep
+/ report_event (and ffmpeg itself) stubbed."""
 
+import json
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_input_relay import PATTERN, Source  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "live_streaming" / "scripts"
 SUPERVISOR = SCRIPTS / "supervisor.sh"
@@ -149,6 +155,83 @@ ffmpeg_loop
                 _assert_exits(self, relay)
                 _assert_exits(self, ffmpeg)
                 proc.kill()
+
+
+# Stands in for ffmpeg -loglevel level+verbose: reading a URL, its http input
+# prints the title; reading the relay's pipe, it keeps 50 000 bytes of it.
+FAKE_FFMPEG = """#!/bin/sh
+echo "[hls @ 0x2] [info] Opening 'x.ts' for writing" >&2
+echo "[mpegts @ 0x3] [warning] frame size not set" >&2
+if [ "$2" = pipe:0 ]; then
+    head -c 50000 > "$FAKE_INPUT"
+else
+    echo "[https @ 0x1] [verbose] Metadata update for StreamTitle: A - One" >&2
+fi
+"""
+
+
+class SpawnFfmpegTests(unittest.TestCase):
+    """ffmpeg's log goes through ffmpeg_log.py, which publishes the titles
+    ffmpeg prints and ends with it; in relay mode input_relay.py feeds
+    ffmpeg and publishes the titles."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        bin_dir = self.dir / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "python3").symlink_to(sys.executable)
+        (bin_dir / "ffmpeg").write_text(FAKE_FFMPEG)
+        (bin_dir / "ffmpeg").chmod(0o755)
+        self.env = {
+            k: v for k, v in os.environ.items()
+            if k.lower() not in ("http_proxy", "https_proxy", "no_proxy")}
+        self.env.update(PATH=f"{bin_dir}:{os.environ['PATH']}",
+                        SCRIPTS_DIR=str(SCRIPTS),
+                        AUDIO_TITLE_FILE=str(self.dir / "audio_title.json"),
+                        FAKE_INPUT=str(self.dir / "input"))
+
+    def spawn(self, mode, url):
+        # The shell lives on, as ffmpeg_loop does: ffmpeg_log.py must end
+        # with ffmpeg, not with the shell (one left per run would pile up).
+        return subprocess.run(["bash", "-c", f"""
+set -euo pipefail
+. "{SUPERVISOR}"
+STREAM_URL="{url}"
+spawn_ffmpeg {mode} -i {"pipe:0" if mode == "relay" else url}
+code=0; wait "$FFMPEG_PID" || code=$?; echo "ffmpeg=$code"
+if [ -n "$RELAY_PID" ]; then code=0; wait "$RELAY_PID" || code=$?; echo "relay=$code"; fi
+for _ in $(seq 50); do
+    pgrep -f "$SCRIPTS_DIR/ffmpeg_log.py" > /dev/null || break
+    sleep 0.1
+done
+pgrep -f "$SCRIPTS_DIR/ffmpeg_log.py" > /dev/null && echo "ffmpeg_log.py still runs"
+exit 0
+"""], capture_output=True, text=True, timeout=15, env=self.env)
+
+    def title(self):
+        return json.loads((self.dir / "audio_title.json").read_text())
+
+    def test_titles_from_ffmpeg_and_its_warnings(self):
+        out = self.spawn("inprocess", "http://127.0.0.1:9/radio.mp3")
+        self.assertEqual(out.stdout, "ffmpeg=0\n")
+        self.assertEqual(out.stderr, "[mpegts @ 0x3] frame size not set\n")
+        self.assertEqual((self.title()["raw"], self.title()["source"]),
+                         ("A - One", "ffmpeg"))
+
+    def test_relay_feeds_ffmpeg_audio_and_publishes_titles(self):
+        src = Source(icy_metaint=4000, title="B - Two")
+        self.addCleanup(src.close)
+        out = self.spawn("relay", src.url)
+        self.assertEqual(out.stdout, "ffmpeg=0\nrelay=0\n")
+        self.assertIn("[mpegts @ 0x3] frame size not set\n", out.stderr)
+        self.assertEqual((self.title()["raw"], self.title()["source"]),
+                         ("B - Two", "relay"))
+        audio = (self.dir / "input").read_bytes()
+        start = PATTERN.find(audio[:64])
+        self.assertEqual(audio, PATTERN[start:start + 50_000],
+                         "the metadata blocks reached ffmpeg")
 
 
 class SuperviseTests(unittest.TestCase):

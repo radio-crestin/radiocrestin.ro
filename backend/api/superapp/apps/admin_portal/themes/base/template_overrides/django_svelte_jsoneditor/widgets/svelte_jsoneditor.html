@@ -1,0 +1,19 @@
+{% load static %}{% comment %}
+django-svelte-jsoneditor 0.4.5's widget template without its inline module
+script, which the Content Security Policy blocks (no nonce reaches a widget's
+template): the editor's container names its textarea, its props and the
+editor module, and static/admin_portal/js/json_editor.js starts every editor
+on the page, also ones added later (inline rows, htmx swaps). Keep in step
+with django-svelte-jsoneditor (tests/test_csp_widgets.py pins its template).
+{% endcomment %}
+{% if widget.allow_file_import %}
+<div style="margin-bottom: 8px;">
+  <input type="file" id="file_import_{{ widget.attrs.id }}" accept=".json" data-json-editor-import="{{ widget.attrs.id }}">
+</div>
+{% endif %}
+
+<div id="jsoneditor_{{ widget.attrs.id }}" class="{{ widget.wrapper_class }}" data-json-editor="{{ widget.attrs.id }}" data-json-editor-props="{{ widget.props }}" data-json-editor-module="{% static 'django_svelte_jsoneditor/js/svelte_jsoneditor.js' %}"></div>
+
+<textarea name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>{% if widget.value %}{{ widget.value }}{% endif %}</textarea>
+
+<script type="module" src="{% static 'admin_portal/js/json_editor.js' %}"></script>

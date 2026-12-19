@@ -15,8 +15,6 @@ struct StationCard: View {
     let station: Station
     let playback: Playback
     let isFavorite: Bool
-    /// Off in "Favorite", where the heart would mark every card.
-    var showsFavoriteBadge = true
     /// While the card is being moved along "Favorite" (see
     /// `FavoriteMove`): the sides it can still go to, each marked by an
     /// arrow on the artwork. Nil for any other card.
@@ -89,6 +87,7 @@ struct StationCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
                 // Under the lift, so the shadow rides it too.
                 .modifier(CardShadow())
+                .modifier(FocusGrowth())
                 .hoverEffect(.highlight)
                 StationCardCaption(
                     title: station.title,
@@ -99,8 +98,7 @@ struct StationCard: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
-        // The value says "favorit" in "Favorite" too, where the heart is
-        // not drawn.
+        // The value says "favorit", as the heart shows it.
         .accessibilityValue(Self.accessibilityState(
             playback: playback,
             isFavorite: isFavorite,
@@ -111,11 +109,12 @@ struct StationCard: View {
         .accessibilityHint(
             moveSides == nil
                 ? HomeHeroText.press(kind: station.kind, playback: playback)
-                : "Apasă pentru a lăsa postul aici"
+                : "Mută postul aici"
         )
     }
 
-    private var showsHeart: Bool { isFavorite && showsFavoriteBadge }
+    /// In "Favorite" too: the listener asked to see it on every favorite.
+    private var showsHeart: Bool { isFavorite }
 
     /// The card's height at `width`: the square artwork, then the caption.
     /// A row gives its scroller this height up front. Left to measure its
@@ -248,7 +247,7 @@ struct StationCard: View {
                     // As wide as the waveform, so pausing keeps the
                     // capsule's size.
                     .frame(width: 18)
-                Text("LIVE")
+                Text("În direct")
                     .font(.system(size: 14, weight: .heavy))
             }
             .foregroundStyle(.white)
@@ -261,6 +260,13 @@ struct StationCard: View {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .bold))
                 .contentTransition(.symbolEffect(.replace))
+                // The waveform ripples while the station plays, as the
+                // system animates its own symbols.
+                .symbolEffect(
+                    .variableColor.iterative.reversing,
+                    options: .repeating,
+                    isActive: !isPaused
+                )
                 .foregroundStyle(.white)
                 .frame(width: Self.badgeSide, height: Self.badgeSide)
                 .background(fill, in: Circle())
@@ -510,5 +516,19 @@ private struct StationCardCaption: View {
         return caption.nameHeight
             + lineGap
             + caption.subtitleFont.lineHeight.rounded(.up)
+    }
+}
+
+/// Grows the focused card's artwork a little more than the system's lift
+/// (`HomeLayout.tileFocusGrowth`), in the system's own motion: the
+/// highlight's light and tilt still ride on top.
+private struct FocusGrowth: ViewModifier {
+    /// The card's button: the modifier sits in its label.
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isFocused ? HomeLayout.tileFocusGrowth : 1)
+            .animation(.easeOut(duration: 0.2), value: isFocused)
     }
 }

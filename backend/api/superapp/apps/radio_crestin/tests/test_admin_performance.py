@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import Promise
 
+from superapp.apps.admin_portal.settings_groups import versions as settings_versions
 from superapp.apps.admin_portal.sites import superapp_admin_site
 
 from ..models import Announcement, AnnouncementEvent, AppUsers
@@ -141,6 +142,7 @@ class AdminQueryCountTests(TestCase):
 
     def setUp(self):
         cache.clear()
+        settings_versions.forget_all()  # as a fresh process: settings an earlier test saved are read and kept again
         self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))
         self.announcement = Announcement.objects.get(slug='whatsapp-versetul-zilei')
 
@@ -170,7 +172,8 @@ class AdminQueryCountTests(TestCase):
             self.grow(devices=400, events=300)
             with self.assertNumQueries(small):
                 self.client.get(url)
-        self.assertLessEqual(small, 22)  # includes the two History reads (stat buckets)
+        # The theme's record page and shell (notes, audit trail, timeline, sidebar), with the two History reads.
+        self.assertLessEqual(small, 28)
 
     def test_changelist(self):
         url = reverse('admin:radio_crestin_announcement_changelist')
@@ -181,7 +184,7 @@ class AdminQueryCountTests(TestCase):
         self.grow(devices=100, events=100)
         with self.assertNumQueries(small):
             self.client.get(url)
-        self.assertLessEqual(small, 15)
+        self.assertLessEqual(small, 18)  # the theme's list and shell included
 
     def test_app_users_changelist(self):
         url = reverse('admin:radio_crestin_appusers_changelist')
@@ -211,9 +214,9 @@ class AnnouncementChangePageWorkTests(TestCase):
         url = reverse('admin:radio_crestin_announcement_change', args=(self.announcement.pk,))
         with patch.dict(os.environ, CONFIGURED), CaptureQueriesContext(connection) as queries:
             response = self.client.get(url)
-        self.assertContains(response, f'data-after-load="{self.reach_url}"')
+        self.assertContains(response, f'hx-get="{self.reach_url}"')
         results_url = reverse('admin:radio_crestin_announcement_results', args=(self.announcement.pk,))
-        self.assertContains(response, f'data-after-load="{results_url}"', count=2)  # results and breakdown
+        self.assertContains(response, f'hx-get="{results_url}"', count=1)  # the Results module, after the page
         sql = [query['sql'] for query in queries]
         self.assertFalse([q for q in sql if 'FROM "announcement_events"' in q], 'events are counted on the page')
         self.assertFalse([q for q in sql if 'FROM "app_users"' in q and 'COUNT(' in q], 'the reach is counted on the page')
@@ -240,11 +243,10 @@ class AnnouncementChangePageWorkTests(TestCase):
         response = self.client.get(reverse('admin:radio_crestin_announcement_results', args=(self.announcement.pk,)))
         self.assertEqual(response.status_code, 200)
         self.assertIn('no-store', response['Cache-Control'])
-        body = response.json()
-        self.assertIn('50.0%', body['stats'])           # 1 unique clicker of 2 unique viewers
-        self.assertIn('Unique devices', body['stats'])
-        self.assertIn('impression', body['events'])
-        self.assertIn('card 1', body['events'])
+        self.assertContains(response, '50.0%')           # 1 unique clicker of 2 unique viewers
+        self.assertContains(response, 'Unique devices')
+        self.assertContains(response, 'Impression')
+        self.assertContains(response, 'card 1')
 
     def test_results_endpoint_needs_admin(self):
         self.client.logout()
@@ -285,17 +287,50 @@ class SidebarLinkTests(TestCase):
         request.user = get_user_model().objects.create_superuser(email='admin@example.com', password='x')
         sidebar = superapp_admin_site._get_config('SIDEBAR', request)
         tabs = superapp_admin_site._get_config('TABS', request) or []
-        links = {str(item.get('link')) for group in [*(sidebar.get('navigation') or []), *tabs] for item in group.get('items', [])}
+        def walk(items):
+            for item in items:
+                yield item
+                yield from walk(item.get('items') or [])
+
+        links = {str(item.get('link')) for group in [*(sidebar.get('navigation') or []), *tabs]
+                 for item in walk(group.get('items', []))}
 
         self.assertFalse(sidebar.get('show_all_applications'))
         self.assertFalse([link for link in links if 'posthog' in link])
         links = {link.split('?')[0] for link in links}
-        linked_elsewhere = {'radio_crestin_sharelinkvisit'}  # from each share link's visit count
+
+        def changelist(model):
+            return reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist')
+
+        # A list the sidebar opens brings its section's other lists as tabs (an admin's ui_section), and its record
+        # pages the lists of their related tables (ui_related: "N results" opens the list, filtered to the record).
+        from django.apps import apps
+
+        def opened_from(model, model_admin):
+            members = [apps.get_model(label) for label in (getattr(model_admin, 'ui_section', None) or ('', ()))[1]]
+            related = [relation.related_model for relation in model._meta.related_objects
+                       if relation.get_accessor_name() in {entry if isinstance(entry, str) else entry[0]
+                                                           for entry in getattr(model_admin, 'ui_related', ())}]
+            return members + related
+
+        reachable = set(links)
+        while True:
+            more = {changelist(found) for model, model_admin in superapp_admin_site._registry.items()
+                    if changelist(model) in reachable for found in opened_from(model, model_admin)} - reachable
+            if not more:
+                break
+            reachable |= more
+        # From each station agreement's answers; a station's own records from its page and the Stations list (their
+        # lists redirect there).
+        linked_elsewhere = {'radio_crestin_agreementanswer', 'radio_crestin_stationstreams',
+                            'radio_crestin_stationsnowplaying', 'radio_crestin_stationsuptime',
+                            'radio_crestin_stationsnowplayinghistory', 'radio_crestin_stationsmetadatafetch',
+                            'radio_crestin_stationplaylistitems', 'radio_crestin_stationtostationgroup'}
         unreachable = [
             f'{model._meta.app_label}_{model._meta.model_name}'
             for model in superapp_admin_site._registry
             if f'{model._meta.app_label}_{model._meta.model_name}' not in linked_elsewhere
-            and reverse(f'admin:{model._meta.app_label}_{model._meta.model_name}_changelist') not in links
+            and changelist(model) not in reachable
         ]
         self.assertEqual(unreachable, [])
 
@@ -310,10 +345,11 @@ class ChangeformDataTests(TestCase):
 
         self.client.force_login(get_user_model().objects.create_superuser(email='admin@example.com', password='x'))
         announcement = Announcement.objects.get(slug='whatsapp-versetul-zilei')
-        response = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(announcement.pk,)))
+        # Unfold's form edits an announcement (the record page is the theme's).
+        response = self.client.get(reverse('admin:radio_crestin_announcement_change', args=(announcement.pk,)) + '?_edit=1')
         adminform = response.context['adminform']
         self.assertIs(unfold_tags.register.filters['changeform_data'], unfold_patches.changeform_data)
         self.assertEqual(json.loads(unfold_patches.changeform_data(adminform)),
                          json.loads(unfold_tags.changeform_data(adminform)))
-        with patch.object(type(adminform.model_admin), 'history_display', side_effect=AssertionError('ran')):
+        with patch.object(type(adminform.model_admin), 'push_status_display', side_effect=AssertionError('ran')):
             unfold_patches.changeform_data(adminform)

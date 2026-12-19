@@ -1,0 +1,4 @@
+{% load ui unfold %}{% comment %}
+Unfold's message list: warnings and errors stay in the page as callouts (they
+need reading); success and info show as toasts (ui/shell/toasts.html).
+{% endcomment %}{% with inline=messages|inline_messages %}{% if inline %}<div class="el-messages">{% for message in inline %}{% if message.level >= 40 %}{% component "ui/components/callout.html" with tone="bad" icon="error" text=message role="alert" %}{% endcomponent %}{% else %}{% component "ui/components/callout.html" with tone="warn" icon="alert" text=message role="status" %}{% endcomponent %}{% endif %}{% endfor %}</div>{% endif %}{% endwith %}

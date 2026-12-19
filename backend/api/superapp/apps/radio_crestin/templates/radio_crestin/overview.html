@@ -1,0 +1,9 @@
+{% comment %}
+The admin's home page, Radio Creștin's Overview (views/overview.py, included by admin_portal's ui/portal/index.html):
+the person's dashboard of widgets (ui/dashboard/overview.html: its title, the date range, "+ Add", "Edit"; widgets.py),
+each loading as its own fragment with a skeleton of its size. The dashboard's title is the page's visible one; the
+page's h1 is for screen readers (two titles, "Overview" over "Your overview", said the same twice).
+{% endcomment %}<div class="el-page-body">
+    <h1 class="el-sr">{{ ui_page.title }}</h1>
+    {% include "ui/dashboard/overview.html" %}
+</div>

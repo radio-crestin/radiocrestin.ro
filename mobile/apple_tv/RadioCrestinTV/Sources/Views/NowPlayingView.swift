@@ -14,14 +14,43 @@ struct NowPlayingView: View {
     @ObservedObject var songHistory: SongHistoryStore
     /// The listener's likes and dislikes, kept per song across launches.
     @ObservedObject var songRatings: SongRatings
+    /// When the screen rests into its idle mode (see `AmbientView`).
+    @ObservedObject var ambient: AmbientSettings
+    /// The background pictures behind the player and its idle mode.
+    let gallery: BackgroundGallery
+    /// Opened from the home screen's screensaver: the idle screen shows
+    /// first and the controls fade in over the same picture.
+    var opensResting = false
+    /// The dimmed screen and the sleep timer, set from the moon button.
+    @ObservedObject var nightModes: NightModes
 
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
+    /// The station the channel key's next tunes in, for the YouTube page's
+    /// "Postul următor".
+    var nextStation: Station? = nil
     let onPrev: () -> Void
     let onNext: () -> Void
 
     @State private var isSharing = false
-    @State private var focusedAction: String?
+    @State private var choosesNightModes = false
+    /// Counts the presses on the screensaver button: each shows the
+    /// resting screen at once.
+    @State private var restNow = 0
+    /// Whether the playlist's items held the focus last, not the controls.
+    @State private var focusWasInList = false
+    @State private var listRefocus = 0
+    /// A song of "Melodii recente" whose YouTube search shows as a code.
+    @State private var songOnYouTube: SongEntry?
+    @State private var youTubeStatus: YouTubeOpenStatus?
+    /// Left or right in a playlist's list moved to another station; its
+    /// list takes the focus (see `PlaylistItemsList.carriesFocus`).
+    @State private var listCarriesFocus = false
+    /// The YouTube clip the QR code opens on the phone: the one focused
+    /// last, else the first.
+    @State private var phoneClip: PlaylistItem?
+    /// Changed to give the focus to the first clip of a YouTube playlist.
+    @State private var clipsFocus = 0
 
     /// Focus scope used to mark the play/pause button as the preferred
     /// default focus target on entry. The user wants pause/resume to be
@@ -35,6 +64,9 @@ struct NowPlayingView: View {
     /// `FocusState` set in `.task` deterministically wins.
     enum ControlFocus: Hashable {
         case play
+        /// The favorite, in the top-right corner.
+        case favorite
+        case nightModes
         /// The Share button, which gets focus back when the share sheet
         /// closes: left to itself, the focus engine picked the back button
         /// in the top-left corner.
@@ -50,24 +82,34 @@ struct NowPlayingView: View {
     /// `backgroundArtwork`).
     @Environment(\.displayScale) private var displayScale
 
+    /// While the API is under maintenance the song's like and dislike and
+    /// "Melodii recente", which need it, do not show.
+    @Environment(\.maintenanceNotice) private var maintenance
+
     var body: some View {
         ZStack {
-            if player.playlistDepleted {
-                // A live sync removed every playable item mid-session.
-                unavailableLayout(
-                    icon: "rectangle.on.rectangle.slash",
-                    message: "Playlistul nu mai conține nimic de redat. Conținutul a fost actualizat între timp — încearcă din nou mai târziu."
-                )
-            } else if station.hasOnlyUnplayableItems
-                        && player.currentPlaylistItem == nil {
+            if station.hasOnlyUnplayableItems
+                && player.currentPlaylistItem == nil {
                 // Playlist whose entries (YouTube clips/playlists or
                 // unknown types) can't be embedded on tvOS. Explain
                 // rather than showing a broken player. (Cleared
                 // automatically if a live sync brings playable items
-                // and playback starts.)
+                // and playback starts.) Checked first: a refresh that
+                // leaves only clips lists them, not an empty playlist.
                 unavailableLayout(
                     icon: "play.rectangle.on.rectangle",
-                    message: "Acest playlist conține doar elemente care nu pot fi redate pe TV (de exemplu clipuri YouTube). Deschide aplicația Radio Creștin pe telefon pentru a le urmări."
+                    message: youTubeItems.isEmpty
+                        ? "Acest playlist nu poate fi redat aici. Alege alt post."
+                        : "Aceste clipuri se deschid în YouTube. Alege un clip sau scanează codul QR cu telefonul.",
+                    phoneURL: shareURL,
+                    youTubeItems: youTubeItems
+                )
+            } else if player.playlistDepleted {
+                // A live sync removed every playable item mid-session.
+                unavailableLayout(
+                    icon: "rectangle.on.rectangle.slash",
+                    message: "Playlistul nu mai conține nimic de redat. Conținutul a fost actualizat între timp — încearcă din nou mai târziu.",
+                    phoneURL: nil
                 )
             } else if player.isVideoContent {
                 // TV station or a playlist video item — full-bleed video
@@ -75,6 +117,7 @@ struct NowPlayingView: View {
                 VideoNowPlaying(
                     station: station,
                     player: player,
+                    listCarriesFocus: $listCarriesFocus,
                     isFavorite: isFavorite,
                     onBack: onBack,
                     onToggleFavorite: onToggleFavorite,
@@ -88,31 +131,30 @@ struct NowPlayingView: View {
         .onExitCommand {
             if isSharing { closeShareSheet() } else { onBack() }
         }
-        // Live playlist sync lifecycle: poll every 5s while this screen
-        // shows a playlist station and the scene is active; stop on
-        // disappear, backgrounding, or navigating to another station.
-        .onAppear { startPlaylistSyncIfNeeded() }
-        .onDisappear { player.stopPlaylistSync() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                startPlaylistSyncIfNeeded()
-            } else {
-                player.stopPlaylistSync()
-            }
+        .fullScreenCover(item: $songOnYouTube) { song in
+            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil })
+                .presentationBackground(.clear)
         }
+        // Live playlist sync: the engine polls a playlist while this
+        // screen shows and the scene is active, or for as long as the
+        // station plays when it sets its own refresh (`PlaylistRefresh`).
+        // Prev/next swapping the station under this view need nothing
+        // here: the engine follows the station it plays.
+        .onAppear { pageVisibilityChanged() }
+        .onDisappear { player.playlistPageClosed() }
+        .onChange(of: scenePhase) { _, _ in pageVisibilityChanged() }
         .onChange(of: station.id) { _, _ in
-            // Prev/next can swap the station under this mounted view —
-            // restart (or stop) the poller to match the new kind.
-            player.stopPlaylistSync()
-            startPlaylistSyncIfNeeded()
+            // A radio has no list to take the focus carried to it.
+            if station.kind != .playlist { listCarriesFocus = false }
         }
     }
 
-    /// Start polling only when the visible station is a playlist and the
-    /// scene is active. `startPlaylistSync` itself is double-start safe.
-    private func startPlaylistSyncIfNeeded() {
-        guard station.kind == .playlist, scenePhase == .active else { return }
-        player.startPlaylistSync()
+    private func pageVisibilityChanged() {
+        if scenePhase == .active {
+            player.playlistPageOpened()
+        } else {
+            player.playlistPageClosed()
+        }
     }
 
     // MARK: - Audio layout (radio + playlist audio items)
@@ -128,9 +170,12 @@ struct NowPlayingView: View {
             }
             .ignoresSafeArea()
 
-            // Main content — artwork + metadata centered.
-            HStack(alignment: .center, spacing: Theme.Spacing.xxl) {
+            // The artwork, and beside it the station, the song and the
+            // buttons, from the artwork's top edge.
+            HStack(alignment: .top, spacing: Theme.Spacing.xxl) {
+                // A little under the column's top, level with the title.
                 artwork
+                    .padding(.top, Self.artworkDrop)
                 metadataAndControls
             }
             // Full-width focus sections, here and around the top bar: the
@@ -144,17 +189,19 @@ struct NowPlayingView: View {
             .defaultFocus($controlFocus, .play, priority: .userInitiated)
             .padding(.horizontal, Theme.Spacing.xxl)
             .padding(.bottom, Theme.Spacing.xxl)
-            .padding(.top, 100)   // leave room for the back button row
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .padding(.top, Self.contentTop)
+            // From the top, not centred: a radio's column and a playlist's
+            // differ in height, and centred, the artwork and the station's
+            // name moved from one station to the next.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            // Persistent top bar — back button on the left, brand mark
-            // on the right so the app identity stays visible from the
-            // station screen too.
+            // The back button in the top-left corner, reached only by
+            // Left from the first button (see `backButton`).
             VStack {
                 HStack(alignment: .center) {
                     backButton
                     Spacer()
-                    BrandMark()
+                    cornerActions
                 }
                 .focusSection()
                 Spacer()
@@ -164,13 +211,22 @@ struct NowPlayingView: View {
             // otherwise land on the back button behind it.
             .disabled(isSharing)
 
-            if isSharing, let url = shareURL {
-                ShareSheet(
-                    stationTitle: station.title,
-                    url: url,
-                    onDismiss: closeShareSheet
-                )
+            if isSharing {
+                StationShareSheet(station: station, onDismiss: closeShareSheet)
                 .transition(.opacity)
+            }
+
+            IdleOverlay(
+                delay: ambient.screensaverDelay,
+                isEnabled: !isSharing && !choosesNightModes,
+                startsShowing: opensResting,
+                showRequest: restNow,
+                onWake: focusAfterRest
+            ) {
+                AmbientView(station: station, player: player, gallery: gallery,
+                            lyrics: AmbientLyricsSource(heardClock: heardClock,
+                                                        showsWords: ambient.showsRestingLyrics))
+                    .nightDimmed(by: nightModes)
             }
         }
         // Default focus is owned by the play/pause button rather than the
@@ -192,31 +248,161 @@ struct NowPlayingView: View {
 
     // MARK: - Unavailable fallback (YouTube-only / emptied playlist)
 
+    /// Why nothing plays, beside a code that opens the station on the
+    /// phone (`phoneURL`), where YouTube plays. The first clip holds the
+    /// focus, under "Postul următor". Back returns to the list, on the card
+    /// this page was opened from, and the remote's channel keys move to
+    /// the station before or after.
     private func unavailableLayout(
         icon: String,
-        message: String
+        message: String,
+        phoneURL: URL?,
+        youTubeItems: [PlaylistItem] = []
     ) -> some View {
         ZStack {
             Theme.background.ignoresSafeArea()
-            VStack(spacing: Theme.Spacing.lg) {
-                Image(systemName: icon)
-                    .font(.system(size: 90))
-                    .foregroundStyle(Theme.textTertiary)
-                Text(station.title)
-                    .font(.system(size: 34, weight: .bold))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(message)
-                    .font(.system(size: 24))
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 900)
-                    .lineSpacing(6)
-                Button("Înapoi la posturi", action: onBack)
-                    .buttonStyle(.card)
-                    .padding(.top, Theme.Spacing.md)
+            backgroundArtwork.ignoresSafeArea()
+            HStack(alignment: .center, spacing: 96) {
+                unavailableExplanation(
+                    icon: icon,
+                    message: message,
+                    youTubeItems: youTubeItems
+                )
+                if let phoneURL {
+                    phoneCode(for: phoneURL, clip: shownClip(of: youTubeItems))
+                }
             }
             .padding(Theme.Spacing.xxl)
+            .focusSection()
+            VStack {
+                HStack {
+                    backButton
+                    Spacer()
+                }
+                .focusSection()
+                Spacer()
+            }
+            .padding(Theme.Spacing.lg)
         }
+        // Again for each station the channel keys bring here: the clips
+        // of the one before went with it.
+        .task(id: station.id) {
+            if youTubeItems.isEmpty {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                backButtonFocused = true
+            } else {
+                clipsFocus += 1
+            }
+        }
+    }
+
+    private func unavailableExplanation(
+        icon: String,
+        message: String,
+        youTubeItems: [PlaylistItem]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            Image(systemName: icon)
+                .font(.system(size: 64, weight: .semibold))
+                .foregroundStyle(Theme.primaryBright)
+                .accessibilityHidden(true)
+            Text(station.title)
+                .font(.system(size: 48, weight: .heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+            Text(message)
+                .font(.system(size: 28))
+                .foregroundStyle(Theme.textSecondary)
+                .lineSpacing(8)
+                .fixedSize(horizontal: false, vertical: true)
+            if let nextStation {
+                // Above the clips (the user: "add also a button above the
+                // playlist to continue to the next station").
+                NextStationButton(station: nextStation, action: onNext)
+            }
+            if !youTubeItems.isEmpty {
+                PlaylistItemsList(
+                    heading: "Clipuri",
+                    stationId: station.id,
+                    items: youTubeItems,
+                    currentIndex: -1,
+                    isPlaying: false,
+                    visibleRows: 3.5,
+                    onPlay: { openInYouTube(youTubeItems[$0]) },
+                    playLabel: "Deschide în YouTube",
+                    playSymbol: "arrow.up.forward.app",
+                    onFocusItem: { phoneClip = $0 },
+                    refocus: clipsFocus
+                )
+                youTubeStatusLine
+            }
+        }
+        .frame(maxWidth: 760, alignment: .leading)
+    }
+
+    /// Says that a clip is opening in YouTube, or that it could not.
+    private var youTubeStatusLine: some View {
+        Text(youTubeStatus?.message ?? " ")
+            .font(.system(size: 22, weight: .medium))
+            .foregroundStyle(
+                youTubeStatus == .failed
+                    ? Color.yellow : Theme.textSecondary
+            )
+            .lineLimit(2)
+            // Two lines held whether it says something or not, so the
+            // button under it never moves.
+            .frame(height: 60, alignment: .topLeading)
+            .animation(.easeInOut(duration: 0.25), value: youTubeStatus)
+    }
+
+    private func openInYouTube(_ item: PlaylistItem) {
+        youTubeStatus = .opening
+        Task {
+            let opened = await YouTubeLink.open(item)
+            youTubeStatus = opened ? nil : .failed
+        }
+    }
+
+    private var youTubeItems: [PlaylistItem] {
+        (station.playlistItems ?? []).filter(\.isYouTube)
+    }
+
+    /// The clip the QR code opens: the one focused last, while it is still
+    /// in this station's list, else the first.
+    private func shownClip(of items: [PlaylistItem]) -> PlaylistItem? {
+        if let phoneClip, items.contains(phoneClip) { return phoneClip }
+        return items.first
+    }
+
+    /// The QR code on its white plate (scanners need the contrast), with
+    /// what it opens under it. With a `clip`, it opens the playlist at that
+    /// clip and follows the focus through the list.
+    private func phoneCode(for page: URL, clip: PlaylistItem?) -> some View {
+        let link = clip.flatMap {
+            StationLink.playlistItem(slug: station.slug, item: $0)
+        } ?? page
+        return VStack(spacing: Theme.Spacing.md) {
+            QRCodeView(string: link.absoluteString)
+                .frame(width: 300, height: 300)
+                .padding(Theme.Spacing.lg)
+                .background(.white, in: RoundedRectangle(cornerRadius: 24))
+                .accessibilityLabel(
+                    "Cod QR pentru \(clip?.title ?? station.title)"
+                )
+            Text("Scanează cu telefonul")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Text(clip.map { "Deschide „\($0.title)”" } ?? station.title)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Theme.primaryBright)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: clip?.id)
+            Text("în aplicația Radio Creștin")
+                .font(.system(size: 20))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(width: 348)
     }
 
     // MARK: - Artwork
@@ -224,45 +410,85 @@ struct NowPlayingView: View {
     @FocusState private var backButtonFocused: Bool
 
     private var backButton: some View {
-        Button(action: onBack) {
-            HStack(spacing: 12) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 26, weight: .heavy))
-                Text("Înapoi la posturi")
-                    .font(.system(size: 26, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 32)
-            .padding(.vertical, 20)
-            .background(
-                Capsule().fill(
-                    backButtonFocused ? Theme.primary : Color.black.opacity(0.7)
-                )
+        BackButton(title: "Înapoi la posturi", action: onBack)
+            .focused($backButtonFocused)
+    }
+
+    /// Left from the first button reaches the back button, which stands
+    /// up and to the left, where the focus engine looks for nothing.
+    private func goBackButton(_ direction: MoveCommandDirection) {
+        if direction == .left { backButtonFocused = true }
+    }
+
+    /// Up from a button: the back button, which stands too far to the
+    /// left for the focus engine to find. Right from the last one: the
+    /// favorite and share in the opposite corner.
+    private func controlMoved(_ direction: MoveCommandDirection) {
+        if direction == .up { backButtonFocused = true }
+    }
+
+    private func lastControlMoved(_ direction: MoveCommandDirection) {
+        controlMoved(direction)
+        if direction == .right { controlFocus = .favorite }
+    }
+
+    /// The favorite and sharing, in the top-right corner, opposite the
+    /// back button: reached by going right past the last button.
+    private var cornerActions: some View {
+        HStack(spacing: CircleControl.gap) {
+            CircleControl(
+                icon: isFavorite ? "heart.fill" : "heart",
+                tint: isFavorite ? Theme.primary : Theme.textPrimary,
+                isSelected: isFavorite,
+                label: isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged,
+                action: onToggleFavorite
             )
-            .overlay(
-                Capsule().stroke(
-                    backButtonFocused ? Color.white : Color.white.opacity(0.25),
-                    lineWidth: backButtonFocused ? 4 : 1.5
-                )
-            )
-            .scaleEffect(backButtonFocused ? 1.1 : 1.0)
-            .shadow(
-                color: backButtonFocused
-                    ? Theme.primary.opacity(0.7)
-                    : .black.opacity(0.5),
-                radius: backButtonFocused ? 30 : 12, x: 0, y: 8
-            )
-            .animation(.spring(response: 0.28, dampingFraction: 0.72),
-                       value: backButtonFocused)
+            .focused($controlFocus, equals: .favorite)
+            .onMoveCommand(perform: cornerMoved)
+            shareButton
+                .onMoveCommand(perform: cornerMoved)
+            CircleControl(
+                icon: "sparkles.tv",
+                label: "Ascunde butoanele",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) { restNow += 1 }
+            .onMoveCommand(perform: cornerMoved)
+            CircleControl(
+                icon: nightModesOn ? "moon.zzz.fill" : "moon.zzz",
+                tint: nightModesOn ? Theme.primary : Theme.textPrimary,
+                isSelected: nightModesOn,
+                label: "Moduri de noapte",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) { choosesNightModes = true }
+            .focused($controlFocus, equals: .nightModes)
+            .onMoveCommand(perform: cornerMoved)
         }
-        .buttonStyle(OwnFocusButtonStyle())
-        .focused($backButtonFocused)
+        .sheet(isPresented: $choosesNightModes) {
+            NightModesSheet(modes: nightModes, onClose: { choosesNightModes = false })
+        }
+    }
+
+    private var nightModesOn: Bool {
+        nightModes.sleepsAt != nil
+    }
+
+    /// Down from the corner: back to playback.
+    private func cornerMoved(_ direction: MoveCommandDirection) {
+        if direction == .down { controlFocus = .play }
     }
 
     /// Square artwork slot shared by both branches of `artwork`, so a
     /// playlist item's cover and a station logo occupy the same space.
-    private static let artworkSide: CGFloat = 460
+    private static let artworkSide: CGFloat = 400
     private static let artworkCornerRadius: CGFloat = 28
+    /// From the screen's top to the artwork and the column, under the
+    /// back button's row.
+    private static let contentTop: CGFloat = 200
+    private static let artworkDrop: CGFloat = 24
 
     @ViewBuilder
     private var artwork: some View {
@@ -305,6 +531,10 @@ struct NowPlayingView: View {
     /// URLs, so the picture comes from memory instead of a second download
     /// and decoding at another size.
     private var backgroundArtwork: some View {
+        PlayerBackdrop(gallery: gallery, station: station) { blurredArtwork }
+    }
+
+    private var blurredArtwork: some View {
         Theme.background
             .overlay {
                 ArtworkImage(
@@ -338,24 +568,20 @@ struct NowPlayingView: View {
     }
 
     private var radioMetadataAndControls: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            // Room for the tallest song, two title lines and an artist,
-            // with the song at its top: the station line and the title's
-            // first line stay where they are whatever comes next, one
-            // title line or two, an artist or none, the station's name
-            // until its song arrives, and the controls under the room keep
-            // their place. With the song at the bottom of the room, the
-            // station line and the title jumped by up to 108 pt at such
-            // changes, as when a tune-in showed the station's name and its
-            // song a moment later.
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            // Room for a song, its title line and an artist, with the song
+            // at its top: the station line and the title stay where they
+            // are whatever comes next, an artist or none, the station's
+            // name until its song arrives, and the controls under the room
+            // keep their place. One title line: room for a second one left
+            // a gap over the controls for most songs.
             ZStack(alignment: .topLeading) {
-                stationAndSong(title: "\n", artist: " ", namesStation: true)
+                stationAndSong(title: " ", artist: " ")
                     .hidden()
                     .accessibilityHidden(true)
                 stationAndSong(
                     title: displaySongTitle,
-                    artist: station.songArtist,
-                    namesStation: hasSong
+                    artist: station.songArtist
                 )
                 // Added to the last block rather than laid over it while
                 // the two cross (see `compositingGroup` below): what both
@@ -377,35 +603,37 @@ struct NowPlayingView: View {
             // The app's content-change fade.
             .animation(.easeInOut(duration: 0.25), value: shownSong)
 
-            // 32 pt under the room, which only the longest songs fill.
+            // Under the room, which only the longest songs fill.
             controls
-                .padding(.top, Theme.Spacing.sm)
 
-            statusLine
-
+            // A connection failure, laid over the room between the
+            // buttons and "Melodii recente" rather than taking a line of
+            // its own: the list stands that much higher.
             recentSongs
+                .padding(.top, Theme.Spacing.md)
+                .overlay(alignment: .topLeading) {
+                    statusLine.offset(y: -Theme.Spacing.md - 10)
+                }
         }
         // Cap the column so giant station logos / song titles don't push
         // the controls off screen.
         .frame(maxWidth: 900, alignment: .leading)
     }
 
-    /// The station line over the song title (two lines at most) and its
-    /// artist.
+    /// The station line over the song title (one line) and its artist.
     private func stationAndSong(
         title: String,
-        artist: String,
-        namesStation: Bool
+        artist: String
     ) -> some View {
         // The station line close over the title, one heading: 24 pt
         // apart, the two read as separate blocks.
         VStack(alignment: .leading, spacing: 12) {
-            stationLine(namesStation: namesStation)
+            stationLine
             VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .font(.system(size: 56, weight: .heavy))
+                // One line at one size: nothing under it or beside it
+                // moves from song to song. A long one slides now and then.
+                MarqueeText(text: title, font: .system(size: 56, weight: .heavy))
                     .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
                 if !artist.isEmpty {
                     Text(artist)
                         .font(.system(size: 28))
@@ -426,7 +654,7 @@ struct NowPlayingView: View {
                     .tracking(2)
                     .foregroundStyle(Theme.textSecondary)
                 if player.playlistCount > 0 {
-                    Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+                    Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -435,93 +663,106 @@ struct NowPlayingView: View {
                 }
             }
 
-            Text(player.currentPlaylistItem?.title ?? station.title)
-                .font(.system(size: 52, weight: .heavy))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(3)
-
-            if player.vodDuration > 0 {
-                VodProgressBar(
-                    position: player.vodPosition,
-                    duration: player.vodDuration
-                )
-                .padding(.top, Theme.Spacing.xs)
-            }
+            // One line: the buttons and the list under it keep their place
+            // from item to item. A long one slides now and then.
+            MarqueeText(
+                text: player.currentPlaylistItem?.title ?? station.title,
+                font: .system(size: 52, weight: .heavy)
+            )
+            .foregroundStyle(Theme.textPrimary)
 
             playlistControls
                 .padding(.top, Theme.Spacing.sm)
 
+            // Under the buttons: down from them, then on to the list. In
+            // place from the start, its length shown once known, so nothing
+            // moves when the clip starts.
+            VodScrubber(
+                position: player.vodPosition,
+                duration: player.vodDuration,
+                onSeek: player.seek(to:),
+                onPress: player.togglePlayPause
+            )
+
             statusLine
+
+            if player.playlistCount > 0 {
+                PlaylistItemsList(
+                    stationId: station.id,
+                    items: player.playlistItems,
+                    currentIndex: player.playlistIndex,
+                    isPlaying: player.wantsToPlay,
+                    onPlay: player.playItem(at:),
+                    onRestart: { player.seek(to: 0) },
+                    onPrevStation: onPrev,
+                    onNextStation: onNext,
+                    onFocusMove: { focusWasInList = true },
+                    carriesFocus: $listCarriesFocus,
+                    refocus: listRefocus
+                )
+            }
         }
         .frame(maxWidth: 900, alignment: .leading)
     }
 
     private var playlistControls: some View {
-        HStack(alignment: .top, spacing: Theme.Spacing.sm) {
-            labeled("Înapoi 10s") {
-                CircleControl(
-                    icon: "gobackward.10",
-                    label: "Înapoi 10s",
-                    onFocusChange: controlFocusChanged
-                ) { player.seek(by: -10) }
-            }
-            labeled("Anterior") {
+        HStack(alignment: .center, spacing: CircleControl.gap) {
+            controlSlot {
                 CircleControl(
                     icon: "backward.fill",
                     label: "Anterior",
                     onFocusChange: controlFocusChanged
-                ) { player.previousItem() }
+                ) { PlaylistStep.previous(player, orStation: onPrev) }
+                .onMoveCommand { direction in
+                    goBackButton(direction)
+                    controlMoved(direction)
+                }
             }
-            labeled(playPauseLabel) {
+            controlSlot(width: Self.playSide) {
                 CircleControl(
                     icon: "play.fill",
                     isPrimary: true,
                     systemPause: player.wantsToPlay,
                     label: playPauseLabel,
+                    size: Self.playSide,
+                    isLoading: player.isConnecting,
                     onFocusChange: controlFocusChanged
                 ) { player.togglePlayPause() }
+                .contextMenu {
+                    PlayerMenu(
+                        isFavorite: isFavorite,
+                        onRestart: { player.seek(to: 0) },
+                        onPrevStation: onPrev,
+                        onNextStation: onNext,
+                        onToggleFavorite: onToggleFavorite
+                    )
+                }
                 .prefersDefaultFocus(true, in: focusScope)
                 .focused($controlFocus, equals: .play)
+                .onMoveCommand(perform: controlMoved)
             }
-            labeled("Următor") {
+            controlSlot {
                 CircleControl(
                     icon: "forward.fill",
-                    label: "Următor",
+                    label: "Următorul",
                     onFocusChange: controlFocusChanged
-                ) { player.nextItem() }
-            }
-            labeled("Înainte 10s") {
-                CircleControl(
-                    icon: "goforward.10",
-                    label: "Înainte 10s",
-                    onFocusChange: controlFocusChanged
-                ) { player.seek(by: 10) }
-            }
-            labeled(isFavorite ? "Elimină din favorite" : "Adaugă la favorite") {
-                CircleControl(
-                    icon: isFavorite ? "heart.fill" : "heart",
-                    tint: isFavorite ? Theme.primary : Theme.textPrimary,
-                    label: isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
-                    onFocusChange: controlFocusChanged
-                ) { onToggleFavorite() }
+                ) { PlaylistStep.next(player, orStation: onNext) }
+                .onMoveCommand(perform: lastControlMoved)
             }
         }
     }
 
-    /// The station's name, listeners and rating. Without a song the title
-    /// under the line is the station's name, so the line leaves it out
-    /// rather than say it twice (`namesStation`); its height stays, so the
-    /// title does not move when a song arrives.
-    private func stationLine(namesStation: Bool) -> some View {
+    /// The station's name, listeners and rating, always in the same
+    /// place: without a song the title under it says the name again.
+    private var stationLine: some View {
         ZStack(alignment: .leading) {
             // The height of the listener count, the line's tallest text,
-            // also when the line holds nothing: a station without
-            // listeners or reviews shows none before its song.
+            // also on a station without listeners or reviews.
             Text(" ")
                 .font(.system(size: 21))
                 .hidden()
                 .accessibilityHidden(true)
-            stationLineItems(namesStation: namesStation)
+            stationLineItems
                 // One line at its natural width, far narrower than the
                 // column. Laid out in the song block's reserved space, the
                 // line could be offered a few points less and wrap the
@@ -533,47 +774,8 @@ struct NowPlayingView: View {
         }
     }
 
-    private func stationLineItems(namesStation: Bool) -> some View {
-        HStack(spacing: Theme.Spacing.md) {
-            if namesStation {
-                Text(station.title.uppercased())
-                    .font(.system(size: 20, weight: .bold))
-                    .tracking(2)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            if let listeners = station.totalListeners, listeners > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "headphones")
-                    // A new count rolls in place, as the rest of the screen
-                    // eases its changes. With proportional digits 74 to 73
-                    // was narrower, and the stars after it moved.
-                    Text("\(listeners)")
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(listeners)))
-                }
-                .font(.system(size: 21))
-                .foregroundStyle(Theme.textSecondary)
-                // One element: the icon alone read as "Audiobook".
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                    RomanianCount.phrase(
-                        listeners, one: "ascultător", many: "ascultători"
-                    )
-                )
-            }
-            if station.averageRating > 0 {
-                RatingStars(
-                    rating: station.averageRating,
-                    count: station.reviewCount,
-                    size: 21
-                )
-            }
-        }
-        // Over the whole line: a count that gains or loses a digit (99 to
-        // 100) moves the stars, which then slide as it rolls. Eased with
-        // the count only, they jumped in one frame, and 100 to 99 drew its
-        // last 0 against the first star.
-        .animation(.easeInOut(duration: 0.25), value: station.totalListeners)
+    private var stationLineItems: some View {
+        StationInfoLine(station: station)
     }
 
     /// Fixed-height status line that surfaces the connection spinner (or
@@ -584,22 +786,16 @@ struct NowPlayingView: View {
     private var statusLine: some View {
         HStack(spacing: 10) {
             switch player.state {
-            case .connecting:
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(Theme.textSecondary)
-                Text(player.connectingMessage)
-                    .foregroundStyle(Theme.textSecondary)
+            // Connecting shows as a spinner in the play button.
             case .failed(let message):
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.yellow)
                 Text(message)
                     .foregroundStyle(Color.red.opacity(0.9))
                     .lineLimit(1)
-            case .idle, .playing, .paused:
-                // Reserve the row's vertical space even when idle so
-                // transitions to .connecting / .failed don't push the
-                // recent-songs list down.
+            case .idle, .connecting, .playing, .paused:
+                // Reserve the row's vertical space so a failure doesn't
+                // push the recent-songs list down.
                 Text(" ")
                     .accessibilityHidden(true)
             }
@@ -648,183 +844,149 @@ struct NowPlayingView: View {
         let rating = songRatings.rating(of: station)
         let liked = rating == .liked
         let disliked = rating == .disliked
-        let favorite = isFavorite
-            ? "Elimină din favorite"
-            : "Adaugă la favorite"
-        // By their lower edges: the groups with a name over them are
-        // taller, and the buttons stand in one line.
-        return HStack(alignment: .bottom, spacing: Self.groupGap) {
-            controlGroup {
-                labeled("Postul anterior") {
-                    CircleControl(
-                        icon: "backward.fill",
-                        label: "Postul anterior",
-                        onFocusChange: controlFocusChanged,
-                        action: onPrev
-                    )
-                }
-                labeled(playPauseLabel) {
-                    CircleControl(
-                        icon: "play.fill",
-                        isPrimary: true,
-                        systemPause: player.wantsToPlay,
-                        label: playPauseLabel,
-                        onFocusChange: controlFocusChanged
-                    ) {
-                        player.togglePlayPause()
-                    }
-                    .prefersDefaultFocus(true, in: focusScope)
-                    .focused($controlFocus, equals: .play)
-                }
-                labeled("Postul următor") {
-                    CircleControl(
-                        icon: "forward.fill",
-                        label: "Postul următor",
-                        onFocusChange: controlFocusChanged,
-                        action: onNext
-                    )
+        // One line: playback, its play button the larger, then, set apart
+        // on the right, the song's like and dislike. The favorite and
+        // sharing are in the top-right corner (`cornerActions`).
+        return HStack(alignment: .center, spacing: CircleControl.gap) {
+            controlSlot {
+                CircleControl(
+                    icon: "backward.fill",
+                    label: "Postul anterior",
+                    onFocusChange: controlFocusChanged,
+                    action: onPrev
+                )
+                .onMoveCommand { direction in
+                    goBackButton(direction)
+                    controlMoved(direction)
                 }
             }
-            groupDivider
-            controlGroup("Piesă") {
-                labeled("Apreciază") {
-                    CircleControl(
-                        icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
-                        tint: liked ? Theme.primary : Theme.textPrimary,
-                        isSelected: liked,
-                        label: "Apreciază",
-                        onFocusChange: controlFocusChanged
-                    ) {
-                        songRatings.press(.liked, for: station)
-                    }
+            controlSlot(width: Self.playSide) {
+                CircleControl(
+                    icon: "play.fill",
+                    isPrimary: true,
+                    systemPause: player.wantsToPlay,
+                    label: playPauseLabel,
+                    size: Self.playSide,
+                    isLoading: player.isConnecting,
+                    onFocusChange: controlFocusChanged
+                ) {
+                    player.togglePlayPause()
                 }
-                labeled("Nu îmi place") {
-                    CircleControl(
-                        icon: disliked
-                            ? "hand.thumbsdown.fill"
-                            : "hand.thumbsdown",
-                        tint: disliked ? Theme.primary : Theme.textPrimary,
-                        isSelected: disliked,
-                        label: "Nu îmi place",
-                        onFocusChange: controlFocusChanged
-                    ) {
-                        songRatings.press(.disliked, for: station)
-                    }
+                .contextMenu {
+                    PlayerMenu(
+                        isFavorite: isFavorite,
+                        onPrevStation: onPrev,
+                        onNextStation: onNext,
+                        onToggleFavorite: onToggleFavorite
+                    )
                 }
+                .prefersDefaultFocus(true, in: focusScope)
+                .focused($controlFocus, equals: .play)
+                .onMoveCommand(perform: controlMoved)
             }
-            groupDivider
-            controlGroup("Post") {
-                labeled(favorite) {
-                    CircleControl(
-                        icon: isFavorite ? "heart.fill" : "heart",
-                        tint: isFavorite ? Theme.primary : Theme.textPrimary,
-                        label: favorite,
-                        onFocusChange: controlFocusChanged
-                    ) {
-                        onToggleFavorite()
-                    }
-                }
-                if shareURL != nil {
-                    labeled("Distribuie") {
-                        shareButton
-                    }
-                }
+            controlSlot {
+                CircleControl(
+                    icon: "forward.fill",
+                    label: "Postul următor",
+                    onFocusChange: controlFocusChanged,
+                    action: onNext
+                )
+                // The last button under maintenance, when no lyrics show.
+                .onMoveCommand(
+                    perform: maintenance != nil && !LyricsButton.shows(for: station)
+                        ? lastControlMoved : controlMoved
+                )
+            }
+            Color.clear.frame(width: Self.groupGap - CircleControl.gap, height: 1)
+            if maintenance == nil {
+                ratingControls(liked: liked, disliked: disliked)
+            }
+            controlSlot(width: Self.smallSide) {
+                LyricsButton(
+                    station: station,
+                    settings: ambient,
+                    size: Self.smallSide,
+                    onFocusChange: controlFocusChanged
+                )
+                .onMoveCommand(perform: lastControlMoved)
             }
         }
     }
 
-    /// Buttons that belong together, close to one another, under what
-    /// they are about (none for playback, which needs no name).
-    private func controlGroup<Content: View>(
-        _ name: String? = nil,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(spacing: 10) {
-            if let name {
-                Text(name.uppercased())
-                    .font(.system(size: 16, weight: .bold))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.textSecondary)
-                    // The group says it for VoiceOver.
-                    .accessibilityHidden(true)
-            }
-            // Tight, so a group reads as one cluster.
-            HStack(alignment: .top, spacing: Theme.Spacing.sm) {
-                content()
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(name ?? "Redare")
-    }
-
-    /// A thin line between two groups, at the height of the buttons'
-    /// middle.
-    private var groupDivider: some View {
-        Rectangle()
-            .fill(Color.white.opacity(0.18))
-            .frame(width: 2, height: Self.dividerHeight)
-            .padding(
-                .bottom,
-                Self.labelGap + Self.labelHeight
-                    + (Self.controlSide - Self.dividerHeight) / 2
-            )
-            .accessibilityHidden(true)
-    }
-
-    private static let controlSide: CGFloat = 72
-    /// Between a button and the room for its name, and that room.
-    private static let labelGap: CGFloat = 12
-    private static let labelHeight: CGFloat = 24
-    private static let dividerHeight: CGFloat = 40
-    /// Between a group and the line next to it.
-    private static let groupGap: CGFloat = 22
-
-    /// Stacks a `CircleControl` over a fixed-height label slot. The
-    /// column's layout width is pinned to the button width so the
-    /// HStack stays a tight playback cluster, while `.fixedSize` lets
-    /// the label render at its full natural width — overflowing the
-    /// column into the spacing — so longer descriptors like "Elimină
-    /// din favorite" never truncate. Only one label is visible at a
-    /// time, so the visual overflow doesn't clash with neighbors.
+    /// The shown song's like and dislike.
     @ViewBuilder
-    private func labeled<Content: View>(
-        _ label: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(spacing: Self.labelGap) {
-            content()
-            Text(label)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                // The control above carries this name for VoiceOver.
-                .accessibilityHidden(true)
-                .opacity(focusedAction == label ? 1 : 0)
-                .animation(.easeInOut(duration: 0.18), value: focusedAction)
-                .frame(height: Self.labelHeight, alignment: .top)
+    private func ratingControls(liked: Bool, disliked: Bool) -> some View {
+        controlSlot(width: Self.smallSide) {
+            CircleControl(
+                icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                tint: liked ? Theme.primary : Theme.textPrimary,
+                isSelected: liked,
+                label: "Îmi place",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) {
+                songRatings.press(.liked, for: station)
+            }
+            .onMoveCommand(perform: controlMoved)
         }
-        .frame(width: Self.controlSide)
+        controlSlot(width: Self.smallSide) {
+            CircleControl(
+                icon: disliked
+                    ? "hand.thumbsdown.fill"
+                    : "hand.thumbsdown",
+                tint: disliked ? Theme.primary : Theme.textPrimary,
+                isSelected: disliked,
+                label: "Nu-mi place",
+                size: Self.smallSide,
+                onFocusChange: controlFocusChanged
+            ) {
+                songRatings.press(.disliked, for: station)
+            }
+            .onMoveCommand(
+                perform: LyricsButton.shows(for: station)
+                    ? controlMoved : lastControlMoved
+            )
+        }
     }
 
-    /// Shows the label of the control that took focus, and hides it once
-    /// focus leaves the row (for the back button or the share sheet)
-    /// instead of leaving the last control's label up.
-    private func controlFocusChanged(_ label: String, isFocused: Bool) {
-        if isFocused {
-            focusedAction = label
+    /// Between playback and the other buttons.
+    private static let groupGap: CGFloat = 56
+
+    /// The play button, larger than the others on its line.
+    private static let playSide: CGFloat = 100
+    /// The song's and the station's buttons, under playback.
+    private static let smallSide: CGFloat = 64
+
+    private static let controlSide = CircleControl.side
+
+    /// A control in its place on the playback line. No name shows under
+    /// it: the symbols say what they do, and VoiceOver reads their labels.
+    private func controlSlot<Content: View>(
+        width: CGFloat = controlSide,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content().frame(width: width)
+    }
+
+    /// The controls are back from the resting screen: the focus goes to
+    /// the play button, or to the item that plays when the list held it.
+    private func focusAfterRest() {
+        if focusWasInList, isPlaylist {
+            listRefocus += 1
         } else {
-            // The focus engine reports the loss and the next control's
-            // gain together, in either order: look once both are in. Only
-            // when no control took over is the label still this one.
-            DispatchQueue.main.async {
-                if focusedAction == label { focusedAction = nil }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                controlFocus = .play
             }
         }
+    }
+
+    private func controlFocusChanged(_ label: String, isFocused: Bool) {
+        if isFocused { focusWasInList = false }
     }
 
     private var shareURL: URL? {
-        URL(string: "https://www.radiocrestin.ro/radio/\(station.slug)")
+        StationLink.page(slug: station.slug)
     }
 
     @ViewBuilder
@@ -833,6 +995,7 @@ struct NowPlayingView: View {
             CircleControl(
                 icon: "square.and.arrow.up",
                 label: "Distribuie",
+                size: Self.smallSide,
                 onFocusChange: controlFocusChanged
             ) {
                 isSharing = true
@@ -860,113 +1023,60 @@ struct NowPlayingView: View {
             artist: station.songArtist,
             in: songHistory.entries(for: station.slug)
         )
-        let hasEntries = !entries.isEmpty
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("Melodii recente")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(Theme.textSecondary)
-                .opacity(hasEntries ? 1 : 0)
-                .accessibilityHidden(!hasEntries)
-            // Drawn again as the minutes pass, not only when a sync or a
-            // song changes the screen: the times ran up to a minute late.
-            TimelineView(.periodic(from: .now, by: Self.songAgeRefresh)) {
-                context in
+        return Group {
+            if !entries.isEmpty, maintenance == nil {
                 // The times count back from what the listener hears, where
                 // the title's clock puts the audio: in the 2 and 5 minute
-                // modes a song they have just reached aired minutes ago, and
-                // read "acum 2 min" against the wall clock, connecting and
-                // paused included.
-                let heardNow = heardClock.heardNow(at: context.date)
-                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    ForEach(0..<3, id: \.self) { idx in
-                        _SongHistoryRow(
-                            entry: entries.dropFirst(idx).first,
-                            heardNow: heardNow
-                        )
-                    }
-                }
+                // modes a song they have just reached aired minutes ago.
+                RecentSongsList(
+                    entries: entries,
+                    heardNow: heardClock.heardNow(at:),
+                    onOpen: { songOnYouTube = $0 }
+                )
+                .transition(.opacity)
             }
         }
-        // The header and the first rows appear together when the history
-        // loads (or leave when the next station has none), and each row
-        // fades to its new song as the title fades to the next; 250 ms is
-        // the app's content-change fade, so they ease in instead of
-        // popping.
-        .animation(.easeInOut(duration: 0.25), value: entries.map(\.id))
+        // The list appears when the history loads (or leaves when the next
+        // station has none), with the app's content-change fade.
+        .animation(.easeInOut(duration: 0.25), value: entries.isEmpty)
     }
 
-    /// How often "Melodii recente" works its times out again: at most this
-    /// late on the minute a time turns.
-    private static let songAgeRefresh: TimeInterval = 10
 }
 
-/// Single row in the "Melodii recente" list. Renders an empty (but
-/// space-reserving) row when `entry` is nil so the layout is stable
-/// before the API call completes.
-private struct _SongHistoryRow: View {
-    let entry: SongEntry?
-    /// The broadcast moment the listener hears; the time counts back
-    /// from it.
-    let heardNow: Date
+/// Where opening a clip in the YouTube app stands.
+enum YouTubeOpenStatus {
+    case opening
+    /// No form of the link opened it: YouTube is not installed, or took
+    /// none of them.
+    case failed
 
-    @Environment(\.displayScale) private var displayScale
+    var message: String {
+        switch self {
+        case .opening: "Se deschide în YouTube…"
+        case .failed: "Nu am putut deschide YouTube. Instalează aplicația din App Store sau scanează codul QR."
+        }
+    }
+}
 
-    private static let thumbnailSide: CGFloat = 48
+/// The player's backdrop: the background picture, dimmed under the
+/// controls; until the pictures load, the station's blurred artwork.
+private struct PlayerBackdrop<Fallback: View>: View {
+    @ObservedObject var gallery: BackgroundGallery
+    let station: Station
+    @ViewBuilder let fallback: () -> Fallback
 
-    // The title at tvOS's smallest text style (Caption 2, 23 pt), artist
-    // and time just under it in the secondary colour: at 18/16/14 pt and
-    // half white they were hard to read from the couch over a light
-    // station's backdrop.
     var body: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            placeholderArt
-                .overlay {
-                    if let url = entry?.thumbnailUrl.flatMap(URL.init(string:)) {
-                        ArtworkImage(urls: [
-                            ArtworkURL.sized(
-                                url,
-                                pixels: Self.thumbnailSide * displayScale
-                            ),
-                        ])
-                    }
-                }
-                .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry?.title ?? " ")
-                    .font(.system(size: 23, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                Text(entry?.artist ?? " ")
-                    .font(.system(size: 21))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Text(entry.map {
-                SongAge.phrase(startedAt: $0.timestamp, heardNow: heardNow)
-            } ?? " ")
-                .font(.system(size: 21))
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .opacity(entry == nil ? 0 : 1)
-        .frame(height: 54)
-        // One element per song for VoiceOver: title, artist and time.
-        .accessibilityElement(children: .combine)
-        .accessibilityHidden(entry == nil)
-    }
-
-    private var placeholderArt: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Theme.surfaceVariant)
-            Image(systemName: "music.note")
-                .foregroundStyle(Theme.textTertiary)
-                .font(.system(size: 20))
+        if gallery.current != nil {
+            BackgroundPicture(gallery: gallery, fallback: station)
+                // As dark as the artwork's backdrop (#383838 at most), so
+                // the grey captions keep their contrast.
+                .overlay(Color.black.opacity(0.7))
+        } else {
+            fallback()
         }
     }
 }
+
 
 /// How long before the moment heard a song started, as "Melodii recente"
 /// says it: "acum", "acum 5 min", then hours and days spelled out as on
@@ -988,17 +1098,6 @@ enum SongAge {
     }
 }
 
-/// A button that is drawn only by its label, for a label that draws its
-/// own focus (the back button's pink capsule). `.plain` added tvOS's focus
-/// platter, a light rounded rectangle, around that capsule: a second,
-/// mismatched focus ring.
-private struct OwnFocusButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.85 : 1)
-    }
-}
-
 // MARK: - Connection status
 
 private extension AudioPlayer {
@@ -1006,7 +1105,7 @@ private extension AudioPlayer {
     /// failed, the engine waits before the next round (`isRetrying`):
     /// saying so explains why the spinner lasts longer than a connection.
     var connectingMessage: String {
-        isRetrying ? "Se reîncearcă…" : "Se conectează…"
+        isRetrying ? "Încercăm din nou…" : "Se conectează…"
     }
 }
 
@@ -1017,6 +1116,17 @@ private extension AudioPlayer {
 struct VodProgressBar: View {
     let position: Double
     let duration: Double
+    /// In focus as a scrubber (`VodScrubber`): a large white dot at the
+    /// position, in a soft glow of light; the track keeps its size.
+    var isFocused = false
+    /// The remote moves the head: its time rides under it, as in Apple's
+    /// player, instead of standing at the start of the bar.
+    var isScrubbing = false
+
+    private static let dotSide: CGFloat = 36
+    private static let glowSide: CGFloat = 84
+    /// Room the riding time keeps from the bar's ends and the length.
+    private static let ridingLabelHalf: CGFloat = 44
 
     private var fraction: Double {
         guard duration > 0 else { return 0 }
@@ -1024,26 +1134,163 @@ struct VodProgressBar: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.22))
+                        .frame(height: Self.trackHeight)
                     Capsule()
                         .fill(Theme.primary)
-                        .frame(width: max(6, geo.size.width * fraction))
+                        .frame(width: max(6, geo.size.width * fraction),
+                               height: Self.trackHeight)
+                    focusDot
+                        .offset(x: geo.size.width * fraction - Self.glowSide / 2)
                 }
+                .frame(height: geo.size.height)
             }
-            .frame(height: 8)
+            // The dot's box: nothing under the track moves when it shows.
+            .frame(height: Self.dotSide)
             HStack {
                 Text(PlaybackTime.format(position))
+                    .opacity(isScrubbing ? 0 : 1)
                 Spacer()
-                Text(PlaybackTime.format(duration))
+                // Until the clip says how long it is.
+                Text(duration > 0 ? PlaybackTime.format(duration) : "–:––")
+                    .opacity(isScrubbing && fraction > 0.8 ? 0 : 1)
             }
+            .overlay { if isScrubbing { ridingTime } }
             .font(.system(size: 18, weight: .medium))
-            .foregroundStyle(Theme.textSecondary)
+            .foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
             .monospacedDigit()
         }
         .frame(maxWidth: 640)
+        .animation(.spring(response: 0.28, dampingFraction: 0.72),
+                   value: isFocused)
+    }
+
+    private static let trackHeight: CGFloat = 8
+
+    /// The head's time, under the head, kept inside the bar.
+    private var ridingTime: some View {
+        GeometryReader { geo in
+            let half = Self.ridingLabelHalf
+            let x = min(max(half, geo.size.width * fraction), geo.size.width - half)
+            Text(PlaybackTime.format(position))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize()
+                .position(x: x, y: geo.size.height / 2)
+        }
+    }
+
+    /// The dot in focus, in a soft light around it that says the bar holds
+    /// the focus, as tvOS lights what it focuses.
+    private var focusDot: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(
+                    colors: [.white.opacity(0.45), .white.opacity(0)],
+                    center: .center, startRadius: Self.dotSide / 2,
+                    endRadius: Self.glowSide / 2
+                ))
+            Circle()
+                .fill(.white)
+                .frame(width: Self.dotSide, height: Self.dotSide)
+                .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+        }
+        .frame(width: Self.glowSide, height: Self.glowSide)
+        .scaleEffect(isFocused ? 1 : 0.2)
+        .opacity(isFocused ? 1 : 0)
+        .allowsHitTesting(false)
+    }
+}
+
+/// "+30 s" or "−20 s" (past a minute "+1:20"): a jump through a clip.
+enum SeekJump {
+    static func text(_ seconds: Double) -> String {
+        let whole = Int(seconds.magnitude.rounded())
+        let sign = seconds < 0 ? "−" : "+"
+        guard whole >= 60 else { return "\(sign)\(whole) s" }
+        return sign + PlaybackTime.format(Double(whole))
+    }
+}
+
+/// The progress bar as a control, as in Apple's player: in focus, the
+/// thumb sliding on the remote's touch surface moves the head with it (or
+/// finely, circling) and lifting it seeks there; a click on the left or
+/// right edge jumps 10 s, held it runs on; a press plays or pauses, or,
+/// while the head moves, seeks there.
+struct VodScrubber: View {
+    let position: Double
+    let duration: Double
+    /// Where the clip goes once the remote lets go of the head.
+    let onSeek: (Double) -> Void
+    let onPress: () -> Void
+    var onFocusChange: (Bool) -> Void = { _ in }
+    /// The remote starts (true) or stops moving the head.
+    var onScrubbingChange: (Bool) -> Void = { _ in }
+    /// The head moved while the remote holds it: a paused video shows the
+    /// frame there.
+    var onPreview: (Double) -> Void = { _ in }
+
+    static let step: Double = HoldScrub.jump
+
+    @FocusState private var isFocused: Bool
+    @State private var scrub = ScrubState()
+
+    var body: some View {
+        VodProgressBar(
+            position: scrub.target ?? position,
+            duration: duration,
+            isFocused: isFocused,
+            isScrubbing: scrub.isScrubbing
+        )
+        .focusable()
+        .focused($isFocused)
+        .background(
+            RemoteScrubbing(isActive: isFocused && duration > 0, onInput: apply)
+        )
+        .onTapGesture(perform: pressed)
+        .onChange(of: isFocused) { _, focused in
+            if !focused { seek(to: scrub.commit()) }
+            onFocusChange(focused)
+        }
+        .onChange(of: scrub.isScrubbing) { _, scrubbing in onScrubbingChange(scrubbing) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Poziția în clip")
+        .accessibilityValue(
+            "\(PlaybackTime.format(position)) din \(PlaybackTime.format(duration))"
+        )
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: seek(to: position + Self.step)
+            case .decrement: seek(to: position - Self.step)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func apply(_ input: RemoteScrubInput) {
+        if let seekTo = scrub.apply(input, position: position, duration: duration) {
+            seek(to: seekTo)
+        } else if let target = scrub.target {
+            onPreview(target)
+        }
+    }
+
+    /// A click on the touch surface while the head moves seeks there, as
+    /// in Apple's player; otherwise it plays or pauses.
+    private func pressed() {
+        if scrub.isScrubbing {
+            seek(to: scrub.commit())
+        } else {
+            onPress()
+        }
+    }
+
+    private func seek(to seconds: Double?) {
+        // Nothing to seek until the clip says how long it is.
+        guard let seconds, duration > 0 else { return }
+        onSeek(min(max(0, seconds), duration))
     }
 }
 
@@ -1071,6 +1318,7 @@ enum PlaybackTime {
 private struct VideoNowPlaying: View {
     let station: Station
     @ObservedObject var player: AudioPlayer
+    @Binding var listCarriesFocus: Bool
     let isFavorite: Bool
     let onBack: () -> Void
     let onToggleFavorite: () -> Void
@@ -1079,6 +1327,25 @@ private struct VideoNowPlaying: View {
 
     @State private var overlayVisible = true
     @State private var hideTask: Task<Void, Never>?
+    /// The jump that Left or Right made while the controls were hidden
+    /// (-20 after two Lefts), shown with the progress for a moment.
+    @State private var seekJump: Double?
+    @State private var seekJumpTask: Task<Void, Never>?
+    /// The remote moving through the clip with the controls hidden, and
+    /// where the clip was when it started.
+    @State private var hiddenScrub = ScrubState()
+    @State private var hiddenScrubStart: Double = 0
+    /// The remote moves the head of the controls' progress bar: the
+    /// controls stay up until it lets go.
+    @State private var isScrubbing = false
+    /// The parts of the controls that hold the focus: none while a
+    /// long-press menu is open, which keeps the controls up.
+    @State private var focusHolders: Set<String> = []
+    @State private var backReachable = false
+    /// Whether the playlist's items held the focus last: the controls
+    /// come back with the focus there, on the item that plays.
+    @State private var lastFocusInList = false
+    @State private var listRefocus = 0
 
     /// The two targets we seat focus on programmatically. Other controls
     /// take focus through normal D-pad navigation.
@@ -1103,16 +1370,35 @@ private struct VideoNowPlaying: View {
                     .transition(.opacity)
             } else {
                 // Invisible focusable catcher: the first remote interaction
-                // while controls are hidden simply brings them back.
+                // while controls are hidden brings them back, but in a clip
+                // the remote moves through it, as in Apple's player: Left
+                // and Right jump 10 s (held, they run on), and the thumb
+                // sliding on the touch surface moves with it.
                 Color.clear
                     .contentShape(Rectangle())
                     .focusable(true)
                     .focused($focus, equals: .catcher)
-                    .onMoveCommand { _ in reveal() }
-                    .onTapGesture { reveal() }
+                    .background(
+                        RemoteScrubbing(
+                            isActive: focus == .catcher && isVOD,
+                            onInput: hiddenScrubInput
+                        )
+                    )
+                    .onMoveCommand(perform: catcherMove)
+                    .onTapGesture(perform: catcherPressed)
+                NowPlayingFlash(station: station, player: player)
+                if let shownJump {
+                    SeekJumpBadge(
+                        jump: shownJump,
+                        position: hiddenScrub.target ?? player.vodPosition,
+                        duration: player.vodDuration
+                    )
+                    .transition(.opacity)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.3), value: overlayVisible)
+        .animation(.easeInOut(duration: 0.25), value: shownJump == nil)
         .onPlayPauseCommand {
             player.togglePlayPause()
             reveal()
@@ -1124,10 +1410,14 @@ private struct VideoNowPlaying: View {
         }
         .onChange(of: overlayVisible) { _, visible in
             if visible {
+                // A scrub cut short by the controls coming back lands.
+                if let seekTo = hiddenScrub.commit() { player.seek(to: seekTo) }
+                seekJump = nil
                 seatPlayFocus()
                 scheduleHide()
             } else {
                 hideTask?.cancel()
+                focusHolders = []
                 focus = .catcher
             }
         }
@@ -1137,7 +1427,10 @@ private struct VideoNowPlaying: View {
         .onChange(of: focus) { _, newValue in
             if overlayVisible, newValue != nil { scheduleHide() }
         }
-        .onDisappear { hideTask?.cancel() }
+        .onDisappear {
+            hideTask?.cancel()
+            seekJumpTask?.cancel()
+        }
     }
 
     // MARK: overlay chrome
@@ -1166,14 +1459,56 @@ private struct VideoNowPlaying: View {
                     .font(.system(size: 40, weight: .heavy))
                     .foregroundStyle(.white)
                     .lineLimit(2)
-                if isVOD {
-                    VodProgressBar(
-                        position: player.vodPosition,
-                        duration: player.vodDuration
-                    )
-                }
                 controls
                     .padding(.top, Theme.Spacing.sm)
+                // Under the buttons: down from them, then on to the list.
+                // In place from the start in a playlist, so nothing moves
+                // when the clip says how long it is.
+                if isPlaylist {
+                    VodScrubber(
+                        position: player.vodPosition,
+                        duration: player.vodDuration,
+                        onSeek: { seconds in
+                            player.seek(to: seconds)
+                            scheduleHide()
+                        },
+                        onPress: {
+                            player.togglePlayPause()
+                            scheduleHide()
+                        },
+                        onFocusChange: { focused in
+                            holdsFocus("scrubber", focused)
+                        },
+                        onScrubbingChange: scrubbingChanged,
+                        onPreview: previewFrame
+                    )
+                }
+                if isPlaylist, player.playlistCount > 1 {
+                    PlaylistItemsList(
+                        stationId: station.id,
+                        items: player.playlistItems,
+                        currentIndex: player.playlistIndex,
+                        isPlaying: player.wantsToPlay,
+                        // Most of the screen stays the video's.
+                        visibleRows: 3.5,
+                        onPlay: { index in
+                            player.playItem(at: index)
+                            scheduleHide()
+                        },
+                        onRestart: {
+                            player.seek(to: 0)
+                            scheduleHide()
+                        },
+                        onPrevStation: onPrevStation,
+                        onNextStation: onNextStation,
+                        onFocusMove: { scheduleHide() },
+                        onHoldsFocus: { holdsFocus("list", $0) },
+                        carriesFocus: $listCarriesFocus,
+                        refocus: listRefocus
+                    )
+                    .frame(maxWidth: 900, alignment: .leading)
+                    .padding(.top, Theme.Spacing.sm)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Spacing.xxl)
@@ -1197,33 +1532,18 @@ private struct VideoNowPlaying: View {
     // Labels as in the audio layout, for VoiceOver: the overlay shows no
     // tooltips.
     private var controls: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            if isPlaylist {
-                iconControl("gobackward.10", label: "Înapoi 10s") {
-                    player.seek(by: -10)
-                }
-                iconControl("backward.fill", label: "Anterior") {
-                    player.previousItem()
-                }
-            } else {
-                iconControl("backward.fill", label: "Postul anterior") {
-                    onPrevStation()
-                }
+        HStack(spacing: CircleControl.gap) {
+            // As on a radio's player: a playlist's previous and next go
+            // through its items, then on to the station before or after.
+            iconControl("backward.fill", label: isPlaylist ? "Anterior" : "Postul anterior") {
+                PlaylistStep.previous(player, orStation: onPrevStation)
             }
+            .onMoveCommand(perform: goBackButton)
 
             playControl
 
-            if isPlaylist {
-                iconControl("forward.fill", label: "Următor") {
-                    player.nextItem()
-                }
-                iconControl("goforward.10", label: "Înainte 10s") {
-                    player.seek(by: 10)
-                }
-            } else {
-                iconControl("forward.fill", label: "Postul următor") {
-                    onNextStation()
-                }
+            iconControl("forward.fill", label: isPlaylist ? "Următorul" : "Postul următor") {
+                PlaylistStep.next(player, orStation: onNextStation)
             }
 
             iconControl(
@@ -1231,6 +1551,11 @@ private struct VideoNowPlaying: View {
                 label: isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
                 tint: isFavorite ? Theme.primary : Theme.textPrimary
             ) { onToggleFavorite() }
+
+            SubtitlesButton(
+                subtitles: player.subtitles,
+                onFocusChange: holdsFocus
+            )
         }
     }
 
@@ -1244,7 +1569,7 @@ private struct VideoNowPlaying: View {
             icon: icon,
             tint: tint,
             label: label,
-            onFocusChange: { _, _ in scheduleHide() },
+            onFocusChange: holdsFocus,
             action: action
         )
     }
@@ -1255,34 +1580,47 @@ private struct VideoNowPlaying: View {
             isPrimary: true,
             systemPause: player.wantsToPlay,
             label: player.wantsToPlay ? "Pauză" : "Redă",
-            onFocusChange: { _, _ in scheduleHide() }
+            onFocusChange: { _, focused in holdsFocus("play", focused) }
         ) {
             player.togglePlayPause()
             scheduleHide()
+        }
+        .contextMenu {
+            PlayerMenu(
+                isFavorite: isFavorite,
+                onRestart: isVOD ? { player.seek(to: 0) } : nil,
+                onPrevStation: onPrevStation,
+                onNextStation: onNextStation,
+                onToggleFavorite: onToggleFavorite
+            )
         }
         .focused($focus, equals: .play)
     }
 
     private var backButton: some View {
-        Button(action: onBack) {
-            HStack(spacing: 10) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 24, weight: .heavy))
-                Text("Înapoi")
-                    .font(.system(size: 24, weight: .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 26)
-            .padding(.vertical, 16)
-        }
-        .buttonStyle(.card)
+        BackButton(action: onBack)
         .focused($focus, equals: .back)
+        // Up from the buttons does not land on it; Left from the first
+        // of them does (`goBackButton`).
+        .disabled(!backReachable)
+        .onChange(of: focus) { _, newValue in
+            if newValue != .back { backReachable = false }
+        }
+    }
+
+    private func goBackButton(_ direction: MoveCommandDirection) {
+        guard direction == .left else { return }
+        backReachable = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 30_000_000)
+            focus = .back
+        }
     }
 
     private var livePill: some View {
         HStack(spacing: 6) {
             Image(systemName: "dot.radiowaves.left.and.right")
-            Text("LIVE")
+            Text("În direct")
         }
         .font(.system(size: 18, weight: .heavy))
         .foregroundStyle(.white)
@@ -1292,7 +1630,7 @@ private struct VideoNowPlaying: View {
     }
 
     private var countPill: some View {
-        Text("\(player.playlistIndex + 1) / \(player.playlistCount)")
+        Text("\(player.playlistIndex + 1) din \(player.playlistCount)")
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
@@ -1315,6 +1653,77 @@ private struct VideoNowPlaying: View {
 
     // MARK: overlay timing
 
+    /// In a clip, Left and Right (clicks or swipes) belong to the remote's
+    /// scrubbing (`hiddenScrubInput`): as move commands, a swipe jumped
+    /// 10 s at a time.
+    private func catcherMove(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .left where isVOD, .right where isVOD: break
+        default: reveal()
+        }
+    }
+
+    /// A click while the remote moves through the clip seeks there;
+    /// otherwise it brings the controls back.
+    private func catcherPressed() {
+        if hiddenScrub.isScrubbing {
+            jumped(to: hiddenScrub.commit())
+        } else {
+            reveal()
+        }
+    }
+
+    /// The jump shown over the picture: the ones made, and the one the
+    /// remote is making.
+    private var shownJump: Double? {
+        guard let target = hiddenScrub.target else { return seekJump }
+        return (seekJump ?? 0) + target - hiddenScrubStart
+    }
+
+    private func hiddenScrubInput(_ input: RemoteScrubInput) {
+        if !hiddenScrub.isScrubbing {
+            hiddenScrubStart = player.vodPosition
+            seekJumpTask?.cancel()
+        }
+        let seekTo = hiddenScrub.apply(
+            input, position: player.vodPosition, duration: player.vodDuration
+        )
+        if let seekTo {
+            jumped(to: seekTo)
+        } else if let target = hiddenScrub.target {
+            previewFrame(at: target)
+        }
+    }
+
+    /// Seeks with the controls hidden; quick jumps add up in the badge.
+    private func jumped(to seconds: Double?) {
+        guard let seconds else { return }
+        seekJump = (seekJump ?? 0) + seconds - hiddenScrubStart
+        player.seek(to: seconds)
+        seekJumpTask?.cancel()
+        seekJumpTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            guard !Task.isCancelled else { return }
+            seekJump = nil
+        }
+    }
+
+    /// A paused video shows the frame under the head as it moves; playing,
+    /// it plays on until the head is let go (sound in bits otherwise).
+    private func previewFrame(at seconds: Double) {
+        guard !player.wantsToPlay else { return }
+        player.previewSeek(to: seconds)
+    }
+
+    private func scrubbingChanged(_ scrubbing: Bool) {
+        isScrubbing = scrubbing
+        if scrubbing {
+            hideTask?.cancel()
+        } else {
+            scheduleHide()
+        }
+    }
+
     /// Bring the overlay back (or, if already showing, just restart the
     /// idle countdown).
     private func reveal() {
@@ -1328,18 +1737,174 @@ private struct VideoNowPlaying: View {
     /// Seat focus on the play/pause control after a short yield so the
     /// focus engine has registered the freshly-shown nodes.
     private func seatPlayFocus() {
+        if lastFocusInList, isPlaylist, player.playlistCount > 1 {
+            listRefocus += 1
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 40_000_000)
             focus = .play
         }
     }
 
+    private func holdsFocus(_ part: String, _ focused: Bool) {
+        if focused {
+            lastFocusInList = part == "list"
+            focusHolders.insert(part)
+        } else {
+            focusHolders.remove(part)
+        }
+        scheduleHide()
+    }
+
+    /// The controls hide 3 s after the video opens or the last press on
+    /// them (the user: "for videos, decrease the time displaying the media
+    /// controls to 3s").
     private func scheduleHide() {
         hideTask?.cancel()
         hideTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(for: VideoControls.hideAfter)
             guard !Task.isCancelled else { return }
+            // A long-press menu holds the focus, or the remote moves the
+            // progress bar's head: wait until it is done.
+            guard !isScrubbing, !focusHolders.isEmpty || focus != nil else {
+                scheduleHide()
+                return
+            }
             overlayVisible = false
         }
     }
+}
+
+/// What Left or Right did in a clip with the controls hidden: the jump
+/// ("+30 s") over a slim progress line at the bottom of the picture.
+private struct SeekJumpBadge: View {
+    let jump: Double
+    let position: Double
+    let duration: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Spacer()
+            Label(jumpText, systemImage: jump < 0 ? "gobackward" : "goforward")
+                .font(.system(size: 26, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 12)
+                .background(.ultraThinMaterial, in: Capsule())
+            VodProgressBar(position: position, duration: duration)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.Spacing.xxl)
+        .padding(.bottom, Theme.Spacing.xl)
+        .background(alignment: .bottom) {
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.6)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 260)
+            .ignoresSafeArea()
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(jumpText)
+    }
+
+    private var jumpText: String { SeekJump.text(jump) }
+}
+
+/// The play button's click-and-hold menu, as in Apple's apps: the station
+/// before or after (in a playlist the buttons beside it move between its
+/// items), the favorite, and a clip from its start.
+private struct PlayerMenu: View {
+    let isFavorite: Bool
+    var onRestart: (() -> Void)? = nil
+    let onPrevStation: () -> Void
+    let onNextStation: () -> Void
+    let onToggleFavorite: () -> Void
+
+    var body: some View {
+        if let onRestart {
+            Button(action: onRestart) {
+                Label("Redă de la început", systemImage: "backward.end.fill")
+            }
+        }
+        Button(action: onPrevStation) {
+            Label("Postul anterior", systemImage: "chevron.left")
+        }
+        Button(action: onNextStation) {
+            Label("Postul următor", systemImage: "chevron.right")
+        }
+        Button(action: onToggleFavorite) {
+            Label(
+                isFavorite ? "Elimină din favorite" : "Adaugă la favorite",
+                systemImage: isFavorite ? "heart.slash" : "heart"
+            )
+        }
+    }
+}
+
+/// The station after this one, named with its logo: a press tunes it in
+/// as the channel key does, on its own page.
+private struct NextStationButton: View {
+    let station: Station
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                StationArtwork(
+                    station: station,
+                    cornerRadius: 8,
+                    targetSize: CGSize(width: 44, height: 44)
+                )
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Postul următor")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text(station.title)
+                        .font(.system(size: 24, weight: .semibold))
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 22, weight: .bold))
+                    .padding(.leading, 4)
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+        }
+        .circleButtonStyle()
+        .buttonBorderShape(.capsule)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Postul următor: \(station.title)")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The on-screen previous and next of a playlist, as the remote's (see
+/// `PlaybackCoordinator`): its items, and past either end the station
+/// before or after.
+@MainActor
+enum PlaylistStep {
+    static func next(_ player: AudioPlayer, orStation nextStation: () -> Void) {
+        if player.playlistCount > 0, !player.isOnLastPlaylistItem {
+            player.nextItem()
+        } else {
+            nextStation()
+        }
+    }
+
+    static func previous(_ player: AudioPlayer, orStation previousStation: () -> Void) {
+        if player.playlistCount > 0, !player.isOnFirstPlaylistItem {
+            player.previousItem()
+        } else {
+            previousStation()
+        }
+    }
+}
+
+/// How long a video's controls stay without a press.
+enum VideoControls {
+    static let hideAfter: Duration = .seconds(3)
 }

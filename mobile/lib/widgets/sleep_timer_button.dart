@@ -85,8 +85,8 @@ class _SleepTimerButtonState extends State<SleepTimerButton> {
     return Semantics(
       button: true,
       label: countdown == null
-          ? 'Somn, oprire automată'
-          : 'Oprire automată activă, mai sunt $countdown',
+          ? 'Setează oprirea automată'
+          : 'Oprire automată activă. Timp rămas: $countdown',
       onTap: widget.onTap,
       excludeSemantics: true,
       child: InkWell(
@@ -127,7 +127,7 @@ class _SleepTimerButtonState extends State<SleepTimerButton> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 150),
                     child: _CountdownLabel(
-                      countdown ?? 'somn',
+                      countdown ?? 'Somn',
                       key: ValueKey(countdown == null),
                       style: TextStyle(
                         fontSize: 12,

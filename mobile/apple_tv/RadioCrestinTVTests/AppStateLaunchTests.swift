@@ -151,10 +151,13 @@ final class AppStateLaunchTests: XCTestCase {
         let rows = launch().homeShelves
 
         XCTAssertEqual(
-            rows.map(\.id), [.favorites, .group(1), .group(11)]
+            rows.map(\.id), [.favorites, .forYou, .group(1), .group(11)]
         )
-        XCTAssertEqual(rows.map(\.title), ["Favorite", "General", "Copii"])
-        XCTAssertEqual(rows[2].stations.map(\.id), [2])
+        XCTAssertEqual(
+            rows.map(\.title), ["Favorite", "Pentru tine", "General", "Copii"]
+        )
+        XCTAssertEqual(rows[1].stations.count, 3)
+        XCTAssertEqual(rows[3].stations.map(\.id), [2])
     }
 
     func test_private_stations_from_the_last_launch_show_without_songs() throws {
@@ -208,10 +211,10 @@ final class AppStateLaunchTests: XCTestCase {
     // MARK: - Load errors
 
     func test_no_internet_and_a_failing_api_read_differently() {
-        let offline = "Nu ai conexiune la internet. "
+        let offline = "Apple TV nu se poate conecta la internet. "
             + "Verifică rețeaua și încearcă din nou."
-        let server = "Serverul nu răspunde acum. "
-            + "Încearcă din nou în câteva momente."
+        let server = "Serverul nu răspunde. "
+            + "Încearcă din nou peste puțin timp."
 
         for code: URLError.Code in [
             .notConnectedToInternet, .networkConnectionLost,

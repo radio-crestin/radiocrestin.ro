@@ -1,0 +1,13 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+{% comment %}
+Import (ui/data_exchange.py DataExchangeAdminMixin): in the dialog over the list (htmx asks for the
+modal-content partial), or opened directly as a page with the same steps in a card.
+{% endcomment %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=ui_page.title crumbs=ui_page.crumbs %}{% endcomponent %}
+        <section class="el-card el-add-page">{% include "ui/admin/import_body.html" with dialog=False %}</section>
+    </div>
+    {% partialdef modal-content %}{% include "ui/admin/import_body.html" with dialog=True %}{% endpartialdef %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "partners/onboarding/layout.html" %}
+{% load i18n %}
+{% comment %}A first step whose fields stack one under the other (views/onboarding.py RepresentativeStep).{% endcomment %}
+{% block card %}
+<form class="el-auth-form" method="post" novalidate>
+    {% csrf_token %}
+    {% include "partners/admin/errors.html" %}
+    {% for field in form %}{% include "partners/admin/field.html" with field=field %}{% endfor %}
+    <button type="submit" class="el-btn el-btn-primary el-auth-submit">{{ submit|default:_("Continue") }}</button>
+</form>
+{% endblock %}

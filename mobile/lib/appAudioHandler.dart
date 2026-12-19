@@ -23,6 +23,8 @@ import 'package:radio_crestin/services/android_auto_browse.dart';
 import 'package:radio_crestin/services/car_play_layout.dart';
 import 'package:radio_crestin/services/car_play_service.dart';
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
+import 'package:radio_crestin/services/hls_playlist_refused.dart';
 import 'package:radio_crestin/services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart' show CastMediaPlayerState;
 import 'package:radio_crestin/tv/tv_platform.dart';
@@ -43,6 +45,7 @@ import 'package:radio_crestin/services/hls_timeline.dart';
 import 'package:radio_crestin/services/ios_background_task.dart';
 import 'package:radio_crestin/services/song_like_service.dart';
 import 'package:radio_crestin/services/station_data_service.dart';
+import 'package:radio_crestin/services/station_gain.dart';
 import 'package:radio_crestin/services/stream_order.dart';
 import 'package:radio_crestin/stream_failover.dart';
 import 'package:radio_crestin/services/video_playback_service.dart';
@@ -51,8 +54,6 @@ import 'package:radio_crestin/services/playlist_controller.dart';
 import 'package:radio_crestin/types/playlist_item.dart';
 import 'package:radio_crestin/seek_mode_manager.dart';
 import 'package:radio_crestin/utils.dart';
-import 'package:loudness_boost/loudness_boost.dart';
-import 'package:radio_crestin/services/station_gain.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -765,7 +766,14 @@ class StreamEvent {
 const Duration darwinForwardBuffer = Duration(minutes: 5, seconds: 30);
 
 Future<AppAudioHandler> initAudioService({required graphqlClient}) async {
+  // The gain stage that boosts a quiet station's direct stream (see
+  // StationGain); Android only, the other platforms have none.
+  final loudnessEnhancer =
+      Platform.isAndroid ? AndroidLoudnessEnhancer() : null;
   final AudioPlayer player = AudioPlayer(
+    audioPipeline: loudnessEnhancer == null
+        ? null
+        : AudioPipeline(androidAudioEffects: [loudnessEnhancer]),
     // TODO: enable userAgent to identify users
     // Currently it's disabled because it creates an insecure proxy on localhost to add this header
     // and it's needs more configuration
@@ -814,13 +822,17 @@ Future<AppAudioHandler> initAudioService({required graphqlClient}) async {
   final bool isAndroidTv = TvPlatform.isAndroidTV;
   return await AudioService.init(
     builder: () {
-      return AppAudioHandler(player: player, graphqlClient: graphqlClient);
+      return AppAudioHandler(
+        player: player,
+        graphqlClient: graphqlClient,
+        loudnessEnhancer: loudnessEnhancer,
+      );
     },
     config: AudioServiceConfig(
       androidNotificationChannelId: isAndroidTv
           ? 'com.radiocrestin.radio_crestin.channel.tv'
           : 'com.radiocrestin.radio_crestin.channel',
-      androidNotificationChannelName: 'Radio Crestin',
+      androidNotificationChannelName: 'Radio Creștin',
       androidNotificationIcon: "drawable/ic_launcher_foreground",
       androidNotificationOngoing: true,
       notificationColor: const Color(0xffe91e63),
@@ -848,17 +860,8 @@ class AppAudioHandler extends BaseAudioHandler {
 
   // Track loaded stream to avoid unnecessary reconnection on pause/resume
   String? _loadedStreamUrl;
-  String? _loadedStreamTypeValue;
+  String? _loadedStreamType;
   String? get loadedStreamType => _loadedStreamType;
-
-  /// The `type` of the stream loaded ('HLS', a direct stream's type), or
-  /// null with nothing loaded. Every change re-evaluates the station's
-  /// gain ([streamGain]): HLS has it baked in, a direct stream gets it here.
-  String? get _loadedStreamType => _loadedStreamTypeValue;
-  set _loadedStreamType(String? type) {
-    _loadedStreamTypeValue = type;
-    _syncStreamGain();
-  }
   // True while play() is loading a new source — keeps broadcast in loading state
   // to prevent spinner flash between setAudioSource() and player.play().
   bool _isConnecting = false;
@@ -879,6 +882,21 @@ class AppAudioHandler extends BaseAudioHandler {
   /// and macOS is not in scope.
   @visibleForTesting
   static bool holdProxyPlatform = Platform.isIOS;
+
+  /// Whether a start variant ([HlsStartVariant]) starts playing as it
+  /// loads, as on Apple TV (`replaceCurrentItem`, then `play()`).
+  ///
+  /// AVPlayer then starts as soon as it has enough data. A play() after
+  /// the load made it wait for data a second time: a tap on an HLS station
+  /// took ~65 ms longer on the iPhone 13 and the iPhone 17 simulator (400
+  /// vs 335 ms, 355 vs 290 ms). Only on a fresh native player (see
+  /// [_playsWhileLoading]); MP3 streams start no sooner this way.
+  @visibleForTesting
+  static bool startVariantPlaysWhileLoading = Platform.isIOS;
+
+  /// The play() a load started (see [startVariantPlaysWhileLoading]); null
+  /// when the last load started none.
+  Future<void>? _playbackStartedWithLoad;
 
   /// Whether a pause of a live HLS stream holds iOS background time
   /// ([IosBackgroundTask]) until the resume.
@@ -1329,68 +1347,6 @@ class AppAudioHandler extends BaseAudioHandler {
     }
   }
 
-  // ── Station gain on direct streams ────────────────────────────────────
-
-  /// The station's loudness correction the radio player applies now: the
-  /// station's `audio_gain_db` on a direct stream, none on HLS (the backend
-  /// already applied it) or with nothing loaded. See [StationGain].
-  StationGain get streamGain => _streamGain;
-  StationGain _streamGain = StationGain.none;
-
-  /// The part of [streamGain] above 0 dB, on Android's LoudnessEnhancer.
-  final LoudnessBoost _loudnessBoost = const LoudnessBoost();
-
-  /// The audio session and boost last handed to [_loudnessBoost].
-  (int?, double)? _appliedBoost;
-
-  StreamSubscription<Station?>? _streamGainStationSub;
-  StreamSubscription<int?>? _audioSessionSub;
-
-  /// Follows the playing station's gain, which the 5 s poll may change,
-  /// and Android's audio session, which the boost is attached to.
-  void _initStreamGain() {
-    _streamGainStationSub =
-        currentStation.stream.listen((_) => _syncStreamGain());
-    if (_loudnessBoost.isSupported) {
-      _audioSessionSub = player.androidAudioSessionIdStream
-          .distinct()
-          .listen((_) => unawaited(_applyGainBoost()));
-    }
-  }
-
-  /// Re-evaluates [streamGain] for the stream loaded and the station
-  /// playing, and applies it when it changed.
-  void _syncStreamGain() {
-    final gain = StationGain.forStream(
-      stationGainDb: currentStation.valueOrNull?.audioGainDb,
-      streamType: _loadedStreamTypeValue,
-    );
-    if (gain == _streamGain) return;
-    _streamGain = gain;
-    _log('stream gain: ${gain.db} dB '
-        '(${_loadedStreamTypeValue ?? 'nothing'} loaded)');
-    unawaited(_applyOutputVolume());
-  }
-
-  /// Hands the boost of [streamGain] to Android's LoudnessEnhancer, once
-  /// per audio session and gain.
-  ///
-  /// Where it can't be applied (iOS, macOS, desktop, or an Android device
-  /// without the effect), the station plays at full volume: the gain is
-  /// clamped at 0 dB.
-  Future<void> _applyGainBoost() async {
-    if (!_loudnessBoost.isSupported) return;
-    final session = player.androidAudioSessionId;
-    final boostDb = _streamGain.boostDb;
-    if (_appliedBoost == (session, boostDb)) return;
-    _appliedBoost = (session, boostDb);
-    final applied =
-        await _loudnessBoost.apply(sessionId: session, gainDb: boostDb);
-    if (!applied && boostDb > 0) {
-      _log('stream gain: +$boostDb dB boost unavailable (session $session)');
-    }
-  }
-
   /// How loud the radio is under a story that plays its own sound: 1 when
   /// no story does.
   double _storyDuck = 1.0;
@@ -1423,19 +1379,49 @@ class AppAudioHandler extends BaseAudioHandler {
   /// Applies the listener's volume, faded by the sleep timer and ducked
   /// under a story with sound ([duckForStory]), to every local engine that
   /// can be audible: the just_audio radio player and media_kit (TV, video
-  /// and playlist items).
-  ///
-  /// The radio player's volume also carries the station's gain on a direct
-  /// stream ([streamGain]): a cut scales it, a boost goes to the
-  /// LoudnessEnhancer. The listener's volume, the system volume and the
-  /// slider stay as they are.
+  /// and playlist items). The radio player's volume also carries the
+  /// station's attenuation on a stream without its gain ([StationGain]).
   Future<void> _applyOutputVolume() async {
     final volume = _sleepFade * _storyDuck * listenerVolume.value;
-    await _applyGainBoost();
-    await player.setVolume(volume * _streamGain.volumeFactor);
+    await player.setVolume(volume * StationGain.attenuation(_streamGainDb));
     if (GetIt.instance.isRegistered<VideoPlaybackService>()) {
       await videoService.setVolume(volume);
     }
+  }
+
+  /// Applies [decibels] of station gain to [player]: an attenuation
+  /// through its volume, a boost through the loudness enhancer where there
+  /// is one.
+  Future<void> _applyStreamGain(double decibels) async {
+    if (decibels == _streamGainDb) return;
+    _streamGainDb = decibels;
+    _trace('stream gain: ${decibels.toStringAsFixed(1)} dB');
+    try {
+      await _applyOutputVolume();
+      final enhancer = _loudnessEnhancer;
+      if (enhancer == null) return;
+      final boost = StationGain.boost(decibels);
+      await enhancer.setTargetGain(boost);
+      await enhancer.setEnabled(boost > 0);
+    } catch (e) {
+      _log('applyStreamGain failed: ${_shortErr(e)}');
+    }
+  }
+
+  /// The station gain in dB for the stream of [streamType] at [streamUrl]
+  /// of the station [item] plays: its own on a live radio station's stream
+  /// that doesn't carry it, from the catalog as it is now.
+  double _streamGainFor(MediaItem item, String? streamType, String streamUrl) {
+    final stationId = item.extras?['station_id'];
+    final station = stationDataService.stations.value
+        .where((s) => s.id == stationId)
+        .firstOrNull;
+    if (station == null || station.isTv || station.isPlaylist) return 0;
+    return StationGain.decibelsToApply(
+      stationGainDb: station.audioGainDb,
+      streamType: streamType,
+      streamUrl: streamUrl,
+    );
   }
 
   PlaylistController get _playlistController =>
@@ -1508,7 +1494,9 @@ class AppAudioHandler extends BaseAudioHandler {
     final lastInfo = currentStreamInfo.valueOrNull;
     _recordStreamEvent(
       StreamEventKind.bufferingDrop,
-      'Rebuffer ${duration.inMilliseconds}ms — buf ${bufferedAheadAtStart?.inMilliseconds ?? '?'}ms ahead at start, end=${endState.name}',
+      'Reîncărcare de ${duration.inMilliseconds} ms. La început erau '
+      '${bufferedAheadAtStart?.inMilliseconds ?? '?'} ms în memoria tampon. '
+      'Stare finală: ${endState.name}',
     );
     AnalyticsService.instance.logWarning('stream buffering drop', {
       'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -1595,7 +1583,8 @@ class AppAudioHandler extends BaseAudioHandler {
     final lastInfo = currentStreamInfo.valueOrNull;
     _recordStreamEvent(
       StreamEventKind.playerError,
-      'Player error${code != null ? ' code=$code' : ''}${shortMsg.isNotEmpty ? ': $shortMsg' : ''}',
+      'Eroare de redare${code != null ? ' (cod $code)' : ''}'
+      '${shortMsg.isNotEmpty ? ': $shortMsg' : ''}',
     );
     final playerErrorProps = <String, Object?>{
       'station_slug':
@@ -1739,6 +1728,7 @@ class AppAudioHandler extends BaseAudioHandler {
   /// Whether a failed load got an HTTP error status (404, 503…), which is
   /// an answer from the station's server, not a network failure.
   static bool _isHttpStatusError(Object error) {
+    if (error is HlsPlaylistRefused) return true;
     if (error is! PlayerException) return false;
     final code = error.code;
     // -1100: NSURLErrorFileDoesNotExist, AVPlayer's HTTP 404.
@@ -2031,7 +2021,7 @@ class AppAudioHandler extends BaseAudioHandler {
             final thumbUrl = item.songThumbnailUrl ?? stationThumbUrl;
             return MediaItem(
               id: 'history_${station.slug}_${item.timestamp}',
-              title: item.displaySongName ?? 'Necunoscut',
+              title: item.displaySongName ?? 'Titlu necunoscut',
               artist: item.artistName != null
                   ? '$timeStr - ${item.displayArtistName}'
                   : timeStr,
@@ -2097,6 +2087,21 @@ class AppAudioHandler extends BaseAudioHandler {
 
   final AudioPlayer player;
 
+  /// Boosts a station's direct stream by its positive gain; null where the
+  /// platform has no gain stage (see [StationGain]).
+  final AndroidLoudnessEnhancer? _loudnessEnhancer;
+
+  /// The station's loudness gain in dB the app applies to the stream
+  /// [player] loads (see [StationGain]); 0 for one that carries it, and
+  /// for anything other than live radio.
+  double _streamGainDb = 0;
+
+  @visibleForTesting
+  double get streamGainDb => _streamGainDb;
+
+  @visibleForTesting
+  AndroidLoudnessEnhancer? get loudnessEnhancer => _loudnessEnhancer;
+
   // ignore: close_sinks
   final BehaviorSubject<List<MediaItem>> _recentSubject = BehaviorSubject.seeded(<MediaItem>[]);
   static const LAST_PLAYED_MEDIA_ITEM = "last_played_media_item";
@@ -2124,21 +2129,32 @@ class AppAudioHandler extends BaseAudioHandler {
     }
   }
   StreamSubscription<bool>? _playCountSub;
+  StreamSubscription<bool>? _maintenanceSub;
 
-  AppAudioHandler({required this.graphqlClient, required this.player}) {
+  AppAudioHandler({
+    required this.graphqlClient,
+    required this.player,
+    AndroidLoudnessEnhancer? loudnessEnhancer,
+  }) : _loudnessEnhancer = loudnessEnhancer {
     stationDataService.getPlayingStationId =
         () => currentStation.valueOrNull?.id;
     stationDataService.isTimeShiftedHlsActive = () => _isLocalLiveHls;
     stationDataService.isLiveStreamActive =
         () => _loadedStreamType != null && _loadedStreamType != 'HLS';
     stationDataService.getAudibleInstant = _audibleInstant;
-    // TV shows live metadata (not the HLS-buffered song) — see
-    // [StationDataService.preferLiveMetadata].
-    stationDataService.preferLiveMetadata = TvPlatform.isAndroidTV;
     _initPlayer();
     _initUpdateCurrentStationMetadata();
     _initPlayCounting();
-    _initStreamGain();
+    // The session's buttons follow the API in and out of maintenance. The
+    // streams refused during it say nothing about them once it ends: the
+    // next play starts on HLS again.
+    _maintenanceSub = ApiMaintenance.instance.active.stream
+        .distinct()
+        .skip(1)
+        .listen((inMaintenance) {
+      if (!inMaintenance) _failover.forgetFailures();
+      _broadcastState(player.playbackEvent);
+    });
     // A volume the listener turned down last time.
     if (listenerVolume.value != 1.0) unawaited(_applyOutputVolume());
   }
@@ -2222,6 +2238,7 @@ class AppAudioHandler extends BaseAudioHandler {
     // Guard: skip reconnection while loading a new source (_isConnecting),
     // as the idle/completed event is from the previous source being stopped.
     player.processingStateStream.listen((state) {
+      _markStart('player ${state.name}');
       // Record any buffering exit before per-state handling — captures every
       // brief rebuffer ≥250ms regardless of how the buffering ended.
       if (_bufferingStartedAt != null && state != ProcessingState.buffering) {
@@ -2269,7 +2286,7 @@ class AppAudioHandler extends BaseAudioHandler {
             _trace("processingStateStream: HLS completed within debounce window — ignoring (likely PDT confusion, not real EOS)");
             _recordStreamEvent(
               StreamEventKind.hlsCompleted,
-              'HLS completed (debounced — recently loaded)',
+              'Sfârșit HLS ignorat după o încărcare recentă',
             );
             return;
           }
@@ -2277,7 +2294,7 @@ class AppAudioHandler extends BaseAudioHandler {
           final lastInfo = currentStreamInfo.valueOrNull;
           _recordStreamEvent(
             StreamEventKind.hlsCompleted,
-            'HLS completed unexpectedly — reconnecting',
+            'Fluxul HLS s-a oprit brusc. Se reia conexiunea…',
           );
           AnalyticsService.instance.logWarning('stream unexpected completion', {
             'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2308,7 +2325,7 @@ class AppAudioHandler extends BaseAudioHandler {
           final lastInfo = currentStreamInfo.valueOrNull;
           _recordStreamEvent(
             StreamEventKind.nonHlsCompleted,
-            'Non-HLS stream completed — reconnecting',
+            'Fluxul fără HLS s-a încheiat. Se reia conexiunea…',
           );
           final completionProps = <String, Object?>{
             'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2344,7 +2361,7 @@ class AppAudioHandler extends BaseAudioHandler {
           _trace("processingStateStream: idle-while-playing within debounce window — ignoring");
           _recordStreamEvent(
             StreamEventKind.lostIdle,
-            'Stream idle-while-playing (debounced — recently loaded)',
+            'Stare inactivă în timpul redării, ignorată după încărcare',
           );
           return;
         }
@@ -2352,7 +2369,7 @@ class AppAudioHandler extends BaseAudioHandler {
         final lastInfo = currentStreamInfo.valueOrNull;
         _recordStreamEvent(
           StreamEventKind.lostIdle,
-          'Stream lost (idle while playing) — reconnecting',
+          'Flux pierdut în timpul redării. Se reia conexiunea…',
         );
         AnalyticsService.instance.logWarning('stream lost idle', {
           'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2425,7 +2442,8 @@ class AppAudioHandler extends BaseAudioHandler {
         final lastInfo = currentStreamInfo.valueOrNull;
         _recordStreamEvent(
           StreamEventKind.bufferingStall,
-          'Buffering stalled ${_bufferingStallTimeout.inSeconds}s — reattempting',
+          'Încărcare blocată timp de ${_bufferingStallTimeout.inSeconds} s. '
+          'Se reîncearcă…',
         );
         final stallProps = <String, Object?>{
           'station_slug': lastInfo?.stationSlug ?? currentStation.valueOrNull?.slug ?? '',
@@ -2509,7 +2527,7 @@ class AppAudioHandler extends BaseAudioHandler {
         final type = event.type.name;
         _recordStreamEvent(
           StreamEventKind.audioInterruption,
-          'AudioSession interruption $phase ($type)',
+          'Întrerupere audio ($phase, $type)',
         );
         AnalyticsService.instance.log('audio session interruption', {
           'phase': phase,
@@ -2524,7 +2542,7 @@ class AppAudioHandler extends BaseAudioHandler {
       session.becomingNoisyEventStream.listen((_) {
         _recordStreamEvent(
           StreamEventKind.audioInterruption,
-          'AudioSession becoming noisy (route disconnect)',
+          'Dispozitivul audio s-a deconectat',
         );
         AnalyticsService.instance.log('audio session becoming noisy');
         _pauseForSystemEvent('becoming_noisy');
@@ -2610,7 +2628,7 @@ class AppAudioHandler extends BaseAudioHandler {
   void recordLifecycleTransition(String state) {
     _recordStreamEvent(
       StreamEventKind.lifecycle,
-      'App lifecycle: $state',
+      'Starea aplicației: $state',
     );
     AnalyticsService.instance.logDebug('app lifecycle', {'state': state});
   }
@@ -2637,7 +2655,7 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'likeSong':
         final likeStation = currentStation.value;
-        if (likeStation == null) return;
+        if (likeStation == null || ApiMaintenance.instance.isActive) return;
         final currentLike = _songLikeService.getLikeStatus(likeStation.songId);
         // Toggle: if already liked, reset to neutral; otherwise set to liked
         final newStatus = currentLike == 1 ? 0 : 1;
@@ -2670,7 +2688,9 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'dislikeSong':
         final dislikeStation = currentStation.value;
-        if (dislikeStation == null) return;
+        if (dislikeStation == null || ApiMaintenance.instance.isActive) {
+          return;
+        }
         final currentDislike = _songLikeService.getLikeStatus(dislikeStation.songId);
         // Toggle: if already disliked, reset to neutral; otherwise set to disliked
         final newDislikeStatus = currentDislike == -1 ? 0 : -1;
@@ -2702,7 +2722,7 @@ class AppAudioHandler extends BaseAudioHandler {
         break;
       case 'showSongHistory':
         final station = currentStation.value;
-        if (station == null) return;
+        if (station == null || ApiMaintenance.instance.isActive) return;
         // Refresh the queue with latest song history
         await _updateSongHistoryQueue();
         // Store pending action so the app shows the modal when foregrounded
@@ -2726,7 +2746,12 @@ class AppAudioHandler extends BaseAudioHandler {
     return super.customAction(name, extras);
   }
 
-  Future<void> selectStation(Station picked) async {
+  Future<void> selectStation(Station picked) async => _showStation(picked);
+
+  /// Makes [picked] the current station: the screens, the lock screen and
+  /// the car show it at once, before its audio loads. [withHistory] false
+  /// leaves the car's song history to the caller (see [playStation]).
+  void _showStation(Station picked, {bool withHistory = true}) {
     // Its song as of now, not as of the list's last publish: a song can
     // reach the listeners between two syncs.
     final station = stationDataService.shownNow(picked);
@@ -2746,7 +2771,7 @@ class AppAudioHandler extends BaseAudioHandler {
     // Fire-and-forget: don't block the tap path with disk I/O
     setLastPlayedStation(station);
     // Populate queue with song history for Android Auto queue page
-    _updateSongHistoryQueue();
+    if (withHistory) _updateSongHistoryQueue();
   }
 
   /// The `artist` and `album` lines under the station name on the system
@@ -2756,15 +2781,19 @@ class AppAudioHandler extends BaseAudioHandler {
   /// song and its artist get a line each instead of the station name
   /// repeating under the song. Elsewhere `artist` keeps the song and its
   /// artist together, for screens that show a single line under the title.
+  /// Without a song, the song's line is the station's name, as in the app.
   static ({String? artist, String? album}) nowPlayingLines(
     Station station, {
     required bool onCarPlay,
   }) {
     if (!onCarPlay) {
-      return (artist: station.artist, album: station.rawStationData.title);
+      return (
+        artist: station.displaySubtitleOrStationName,
+        album: station.rawStationData.title,
+      );
     }
     return (
-      artist: station.songTitle.isEmpty ? null : station.songTitle,
+      artist: station.songTitleOrStationName,
       album: station.songArtist.isEmpty ? null : station.songArtist,
     );
   }
@@ -2788,7 +2817,7 @@ class AppAudioHandler extends BaseAudioHandler {
       title: station.rawStationData.title,
       album: lines.album,
       displayTitle: station.displayTitle,
-      displaySubtitle: station.displaySubtitle,
+      displaySubtitle: station.displaySubtitleOrStationName,
       artist: lines.artist,
       duration: null,
       artUri: stationArtUri,
@@ -2838,9 +2867,57 @@ class AppAudioHandler extends BaseAudioHandler {
   /// before the new station shows. A load on the same ExoPlayer first
   /// stops the old source without waiting, so it goes silent at once.
   /// iOS is unchanged: its silence keeper and hold proxy were built
-  /// around the stop. Retries still load on a fresh player.
+  /// around the stop, and a switch there was 70–110 ms slower with the
+  /// player kept (start_time_test.dart on the iPhone simulator, Dec 2026).
+  /// Retries still load on a fresh player.
   @visibleForTesting
   static bool switchKeepsNativePlayer = Platform.isAndroid;
+
+  /// How long the requests a station switch makes beside its stream wait
+  /// when it follows another switch quickly (see [playStation]).
+  ///
+  /// Next pressed again and again (in the app, on a remote or a headset)
+  /// comes ~150–250 ms apart, a held remote key every ~50 ms. Each press
+  /// loads its stream at once, cancelling the load before it, so the
+  /// station the listener stops on plays as soon as it can. What does not
+  /// make the audio (the live diff of the station list, the car's song
+  /// history) is asked for only for the station still current this long
+  /// after its press.
+  static const quickPressSettle = Duration(milliseconds: 300);
+
+  /// When the last station switch was asked for (see [quickPressSettle]).
+  DateTime? _lastSwitchAt;
+
+  /// The side requests of the last quick switch, waiting for the presses to
+  /// settle (see [quickPressSettle]).
+  Timer? _settledSwitchRequests;
+
+  /// Whether this switch comes within [quickPressSettle] of the one before;
+  /// and remembers it, for the next one.
+  bool _followsSwitchQuickly() {
+    final now = DateTime.now();
+    final last = _lastSwitchAt;
+    _lastSwitchAt = now;
+    return last != null && now.difference(last) < quickPressSettle;
+  }
+
+  /// Asks for what [station] needs beside its stream: at once after a
+  /// press on its own, after [quickPressSettle] when [quickPress], and then
+  /// only if no other station took its place.
+  void _requestSwitchSideData(Station station, {required bool quickPress}) {
+    void request() {
+      if (currentStation.valueOrNull?.id != station.id) return;
+      // Tell the sync engine the user just picked this station — drives a
+      // live diff so the playing-station UI sees the freshest now-playing
+      // and listener counts before audio starts.
+      unawaited(stationDataService.onStationPlayed());
+      if (quickPress) unawaited(_updateSongHistoryQueue());
+    }
+
+    _settledSwitchRequests?.cancel();
+    if (!quickPress) return request();
+    _settledSwitchRequests = Timer(quickPressSettle, request);
+  }
 
   /// Whether the switch to [station] loads its stream right away over the
   /// old one (see [switchKeepsNativePlayer]). A playlist, a TV station
@@ -2852,10 +2929,16 @@ class AppAudioHandler extends BaseAudioHandler {
       !station.isTv &&
       !isCasting;
 
+  /// Plays [station]. A playlist starts at the item [startPlaylistItemId]
+  /// (a link's `?item=`) when it still has it, else at its first item; at
+  /// [startPlaylistPosition] in that item (`&t=`, Android TV's "Continue
+  /// watching").
   Future<void> playStation(
     Station station, {
     bool? fromFavorites,
     String? fromGroup,
+    int? startPlaylistItemId,
+    Duration? startPlaylistPosition,
   }) async {
     _log('playStation(${station.slug}, fromFavorites=$fromFavorites, '
         'fromGroup=$fromGroup)');
@@ -2912,10 +2995,44 @@ class AppAudioHandler extends BaseAudioHandler {
     // second stop() returns at once, so a later tap could otherwise be
     // overtaken by this one, and a pause would be ignored.
     final switchId = ++_stationSwitchId;
+    final quickPress = _followsSwitchQuickly();
 
     // New station selection — forget any prior video→audio fallback so this
     // station gets a fresh video attempt and the chip starts hidden.
     resetVideoFallback();
+
+    // Enter "connecting" state BEFORE stopping (or pausing, see
+    // switchKeepsNativePlayer) the player so that _broadcastState emits
+    // processingState=loading (not ready).
+    // Without this, player.stop() → idle → mapped to ready (a paused player
+    // stays ready) → AnimatedPlayButton treats it as settled state and
+    // clears the optimistic play intent, causing the pause button to stop
+    // working during the transition.
+    _isConnecting = true;
+    _disconnectTimer?.cancel();
+    // Aligned playback ends only after the new station is selected: ending
+    // it before would publish the old station's live (not yet heard) song
+    // while it is still current, and the stations listener would push it
+    // to the lock screen, CarPlay and the Android Auto queue.
+    _stopHlsPlaylistRefresh(endAlignedPlayback: false);
+    // The old stream is forgotten first: the new station's song is not
+    // placed on its timeline, and a pause landing in the awaits below
+    // does not resume it (play() loads the new station instead).
+    _loadedStreamUrl = null;
+    _loadedStreamType = null;
+    // The station shows at once, before the old one has stopped (a round
+    // trip to the native player): the screens, the lock screen and the car
+    // follow every press, and a next pressed again counts from it.
+    _showStation(station, withHistory: !quickPress);
+    _markStart('station selected');
+    // The previous station is no longer current, so clearing its overlay
+    // only shows its live song in the list.
+    stationDataService.onAlignedPlaybackEnded();
+    _broadcastState(player.playbackEvent);
+    // The silence play() keeps until the new station plays (see there)
+    // starts before the previous station stops: in the gap without audio,
+    // iOS would flash the play button.
+    if (Platform.isIOS) unawaited(_startSilenceKeepAlive());
 
     // Tearing down the previous station: leave any active playlist and stop
     // video mode so the new station starts from a clean slate.
@@ -2928,35 +3045,11 @@ class AppAudioHandler extends BaseAudioHandler {
       if (switchId != _stationSwitchId) return;
     }
 
-    // Enter "connecting" state BEFORE stopping (or pausing, see
-    // switchKeepsNativePlayer) the player so that _broadcastState emits
-    // processingState=loading (not ready).
-    // Without this, player.stop() → idle → mapped to ready (a paused player
-    // stays ready) → AnimatedPlayButton treats it as settled state and
-    // clears the optimistic play intent, causing the pause button to stop
-    // working during the transition.
-    _isConnecting = true;
-    _broadcastState(player.playbackEvent);
-    // The silence play() keeps until the new station plays (see there)
-    // starts before the previous station stops: in the gap without audio,
-    // iOS would flash the play button.
-    if (Platform.isIOS) unawaited(_startSilenceKeepAlive());
-
     // Stop and clean up the previous station before starting the new one.
-    // Aligned playback ends only after the new station is selected: ending
-    // it here would publish the old station's live (not yet heard) song
-    // while it is still current, and the stations listener would push it
-    // to the lock screen, CarPlay and the Android Auto queue.
-    _disconnectTimer?.cancel();
-    _stopHlsPlaylistRefresh(endAlignedPlayback: false);
     if (player.playing || player.processingState != ProcessingState.idle) {
       if (_switchReplacesSource(station)) {
-        // Forgotten before the await: a pause landing in it would otherwise
-        // leave the old source to a fast resume, its timeline reset above.
         // A rebuffer the switch cuts short is logged as the stop's idle
         // logged it.
-        _loadedStreamUrl = null;
-        _loadedStreamType = null;
         _recordBufferingExit(ProcessingState.idle);
         await player.pause();
       } else {
@@ -2964,8 +3057,7 @@ class AppAudioHandler extends BaseAudioHandler {
       }
       if (switchId != _stationSwitchId) return;
     }
-    _loadedStreamUrl = null;
-    _loadedStreamType = null;
+    _markStart('old station stopped');
     _bufferingStartedAt = null;
     _stopLiveHlsWatchdog();
     _lastPlayerErrorCode = null;
@@ -2978,16 +3070,10 @@ class AppAudioHandler extends BaseAudioHandler {
     currentStreamInfo.add(null);
     AnalyticsService.instance.setCurrentStream(url: null, type: null, index: null, total: null);
 
-    await selectStation(station);
-    // The previous station is no longer current, so clearing its overlay
-    // only shows its live song in the list.
-    stationDataService.onAlignedPlaybackEnded();
-    if (switchId != _stationSwitchId) return;
-
-    // Tell the sync engine the user just picked this station — drives a
-    // live diff so the playing-station UI sees the freshest now-playing
-    // and listener counts before audio starts.
-    unawaited(stationDataService.onStationPlayed());
+    // The stream loads at once (below); pressed right after another
+    // station, the listener may still be going through the stations, and
+    // the rest waits for the presses to settle.
+    _requestSwitchSideData(station, quickPress: quickPress);
 
     // When casting, send directly to Chromecast — don't start local audio.
     if (isCasting) {
@@ -3011,37 +3097,58 @@ class AppAudioHandler extends BaseAudioHandler {
       _isConnecting = false;
       // The playlist's items play on their own: no silence to keep.
       _stopSilenceKeepAlive();
-      return _playlistController.startPlaylist(station);
+      final startIndex = station.playlistIndexOf(startPlaylistItemId);
+      final namedItemThere = startPlaylistItemId != null &&
+          startIndex < station.playlistItems.length &&
+          station.playlistItems[startIndex].id == startPlaylistItemId;
+      return _playlistController.startPlaylist(
+        station,
+        startIndex: startIndex,
+        startPosition: namedItemThere ? startPlaylistPosition : null,
+      );
     }
 
-    if (Platform.isAndroid) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (switchId != _stationSwitchId) return;
+    // TV station: play its video when eligible; otherwise fall through to
+    // the just_audio path, which plays the audio track of the HLS/MP4
+    // stream with all existing behavior.
+    final videoUrl = _tvVideoUrl(station);
+    if (videoUrl != null) {
+      _isConnecting = false;
+      return _enterVideoMode(videoUrl, live: true);
     }
 
-    // TV station: play video via media_kit when eligible (foreground, no
-    // car/cast); otherwise fall through to the just_audio path, which plays
-    // the audio track of the HLS/MP4 stream with all existing behavior.
-    if (station.isTv &&
-        VideoModeDecision.shouldUseVideoMode(
-          isVideoContent: true,
-          isForeground: isForeground,
-          isCarConnected: isCarConnected,
-          isCasting: isCasting,
-        )) {
-      final url = _primaryStreamUrl(station);
-      if (url != null && _fallenBackUrl != url) {
-        _isConnecting = false;
-        return _enterVideoMode(url, live: true);
-      }
-      if (url != null && _fallenBackUrl == url) {
-        // Known-bad video stream for this station — go straight to audio-only
-        // with the chip, skipping the doomed video attempt.
-        audioOnlyFallback.add(true);
-      }
-    }
-
+    // No wait on Android before the load: the 100 ms one (an HLS
+    // auto-start bug, 2025) dates from when this method neither stopped
+    // the old station nor cancelled its load; the auto-start at launch
+    // plays without it (launch_without_screen_test.dart).
     return play();
+  }
+
+  /// The stream [station] plays in video mode right now, or null when it
+  /// plays as audio: not a TV channel, in the background, in a car, on
+  /// Cast, or its video already failed to render here.
+  String? _tvVideoUrl(Station station) {
+    if (!station.isTv) return null;
+    final eligible = VideoModeDecision.shouldUseVideoMode(
+      isVideoContent: true,
+      isForeground: isForeground,
+      isCarConnected: isCarConnected,
+      isCasting: isCasting,
+    );
+    final url = eligible ? _primaryStreamUrl(station) : null;
+    return url == _fallenBackUrl ? null : url;
+  }
+
+  /// Whether [station] is chosen but was never started the way a tap
+  /// starts it: a TV channel that should show its picture, or a playlist
+  /// without its items. The last station restored at launch, and one
+  /// stopped, are only chosen; the radio path in [play] would play the
+  /// channel's sound alone, or the playlist's placeholder stream, which
+  /// never loads.
+  bool _chosenButNotStarted(Station station) {
+    if (isCasting) return false;
+    if (station.isPlaylist) return !_playlistMode;
+    return !_videoMode && _tvVideoUrl(station) != null;
   }
 
   /// The primary (lowest-order) stream URL for [station], used to feed
@@ -3176,6 +3283,13 @@ class AppAudioHandler extends BaseAudioHandler {
     // while playback is still wanted, and playStation() counted its own.
     final isUserResume = !_hasBeenPlayed && !_isInterruptionResume;
     _isInterruptionResume = false;
+    // A TV channel or a playlist only chosen (see _chosenButNotStarted)
+    // starts as a tap on it does: with its picture, or with its items.
+    final chosen = currentStation.valueOrNull;
+    if (chosen != null && _chosenButNotStarted(chosen)) {
+      _trace('play: ${chosen.slug} was only chosen — starting it');
+      return playStation(chosen);
+    }
     if (isUserResume) _onPlayRequested();
     // Every resume path (Cast, video, playlist, fast resume, reload) is a
     // listening session, as pause() ends one on each; a no-op right after
@@ -3206,7 +3320,9 @@ class AppAudioHandler extends BaseAudioHandler {
       // background handoff does.
       final backgrounded = _lifecycleState == AppLifecycleState.paused ||
           _lifecycleState == AppLifecycleState.hidden;
-      if (backgrounded && !_playlistMode) return _handoffTvVideoToAudio();
+      if (backgrounded && !_playlistMode && !videoService.isOnAirPlay) {
+        return _handoffTvVideoToAudio();
+      }
       _trace('play: resuming video mode');
       _disconnectTimer?.cancel();
       stationDataService.resumePolling();
@@ -3336,6 +3452,10 @@ class AppAudioHandler extends BaseAudioHandler {
     var passStartedAt = DateTime.now();
     var passStartedOffline = false;
     final canceller = Completer<void>();
+    // A newer press cancels this load with an error, maybe while nothing
+    // listens yet (the gain or the hold proxy still being set up): it
+    // would go unhandled, as a crash report.
+    canceller.future.ignore();
     _sourceLoadCanceller = canceller;
     _loadingStationId = item?.extras?['station_id'];
     final previousStreamInfo = currentStreamInfo.valueOrNull;
@@ -3351,10 +3471,12 @@ class AppAudioHandler extends BaseAudioHandler {
       }
       var streams = item.extras?["station_streams"] as List<dynamic>?;
       // Direct (MP3) streams first when the user asked for them, and on
-      // Windows/Linux (see PlaybackPreferences.directStreamsFirst).
+      // Windows/Linux (see PlaybackPreferences.directStreamsFirst). No HLS
+      // while the API is in maintenance: the origin is down with it.
       if (streams != null) {
         streams = orderStreams(streams,
-            directFirst: PlaybackPreferences.directStreamsFirst);
+            directFirst: PlaybackPreferences.directStreamsFirst,
+            withoutHls: ApiMaintenance.instance.isActive);
       }
       final totalStreams = streams?.length ?? 0;
       final stationSlug = item.extras?["station_slug"]?.toString() ?? '';
@@ -3415,9 +3537,10 @@ class AppAudioHandler extends BaseAudioHandler {
       }
 
       _log("play: attempt $retry - $streamUrl (type: $streamType)");
+      _markStart('attempt $retry ($streamType)');
       _recordStreamEvent(
         StreamEventKind.attempt,
-        'Attempt ${attemptIndex + 1}/$totalStreams ${streamType ?? '?'}',
+        'Încercarea ${attemptIndex + 1}/$totalStreams (${streamType ?? '?'})',
       );
       // Debug-only: high volume on healthy connections. Errors and switches
       // still ship in production via capture() below.
@@ -3438,21 +3561,32 @@ class AppAudioHandler extends BaseAudioHandler {
       try {
         if (retry > 0) {
           await player.stop();
+          _markStart('previous attempt stopped');
         }
         // New load: forget the previous stream's timeline. For HLS, fetch
         // the playlist concurrently with the player's own fetch, so the
         // anchoring snapshot shows (nearly) the window the player sees.
         final hlsGeneration = _beginHlsLoad();
+        Future<int?>? playlistStatus;
         if (isHls) {
-          unawaited(
-              _pollHlsPlaylist(url: streamUrl, generation: hlsGeneration));
+          final status = Completer<int?>();
+          playlistStatus = status.future;
+          unawaited(_pollHlsPlaylist(
+            url: streamUrl,
+            generation: hlsGeneration,
+            onStatus: status.complete,
+          ));
         }
+        // Before the load, so no audio comes out at the wrong loudness.
+        await _applyStreamGain(_streamGainFor(item, streamType, streamUrl));
+        _markStart('gain applied');
         final loaded = await _loadStreamSource(
           streamUrl,
           isHls: isHls,
           onlyStream: totalStreams == 1,
           canceller: canceller.future,
           opId: myOpId,
+          playlistStatus: playlistStatus,
         );
         startVariantOffset = loaded.startVariantOffset;
         _loadedStreamUrl = streamUrl;
@@ -3462,6 +3596,7 @@ class AppAudioHandler extends BaseAudioHandler {
         _failover.recordSuccess(streamUrl);
         final elapsedMs = DateTime.now().difference(attemptStart).inMilliseconds;
         _log("play: source loaded successfully (${loaded.url})");
+        _markStart('source loaded');
 
         final newInfo = StreamInfo(
           url: streamUrl,
@@ -3483,7 +3618,7 @@ class AppAudioHandler extends BaseAudioHandler {
 
         _recordStreamEvent(
           StreamEventKind.loaded,
-          '${streamType ?? '?'} loaded in ${elapsedMs}ms',
+          '${streamType ?? '?'} încărcat în ${elapsedMs}ms',
         );
         // The stream that actually plays: `listening started` fires before
         // the load and can't say. For HLS, `variant_url` is the start
@@ -3521,7 +3656,7 @@ class AppAudioHandler extends BaseAudioHandler {
                       : 'reconnect_to_different'));
           _recordStreamEvent(
             StreamEventKind.switched,
-            'Switched to ${streamType ?? '?'} #${attemptIndex + 1} ($reason)',
+            'Trecere la ${streamType ?? '?'} nr. ${attemptIndex + 1} ($reason)',
           );
           final switchedProps = <String, Object?>{
             'station_slug': stationSlug,
@@ -3561,7 +3696,8 @@ class AppAudioHandler extends BaseAudioHandler {
         _log("play: attempt $retry failed - $e");
         _recordStreamEvent(
           StreamEventKind.failed,
-          'Attempt ${attemptIndex + 1}/$totalStreams failed (${elapsedMs}ms): ${_shortErr(e)}',
+          'Încercarea ${attemptIndex + 1}/$totalStreams a eșuat '
+          'după ${elapsedMs}ms: ${_shortErr(e)}',
         );
         final failedProps = <String, Object?>{
           'station_slug': stationSlug,
@@ -3625,6 +3761,8 @@ class AppAudioHandler extends BaseAudioHandler {
 
     _sourceLoadCanceller = null;
     PerformanceMonitor.endOperation('audio_play');
+    final startedWithLoad = _playbackStartedWithLoad;
+    _playbackStartedWithLoad = null;
 
     var reloadAtLivePoint = false;
     if (_loadedStreamType == 'HLS') {
@@ -3633,7 +3771,8 @@ class AppAudioHandler extends BaseAudioHandler {
       switch (HlsStartVariant.followUp(
         variantOffset: startVariantOffset,
         currentOffset: offset,
-        seekRestartsPlayback: _reloadNeedsSeekToPlay,
+        seekRestartsPlayback:
+            _reloadNeedsSeekToPlay && startedWithLoad == null,
       )) {
         case HlsStartFollowUp.none:
           _trace('play: the start variant already begins ${offset.inSeconds}s '
@@ -3666,10 +3805,20 @@ class AppAudioHandler extends BaseAudioHandler {
     // between, a reconnect that stopped the player (see
     // _isReconnectingOnIntent) would tell the session it paused, and
     // audio_service would leave the foreground for good in the background.
-    final playback = _playPlayer();
+    final playback = startedWithLoad ?? _playPlayer();
+    _markStart('play asked');
     _isConnecting = false;
     // The stream's audio takes over from the silence started with the load.
     _stopSilenceKeepAlive();
+    // A load that started playing may still wait for data. Its buffering
+    // came while connecting, which the state listener leaves alone.
+    if (startedWithLoad != null &&
+        player.processingState == ProcessingState.buffering &&
+        _bufferingStartedAt == null) {
+      _beginBufferingEpisode();
+      _scheduleSilenceKeepAlive();
+      _armBufferingStallTimer();
+    }
     _broadcastState(player.playbackEvent);
     if (reloadAtLivePoint) unawaited(reapplySeekOffset());
     return playback;
@@ -3763,6 +3912,13 @@ class AppAudioHandler extends BaseAudioHandler {
   ///
   /// [onlyStream]: the station has no other stream, so a slow load gets
   /// longer (see [StreamFailover.onlyDirectStreamLoadTimeout]).
+  ///
+  /// [playlistStatus]: the HTTP status of the app's own GET of an HLS
+  /// stream's playlist, issued with the load. A `4xx` fails the load at
+  /// once ([HlsPlaylistRefused]), so the next stream starts: the player
+  /// would only retry the refusal (ExoPlayer three times, 0, 1 and 2 s
+  /// apart) and then load `index.m3u8` for a start variant it takes as
+  /// missing, which the same refusal fails again.
   Future<({String url, String? proxyUrl, Duration? startVariantOffset})>
       _loadStreamSource(
     String streamUrl, {
@@ -3770,6 +3926,7 @@ class AppAudioHandler extends BaseAudioHandler {
     required bool onlyStream,
     required Future<void> canceller,
     required int opId,
+    Future<int?>? playlistStatus,
   }) async {
     // Hard load timeout — a hanging playlist/stream request counts as
     // a failure and advances to the next stream (StreamFailover owns
@@ -3779,42 +3936,68 @@ class AppAudioHandler extends BaseAudioHandler {
       android: Platform.isAndroid,
       onlyStream: onlyStream,
     );
-    Future<void> loadPlayer(String uri, {HlsHoldProxy? via}) async {
+    final refused =
+        playlistStatus == null ? null : HlsPlaylistRefused.watch(playlistStatus);
+    // Never awaited when the load ends first.
+    refused?.ignore();
+    Future<T> unlessRefused<T>(Future<T> step) =>
+        refused == null ? step : Future.any<T>([step, refused]);
+    Future<void> loadPlayer(
+      String uri, {
+      HlsHoldProxy? via,
+      bool startsPlaying = false,
+    }) async {
+      final playsWhileLoading = startsPlaying && _playsWhileLoading;
+      _markStart('setAudioSource${via == null ? '' : ' via hold proxy'}');
       // Race setAudioSource against the canceller so playStation() can
       // break this await immediately instead of waiting for the timeout.
       final loadFuture = player.setAudioSource(
         AudioSource.uri(Uri.parse(uri)),
         preload: true,
       );
+      _playbackStartedWithLoad = playsWhileLoading ? _playPlayer() : null;
       // Prevent unhandled error if abandoned by Future.any
       loadFuture.ignore();
-      final loading = Future.any([loadFuture, canceller]);
-      if (via == null) return loading.timeout(timeout);
-      await _awaitLoadWhileDelivering(loading, via, timeout);
+      final loading = unlessRefused(Future.any([loadFuture, canceller]));
+      try {
+        if (via == null) return await loading.timeout(timeout);
+        await _awaitLoadWhileDelivering(loading, via, timeout);
+      } on HlsPlaylistRefused {
+        // A play started with the load ends with it (a stopped player fails
+        // it): nobody waits for it any more.
+        _playbackStartedWithLoad?.ignore();
+        _playbackStartedWithLoad = null;
+        await _endAbandonedLoad(loadFuture);
+        rethrow;
+      }
     }
 
     // Listeners are counted from the tracking parameters, so the variant
     // carries them too, and so does the request the hold proxy makes. The
     // app keeps the URL itself: the proxy URL is the player's alone.
-    Future<({String url, String? proxyUrl})> load(String url) async {
+    Future<({String url, String? proxyUrl})> load(
+      String url, {
+      bool startsPlaying = false,
+    }) async {
       final trackedUrl = addTrackingParametersToUrl(url);
       final proxy = _streamsWithoutHoldProxy.contains(streamUrl)
           ? null
           : _holdProxyFor(trackedUrl, isHls: isHls);
       final proxied = proxy == null
           ? null
-          : await Future.any([
+          : await unlessRefused(Future.any([
               _holdProxyUrl(proxy, trackedUrl, opId),
               canceller.then((_) => null),
-            ]);
+            ]));
       // A newer load took over while the proxy got ready.
       if (opId != _playOperationId) throw StateError('load superseded');
+      if (proxy != null) _markStart('hold proxy ready');
       if (proxy == null || proxied == null) {
-        await loadPlayer(trackedUrl);
+        await loadPlayer(trackedUrl, startsPlaying: startsPlaying);
         return (url: trackedUrl, proxyUrl: null);
       }
       try {
-        await loadPlayer(proxied.url, via: proxy);
+        await loadPlayer(proxied.url, via: proxy, startsPlaying: startsPlaying);
         return (url: trackedUrl, proxyUrl: proxied.url);
       } catch (e) {
         if (!_mayBypassHoldProxy(e, proxy, proxied.session, opId)) rethrow;
@@ -3823,7 +4006,7 @@ class AppAudioHandler extends BaseAudioHandler {
         // A fresh native player, as for every retry in play().
         await player.stop();
         if (opId != _playOperationId) rethrow;
-        await loadPlayer(trackedUrl);
+        await loadPlayer(trackedUrl, startsPlaying: startsPlaying);
         // Only now is the proxy suspect: the origin answers without it. Had
         // this load failed too, the network or the origin would explain
         // both, and the next load goes through the proxy again.
@@ -3852,20 +4035,33 @@ class AppAudioHandler extends BaseAudioHandler {
       );
     }
     try {
-      final loaded = await load(variantUrl);
+      final loaded = await load(
+        variantUrl,
+        startsPlaying: startVariantPlaysWhileLoading,
+      );
       return (
         url: loaded.url,
         proxyUrl: loaded.proxyUrl,
         startVariantOffset: offset,
       );
     } catch (e) {
-      final missing = HlsStartVariant.mayBeMissing(
-        e,
-        httpStatus: _isHttpStatusError(e),
-        android: Platform.isAndroid,
-        offline: NetworkService.instance.isOffline.value,
-      );
+      final missing = e is! HlsPlaylistRefused &&
+          HlsStartVariant.mayBeMissing(
+            e,
+            httpStatus: _isHttpStatusError(e),
+            android: Platform.isAndroid,
+            offline: NetworkService.instance.isOffline.value,
+          );
       if (opId != _playOperationId || !missing) rethrow;
+      // The player's refusal of the variant can come before the app's own
+      // answer for `index.m3u8`: a refused one means the stream is down
+      // (the origin in maintenance), not the variant missing.
+      final status = await playlistStatus?.timeout(
+          _refusalWaitBeforeIndexFallback,
+          onTimeout: () => null);
+      if (status != null && HlsPlaylistRefused.refuses(status)) {
+        throw HlsPlaylistRefused(status);
+      }
       _log('play: start variant $variantUrl failed (${_shortErr(e)}), '
           'loading $streamUrl with the seek behind live instead');
       // A fresh native player, as for every retry in play().
@@ -3887,6 +4083,27 @@ class AppAudioHandler extends BaseAudioHandler {
         proxyUrl: loaded.proxyUrl,
         startVariantOffset: null,
       );
+    }
+  }
+
+  /// Ends [load], a load abandoned for a refused playlist, so that the
+  /// next stream's load does not wait for it: stops the player until the
+  /// load has ended, at most five times, 100 ms apart.
+  ///
+  /// just_audio sets a source up before it starts the native player, and a
+  /// stop in between does nothing: the load then starts the player after
+  /// it and plays the refusal out on its own (ExoPlayer's three retries,
+  /// 3 s), while the next load waits for the player. A stop once the
+  /// player has started ends the load at once.
+  Future<void> _endAbandonedLoad(Future<Object?> load) async {
+    final ended = load.then((_) => true, onError: (Object _) => true);
+    for (var stops = 0; stops < 5; stops++) {
+      await player.stop();
+      _log('play: stopped the refused load (stop ${stops + 1})');
+      if (await ended.timeout(const Duration(milliseconds: 100),
+          onTimeout: () => false)) {
+        return;
+      }
     }
   }
 
@@ -4214,7 +4431,8 @@ class AppAudioHandler extends BaseAudioHandler {
     final streams = item?.extras?['station_streams'] as List<dynamic>?;
     if (streams == null || streams.isEmpty) return null;
     final ordered = orderStreams(streams,
-        directFirst: PlaybackPreferences.directStreamsFirst);
+        directFirst: PlaybackPreferences.directStreamsFirst,
+        withoutHls: ApiMaintenance.instance.isActive);
     return isHlsStream(ordered.first);
   }
 
@@ -4308,6 +4526,13 @@ class AppAudioHandler extends BaseAudioHandler {
       _trace('play: restart seek failed ($e)');
     });
   }
+
+  /// Whether a load starting now may also start playing: on a fresh
+  /// native player, which a stop left idle. A source loaded into a player
+  /// that is playing (or paused) may stay silent on Darwin (see
+  /// [_stayAtLiveEdge]).
+  bool get _playsWhileLoading =>
+      !player.playing && player.processingState == ProcessingState.idle;
 
   /// Whether the source just loaded plays only once a seek completes: a
   /// Darwin reload while already playing (see [_stayAtLiveEdge]).
@@ -4479,7 +4704,7 @@ class AppAudioHandler extends BaseAudioHandler {
         'bufferedAhead=${s.bufferedAheadSeconds?.toStringAsFixed(1)}s)');
     _recordStreamEvent(
       StreamEventKind.hlsStalled,
-      'HLS silent (${stall.name}) — $verb',
+      'Flux HLS fără sunet (${stall.name}, $verb)',
     );
     final lastInfo = currentStreamInfo.valueOrNull;
     AnalyticsService.instance.logWarning('stream hls stalled', {
@@ -4604,7 +4829,8 @@ class AppAudioHandler extends BaseAudioHandler {
         'reloading at the listening offset (bufferedAhead=${ahead}s)');
     _recordStreamEvent(
       StreamEventKind.hlsStalled,
-      'HLS not loading after a ${outage.inSeconds}s outage — reloading',
+      'Fluxul HLS nu se încarcă după o întrerupere de ${outage.inSeconds} s. '
+      'Se reîncearcă…',
     );
     AnalyticsService.instance.logWarning('stream hls stuck after outage', props);
     _loadedStreamUrl = null;
@@ -4648,6 +4874,11 @@ class AppAudioHandler extends BaseAudioHandler {
   static const _hlsPlaylistRefreshInterval = Duration(seconds: 10);
 
   static const _hlsPollTimeout = Duration(seconds: 5);
+
+  /// How long a start variant's refusal waits for the app's own answer for
+  /// `index.m3u8` before loading it instead (see [_loadStreamSource]):
+  /// both requests left together, so it is about one round trip.
+  static const _refusalWaitBeforeIndexFallback = Duration(seconds: 2);
 
   /// Anchor re-checks, from the start of a playing && ready run: a tick
   /// right after [HlsPlayheadClock.settle] (ExoPlayer reports once, ~0.1 s
@@ -4811,16 +5042,27 @@ class AppAudioHandler extends BaseAudioHandler {
   /// Fetches the playlist once and feeds the timeline and the boundary
   /// queue. [url]/[generation] default to the loaded stream; a response
   /// that started for a previous load is discarded (station-switch race).
-  Future<void> _pollHlsPlaylist({String? url, int? generation}) async {
+  /// [onStatus] gets the playlist's HTTP status as soon as it is known
+  /// (null without an answer), for the load it races (see
+  /// [HlsPlaylistRefused]).
+  Future<void> _pollHlsPlaylist({
+    String? url,
+    int? generation,
+    void Function(int? status)? onStatus,
+  }) async {
     final u = url ?? _loadedStreamUrl;
     final gen = generation ?? _hlsLoadGeneration;
-    if (u == null) return;
+    if (u == null) {
+      onStatus?.call(null);
+      return;
+    }
     HlsPlaylistSnapshot? snapshot;
     var withoutPdt = false;
     var answered = false;
     try {
       final r = await _hlsHttp.get(Uri.parse(u)).timeout(_hlsPollTimeout);
       answered = true;
+      onStatus?.call(r.statusCode);
       if (r.statusCode == 200) {
         // HLS playlists are UTF-8 (RFC 8216), but the origin sends no
         // charset, so `r.body` would decode Latin-1 and garble diacritics
@@ -4835,6 +5077,7 @@ class AppAudioHandler extends BaseAudioHandler {
         _log('hls poll: HTTP ${r.statusCode}');
       }
     } catch (e) {
+      if (!answered) onStatus?.call(null);
       _log('hls poll: $e');
     }
     // Any answer, even an error status, proves the internet works; none
@@ -4988,6 +5231,14 @@ class AppAudioHandler extends BaseAudioHandler {
     _fastStartDone = false;
   }
 
+  /// Logs [step] of a station start with the time since the press, while
+  /// the tap→first-audio stopwatch runs. Debug-only.
+  void _markStart(String step) {
+    final watch = _fastStartWatch;
+    if (!kDebugMode || _fastStartDone || watch == null) return;
+    debugPrint('[STARTMARK] +${watch.elapsedMilliseconds} $step');
+  }
+
   /// Reads the stopwatch on the first position advance while playing and logs
   /// the tap→first-audio latency, labelled by resolved stream type. Debug-only.
   void _maybeCompleteFastStartMeasure() {
@@ -5102,16 +5353,16 @@ class AppAudioHandler extends BaseAudioHandler {
   /// [url] on the video player, which becomes the single audio+video source.
   /// [live] marks a TV stream (no VOD timeline); [startPosition] carries a VOD
   /// position across a background handoff. The iOS silence keep-alive covers
-  /// the swap so the app isn't suspended mid-handoff.
+  /// the swap, so the lock screen never shows the gap between the players.
   Future<void> _enterVideoMode(
     String url, {
     required bool live,
     Duration? startPosition,
   }) async {
     _trace('enterVideoMode($url, live=$live)');
-    if (Platform.isIOS) {
-      await _startSilenceKeepAlive();
-    }
+    // Not awaited: video mode starts only in the foreground, where iOS
+    // suspends nothing, and its first load would hold the picture back.
+    if (Platform.isIOS) unawaited(_startSilenceKeepAlive());
     _disconnectTimer?.cancel();
     _bufferingStallTimer?.cancel();
     _stopHlsPlaylistRefresh();
@@ -5424,6 +5675,8 @@ class AppAudioHandler extends BaseAudioHandler {
       if (player.playing || player.processingState != ProcessingState.idle) {
         await player.stop();
       }
+      // A playlist item plays as it is.
+      await _applyStreamGain(0);
       await player.setAudioSource(
         AudioSource.uri(Uri.parse(url)),
         preload: true,
@@ -5548,7 +5801,10 @@ class AppAudioHandler extends BaseAudioHandler {
     if (backgrounded) {
       // A paused TV channel stays paused in video mode: the handoff would
       // start its audio in the background. play() hands off later instead.
-      if (_videoMode && _hasBeenPlayed) unawaited(_handoffTvVideoToAudio());
+      // On an Apple TV over AirPlay the video keeps playing there.
+      if (_videoMode && _hasBeenPlayed && !videoService.isOnAirPlay) {
+        unawaited(_handoffTvVideoToAudio());
+      }
     } else if (state == AppLifecycleState.resumed) {
       final station = currentStation.valueOrNull;
       if (!_videoMode &&
@@ -5776,12 +6032,17 @@ class AppAudioHandler extends BaseAudioHandler {
   /// like, favorite, dislike. Android Auto has its own button for the queue
   /// ("Redate recent"), so "Melodii recente", which opens the phone app,
   /// stays on the phone notification.
+  ///
+  /// Without [songActions] (the API is in maintenance, see
+  /// [ApiMaintenance]) only the favorite stays: the song's history and its
+  /// thumbs need the API.
   static ({List<MediaControl> controls, List<int> compact}) sessionControls({
     required bool onAndroidAuto,
     required bool playing,
     required bool isFav,
     required bool isLiked,
     required bool isDisliked,
+    bool songActions = true,
   }) {
     final favorite = MediaControl.custom(
       androidIcon:
@@ -5798,25 +6059,28 @@ class AppAudioHandler extends BaseAudioHandler {
     final like = MediaControl.custom(
       androidIcon:
           isLiked ? 'drawable/ic_thumb_up' : 'drawable/ic_thumb_up_outline',
-      label: isLiked ? 'Retrage like' : 'Îmi place',
+      label: isLiked ? 'Anulează „Îmi place”' : 'Îmi place',
       name: 'likeSong',
     );
     final dislike = MediaControl.custom(
       androidIcon: isDisliked
           ? 'drawable/ic_thumb_down'
           : 'drawable/ic_thumb_down_outline',
-      label: isDisliked ? 'Retrage dislike' : 'Nu îmi place',
+      label: isDisliked ? 'Anulează „Nu-mi place”' : 'Nu-mi place',
       name: 'dislikeSong',
     );
-    final leading =
-        onAndroidAuto ? [like, favorite] : [favorite, history, like];
+    final leading = !songActions
+        ? [favorite]
+        : onAndroidAuto
+            ? [like, favorite]
+            : [favorite, history, like];
     return (
       controls: [
         ...leading,
         MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
-        dislike,
+        if (songActions) dislike,
       ],
       // From the buttons' places: an index past the last button once
       // crashed the notification (c12c673).
@@ -5857,6 +6121,7 @@ class AppAudioHandler extends BaseAudioHandler {
       isFav: isFav,
       isLiked: isLiked,
       isDisliked: isDisliked,
+      songActions: !ApiMaintenance.instance.isActive,
     );
 
     playbackState.add(playbackState.value.copyWith(
@@ -5980,6 +6245,7 @@ class AppAudioHandler extends BaseAudioHandler {
     _cancelInFlightPlay();
     _disconnectTimer?.cancel();
     _bufferingStallTimer?.cancel();
+    _settledSwitchRequests?.cancel();
     _stopLiveHlsWatchdog();
     _stopHlsPlaylistRefresh();
     _hlsHttp.close();
@@ -5996,8 +6262,7 @@ class AppAudioHandler extends BaseAudioHandler {
     await _castRouteSub?.cancel();
     await _castSessionSub?.cancel();
     await _playCountSub?.cancel();
-    await _streamGainStationSub?.cancel();
-    await _audioSessionSub?.cancel();
+    await _maintenanceSub?.cancel();
     _playCountTracker.dispose();
     await _exitVideoMode(stopVideo: true);
     _loadedStreamUrl = null;
@@ -6158,34 +6423,18 @@ class AppAudioHandler extends BaseAudioHandler {
     }
   }
 
-  /// Hides [station] from every station list, the car's included. A
-  /// favorite stops being one, since the favorites only list stations on
-  /// show. Playing it goes on: it is hidden, not stopped.
+  /// Hides [station] from every station list, the car's and the favorites'
+  /// included. Playing it goes on: it is hidden, not stopped.
   ///
-  /// Returns the place [station] had among the favorites, null if it was
-  /// not one, for [unhideStation] to put it back there.
-  int? hideStation(Station station) {
-    final favoriteIndex =
-        stationDataService.favoriteStationSlugs.value.indexOf(station.slug);
-    // Both lists change before this returns, so they redraw together.
+  /// A favorite stays one: it only leaves the lists, the Favorite one too,
+  /// and comes back to its place there when [unhideStation] shows it again.
+  void hideStation(Station station) {
     unawaited(stationDataService.setStationIsHidden(station, true));
-    if (favoriteIndex < 0) return null;
-    unawaited(_storeFavorite(station, false));
-    return favoriteIndex;
   }
 
-  /// Shows [station] in the lists again, back among the favorites at
-  /// [favoriteIndex] (an undone hide of a favorite, see [hideStation]).
-  Future<void> unhideStation(Station station, {int? favoriteIndex}) async {
-    final showing = stationDataService.setStationIsHidden(station, false);
-    // The full player's heart still works on a hidden station playing.
-    if (favoriteIndex != null &&
-        !stationDataService.favoriteStationSlugs.value
-            .contains(station.slug)) {
-      await _storeFavorite(station, true, index: favoriteIndex);
-    }
-    await showing;
-  }
+  /// Shows [station] in the lists again, among the favorites if it is one.
+  Future<void> unhideStation(Station station) =>
+      stationDataService.setStationIsHidden(station, false);
 
   /// Adds [station] to the favorites or removes it, going by the favorites
   /// as they are now rather than as a widget last drew them, so taps in
@@ -6393,10 +6642,11 @@ class AppAudioHandler extends BaseAudioHandler {
       extras['android.media.extra.SORT_KEY'] = sortKey;
       return item.copyWith(
         artUri: artUri,
-        // The second line of CarPlay's rows: the song, or "Listă de redare"
-        // for a playlist station. `artist` keeps the song for the search.
+        // The second line of the car's rows: the song (the station's name
+        // without one), or "Listă de redare" for a playlist station.
+        // `artist` keeps the song for the search.
         displaySubtitle: CarPlayService.computeStationListSubtitle(
-              displaySubtitle: station.displaySubtitle,
+              displaySubtitle: station.displaySubtitleOrStationName,
               isPlaylist: station.isPlaylist,
               isRomanian: true,
             ) ??

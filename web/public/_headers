@@ -42,9 +42,21 @@
 /robots.txt
   Content-Type: text/plain; charset=utf-8
 
-# iOS universal links (scripts/generate-apple-app-site-association.cjs writes it at build).
-# Apple wants application/json with no redirect; its CDN re-fetches it, so 1 hour is plenty.
+# Universal links (iOS): Apple reads this file without an extension and wants JSON, with no redirect
+# (scripts/generate-apple-app-site-association.cjs writes it at build). Its CDN re-fetches it, so 1 hour is plenty.
 /.well-known/apple-app-site-association
   ! Cache-Control
   Cache-Control: public, max-age=3600
   Content-Type: application/json
+
+# The old secret update links (/actualizare-radio/<slug>/<code>/, /actualizare-producator/…), which the Worker
+# redirects to the partner portal: kept out of search engines, the code never sent on as a referrer.
+/actualizare-radio/*
+  X-Robots-Tag: noindex, nofollow
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+/actualizare-producator/*
+  X-Robots-Tag: noindex, nofollow
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer

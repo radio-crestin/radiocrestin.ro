@@ -16,26 +16,24 @@ const faqData: FaqItem[] = [
   {
     question: "Ce este Radio Creștin?",
     answer:
-      "Radio Creștin (radiocrestin.ro) este o platformă online gratuită care îți permite să asculți o varietate de stații radio creștine din România și din întreaga lume. Oferim acces rapid și ușor la muzică creștină, predici, emisiuni și conținut spiritual.",
+      "Pe Radio Creștin (radiocrestin.ro) poți asculta gratuit posturi de radio creștine din România și din alte țări. Găsești muzică, predici, emisiuni și alte programe de zidire sufletească.",
   },
   {
-    question: "Este gratuit să ascult radio pe această platformă?",
+    question: "Pot asculta gratuit?",
     answer:
-      "Da, Radio Creștin este complet gratuit. Nu este nevoie de înregistrare sau abonament pentru a asculta oricare dintre stațiile radio disponibile pe platformă.",
+      "Da. Poți asculta toate posturile de pe Radio Creștin fără cont și fără abonament.",
   },
   {
-    question: "Cum pot asculta un post de radio?",
+    question: "Cum ascult un post de radio?",
     answer:
-      "Pentru a asculta un post de radio, pur și simplu accesează pagina principală și apasă pe stația dorită. Redarea va începe automat. Poți folosi controalele de redare pentru a opri, relua sau ajusta volumul.",
+      "Pe pagina principală, apasă pe postul pe care vrei să îl asculți. Redarea începe automat. Poți să o oprești, să o reiei sau să reglezi volumul.",
   },
   {
-    question: "Pot asculta Radio Creștin pe dispozitivul mobil?",
+    question: "Pot asculta Radio Creștin pe telefon?",
     answer: (
       <>
-        Da, poți asculta Radio Creștin pe mobil în două moduri: direct din
-        browser (site-ul este complet responsiv) sau prin aplicația noastră
-        dedicată. Aplicația suportă și Apple CarPlay, astfel încât poți asculta
-        radio creștin direct din mașină. Descarcă aplicația gratuită pentru{" "}
+        Da. Poți asculta direct în browser sau în aplicația Radio Creștin.
+        Cu Apple CarPlay poți asculta și în mașină. Descarcă gratuit aplicația pentru{" "}
         <a
           href="https://play.google.com/store/apps/details?id=com.radiocrestin.radio_crestin"
           target="_blank"
@@ -56,11 +54,10 @@ const faqData: FaqItem[] = [
     ),
   },
   {
-    question: "Cum pot adăuga o stație radio nouă pe platformă?",
+    question: "Cum recomand un post de radio nou?",
     answer: (
       <>
-        Dacă dorești să adaugi o stație radio creștină pe platformă, te rugăm să
-        ne contactezi pe{" "}
+        Trimite-ne pe{" "}
         <a
           href="https://wa.me/40766338046?text=Buna%20ziua%20[radiocrestin.ro]%0A"
           target="_blank"
@@ -68,8 +65,8 @@ const faqData: FaqItem[] = [
         >
           WhatsApp
         </a>{" "}
-        cu detaliile stației (nume, link stream, descriere). Vom analiza cererea
-        și vom reveni cu un răspuns.
+        numele postului, linkul către transmisie și o scurtă descriere.
+        Vom analiza propunerea și îți vom răspunde.
       </>
     ),
   },
@@ -77,9 +74,8 @@ const faqData: FaqItem[] = [
     question: "Ce fac dacă un post de radio nu funcționează?",
     answer: (
       <>
-        Dacă întâmpini probleme cu un post de radio (nu se încarcă, se oprește
-        frecvent), încearcă să reîncarci pagina sau să verifici conexiunea ta la
-        internet. Dacă problema persistă, te rugăm să ne semnalezi pe{" "}
+        Dacă postul nu pornește sau se oprește des, reîncarcă pagina și verifică
+        conexiunea la internet. Dacă problema persistă, scrie-ne pe{" "}
         <a
           href="https://wa.me/40766338046?text=Buna%20ziua%20[radiocrestin.ro]%0A"
           target="_blank"
@@ -94,12 +90,12 @@ const faqData: FaqItem[] = [
   {
     question: "Pot asculta Radio Creștin în fundal?",
     answer:
-      "Da, poți asculta Radio Creștin în fundal în timp ce folosești alte aplicații sau navigezi pe alte site-uri. Pe dispozitivele mobile, redarea continuă chiar și când ecranul este blocat.",
+      "Da. Poți asculta în timp ce folosești alte aplicații sau vizitezi alte site-uri. Pe telefon, redarea continuă și când blochezi ecranul.",
   },
   {
-    question: "Cum pot vedea ce melodie se redă în acest moment?",
+    question: "Cum aflu ce melodie se difuzează acum?",
     answer:
-      "Informațiile despre melodia curentă (titlu, artist) sunt afișate direct pe player-ul stației, dacă stația radio transmite aceste date. Nu toate stațiile oferă această funcționalitate.",
+      "Vezi titlul melodiei și numele artistului în bara de redare, dacă postul transmite aceste informații.",
   },
 ];
 
@@ -110,7 +106,7 @@ function FAQContent() {
         <a href="/" className={styles.logoLink}>
           <img
             src="/images/radiocrestin_logo.png"
-            alt="Radio Crestin"
+            alt="Radio Creștin"
             width={40}
             height={40}
           />
@@ -122,10 +118,9 @@ function FAQContent() {
       <Announcements inContent className={styles.announcements} />
 
       <main className={styles.container}>
-        <h1>Întrebări Frecvente</h1>
+        <h1>Întrebări frecvente</h1>
         <p className={styles.intro}>
-          Găsește răspunsuri la cele mai frecvente întrebări despre platforma
-          Radio Creștin.
+          Află cum asculți Radio Creștin și ce poți face dacă un post nu pornește.
         </p>
 
         <div className={styles.faqList}>
@@ -140,7 +135,7 @@ function FAQContent() {
         <div className={styles.contact}>
           <h2>Nu ai găsit răspunsul?</h2>
           <p>
-            Dacă ai alte întrebări, ne poți contacta pe{" "}
+            Scrie-ne pe{" "}
             <a
               href="https://wa.me/40766338046?text=Buna%20ziua%20[radiocrestin.ro]%0A"
               target="_blank"

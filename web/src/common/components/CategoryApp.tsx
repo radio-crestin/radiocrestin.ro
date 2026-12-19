@@ -10,6 +10,8 @@ import RadioPlayer from "@/components/RadioPlayer";
 import type { IStation } from "@/models/Station";
 import { initPostHog } from "@/utils/posthog";
 import { stationTitle } from "@/utils/seo";
+import MaintenanceNotice from "@/components/MaintenanceNotice";
+import type { IMaintenance } from "@/services/maintenance";
 
 interface CategoryAppProps {
   /** Full station list — context pool for live metadata refresh and the player. */
@@ -18,6 +20,8 @@ interface CategoryAppProps {
   categorySlugs: string[];
   /** Station preselected in the player when the visitor hasn't picked one yet. */
   defaultStationSlug?: string;
+  /** Set when the API was in maintenance at build time (the page renders in maintenance mode). */
+  maintenance?: IMaintenance | null;
 }
 
 /** sessionStorage key for the station selected on a category page. */
@@ -90,7 +94,7 @@ function CategoryContent({
           <StationItem key={`${station.id}-${station.slug}`} station={station} />
         ))}
       </div>
-      {ctx.selectedStation && <RadioPlayer />}
+      {ctx.selectedStation ? <RadioPlayer /> : <MaintenanceNotice floating />}
       <ToastContainer />
     </NoInternetConnection>
   );
@@ -100,6 +104,7 @@ export default function CategoryApp({
   stations,
   categorySlugs,
   defaultStationSlug,
+  maintenance = null,
 }: CategoryAppProps) {
   const categorySet = new Set(categorySlugs);
   const initialState = {
@@ -111,6 +116,7 @@ export default function CategoryApp({
     // Play in place: selecting a station must not rewrite the URL, so a
     // refresh keeps the user on this category page.
     inPagePlayback: true,
+    maintenance,
   };
 
   return (

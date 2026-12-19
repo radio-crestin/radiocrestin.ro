@@ -1,0 +1,11 @@
+{% load i18n ui %}{% comment %}
+"Announcements" (overview_widgets.py): what the apps show now, what is scheduled, then the latest notifications sent and
+the rest, each a link to its announcement with when it shows (or showed) and its state as a badge; a sent notification
+says how many phones it reached and how many opened it. Context: data (services/overview.py Rows of AnnouncementLine).
+{% endcomment %}<ul class="el-wlist">{% for line in data %}{% with item=line.announcement %}<li>
+    <span class="el-wlist-main">
+        <a href="{% url 'admin:radio_crestin_announcement_change' item.pk %}">{{ item.title }}</a>
+        <span class="el-wlist-sub">{% if line.state == "scheduled" %}{% blocktrans with when=item.starts_at|ui_short_date %}Starts {{ when }}{% endblocktrans %}{% if item.push_schedule == "at_start" and item.push_confirmed_at %} · {% trans "with a notification" %}{% endif %}{% elif line.state == "showing" %}{% if item.ends_at %}{% blocktrans with when=item.ends_at|ui_short_date %}Until {{ when }}{% endblocktrans %}{% else %}{% blocktrans with when=item.starts_at|ui_short_date %}Since {{ when }}, no end date{% endblocktrans %}{% endif %}{% elif item.push_sent_at %}{% blocktrans with when=item.push_sent_at|ui_short_date reached=item.push_sent_count|floatformat:"0g" count phones=item.push_sent_count %}Notification sent {{ when }} to {{ reached }} phone{% plural %}Notification sent {{ when }} to {{ reached }} phones{% endblocktrans %}{% elif line.state == "ended" %}{% blocktrans with when=item.ends_at|ui_short_date %}Ended {{ when }}{% endblocktrans %}{% else %}{% blocktrans with when=item.updated_at|ui_short_date %}Changed {{ when }}{% endblocktrans %}{% endif %}</span>
+    </span>
+    <span class="el-wlist-end">{% if item.push_sent_at and line.state != "scheduled" %}{% blocktrans with opened=item.push_opens|floatformat:"0g" %}{{ opened }} opened{% endblocktrans %}{% if line.open_rate is not None %} · {{ line.open_rate|floatformat:1 }}%{% endif %}{% elif line.state == "showing" %}{% pill "ok" _("Showing") %}{% elif line.state == "scheduled" %}{% pill "info" _("Scheduled") %}{% elif line.state == "ended" %}{% pill "neutral" _("Ended") %}{% elif line.state == "preview" %}{% pill "neutral" _("Preview") %}{% else %}{% pill "neutral" _("Draft") %}{% endif %}</span>
+</li>{% endwith %}{% endfor %}</ul>

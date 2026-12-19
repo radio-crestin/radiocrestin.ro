@@ -1,0 +1,6 @@
+# Who owns this app's migrations (read by django_superapp update, add-app, contribute).
+# project: the models depend on the project (Backup and Restore get a tenant foreign
+# key, and a dependency on the project's TENANT_MODEL app, only when the multi_tenant
+# app is in use), so no single migration fits every project. The app ships none; each
+# project runs `make makemigrations` after adding or updating it and commits the result.
+migrations: project

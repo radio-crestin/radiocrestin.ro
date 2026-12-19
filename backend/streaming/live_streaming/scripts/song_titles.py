@@ -6,6 +6,9 @@ Song-title hygiene shared by metadata_monitor and scraper_engine.
   a line: ffmpeg continues a log line without its "[ctx @ 0x..]" prefix when
   the previous message had no newline, which is how the AAC decoder error
   "ChannelElement 3.1 missing" became alt-fm's song title on 2026-09-02.
+* `title_from_icy_block` reads it out of an ICY metadata block
+  (input_relay), as ffmpeg's http protocol does.
+* `decode` turns a station's bytes into text.
 * `clean_title` rejects values that are not song titles at all.
 * `titles_match` decides whether a scraped title is the song ICY announced,
   which tells scraper_engine whether ICY's start time dates that song.
@@ -33,11 +36,23 @@ _FFMPEG_MESSAGES = (
 _PLACEHOLDERS = {"", "-", "--", "n/a", "na", "null", "none", "undefined"}
 
 
-def clean_title(raw: object) -> str | None:
-    """The title with whitespace collapsed, or None if it is not a title."""
+# One run of two or more spaces between words: the separator of a station that sends "Artist  Title"
+# (cross-one: "Harvest Arad  Toata inima"), lost once whitespace is collapsed.
+_SPACES_SEPARATOR = re.compile(r"(?<=\S) {2,}(?=\S)")
+
+
+def clean_title(raw: object, whole: bool = False) -> str | None:
+    """The title with whitespace collapsed, or None if it is not a title.
+
+    `whole`: `raw` is a whole "Artist - Title" (an ICY StreamTitle), so a lone
+    double space with no " - " is its separator and becomes " - ".
+    """
     if raw is None:
         return None
-    text = " ".join(str(raw).split())
+    text = str(raw).strip()
+    if whole and " - " not in text and len(_SPACES_SEPARATOR.findall(text)) == 1:
+        text = _SPACES_SEPARATOR.sub(" - ", text)
+    text = " ".join(text.split())
     if text.casefold() in _PLACEHOLDERS:
         return None
     if any(p.search(text) for p in _FFMPEG_MESSAGES):
@@ -48,7 +63,27 @@ def clean_title(raw: object) -> str | None:
 def title_from_ffmpeg_line(line: str) -> str | None:
     """StreamTitle carried by one ffmpeg stderr line, if any."""
     m = _UPDATE_RE.search(line) or _DUMP_RE.match(line)
-    return clean_title(m.group(1)) if m else None
+    return clean_title(m.group(1), whole=True) if m else None
+
+
+# "StreamTitle='Artist - Song';StreamUrl='';" padded with NULs; the value ends
+# at the first "';", as ffmpeg's http protocol reads it.
+_ICY_TITLE_RE = re.compile(rb"StreamTitle='(.*?)';", re.DOTALL)
+
+
+def title_from_icy_block(block: bytes) -> str | None:
+    """StreamTitle carried by one ICY metadata block, if any."""
+    m = _ICY_TITLE_RE.search(block)
+    return clean_title(decode(m.group(1)), whole=True) if m else None
+
+
+def decode(raw: bytes) -> str:
+    """A station's bytes as text: many Romanian stations send Windows-1250
+    (ş, ţ, â, î), not UTF-8, and ffmpeg prints them as they come."""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("cp1250", errors="replace")
 
 
 def _normalize(text: str) -> str:

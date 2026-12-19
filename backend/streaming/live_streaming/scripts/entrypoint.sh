@@ -126,6 +126,11 @@ start_helper playlist_rewriter python3 /app/scripts/playlist_rewriter.py
 start_helper log_monitor python3 /app/scripts/log_monitor.py
 start_helper stream_monitor python3 /app/scripts/stream_monitor.py
 start_helper segment_cleanup sh /app/scripts/cleanup.sh
+# Fingerprints of the published audio, which Django matches to song recordings
+# to time the apps' synced lyrics (~0.3% of a core). AUDIO_SIGNATURE=0: off.
+if [ "${AUDIO_SIGNATURE:-1}" != 0 ]; then
+    start_helper audio_signature python3 /app/scripts/audio_signature.py
+fi
 
 FFMPEG_LOOP_PID=""
 cleanup() {
@@ -202,7 +207,11 @@ start_ffmpeg() {
     #                                              in the same epoch second.
     #   - FFMPEG_INPUT_OPTS                        input reconnect policy (FFMPEG_INPUT_RECONNECT)
     #   - AUDIO_GAIN_ARGS                          the station's loudness gain (audio_gain.sh)
-    local mode input relay_out
+    #   - -loglevel level+verbose, through         the StreamTitles this connection reads (only
+    #     ffmpeg_log.py (spawn_ffmpeg)             verbose prints them all) are published as read,
+    #                                              so songs are dated with their audio; the pod
+    #                                              log keeps the warnings and errors
+    local mode input
     mode=$(ffmpeg_input_mode)
     FFMPEG_INPUT_MODE=$mode
     if [ "$mode" = relay ]; then
@@ -211,13 +220,13 @@ start_ffmpeg() {
         input=("${FFMPEG_INPUT_OPTS[@]}" -i "$STREAM_URL")
     fi
     local args=(
-        -loglevel warning
+        -loglevel level+verbose -nostats
         -fflags +genpts+discardcorrupt -max_delay 5000000
         "${input[@]}" -y
         -map 0:a:0 "${AUDIO_GAIN_ARGS[@]}"
         -c:a libfdk_aac -profile:a aac_he -b:a 64k
         -flags +global_header -async 1 -ac 2 -ar 44100
-        -bufsize 30000000 -sc_threshold 0
+        -bufsize 30000000
         -abort_on empty_output_stream
         -f hls
             -hls_init_time "$SEGMENT_DURATION"
@@ -230,19 +239,7 @@ start_ffmpeg() {
             -hls_segment_filename "/data/hls/aac/${SEGMENT_PREFIX}-%d.ts"
             '/data/hls/aac/live.m3u8'
     )
-    if [ "$mode" = relay ]; then
-        # The relay is this shell's child, not part of ffmpeg's job, so
-        # ffmpeg_loop gets ffmpeg's own exit code and can stop the relay
-        # first. The relay ends as soon as ffmpeg has (it watches the pipe).
-        exec {relay_out}< <(exec python3 /app/scripts/input_relay.py "$STREAM_URL")
-        RELAY_PID=$!
-        ffmpeg "${args[@]}" <&"$relay_out" {relay_out}<&- &
-        FFMPEG_PID=$!
-        exec {relay_out}<&-
-    else
-        ffmpeg "${args[@]}" &
-        FFMPEG_PID=$!
-    fi
+    spawn_ffmpeg "$mode" "${args[@]}"
     echo "FFmpeg started (PID $FFMPEG_PID, input: $mode${RELAY_PID:+, relay PID $RELAY_PID})"
 }
 

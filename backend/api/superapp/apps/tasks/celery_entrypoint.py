@@ -10,7 +10,7 @@ from celery.signals import worker_ready, worker_shutdown
 logger = logging.getLogger(__name__)
 
 # Set the default Django settings module for the 'celery' program.
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'superapp.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "superapp.settings")
 
 # Liveness heartbeat. The Kubernetes probe used to run
 # `celery -A superapp inspect ping`, which boots a whole Django process (~500MB,
@@ -34,7 +34,7 @@ celery_app = Celery('superapp')
 # the configuration object to child processes.
 # - namespace='CELERY' means all celery-related configuration keys
 #   should have a `CELERY_` prefix.
-celery_app.config_from_object('django.conf:settings', namespace='CELERY')
+celery_app.config_from_object("django.conf:settings", namespace="CELERY")
 
 # Load task modules from all registered Django apps.
 celery_app.autodiscover_tasks()
@@ -85,4 +85,4 @@ def stop_heartbeat(**kwargs):
 
 @celery_app.task(bind=True, ignore_result=True)
 def debug_task(self):
-    print(f'Request: {self.request!r}')
+    print(f"Request: {self.request!r}")

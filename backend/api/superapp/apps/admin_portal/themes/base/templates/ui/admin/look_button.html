@@ -1,0 +1,1 @@
+{% load i18n ui %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-icon" hx-get="?look={{ obj.pk }}" hx-target="#modal-content" hx-swap="innerHTML" hx-push-url="false" x-on:htmx:after-on-load="openModal = true" title="{% trans 'Quick look' %}" aria-label="{% blocktrans %}Quick look at {{ obj }}{% endblocktrans %}">{% icon "monitor" size=15 %}</button>

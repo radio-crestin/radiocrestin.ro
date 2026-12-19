@@ -279,7 +279,7 @@ class _DesktopVolumeControlState extends State<DesktopVolumeControl>
                 child: DesktopQuietIconButton(
                   onPressed: widget.onToggleMute,
                   tooltip: _volume > 0
-                      ? 'Fără sunet (${DesktopShortcuts.muteHint})'
+                      ? 'Oprește sunetul (${DesktopShortcuts.muteHint})'
                       : 'Pornește sunetul (${DesktopShortcuts.muteHint})',
                   iconSize: 20,
                   // Snug, so the speaker sits close to its slider; the

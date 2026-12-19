@@ -1,0 +1,138 @@
+/* A log: one short line per event, in time order, the newest at the bottom
+ * (devices' Activity card; the Logs page's terminal is below). Each line is
+ * a link that opens its details; its icon carries the tone, the time sits
+ * on the right, a download shows a thin bar. */
+@layer components {
+  .el-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .el-log > li + li { border-top: 1px solid var(--border); }
+  .el-log-link {
+    display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: start;
+    padding: 8px 0; color: var(--text-body); text-decoration: none; border-radius: 6px;
+    transition: background-color 100ms ease;
+  }
+  .el-log-link:hover { background: var(--bg-sub2); }
+  .el-log-link:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-log-ic { display: inline-flex; margin-top: 2px; color: var(--text-3); }
+  .el-log-ic.el-log-ok { color: var(--ok-dot); }
+  .el-log-ic.el-log-info { color: var(--info-dot); }
+  .el-log-ic.el-log-warn { color: var(--warn-fg); }
+  .el-log-ic.el-log-bad { color: var(--bad-dot); }
+  .el-log-ic.el-log-neutral { color: var(--text-3); }
+  .el-log-level { flex: none; }
+  .el-log-level .el-cb, .el-log-level .el-select { width: 132px; height: 28px; }
+  .el-log-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+  .el-log-text > b { font-weight: 500; color: var(--text); }
+  .el-log-sub { font-size: 12px; line-height: 16px; color: var(--text-3); }
+  .el-log-when { font-size: 12px; line-height: 18px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .el-log-bar { display: block; width: 100%; max-width: 220px; height: 4px; border-radius: 2px; }
+  /* An entry's details (dialog or page): the Ansible log and raw result. */
+  .el-log-pre {
+    margin: 0; padding: 12px 14px; max-height: 320px; overflow: auto; border-radius: 8px;
+    background: var(--code-bg); color: var(--code-fg); font-family: var(--mono); font-size: 12px; line-height: 18px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .el-log-pre:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-log-message { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--bg-sub); color: var(--text); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+  .el-log-tasks td { vertical-align: top; }
+  .el-log-tasks .el-log-task-msg { display: block; margin-top: 2px; font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--bad-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+  #modal-content:has(> .el-dialog-head.el-log-look) { width: min(760px, 100%); }
+
+  /* The Logs page: a terminal (log_tail.js). Plain mono text lines, oldest
+   * at the top, "time LEVEL source: message", the level (and an error or
+   * warning line's message) in its colour, no boxes; light or dark with the theme
+   * (--term-*). The lines are text, so selecting and copying works as in a
+   * terminal; each line's details open from the small arrow at its end. A
+   * long message wraps under the message, not under the time. */
+  .el-log-tools { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .el-log-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .el-log-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .el-log-chips-label { float: left; margin-right: 4px; padding: 0; font-size: 12px; color: var(--text-3); }
+  .el-log-chip { display: inline-flex; cursor: pointer; }
+  .el-log-chip > span { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 500; color: var(--text-2); background: var(--raised); box-shadow: var(--ring); }
+  .el-log-chip:hover > span { color: var(--text); }
+  .el-log-chip:has(input:checked) > span { color: var(--primary-text); background: var(--primary-soft); box-shadow: var(--ring-primary); }
+  .el-log-chip.el-sev-error:has(input:checked) > span { color: var(--bad-fg); background: var(--bad-bg); box-shadow: 0 0 0 1px var(--bad-dot); }
+  .el-log-chip.el-sev-warning:has(input:checked) > span { color: var(--warn-fg); background: var(--warn-bg); box-shadow: 0 0 0 1px var(--warn-dot); }
+  .el-log-chip:has(input:focus-visible) > span { box-shadow: var(--focus); }
+  .el-log-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+  .el-log-bar-row .el-hint { flex: 1 1 240px; min-width: 0; }
+  .el-log-follow[aria-pressed="true"] { color: var(--primary-text); background: var(--primary-soft); box-shadow: var(--ring-primary); }
+  .el-term { position: relative; border-radius: 8px; background: var(--term-bg); color: var(--term-fg); box-shadow: var(--ring); overflow: hidden; }
+  .el-term ::selection { background: var(--term-sel); color: var(--term-fg); }
+  .el-term-scroll { max-height: clamp(280px, calc(100dvh - 380px), 1400px); overflow: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 8px 0; }
+  .el-term-scroll:focus-visible { outline: none; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--term-focus); }
+  .el-term-lines { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 12.5px; line-height: 20px; }
+  .el-term-line {
+    position: relative; padding: 0 36px 0 calc(16px + 26ch); text-indent: -26ch;
+    white-space: pre-wrap; overflow-wrap: anywhere; color: var(--term-fg);
+  }
+  .el-term-line:hover { background: var(--term-hover); }
+  .el-term-line .el-mono { font-size: inherit; letter-spacing: normal; }
+  .el-term-ts { color: var(--term-dim); font-variant-numeric: tabular-nums; }
+  .el-term-sev { font-weight: 600; }
+  .el-term-sev.el-sev-error, .el-term-error .el-term-msg { color: var(--term-bad); }
+  .el-term-sev.el-sev-warning, .el-term-warning .el-term-msg { color: var(--term-warn); }
+  .el-term-sev.el-sev-ok { color: var(--term-ok); }
+  .el-term-sev.el-sev-info { color: var(--term-info); }
+  .el-term-sev.el-sev-debug { color: var(--term-debug); }
+  .el-term-src { color: var(--term-src); }
+  .el-term-note { color: var(--term-dim); }
+  .el-term-open {
+    position: absolute; top: 2px; right: 10px; display: grid; place-items: center; width: 20px; height: 16px;
+    text-indent: 0; border-radius: 4px; color: var(--term-dim); opacity: 0; user-select: none;
+  }
+  .el-term-line:hover .el-term-open, .el-term-open:focus-visible { opacity: 1; }
+  .el-term-open:hover { color: var(--term-fg); background: var(--term-hover); }
+  .el-term-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--term-focus); }
+  @media (hover: none) { .el-term-open { opacity: .75; } }
+  .el-term-older {
+    display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px 16px; padding: 2px 6px; border-radius: 4px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 20px; color: var(--term-src); text-decoration: none;
+  }
+  .el-term-older:hover { text-decoration: underline; }
+  .el-term-older:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--term-focus); }
+  .el-term-older[aria-busy="true"] { opacity: .6; cursor: progress; }
+  .el-term-empty { margin: 0; padding: 8px 16px; font-family: var(--mono); font-size: 12.5px; color: var(--term-dim); }
+  .el-term-jump { position: absolute; right: 16px; bottom: 12px; box-shadow: var(--pop); }
+  .el-term-jump[x-cloak] { display: none; }
+  .el-term-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-2); }
+
+  /* The install's phases (a stepper template): a stepper, coloured
+   * done / current / failed / stuck / waiting; a list on phones. */
+  .el-phases-title { font-size: 13px; font-weight: 500; text-align: right; }
+  .el-phases-ok { color: var(--ok-fg); }
+  .el-phases-brand { color: var(--primary-text); }
+  .el-phases-bad { color: var(--bad-fg); }
+  .el-phases-warn { color: var(--warn-fg); }
+  .el-phases { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .el-phase { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 0 4px; }
+  .el-phase::before { content: ""; position: absolute; top: 10px; left: calc(-50% + 16px); right: calc(50% + 16px); height: 2px; border-radius: 1px; background: var(--border-strong); }
+  .el-phase:first-child::before { display: none; }
+  .el-phase.is-done::before, .el-phase.is-current::before, .el-phase.is-failed::before, .el-phase.is-stuck::before { background: var(--ok-dot); }
+  .el-phase-dot { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex: none; font-size: 11px; font-weight: 600; color: var(--text-2); background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+  .is-done > .el-phase-dot { color: var(--white); background: var(--ok-dot); box-shadow: none; }
+  .is-current > .el-phase-dot { color: var(--on-primary); background: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+  .is-failed > .el-phase-dot { color: var(--white); background: var(--bad-dot); box-shadow: 0 0 0 4px var(--bad-bg); }
+  .is-stuck > .el-phase-dot { color: var(--white); background: var(--warn-dot); box-shadow: 0 0 0 4px var(--warn-bg); }
+  .el-phase-text { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+  .el-phase-label { font-size: 12px; line-height: 16px; color: var(--text-2); }
+  .is-done .el-phase-label { color: var(--text-body); }
+  .is-current .el-phase-label, .is-failed .el-phase-label, .is-stuck .el-phase-label { color: var(--text); font-weight: 600; }
+  .el-phase-detail { font-size: 11px; line-height: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .is-current .el-phase-detail { color: var(--primary-text); font-weight: 600; }
+  .is-failed .el-phase-detail { color: var(--bad-fg); font-weight: 600; }
+  .is-stuck .el-phase-detail { color: var(--warn-fg); }
+  .el-phase-bar { display: block; width: 72px; height: 4px; border-radius: 2px; }
+  @media (max-width: 640px) {
+    .el-log-dl { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+    .el-log-dl dd + dt { margin-top: 10px; }
+    /* Phones: the time without the date (Copy still has it). */
+    .el-term-line { padding-left: calc(12px + 15ch); text-indent: -15ch; padding-right: 32px; }
+    .el-term-date { display: none; }
+    .el-term-older { margin-left: 12px; }
+    .el-phases { grid-auto-flow: row; gap: 10px; }
+    .el-phase { flex-direction: row; align-items: center; text-align: left; gap: 10px; padding: 0; }
+    .el-phase::before { display: none; }
+    .el-phase-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  }
+}

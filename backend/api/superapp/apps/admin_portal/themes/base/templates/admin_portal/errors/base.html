@@ -1,0 +1,29 @@
+{% extends "admin_portal/layouts/auth.html" %}
+{% load i18n %}
+{% comment %}
+An error page in the admin's look (errors/pages.py; themes/dashboard/DESIGN_SYSTEM.md §13): the card of the sign-in
+page (admin_portal/layouts/auth.html) with the status, what happened, what to do, and always a way back. Rendered
+without the request (no context processors, no session, no database), so it also renders while the database is
+down. Child pages fill error_title, error_heading and error_text (error_label, error_code to change the status
+line); a project's own 404.html (rendered by Django's default handler) can extend admin_portal/errors/404.html as
+it is.
+{% endcomment %}
+
+{% block title %}{% block error_title %}{% endblock %}{% if site_title %} | {{ site_title }}{% endif %}{% endblock %}
+
+{% block auth_card %}
+    <div class="el-auth-error" id="error-page" data-error="{% block error_code %}{{ status }}{% endblock %}">
+        <p class="el-auth-kicker">{% block error_label %}{% blocktranslate with code=status %}Error {{ code }}{% endblocktranslate %}{% endblock %}</p>
+        <h1 class="el-auth-title">{% block error_heading %}{% endblock %}</h1>
+        <p class="el-auth-text">{% block error_text %}{% endblock %}</p>
+        {% if reason %}
+            <p class="el-auth-text el-muted">{% translate "Reason (shown because DEBUG is on):" %} {{ reason }}</p>
+        {% endif %}
+    </div>
+    <div class="el-auth-actions">
+        <a class="el-btn el-btn-primary el-auth-submit" href="{{ back_url|default:'/' }}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> {{ back_text|default:_("Go back") }}</a>
+        {% if home_url and home_url != back_url %}
+            <a class="el-btn el-auth-submit" href="{{ home_url }}">{% translate "Go to the start page" %}</a>
+        {% endif %}
+    </div>
+{% endblock %}

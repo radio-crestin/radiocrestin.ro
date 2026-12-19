@@ -1,0 +1,42 @@
+{% load i18n ui %}{% comment %}
+A record's actions in a menu (ui/record_actions.py; themes/dashboard/DESIGN_SYSTEM.md §9 "Object actions"): the header's
+"More actions" and a list row's "…" ({% object_actions_menu obj %}). Sections of ObjectActions, divided, each under
+its heading when it has one; destructive ones last, in red; a disabled one stays in its place, its reason under its
+label. Arguments: sections (MenuSection), title (the button's name), label (words on the button: "More actions"; none:
+a "…" icon button), size ("sm"), ghost, teleport (the list goes to <body>: a menu inside a scrolling table).
+Keyboard: Enter/Space opens, arrows move, Esc closes and returns focus (elMenu).
+{% endcomment %}<div class="el-menu" x-data="elMenu">
+    <button type="button" class="el-btn{% if not label %} el-btn-icon{% endif %}{% if size == "sm" %} el-btn-sm{% endif %}{% if ghost %} el-btn-ghost{% endif %}" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()" aria-label="{{ title }}"{% if not label %} data-tip="{{ title }}"{% endif %}>
+        {% if label %}{{ label }}{% icon "chevdown" size=13 %}{% else %}{% icon "dots" size=16 %}{% endif %}
+    </button>
+    {% if teleport %}<template x-teleport="body">{% endif %}
+    <div class="el-pop el-menu-pop el-pop-motion el-actions-pop" role="menu" aria-label="{{ title }}" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-pop-in" x-transition:enter-start="el-pop-from" x-transition:leave="el-pop-out" x-transition:leave-end="el-pop-from" x-anchor.bottom-end.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+        <div class="el-pop-list">
+            {% for section in sections %}
+                {% if not forloop.first %}<div class="el-pop-sep" role="separator"></div>{% endif %}
+                <div role="group"{% if section.heading %} aria-label="{{ section.heading }}"{% endif %}>
+                    {% if section.heading %}<div class="el-pop-head" aria-hidden="true">{{ section.heading }}</div>{% endif %}
+                    {% for action in section.actions %}
+                        {% if action.disabled %}
+                            <button type="button" role="menuitem" tabindex="-1" class="el-pop-opt" aria-disabled="true">
+                                {% if action.icon %}{% icon action.icon size=16 css="el-opt-ic" %}{% endif %}
+                                <span class="el-opt-main"><span>{{ action.label }}</span><span class="el-opt-sub">{{ action.disabled_reason }}</span></span>
+                            </button>
+                        {% elif action.post %}
+                            <form method="post" action="{{ action.url }}" class="contents">{% csrf_token %}<button type="submit" role="menuitem" tabindex="-1" class="el-pop-opt{% if action.danger %} danger{% endif %}"{% attrs action.link_attrs %} x-on:click="close()">
+                                {% if action.icon %}{% icon action.icon size=16 css="el-opt-ic" %}{% endif %}
+                                <span class="el-opt-main"><span>{{ action.label }}</span>{% if action.description %}<span class="el-opt-sub">{{ action.description }}</span>{% endif %}</span>{% if action.shortcut %}<kbd class="el-opt-key" aria-hidden="true">{{ action.shortcut }}</kbd>{% endif %}
+                            </button></form>
+                        {% else %}
+                            <{% if action.url %}a href="{{ action.url }}"{% else %}button type="button"{% endif %} role="menuitem" tabindex="-1" class="el-pop-opt{% if action.danger %} danger{% endif %}"{% attrs action.link_attrs %} x-on:click="close()">
+                                {% if action.icon %}{% icon action.icon size=16 css="el-opt-ic" %}{% endif %}
+                                <span class="el-opt-main"><span>{{ action.label }}</span>{% if action.description %}<span class="el-opt-sub">{{ action.description }}</span>{% endif %}</span>{% if action.shortcut %}<kbd class="el-opt-key" aria-hidden="true">{{ action.shortcut }}</kbd>{% endif %}
+                            </{% if action.url %}a{% else %}button{% endif %}>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% if teleport %}</template>{% endif %}
+</div>

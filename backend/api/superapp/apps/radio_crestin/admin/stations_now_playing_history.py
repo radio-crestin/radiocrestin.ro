@@ -1,90 +1,118 @@
+"""Every song (and listener count) the stations reported, kept for a week: a station's page shows its latest 20
+(Metadata), a song's page its recent plays. Its list redirects there (ListOnStationPage: filtered to a song, to the
+song's page; else to Stations). Written by the scrapers and the streaming pods only: nothing to add or edit here."""
 from django.contrib import admin
-from django.utils.translation import gettext_lazy as _
-from django.utils.html import format_html
 from django.urls import reverse
-
-from unfold.contrib.filters.admin import RangeDateTimeFilter, AutocompleteSelectFilter
-from unfold.paginator import InfinitePaginator
+from django.utils.translation import gettext_lazy as _
+from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
 from superapp.apps.admin_portal.sites import superapp_admin_site
+from superapp.apps.admin_portal.ui.pages import DetailRow
+
 from ..models import StationsNowPlayingHistory
+from . import station_display as show
+
+
+# What reported a row's song change.
+SOURCES = {'id3_metadata': _("Stream title"), 'scraper': _("Scraper")}
 
 
 @admin.register(StationsNowPlayingHistory, site=superapp_admin_site)
-class StationsNowPlayingHistoryAdmin(SuperAppModelAdmin):
-    list_display = ['pk', 'station_link', 'song_link', 'timestamp', 'listeners']
-    list_filter = [
-        ('timestamp', RangeDateTimeFilter),
-        ('station', AutocompleteSelectFilter),
-    ]
-    search_fields = ['station__title', 'song__name']
-    autocomplete_fields = ['station', 'song']
+class StationsNowPlayingHistoryAdmin(show.ListOnStationPage, show.SearchWords, SuperAppModelAdmin):
+    list_display = ['song_cell', 'station_cell', 'started_cell', 'listeners', 'source_cell', 'timestamp']
+    default_hidden_columns = ('timestamp',)
+    list_filter = [show.titled(StationsNowPlayingHistory, 'timestamp', _("Started")), 'station',
+                   show.titled(StationsNowPlayingHistory, 'timestamp_source', _("Source"))]
+    search_fields = ['station__title', 'song__name', 'song__artist__name']
     readonly_fields = [
         'timestamp', 'song_started_at', 'station', 'song', 'listeners',
         'start_epoch', 'end_timestamp', 'end_epoch',
-        'id3_timestamp', 'scraper_timestamp', 'timestamp_source',
+        'id3_timestamp', 'scraper_timestamp', 'source_cell',
     ]
     list_select_related = ['station', 'song', 'song__artist']
     ordering = ['-timestamp']
-
+    ui_export_date_field = 'timestamp'
+    ui_edit_action = False  # every field is the scrapers'
     list_per_page = 25
-    paginator = InfinitePaginator
+    # Django's paginator, not Unfold's InfinitePaginator (its count is a sentinel: the pager read "of 9,999,999,999").
+    # A filtered list counts only its rows, never the whole history too; unfiltered, a week of rows counts in ms.
     show_full_result_count = False
 
     fieldsets = (
-        (_("Basic Information"), {
+        (_("Song"), {
             'fields': ('station', 'song', 'timestamp', 'song_started_at', 'listeners')
         }),
-        (_("Segment & Timestamps"), {
+        (_("Segments and times"), {
             'fields': ('start_epoch', 'end_timestamp', 'end_epoch'),
-            'description': _("Segment numbers are epoch-based (hls_start_number_source=epoch). "
-                             "End timestamp is the start of the next now playing entry for this station."),
+            'description': _("Segment numbers count seconds since 1970 (the HLS pods' epoch numbering). A song ends "
+                             "when the station's next one starts."),
         }),
-        (_("Detection Sources"), {
-            'fields': ('id3_timestamp', 'scraper_timestamp', 'timestamp_source'),
+        (_("Detection sources"), {
+            'fields': ('id3_timestamp', 'scraper_timestamp', 'source_cell'),
         }),
     )
 
-    def station_link(self, obj):
-        if obj.station:
-            url = reverse('admin:radio_crestin_stations_change', args=[obj.station.pk])
-            return format_html('<a href="{}">{}</a>', url, obj.station.title)
-        return _("No station")
-    station_link.short_description = _("Station")
-    station_link.admin_order_field = 'station__title'
+    def has_add_permission(self, request):
+        return False  # rows come from the scrapers and the streaming pods; the form has nothing to fill in
 
-    def song_link(self, obj):
-        if obj.song:
-            url = reverse('admin:radio_crestin_songs_change', args=[obj.song.pk])
-            artist_name = obj.song.artist.name if obj.song.artist else _("Unknown Artist")
-            return format_html('<a href="{}">{} - {}</a>', url, obj.song.name, artist_name)
-        return _("No song")
-    song_link.short_description = _("Song")
-    song_link.admin_order_field = 'song__name'
+    def elsewhere(self, request):
+        song = show.filtered_to(request, 'song__id__exact')
+        return reverse(f'{self.admin_site.name}:radio_crestin_songs_change', args=(song,)) if song else ''
+
+    ui_search_words = _("station, song or artist")  # the search box and "No results"
+
+    @display(description=_("Song"), ordering='song__name')
+    def song_cell(self, obj):
+        return show.named(show.song_cover(obj.song), show.song_words(obj.song) or _("No song"))
+
+    @display(description=_("Station"), ordering='station__title')
+    def station_cell(self, obj):
+        return show.station_named(obj.station)
+
+    @display(description=_("Started"), ordering='timestamp')
+    def started_cell(self, obj):
+        return show.ago(obj.song_start)
+
+    @display(description=_("Played at"), ordering='timestamp')
+    def played_cell(self, obj):
+        return show.clock(obj.song_start)
+
+    @display(description=_("Source"), ordering='timestamp_source')
+    def source_cell(self, obj):
+        return SOURCES.get(obj.timestamp_source, obj.timestamp_source) or None
+
+    def get_ui_detail_title(self, request, obj):
+        return show.song_words(obj.song) or _("No song")
+
+    def get_ui_detail_facts(self, request, obj):
+        return [DetailRow(_("Station"), obj.station.title, href=show.station_link(request, self, obj.station))]
 
     def start_epoch(self, obj):
         if obj.timestamp:
             return int(obj.timestamp.timestamp())
         return '-'
-    start_epoch.short_description = _("Start Epoch (≈ segment number)")
+    start_epoch.short_description = _("First segment (epoch)")
+
+    def _next_start(self, obj):
+        """The next row's timestamp for the station (once per page: both end fields read it)."""
+        if not hasattr(obj, '_next_start'):
+            obj._next_start = StationsNowPlayingHistory.objects.filter(
+                station=obj.station_id,
+                timestamp__gt=obj.timestamp,
+            ).order_by('timestamp').values_list('timestamp', flat=True).first()
+        return obj._next_start
 
     def end_timestamp(self, obj):
-        next_entry = StationsNowPlayingHistory.objects.filter(
-            station=obj.station,
-            timestamp__gt=obj.timestamp,
-        ).order_by('timestamp').values_list('timestamp', flat=True).first()
+        next_entry = self._next_start(obj)
         if next_entry:
             return next_entry
-        return _("(current / no next entry)")
-    end_timestamp.short_description = _("End Timestamp")
+        return _("Still playing")
+    end_timestamp.short_description = _("Ended")
 
     def end_epoch(self, obj):
-        next_entry = StationsNowPlayingHistory.objects.filter(
-            station=obj.station,
-            timestamp__gt=obj.timestamp,
-        ).order_by('timestamp').values_list('timestamp', flat=True).first()
+        next_entry = self._next_start(obj)
         if next_entry:
             return int(next_entry.timestamp())
         return '-'
-    end_epoch.short_description = _("End Epoch (≈ segment number)")
+    end_epoch.short_description = _("Last segment (epoch)")

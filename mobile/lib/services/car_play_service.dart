@@ -9,6 +9,7 @@ import 'package:flutter_carplay/flutter_carplay.dart';
 import 'package:get_it/get_it.dart';
 import 'package:radio_crestin/appAudioHandler.dart';
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/car_play_layout.dart';
 import 'package:radio_crestin/services/car_song_history.dart';
 import 'package:radio_crestin/services/image_cache_service.dart';
@@ -61,6 +62,7 @@ class CarPlayService {
   StreamSubscription? _carPlayStationsSubscription;
   StreamSubscription? _carPlaySortOrderSubscription;
   StreamSubscription? _mediaItemSubscription;
+  StreamSubscription? _maintenanceSubscription;
   StreamSubscription? _imageRetrySubscription;
 
   // Timers
@@ -245,7 +247,7 @@ class CarPlayService {
     }
     try {
       final prefs = await SharedPreferences.getInstance();
-      final autoStart = prefs.getBool('_autoStartStation') ?? true;
+      final autoStart = prefs.getBool('_autoStartStation') ?? false;
       if (!autoStart) {
         _log("Autoplay disabled in settings, skipping car autoplay");
         _logCarAutoplaySkipped('auto_start_off');
@@ -308,31 +310,31 @@ class CarPlayService {
   }
 
   // Car screens are in Romanian only, like the rest of the app.
-  static const _favoriteStationsTitle = 'Stații Favorite';
-  static const _allStationsTitle = 'Toate Stațiile';
+  static const _favoriteStationsTitle = 'Posturi favorite';
+  static const _allStationsTitle = 'Toate posturile';
   static String _favoritesTabTitle(int count) => 'Favorite ($count)';
   static String _allTabTitle(int count) => 'Toate ($count)';
-  static const _loadingTitle = 'Se încarcă...';
-  static const _loadingStations = 'Se încarcă stațiile...';
-  static const _pleaseWait = 'Vă rugăm așteptați';
+  static const _loadingTitle = 'Se încarcă…';
+  static const _loadingStations = 'Se încarcă posturile…';
+  static const _pleaseWait = 'Așteaptă puțin';
   static const _favoritesTab = CarStrings.favorites;
   static const _categoriesTitle = CarStrings.categories;
-  static const _noFavoritesTitle = 'Nu ai stații favorite';
-  static const _noFavoritesHint = 'Apasă ♡ în ecranul de redare';
+  static const _noFavoritesTitle = 'Nu ai posturi favorite';
+  static const _noFavoritesHint = 'Apasă pe inimă în timpul redării';
   static const _moreTitle = 'Mai multe';
   // What the first grid button reads where "Toate radiourile" doesn't fit.
   static const _allTitle = 'Toate';
   static const _moreCategoriesTitle = 'Mai multe categorii';
   static const _songHistoryTitle = CarStrings.songHistory;
-  static const _noSongHistoryTitle = 'Nicio melodie redată recent';
+  static const _noSongHistoryTitle = 'Nicio melodie recentă';
 
   /// "5 stații", "23 de stații" (Romanian puts "de" after 20 and up).
   static String stationCountText(int count, {required bool isRomanian}) {
     if (!isRomanian) return count == 1 ? '1 station' : '$count stations';
-    if (count == 1) return '1 stație';
+    if (count == 1) return '1 post';
     final lastTwo = count % 100;
     final withDe = count >= 20 && (lastTwo == 0 || lastTwo >= 20);
-    return withDe ? '$count de stații' : '$count stații';
+    return withDe ? '$count de posturi' : '$count posturi';
   }
 
   // ---------------------------------------------------------------------------
@@ -341,8 +343,10 @@ class CarPlayService {
 
   /// Pure core for a station row's detail/subtitle text in the car lists.
   ///
-  /// Radio/TV stations show their now-playing song line ([displaySubtitle],
-  /// empty when idle). A "playlist" station has no now-playing song, so its
+  /// Radio/TV stations show their now-playing song line ([displaySubtitle];
+  /// the station's name without a song, see
+  /// [Station.displaySubtitleOrStationName]). A "playlist" station has no
+  /// now-playing song, so its
   /// [displaySubtitle] is always empty — fall back to a localized "Playlist"
   /// label so the row isn't blank and the station kind reads clearly in the car.
   ///
@@ -362,7 +366,7 @@ class CarPlayService {
   }
 
   String? _stationListSubtitle(Station station) => computeStationListSubtitle(
-        displaySubtitle: station.displaySubtitle,
+        displaySubtitle: station.displaySubtitleOrStationName,
         isPlaylist: station.isPlaylist,
         isRomanian: true,
       );
@@ -372,8 +376,9 @@ class CarPlayService {
   /// In playlist mode the "song" line is the current playlist ITEM title (with
   /// the station/playlist name as the secondary line), because a playlist
   /// station's own now-playing song is always empty. Radio/TV keep their
-  /// now-playing song. [imageUrlSource] is a raw URL the caller resolves to a
-  /// cached file:// path when available.
+  /// now-playing song and its artist ([stationSongTitle] is the station's
+  /// name without a song). [imageUrlSource] is a raw URL the caller resolves
+  /// to a cached file:// path when available.
   static ({String songTitle, String songArtist, String? imageUrlSource})
       computePlayerFields({
     required bool inPlaylistMode,
@@ -412,8 +417,11 @@ class CarPlayService {
       playlistItemTitle: mi?.displayTitle ?? mi?.title,
       playlistItemImageUrl: mi?.artUri?.toString(),
       stationTitle: station.title,
-      stationSongTitle: station.songTitle,
-      stationSongArtist: station.artist,
+      // The station's name, not "Se încarcă…", without a song.
+      stationSongTitle: station.songTitleOrStationName,
+      // The artist alone: `artist` is the song and its artist, which
+      // repeated the song's title on the line under it.
+      stationSongArtist: station.songArtist,
       stationThumbnailUrl: station.thumbnailUrl,
     );
     return (
@@ -502,6 +510,12 @@ class CarPlayService {
       _syncNowPlayingLikeState();
     });
 
+    // The thumbs and "Up Next" (the recent songs) need the API: Now
+    // Playing has only the favorite while the API is in maintenance.
+    _maintenanceSubscription = ApiMaintenance.instance.active.stream
+        .distinct()
+        .listen((inMaintenance) => _setNowPlayingSongActions(!inMaintenance));
+
     // Update favorite UI (Now Playing button + CarPlay lists) when favorites change
     _favoritesSubscription = _stationDataService.favoriteStationSlugs.stream.listen((_) {
       // Update Now Playing favorite button
@@ -527,6 +541,15 @@ class CarPlayService {
       await _nowPlayingChannel.invokeMethod('syncPlaybackState', {'isPlaying': isPlaying});
     } catch (e) {
       _log("Error syncing Now Playing playback state: $e");
+    }
+  }
+
+  Future<void> _setNowPlayingSongActions(bool enabled) async {
+    try {
+      await _nowPlayingChannel
+          .invokeMethod('setSongActionsEnabled', {'enabled': enabled});
+    } catch (e) {
+      _log("Error setting Now Playing song actions: $e");
     }
   }
 
@@ -649,7 +672,7 @@ class CarPlayService {
     final timeStr = '${time.hour.toString().padLeft(2, '0')}:'
         '${time.minute.toString().padLeft(2, '0')}';
     return CPListItem(
-      text: song.displaySongName ?? 'Necunoscut',
+      text: song.displaySongName ?? 'Titlu necunoscut',
       detailText: song.artistName != null
           ? '$timeStr - ${song.displayArtistName}'
           : timeStr,
@@ -1112,7 +1135,7 @@ class CarPlayService {
 
   void _setLoadingTemplate() {
     final listTemplate = CPListTemplate(
-      title: "Radio Crestin",
+      title: "Radio Creștin",
       sections: [
         CPListSection(
           items: [
@@ -1351,21 +1374,22 @@ class CarPlayService {
     }
 
     final stationPart = error.stationName.isNotEmpty
-        ? '"${error.stationName}"'
-        : 'stația radio';
+        ? '„${error.stationName}”'
+        : 'postul de radio';
     final String message;
     switch (error.reason) {
       case ConnectionErrorReason.timeout:
-        message = 'Conexiunea la $stationPart a expirat.';
+        message = 'Conexiunea la $stationPart a expirat. Încearcă din nou.';
         break;
       case ConnectionErrorReason.network:
         message = 'Verifică conexiunea la internet.';
         break;
       case ConnectionErrorReason.httpError:
-        message = 'Serverul $stationPart a returnat eroarea ${error.details ?? "necunoscută"}.';
+        message = 'Eroare de server la $stationPart '
+            '(${error.details ?? "necunoscută"}). Încearcă din nou.';
         break;
       case ConnectionErrorReason.unknown:
-        message = 'Nu s-a putut conecta la $stationPart.';
+        message = 'Nu ne-am putut conecta la $stationPart. Încearcă din nou.';
         break;
     }
 
@@ -1622,7 +1646,7 @@ class CarPlayService {
 
   void _setAndroidAutoLoadingTemplate() {
     final listTemplate = AAListTemplate(
-      title: "Radio Crestin",
+      title: "Radio Creștin",
       sections: [
         AAListSection(
           title: _loadingTitle,
@@ -1881,6 +1905,7 @@ class CarPlayService {
     _carPlayGroupsSubscription?.cancel();
     _carPlayHiddenSubscription?.cancel();
     _mediaItemSubscription?.cancel();
+    _maintenanceSubscription?.cancel();
     _imageRetrySubscription?.cancel();
     _connectionErrorSubscription?.cancel();
     _networkRecoverySubscription?.cancel();

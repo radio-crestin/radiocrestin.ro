@@ -1,0 +1,6 @@
+{% extends "ui/layouts/page.html" %}{% load i18n %}{% comment %}
+One widget opened as a page (no JavaScript, or a new tab): the card, and the way back.
+{% endcomment %}{% block page %}
+    <p><a class="el-link" href="{{ back }}">{% trans "Back" %}</a></p>
+    <div class="el-dash-alone">{% include "ui/dashboard/widget.html" %}</div>
+{% endblock %}

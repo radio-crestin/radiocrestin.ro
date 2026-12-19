@@ -1,0 +1,7 @@
+{# expect 2: inline scripts without the nonce run nowhere under the policy #}
+<script>alert(1)</script>
+<script type="text/javascript">window.x = 1;</script>
+<script src="/static/app.js"></script>
+<script type="application/json" id="data">{"a": 1}</script>
+<script nonce="{{ csp_nonce }}">window.ok = 1;</script>
+<script {% csp_nonce_attr %}>window.ok = 2;</script>

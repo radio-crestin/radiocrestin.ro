@@ -61,6 +61,13 @@ struct StationCatalog: Codable, Equatable {
         )) ?? []
     }
 
+    /// The catalog without the stations the Apple TV app may not show
+    /// (`Station.showsOnAppleTV`). The categories stay as sent: a row lists
+    /// only the stations the catalog has.
+    var shownOnAppleTV: StationCatalog {
+        StationCatalog(stations: stations.filter(\.showsOnAppleTV), groups: groups)
+    }
+
     /// The catalog without the stations' current songs, for a copy saved
     /// across launches (see `Station.withoutSong`).
     var withoutSongs: StationCatalog {

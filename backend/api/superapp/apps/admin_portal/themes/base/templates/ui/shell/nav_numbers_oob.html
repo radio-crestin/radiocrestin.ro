@@ -1,0 +1,6 @@
+{% load ui %}{% comment %}
+The sidebar's numbers (counts and "need you" badges), out of band, in a
+boosted swap of the page's content (skeleton.html, request.htmx.main_only):
+the sidebar stays, its numbers follow the page. Read from the
+shell's 30-second cache (ui/utilities/shell.py), like the sidebar's own.
+{% endcomment %}{% for group in sidebar_navigation %}{% for parent in group.items %}{% with item=parent %}{% nav_extras item as extra %}{% include "admin/nav_sidebar.html#nav-numbers" with oob=True %}{% endwith %}{% for child in parent.ui_children %}{% with item=child %}{% nav_extras item as extra %}{% include "admin/nav_sidebar.html#nav-numbers" with oob=True %}{% endwith %}{% endfor %}{% endfor %}{% endfor %}

@@ -20,7 +20,7 @@ def textchoices_to_strawberry_enum(textchoices_cls: type[models.TextChoices], us
         if use_labels_as_description:
             enum_members[member.name] = strawberry.enum_value(
                 member.value,
-                description=str(member.label)  # Force to plain string
+                description=str(member.label),  # Force to plain string
             )
         else:
             enum_members[member.name] = member.value

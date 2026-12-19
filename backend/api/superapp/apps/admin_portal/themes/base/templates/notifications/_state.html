@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}
+What the bell shows (inside its button, ui/shell/notifications.html): the accent dot while something is unread (no
+number) and the button's name with the count for screen readers. data-etag is the state the page has: the poll sends
+it back and gets 304 while nothing changed. oob: swapped in from an htmx answer (the poll, a row marked read).
+{% endcomment %}<span id="ui-bell-state" class="el-bell-state" data-etag="{{ state.etag }}"{% if oob %} hx-swap-oob="true"{% endif %}><span id="ui-bell-label" class="el-sr">{% if state.unread %}{% blocktranslate count counter=state.unread %}Notifications, {{ counter }} unread{% plural %}Notifications, {{ counter }} unread{% endblocktranslate %}{% else %}{% translate "Notifications" %}{% endif %}</span>{% if state.unread %}<span class="el-bell-dot" aria-hidden="true"></span>{% endif %}</span>

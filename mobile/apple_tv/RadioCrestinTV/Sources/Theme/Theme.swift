@@ -7,6 +7,8 @@ enum Theme {
     static let primary = Color(red: 0.91, green: 0.12, blue: 0.39)        // #E91E63
     static let primaryLight = Color(red: 0.97, green: 0.73, blue: 0.82)   // #F8BBD0
     static let primaryDark = Color(red: 0.56, green: 0.0, blue: 0.20)     // #8F0133
+    /// The "Pentru tine" row's sparkles, as on the phone and Android TV.
+    static let recommended = Color(red: 0.96, green: 0.62, blue: 0.04)    // #F59E0B
 
     // Surfaces
     static let background = Color(red: 0.04, green: 0.04, blue: 0.04)     // #0A0A0A

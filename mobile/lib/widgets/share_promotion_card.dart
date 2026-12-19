@@ -370,7 +370,7 @@ class _ShareActions extends StatelessWidget {
                 size: 18,
               ),
               label: const Text(
-                'Distribuie link-ul',
+                'Distribuie linkul',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

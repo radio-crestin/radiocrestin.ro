@@ -1,0 +1,10 @@
+{% load unfold %}{% comment %}
+One field of a settings section as a row (_row.html): its label on the left, the control on the right with its help or
+its error under it; a checkbox has its help beside it. A secret field's "Remove" box (clear) sits under its input.
+Arguments: field (a bound field), clear (its "Remove" box, or nothing), locked (why it can't be changed: a tooltip).
+{% endcomment %}{% if field.field.widget.input_type == "checkbox" %}{% component "admin_portal/settings_groups/_row.html" with label=field.label for=field.id_for_label errors=field.errors locked=locked %}
+    <label class="el-set-check">{{ field }}{% if field.help_text %}<span class="el-hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}</label>
+{% endcomponent %}{% else %}{% component "admin_portal/settings_groups/_row.html" with label=field.label for=field.id_for_label errors=field.errors hint=field.help_text hint_id=field.auto_id|add:"_helptext" locked=locked %}
+    {{ field }}
+    {% if clear %}<label class="el-set-check">{{ clear }}<span class="el-hint">{{ clear.label }}</span></label>{% endif %}
+{% endcomponent %}{% endif %}

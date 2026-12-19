@@ -1,0 +1,48 @@
+/* Segmented control (ui/components/segmented.html, components/inputs/segmented.py, the list's rows-per-page) and the
+ * on/off switch (toggle.html, SwitchInput). DESIGN_SYSTEM.md §9: a pill track on --bg-sub, equal segments, a white
+ * thumb (--sh-1) that slides to the chosen one in 240 ms. CSS only: the thumb is the track's ::before, as wide as
+ * one segment (--n segments) and moved by the chosen one's place (--k), both read with :has(); up to eight. */
+@layer components {
+  .el-seg {
+    --n: 1; --k: 0;
+    position: relative; isolation: isolate; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    align-self: flex-start; max-width: 100%; padding: 2px; border-radius: 8px; background: var(--bg-sub);
+  }
+  .el-seg::before {
+    content: ""; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n));
+    border-radius: 6px; background: var(--raised); box-shadow: var(--sh-1);
+    transform: translateX(calc(var(--k) * 100%)); transition: transform var(--dur-4) var(--ease-out), opacity var(--dur-2);
+  }
+  .el-seg:not(:has(> .el-seg-opt :checked, > .el-seg-opt[aria-current="true"], > .el-seg-opt:checked))::before { opacity: 0; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(2):last-of-type) { --n: 2; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(3):last-of-type) { --n: 3; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(4):last-of-type) { --n: 4; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(5):last-of-type) { --n: 5; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(6):last-of-type) { --n: 6; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(7):last-of-type) { --n: 7; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(8):last-of-type) { --n: 8; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(2):is(:has(:checked), [aria-current="true"])) { --k: 1; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(3):is(:has(:checked), [aria-current="true"])) { --k: 2; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(4):is(:has(:checked), [aria-current="true"])) { --k: 3; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(5):is(:has(:checked), [aria-current="true"])) { --k: 4; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(6):is(:has(:checked), [aria-current="true"])) { --k: 5; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(7):is(:has(:checked), [aria-current="true"])) { --k: 6; }
+  .el-seg:has(> .el-seg-opt:nth-of-type(8):is(:has(:checked), [aria-current="true"])) { --k: 7; }
+  .el-seg-opt {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 24px; padding: 0 12px;
+    border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500;
+    white-space: nowrap; text-decoration: none; cursor: pointer; transition: color var(--dur-2) var(--ease-ui);
+  }
+  .el-seg-opt > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .el-seg-opt:hover { color: var(--text); }
+  .el-seg-opt:has(:checked), .el-seg-opt[aria-current="true"] { color: var(--text); font-weight: 600; }
+  .el-seg-opt:has(:focus-visible), .el-seg-opt:focus-visible { outline: none; box-shadow: var(--focus); }
+  .el-seg-opt:has(:disabled) { color: var(--text-3); cursor: not-allowed; }
+  .el-seg-mono .el-seg-opt { font-family: var(--mono); font-size: 12px; }
+  @media (pointer: coarse) { .el-seg-opt { height: 40px; } }
+  @media (prefers-reduced-motion: reduce) { .el-seg::before { transition: none; } }
+  html[data-motion="reduced"] .el-seg::before { transition: none; }
+
+  .el-toggle-row .el-toggle { margin-top: 1px; }
+  .el-toggle-text { display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+}

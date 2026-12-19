@@ -1,0 +1,59 @@
+{% load i18n ui %}{% comment %}
+The diff view (ui/diffs.py): {% include "ui/components/diff.html" with view=diffs.build(...) %}.
+Without JavaScript every file is expanded and every line shown; the theme's
+script (js/components/diff.js) folds unchanged lines, collapses large files and
+switches unified / side by side (remembered in this browser).
+{% endcomment %}<div class="el-diff" data-diff>
+    <div class="el-diff-top">
+        <p class="el-diff-sum" data-diff-summary>{{ view.summary }}{% if view.added_lines or view.removed_lines %}; <span class="el-diff-plus el-num">+{{ view.added_lines }}</span> <span class="el-diff-minus el-num">&minus;{{ view.removed_lines }}</span> {% trans "lines" %}{% endif %}</p>
+        <div class="el-diff-modes" role="group" aria-label="{% trans 'How to show the changes' %}" data-diff-modes hidden>
+            <button type="button" data-diff-mode="unified" aria-pressed="true">{% trans "Unified" %}</button>
+            <button type="button" data-diff-mode="split" aria-pressed="false">{% trans "Side by side" %}</button>
+        </div>
+    </div>
+    <ul class="el-diff-index">
+        {% for file in view.files %}
+            <li><a href="#{{ file.anchor }}" data-diff-jump>{% pill file.tone file.status_label %}<span class="el-diff-path{% if file.title %} el-diff-title{% endif %}">{{ file.title|default:file.path }}</span></a>{% include "ui/components/_diff_counts.html" %}</li>
+        {% empty %}
+            <li class="el-muted">{% trans "No differences." %}</li>
+        {% endfor %}
+    </ul>
+    {% for file in view.files %}
+        <details class="el-diff-file" id="{{ file.anchor }}" open data-status="{{ file.status }}"{% if file.collapsed %} data-collapse{% endif %}>
+            <summary class="el-diff-head">
+                {% pill file.tone file.status_label %}
+                <span class="el-diff-path{% if file.title %} el-diff-title{% endif %}">{{ file.title|default:file.path }}</span>
+                {% include "ui/components/_diff_counts.html" %}
+                <span class="el-diff-toggle"><span class="el-diff-when-open">{% trans "Hide" %}</span><span class="el-diff-when-closed">{% trans "Show" %}</span></span>
+            </summary>
+            {% if file.secret %}
+                <p class="el-diff-note">{% trans "A secret: only whether it changed is shown, never its value." %}</p>
+            {% elif file.too_large %}
+                <p class="el-diff-note" data-too-large>{% blocktrans with before=file.lines_before after=file.lines_after %}Too large to compare here ({{ before }} lines before, {{ after }} after): download both versions and compare them on your computer.{% endblocktrans %}</p>
+            {% elif file.fields is not None %}
+                <div class="el-table-wrap el-diff-fields-wrap">
+                    <table class="el-diff-fields">
+                        <thead><tr><th scope="col">{% trans "Name" %}</th><th scope="col">{% trans "Before" %}</th><th scope="col">{% trans "After" %}</th></tr></thead>
+                        <tbody>
+                            {% for change in file.fields %}
+                                <tr data-field-status="{{ change.status }}"><th scope="row">{{ change.name }}</th><td class="el-diff-was">{{ change.before }}</td><td class="el-diff-now">{{ change.after }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <details class="el-diff-more">
+                    <summary>{% trans "View as JSON" %}</summary>
+                    {% include "ui/components/_diff_lines.html" with one_sided=True %}
+                </details>
+            {% elif file.note %}
+                <p class="el-diff-note" data-file-note>{{ file.note }}</p>
+                <details class="el-diff-more">
+                    <summary>{% trans "Show its lines" %}</summary>
+                    {% include "ui/components/_diff_lines.html" with one_sided=file.one_sided %}
+                </details>
+            {% else %}
+                {% include "ui/components/_diff_lines.html" with one_sided=file.one_sided %}
+            {% endif %}
+        </details>
+    {% endfor %}
+</div>

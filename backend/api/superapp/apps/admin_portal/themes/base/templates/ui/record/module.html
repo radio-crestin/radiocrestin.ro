@@ -1,0 +1,27 @@
+{% load i18n ui %}{% comment %}
+One fieldset of a record page as a read-only module (ui/record.py Module; DESIGN_SYSTEM.md §8 Detail): a 20/28 title,
+the pencil on the right (that fieldset's form in a dialog: `?_fieldset=<slug>`; a fieldset without a name: the whole
+form in the drawer; for whoever may change the record),
+then label / value rows (label 14/20 600 above its value; two columns in the main column on a wide page; "—" for
+none). A fieldset the admin draws itself (ui_card_templates) gets its template instead of the rows; ui_card_after
+adds a template under them. Context: module, rail (in the summary rail), original.
+{% endcomment %}<section class="el-module" id="ui-{{ module.key }}" aria-labelledby="ui-{{ module.key }}-title">
+    <div class="el-module-head">
+        <h2 id="ui-{{ module.key }}-title">{{ module.title }}</h2>
+        {% if module.edit %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ module.edit }}" data-ui-{{ module.edit_container }}{% if module.edit_rows %} data-ui-rows="{{ module.edit_rows }}"{% endif %} data-no-prefetch aria-label="{{ module.edit_label|capfirst }}" data-tip="{{ module.edit_label|capfirst }}">{% icon "edit" size=14 %}</a>{% endif %}
+    </div>
+    {% if module.description %}<p class="el-module-desc">{{ module.description|safe }}</p>{% endif %}
+    {% if module.template %}
+        {% include module.template with fieldset=module.fieldset %}
+    {% else %}
+        <dl class="el-props{% if rail %} el-props-rail{% endif %}">
+            {% for row in module.rows %}
+                <div class="el-prop{% if row.wide %} is-wide{% endif %}">
+                    <dt>{{ row.label }}</dt>
+                    <dd>{{ row.value }}</dd>
+                </div>
+            {% endfor %}
+        </dl>
+    {% endif %}
+    {% if module.after %}{% include module.after with fieldset=module.fieldset %}{% endif %}
+</section>

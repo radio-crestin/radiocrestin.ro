@@ -13,25 +13,12 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import call_command
-from django.db import models, transaction, DEFAULT_DB_ALIAS
+from django.db import DEFAULT_DB_ALIAS, models, transaction
 from django.db.models import ForeignKey
 from django.utils import timezone
 
 from superapp.apps.backups.models.restore import Restore
-
-# Conditional imports for multi-tenant support
-try:
-    from django_multitenant.utils import unset_current_tenant
-    from superapp.apps.multi_tenant.middleware import set_current_tenant
-    MULTI_TENANT_ENABLED = True
-except ImportError:
-    MULTI_TENANT_ENABLED = False
-
-    def unset_current_tenant():
-        pass
-
-    def set_current_tenant(tenant):
-        pass
+from superapp.apps.backups.tenancy import MULTI_TENANT_ENABLED, set_current_tenant, unset_current_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +34,7 @@ def extract_backup_archive(archive_path, extract_dir):
     Returns:
         Path to the extracted JSON backup file
     """
-    with zipfile.ZipFile(archive_path, 'r') as zipf:
+    with zipfile.ZipFile(archive_path, "r") as zipf:
         # Extract all files
         zipf.extractall(extract_dir)
         logger.info(f"Extracted backup archive to {extract_dir}")
@@ -260,12 +247,12 @@ def _extract_file_field_references(backup_data):
     file_field_references = defaultdict(lambda: defaultdict(dict))
 
     for obj_data in backup_data:
-        model_name = obj_data['model']
-        pk = obj_data['pk']
-        fields = obj_data['fields']
+        model_name = obj_data["model"]
+        pk = obj_data["pk"]
+        fields = obj_data["fields"]
 
         try:
-            app_label, model_class_name = model_name.split('.')
+            app_label, model_class_name = model_name.split(".")
             model_class = apps.get_model(app_label, model_class_name)
 
             # Check each field to see if it's a file field
@@ -273,7 +260,7 @@ def _extract_file_field_references(backup_data):
                 try:
                     field = model_class._meta.get_field(field_name)
                     # Check if it's a FileField or ImageField
-                    if hasattr(field, 'upload_to') and field_value:
+                    if hasattr(field, "upload_to") and field_value:
                         file_field_references[model_name][pk][field_name] = field_value
                         logger.debug(f"Found file field: {model_name}[{pk}].{field_name} = {field_value}")
                 except Exception:
@@ -298,21 +285,42 @@ def determine_backup_type(file_path):
         'zip' or 'json'
     """
     file_path_lower = file_path.lower()
-    if file_path_lower.endswith('.zip'):
-        return 'zip'
-    elif file_path_lower.endswith('.json'):
-        return 'json'
+    if file_path_lower.endswith(".zip"):
+        return "zip"
+    elif file_path_lower.endswith(".json"):
+        return "json"
     else:
         # Try to determine by content
         try:
-            with open(file_path, 'rb') as f:
+            with open(file_path, "rb") as f:
                 header = f.read(4)
-                if header.startswith(b'PK'):  # ZIP file signature
-                    return 'zip'
+                if header.startswith(b"PK"):  # ZIP file signature
+                    return "zip"
                 else:
-                    return 'json'
+                    return "json"
         except Exception:
-            return 'json'  # Default to JSON
+            return "json"  # Default to JSON
+
+
+def restore_exclude_models(restore_type):
+    """
+    Models (app_label.model_name) a restore of this type leaves alone, in loaddata and in the cleanup: the type's
+    exclude_models_from_import plus BACKUPS["RESTORE_SKIP_MODELS"] (admin-portal's append-only audit trail by
+    default). Skipped models of apps that aren't installed are dropped: loaddata refuses unknown models in --exclude.
+    """
+    backups = getattr(settings, "BACKUPS", {})
+    excluded = list(backups.get("BACKUP_TYPES", {}).get(restore_type, {}).get("exclude_models_from_import", []))
+    known = {label.lower() for label in excluded}
+    for label in backups.get("RESTORE_SKIP_MODELS", []):
+        if label.lower() in known:
+            continue
+        try:
+            apps.get_model(label)
+        except (LookupError, ValueError):
+            continue
+        excluded.append(label)
+        known.add(label.lower())
+    return excluded
 
 
 def _cleanup_existing_data_for_non_tenant_restore(file_path, exclude_models=None, using=DEFAULT_DB_ALIAS):
@@ -336,13 +344,13 @@ def _cleanup_existing_data_for_non_tenant_restore(file_path, exclude_models=None
 
     try:
         # Parse the fixture file to get the models that will be loaded
-        with open(file_path, 'r') as f:
+        with open(file_path) as f:
             fixture_data = json.load(f)
 
         # Get unique model names from the fixture
         models_in_fixture = set()
         for obj in fixture_data:
-            model_name = obj['model'].lower()
+            model_name = obj["model"].lower()
             models_in_fixture.add(model_name)
 
         logger.info(f"Found {len(models_in_fixture)} unique models in fixture: {models_in_fixture}")
@@ -352,7 +360,7 @@ def _cleanup_existing_data_for_non_tenant_restore(file_path, exclude_models=None
         for model_name in models_in_fixture:
             if model_name.lower() not in [ex.lower() for ex in exclude_models]:
                 try:
-                    app_label, model_class_name = model_name.split('.')
+                    app_label, model_class_name = model_name.split(".")
                     model_class = apps.get_model(app_label, model_class_name)
                     models_to_cleanup.append((model_name, model_class))
                     logger.info(f"Will cleanup model: {model_name}")
@@ -392,7 +400,7 @@ def _calculate_model_dependency_levels(models_to_cleanup, using=DEFAULT_DB_ALIAS
     Returns:
         dict: {level: [(model_name, model_class), ...]}
     """
-    model_map = {model_name: model_class for model_name, model_class in models_to_cleanup}
+    model_map = dict(models_to_cleanup)
     dependency_levels = defaultdict(list)
     model_levels = {}
 
@@ -439,7 +447,7 @@ def _calculate_model_dependency_levels(models_to_cleanup, using=DEFAULT_DB_ALIAS
     name="backups.process_restore",
     max_retries=0,
     default_retry_delay=60,
-    queue='priority',
+    queue="priority",
 )
 def process_restore(self, restore_pk):
     """
@@ -467,7 +475,7 @@ def process_restore(self, restore_pk):
             set_current_tenant(tenant)
 
         restore.started_at = timezone.now()
-        restore.save(update_fields=['started_at'])
+        restore.save(update_fields=["started_at"])
 
         # Determine which file to use: backup file or uploaded file
         temp_dir = None
@@ -483,11 +491,11 @@ def process_restore(self, restore_pk):
             logger.info(f"Processing backup file: {original_name}")
 
             # Create a temporary file with appropriate suffix based on source file
-            file_extension = '.zip' if original_name.lower().endswith('.zip') else '.json'
+            file_extension = ".zip" if original_name.lower().endswith(".zip") else ".json"
             with tempfile.NamedTemporaryFile(suffix=file_extension, delete=False) as temp_file:
                 temp_source_path = temp_file.name
 
-                with source_file.open('rb') as src:
+                with source_file.open("rb") as src:
                     # Copy file content in chunks to avoid memory issues
                     for chunk in src.chunks():
                         temp_file.write(chunk)
@@ -499,9 +507,9 @@ def process_restore(self, restore_pk):
             backup_type = determine_backup_type(temp_source_path)
             logger.info(f"Detected backup type: {backup_type}")
 
-            if backup_type == 'zip':
+            if backup_type == "zip":
                 # Handle ZIP archive with media files
-                temp_dir = tempfile.mkdtemp(prefix='restore_')
+                temp_dir = tempfile.mkdtemp(prefix="restore_")
                 logger.info(f"Created temporary directory for extraction: {temp_dir}")
 
                 # Extract the archive and get JSON file path
@@ -509,8 +517,8 @@ def process_restore(self, restore_pk):
                 logger.info(f"Extracted JSON file to: {json_file_path}")
 
                 # Check if media directory exists
-                media_dir = Path(temp_dir) / 'media'
-                has_media_files = media_dir.exists() and any(media_dir.rglob('*'))
+                media_dir = Path(temp_dir) / "media"
+                has_media_files = media_dir.exists() and any(media_dir.rglob("*"))
                 logger.info(f"Archive contains media files: {has_media_files}")
 
             else:
@@ -521,55 +529,61 @@ def process_restore(self, restore_pk):
             # Parse backup data for later use in media restoration
             if has_media_files:
                 logger.info("Parsing backup data for media file restoration...")
-                with open(json_file_path, 'r') as f:
+                with open(json_file_path) as f:
                     backup_data = json.load(f)
 
             # Clean up the temporary source file if we extracted it
-            if backup_type == 'zip':
+            if backup_type == "zip":
                 try:
                     os.unlink(temp_source_path)
                 except Exception as e:
                     logger.warning(f"Failed to clean up temporary source file: {e}")
 
             # Set up options for the loaddata command
+            # ignorenonexistent: fields removed from a model since the backup was taken are skipped
             options = {
-                'database': 'default',
-                'exclude':  settings.BACKUPS.get('BACKUP_TYPES', {}).get(restore.type, {}).get('exclude_models_from_import', []),
+                "database": "default",
+                "exclude": restore_exclude_models(restore.type),
+                "ignorenonexistent": True,
             }
 
             # If we have a tenant, use tenant_loaddata
             if MULTI_TENANT_ENABLED and tenant:
-                options['no_cleanup'] = not restore.cleanup_existing_data
-                options['tenant_pk'] = tenant.pk
+                options["no_cleanup"] = not restore.cleanup_existing_data
+                options["tenant_pk"] = tenant.pk
                 logger.info(f"Running tenant_loaddata for tenant {tenant.pk}")
-                call_command('tenant_loaddata', json_file_path, **options)
+                call_command("tenant_loaddata", json_file_path, **options)
             else:
                 logger.info("Running loaddata (no tenant)")
                 if restore.cleanup_existing_data:
                     logger.info("Cleanup existing data is enabled, cleaning up existing data from fixture models")
                     _cleanup_existing_data_for_non_tenant_restore(
                         file_path=json_file_path,
-                        exclude_models=options.get('exclude', []),
-                        using=options.get('database', 'default')
+                        exclude_models=options.get("exclude", []),
+                        using=options.get("database", "default"),
                     )
 
-                call_command('loaddata', json_file_path, **options)
+                call_command("loaddata", json_file_path, **options)
 
             # Now restore media files AFTER loaddata commands are complete
             if has_media_files and backup_data:
                 logger.info("Starting media file restoration after successful data load...")
                 media_restore_result = restore_media_files_after_loaddata(temp_dir, backup_data)
-                logger.info(f"Media restoration completed: {len(media_restore_result['restored'])} files restored, "
-                           f"{len(media_restore_result['failed'])} failed")
+                logger.info(
+                    f"Media restoration completed: {len(media_restore_result['restored'])} files restored, "
+                    f"{len(media_restore_result['failed'])} failed"
+                )
             else:
                 logger.info("No media files to restore")
 
             # Restore external URL files (thumbnail_url, etc.)
             if backup_data:
                 ext_restore_result = restore_external_url_files(temp_dir, backup_data)
-                if ext_restore_result['restored'] or ext_restore_result['failed']:
-                    logger.info(f"External URL restoration: {ext_restore_result['restored']} restored, "
-                               f"{ext_restore_result['failed']} failed")
+                if ext_restore_result["restored"] or ext_restore_result["failed"]:
+                    logger.info(
+                        f"External URL restoration: {ext_restore_result['restored']} restored, "
+                        f"{ext_restore_result['failed']} failed"
+                    )
 
             # Clean up tenant context
             unset_current_tenant()
@@ -578,6 +592,7 @@ def process_restore(self, restore_pk):
             restore.finished_at = timezone.now()
             restore.tenant = tenant
             restore.done = True
+            restore.error = ""
 
             restore.save(force_update=True)
 
@@ -599,6 +614,15 @@ def process_restore(self, restore_pk):
                 except Exception as e:
                     logger.warning(f"Failed to clean up temporary directory: {e}")
     except Exception as exc:
+        # Restores are not retried (a half-applied loaddata must be looked at first). Keep the error on the
+        # record so the admin shows why it failed instead of a restore that silently never finishes.
         logger.exception(f"Error during restore process: {exc}")
-        self.retry(exc=exc)
+        try:
+            restore_manager = Restore.all_objects if MULTI_TENANT_ENABLED else Restore.objects
+            restore_obj = restore_manager.get(pk=restore_pk)
+            restore_obj.error = str(exc)
+            restore_obj.finished_at = timezone.now()
+            restore_obj.save(update_fields=["error", "finished_at"])
+        except Exception as save_exc:
+            logger.error(f"Failed to save error to restore record: {save_exc}")
         return None
