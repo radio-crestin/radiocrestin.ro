@@ -34,7 +34,7 @@ def review_url(station_id) -> str:
 
 def review_skeleton() -> str:
     """The review's form while it loads (admin_portal containers.skeleton's words)."""
-    return station_skeleton(StationForm())
+    return station_skeleton(StationForm(), contacts_note=False)
 
 
 def same(values: dict, standing: dict) -> bool:
