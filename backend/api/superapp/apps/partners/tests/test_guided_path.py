@@ -190,9 +190,10 @@ class AnnouncementsExplainerTests(PortalTestCase):
         self.assertIn('partners/announcement-card.webp', html)
         self.assertIn('alt="An announcement on radiocrestin.ro', html)
         self.assertTrue(finders.find('partners/announcement-card.webp'))
-        # One line: where it shows.
+        # One line: where it shows, with the announcement below it.
         self.assertIn('<b>on radiocrestin.ro</b>, on Radio Unu’s page', html)
         self.assertIn('<b>in the Radio Creștin app</b> on Android and iPhone', html)
+        self.assertLess(html.index('<b>in the Radio Creștin app</b>'), html.index('<img'))
         # Opened directly: a page.
         self.assertContains(self.client.get(reverse(EXPLAINER)), 'Go to Announcements')
 
