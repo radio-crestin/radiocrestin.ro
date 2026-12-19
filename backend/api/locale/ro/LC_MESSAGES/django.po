@@ -23863,3 +23863,43 @@ msgstr "Încă nu există evenimente (istoricul se actualizează la fiecare 5 mi
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/list_before.html:4
 msgid "Drag rows to change the order, then press Save. The apps show the live stories in this order."
 msgstr "Trageți rândurile pentru a schimba ordinea, apoi apăsați Salvează. Aplicațiile arată poveștile active în această ordine."
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+msgid "Type to find a station; tick it to add it, untick it to remove it. A station of another owner moves here: that owner's login no longer sees it, and this owner checks it in My stations. A station removed is left without an owner."
+msgstr "Tastați pentru a găsi o stație; bifați-o pentru a o adăuga, debifați-o pentru a o elimina. O stație a altui proprietar este mutată aici: contul acelui proprietar nu o mai vede, iar acest proprietar o verifică în Stațiile mele. O stație eliminată rămâne fără proprietar."
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+#, python-format
+msgid "now: %(owner)s"
+msgstr "acum: %(owner)s"
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+#, python-format
+msgid "Added: %(stations)s."
+msgstr "Adăugate: %(stations)s."
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+#, python-format
+msgid "Removed (now without an owner): %(stations)s."
+msgstr "Eliminate (acum fără proprietar): %(stations)s."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Another owner: its update emails and partner login get this station, and that owner checks it in My stations; the previous owner's login no longer sees it, and the changes it sent for it are no longer offered for review. Empty: no owner."
+msgstr "Alt proprietar: stația intră în e-mailurile de actualizare și în contul acestuia, iar el o verifică în Stațiile mele; contul proprietarului anterior nu o mai vede, iar modificările trimise de acesta pentru ea nu mai apar la verificare. Gol: fără proprietar."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Its stations can be changed there too."
+msgstr "Stațiile lui pot fi modificate și acolo."
+
+#: superapp/apps/radio_crestin/widgets/owner_stations.py
+#, python-brace-format
+msgid "Remove {name}"
+msgstr "Elimină {name}"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/owner_stations.html
+msgid "Chosen stations"
+msgstr "Stații alese"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/owner_stations.html
+msgid "No stations: the owner has none."
+msgstr "Proprietarul nu are încă stații."

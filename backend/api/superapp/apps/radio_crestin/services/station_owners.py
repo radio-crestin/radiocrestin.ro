@@ -5,9 +5,14 @@ from collections import Counter
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
+from django.dispatch import Signal
 
 from ..models import LEGAL_FIELDS, PUBLIC_CONTACT_FIELDS, StationOwner, Stations, owner_type_of
 from . import station_platforms, web_deploy
+
+# Stations changed owner (`moved`): `owner_ids`, every owner that lost or got one. The partners app forgets those
+# owners' counts ("My stations" to check, unopened reviews).
+owners_changed = Signal()
 
 # The owner's public contacts and the station's own field for each.
 STATION_FIELD = {'public_email': 'email', 'phone': 'phone', 'whatsapp': 'whatsapp'}
@@ -101,12 +106,66 @@ def put_under(owner: StationOwner, stations: list[Stations]) -> int:
 
 
 def _move(stations: list[Stations], owner: StationOwner):
+    before = {station.owner_id for station in stations}
     Stations.objects.filter(pk__in=[station.pk for station in stations]).update(owner=owner)
     for station in stations:
         station.owner = owner
         station_platforms.refresh(station)
     # Stations without contacts of their own now show the owner's.
     web_deploy.schedule()
+    moved(stations, before | {owner.pk})
+
+
+def set_stations(owner: StationOwner, chosen) -> tuple[list[Stations], list[Stations]]:
+    """The owner's stations become `chosen` (the agreement's and the owner's page): a station chosen moves here from
+    its owner, if it had one; a station the owner had and isn't chosen is left without an owner (allowed: "Update
+    email" or another owner's page gives it one). Returns (added, removed)."""
+    chosen = list(chosen)
+    keep = {station.pk for station in chosen}
+    with transaction.atomic():
+        removed = list(owner.stations.exclude(pk__in=keep))
+        added = [station for station in chosen if station.owner_id != owner.pk]
+        for station in removed:
+            change_owner(station, None)
+        for station in added:
+            change_owner(station, owner)
+    return added, removed
+
+
+def change_owner(station: Stations, owner: StationOwner | None):
+    """One station to `owner` (None: none). Saves the owner alone, so a scraper's latest rows saved meanwhile stay;
+    its signals rebuild the website and call `moved`."""
+    station.owner = owner
+    station.save(update_fields=['owner'])
+    station_platforms.refresh(station)
+
+
+def moved(stations: list[Stations], owner_ids: set):
+    """After stations changed owner (`owner_ids`: the owners before and after), what hung on the owner they left:
+    - its agreement's answer waiting for review no longer offers changes to them (agreement_changes.changes), so
+      "Changes to review" is worked out again, for the new owner's too (a station coming back offers its own again);
+    - the old owner's announcements stop showing inside them (an owner's announcement is for its own stations);
+    - the owners' cached counts are forgotten (`owners_changed`: the partners app).
+    The rest follows the owner by itself: who sees a station in the partner portal, the update email and page
+    (they list the owner's stations as they are), its review in "My stations" (per station and agreement: the new
+    owner checks it), its platforms (refreshed by the caller) and its contacts shown from the owner."""
+    from ..models import Agreement, Announcement
+    from . import agreement_changes
+
+    owner_ids = {pk for pk in owner_ids if pk}
+    if not stations or not owner_ids:
+        return
+    for agreement in Agreement.objects.select_related('latest_answer').filter(
+            owner_id__in=owner_ids, latest_answer__isnull=False, latest_answer__reviewed_at__isnull=True):
+        waiting = agreement_changes.needs_review(agreement.latest_answer)
+        if waiting != agreement.to_review:
+            agreement.to_review = waiting
+            agreement.save(update_fields=['to_review', 'updated_at'])
+    for station in stations:
+        for announcement in Announcement.objects.filter(stations=station, owner__isnull=False).exclude(
+                owner_id=station.owner_id):
+            announcement.stations.remove(station)
+    owners_changed.send(sender=StationOwner, owner_ids=owner_ids)
 
 
 # Public contacts ---------------------------------------------------------------------------------------------

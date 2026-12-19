@@ -309,8 +309,9 @@ STATION_SECTIONS = {
 }
 
 
-# station_fields.html's lines (names side by side in a tuple), the contacts' label and note over the public email,
-# and the description's lines after them, in rows of a plain field (admin_portal containers.skeleton's words).
+# station_fields.html's lines (names side by side in a tuple), the contacts' label and note over the public email
+# (not in the review's dialog: station_skeleton's contacts_note), and the description's lines after them, in rows of a
+# plain field (admin_portal containers.skeleton's words).
 STATION_LINES = ('name', 'logo', 'stream_url', ('website', 'facebook'))
 STATION_CONTACT_LINES = ('public_email', ('phone', 'whatsapp'))
 CONTACTS_NOTE = '1.28'
@@ -323,10 +324,11 @@ def form_skeleton(form, lines=None) -> str:
     return containers.skeleton([(None, {'fields': list(lines or form.fields)})], form.fields, titled=False)
 
 
-def station_skeleton(form) -> str:
-    """station_fields.html's skeleton, for the fields `form` has (a section's: only_fields)."""
+def station_skeleton(form, contacts_note=True) -> str:
+    """station_fields.html's skeleton, for the fields `form` has (a section's: only_fields); the review's dialog draws
+    no contacts' note (`contacts_note=False`)."""
     contacts = form_skeleton(form, STATION_CONTACT_LINES)
-    parts = (form_skeleton(form, STATION_LINES), contacts and CONTACTS_NOTE, contacts,
+    parts = (form_skeleton(form, STATION_LINES), contacts and contacts_note and CONTACTS_NOTE, contacts,
              form_skeleton(form, STATION_DESCRIPTION_LINES))
     return ' '.join(part for part in parts if part)
 

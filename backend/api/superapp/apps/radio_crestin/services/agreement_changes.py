@@ -76,8 +76,10 @@ def changes(answer: AgreementAnswer) -> list[Change]:
     found = _owner_changes(answer)
     # Before owners, the page sent only the contacts it had: an empty one changed nothing.
     clears_contacts = answer.owner_contacts is not None
+    owner_id = answer.agreement.owner_id
     for row in answer.stations.select_related('answer', 'station', 'station__owner'):
-        if row.station is not None:
+        # A station given to another owner since: its new owner answers for it (services/station_owners.py moved).
+        if row.station is not None and (owner_id is None or row.station.owner_id == owner_id):
             found += _station_changes(row, clears_contacts)
     return found
 

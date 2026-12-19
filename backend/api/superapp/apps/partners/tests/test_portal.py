@@ -542,8 +542,10 @@ class StationOwnerPortalTests(PortalTestCase):
         self.assertContains(account, 'Public contacts')
         self.assertContains(account, 'contact@exemplu.test')
         self.assertContains(account, f'href="{reverse("admin:partners_contacts")}" data-ui-dialog')
-        station = self.client.get(edit(self.station.pk), **DRAWER)
-        self.assertContains(station, f'href="{reverse("admin:partners_account")}#contacts"')
+        # The station's public section links them (its review's dialog leaves the note out: RADIO-043).
+        section = self.client.get(reverse('admin:partners_partnerstation_section', args=(self.station.pk, 'public')),
+                                  **DIALOG)
+        self.assertContains(section, f'href="{reverse("admin:partners_account")}#contacts"')
 
     def test_every_field_of_a_form_inside_the_admin_has_the_same_size(self):
         # The admin's own size inside it; the sign-in card's large one only in the first steps.

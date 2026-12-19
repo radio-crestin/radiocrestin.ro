@@ -343,10 +343,16 @@ def owner(model_admin, request, station, can_view_agreements, update_page):
     rows = [Row(_("Owner"), format_html('<a class="el-link" href="{}">{}</a>', url, found) if url else str(found),
                 hint=found.get_owner_type_display() if getattr(found, 'owner_type', '') else '')]
     if can_view_agreements:
+        agreement = Agreement.objects.filter(owner=found).only('pk', 'answered_at').first()
+        if agreement is not None:
+            # Its agreement, where it stands: the partner's page, with its stations to change.
+            link = reverse('admin:radio_crestin_agreement_change', args=(agreement.pk,))
+            rows.append(Row(_("Agreement"), format_html('<a class="el-link" href="{}">{}</a>', link,
+                                                        _("Open agreement")),
+                            hint=_("Its stations can be changed there too.")))
         rows.append(Row(_("Update link"), update_page))
-        answered = Agreement.objects.filter(owner=found).values_list('answered_at', flat=True).first()
-        if answered:
-            rows.append(Row(_("Answered"), time_html(answered)))
+        if agreement is not None and agreement.answered_at:
+            rows.append(Row(_("Answered"), time_html(agreement.answered_at)))
     return Section('owner', OWNER, rows, edit=edit)
 
 
