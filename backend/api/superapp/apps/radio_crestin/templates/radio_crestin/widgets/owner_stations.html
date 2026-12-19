@@ -1,0 +1,10 @@
+{% load i18n %}{% comment %}
+widgets/owner_stations.py: the selector to add and remove, then the stations chosen, each with "Remove"
+(owner_stations.js keeps the list in step with the selector; its buttons show once it runs).
+{% endcomment %}<div class="rc-owner-stations" data-owner-stations data-remove-words="{% translate 'Remove %(name)s' %}">
+{% include "ui/widgets/combo.html" %}
+<ul class="rc-os-list" data-list aria-label="{% translate 'Chosen stations' %}">{% for option in chosen %}
+<li class="rc-os-item" data-value="{{ option.value }}"><span class="rc-os-name">{{ option.label }}</span></li>{% endfor %}
+</ul>
+<p class="rc-os-empty el-muted" data-empty{% if chosen %} hidden{% endif %}>{% translate "No stations: the owner has none." %}</p>
+</div>

@@ -4,6 +4,7 @@ from contextvars import ContextVar
 
 import unfold.decorators
 from django.contrib import admin, messages
+from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
@@ -20,6 +21,8 @@ from superapp.apps.admin_portal.ui.record import DetailSection, time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from superapp.apps.partners.services import staff as partner_staff
+from ..forms import owner_stations
+from ..forms.station_owner import StationOwnerForm
 from ..models import LEGAL_FIELDS, Agreement, AgreementStatus, StationOwner
 from ..services import station_owners
 from ..widgets import RightsField
@@ -71,6 +74,7 @@ _shows_views = ContextVar('station_owner_views', default=False)
 
 @admin.register(StationOwner, site=superapp_admin_site)
 class StationOwnerAdmin(SuperAppModelAdmin):
+    form = StationOwnerForm
     ui_section = PARTNERS_SECTION
     ui_summary = _("Station owners, their partner accounts and the status of their acceptance of the terms.")
     ui_add_label = _("Add station owner")
@@ -94,7 +98,7 @@ class StationOwnerAdmin(SuperAppModelAdmin):
     )
     readonly_fields = ['stations_display', 'update_page_display', 'created_at', 'updated_at']
     fieldsets = [
-        (None, {'fields': ['name', 'email', 'stations_display', 'update_page_display', 'admin_notes']}),
+        (None, {'fields': ['name', 'email', 'owner_stations', 'update_page_display', 'admin_notes']}),
         (_('Public contacts'), {
             'fields': ['public_email', 'phone', 'whatsapp'],
             'description': _("Shown for each of its stations that has none of its own (the station's email, phone "
@@ -134,10 +138,25 @@ class StationOwnerAdmin(SuperAppModelAdmin):
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
+        # Its stations to tick (forms/owner_stations.py) once it exists, for who may move stations; else as links.
+        stations = 'stations_display' if obj is not None and not owner_stations.can_move(request) else (
+            owner_stations.FIELD if obj is not None else None)
+        fieldsets = [(name, {**options, 'fields': [stations if f == owner_stations.FIELD else f
+                                                   for f in options['fields'] if f != owner_stations.FIELD or stations]})
+                     for name, options in fieldsets]
         if update_emails.can_view(request):
             return fieldsets
         return [(name, {**options, 'fields': [f for f in options['fields'] if f != 'update_page_display']})
                 for name, options in fieldsets if name not in self.PRIVATE_FIELDSETS]
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        return owner_stations.only_if_shown(form, kwargs.get('fields') or flatten_fieldsets(
+            self.get_fieldsets(request, obj)))
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        owner_stations.save_and_say(request, form, form.instance)
 
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))

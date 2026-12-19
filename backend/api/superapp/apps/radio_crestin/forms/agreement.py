@@ -3,12 +3,20 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from ..models import Agreement, AgreementKind
+from . import owner_stations
 
 
 class AgreementForm(forms.ModelForm):
+    # A station owner's stations, once the agreement has its owner (forms/owner_stations.py).
+    owner_stations = owner_stations.OwnerStationsField()
+
     class Meta:
         model = Agreement
         fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        owner_stations.bind(self, self.instance.owner if self.instance.owner_id else None)
 
     def clean(self):
         data = super().clean()

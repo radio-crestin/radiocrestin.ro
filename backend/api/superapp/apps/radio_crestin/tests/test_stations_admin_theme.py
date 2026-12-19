@@ -172,7 +172,8 @@ class StationPageTests(StationsThemeTestCase):
 
     def test_the_sections_come_in_the_order_staff_look_for_things(self):
         html = self.client.get(change(Stations, 0)).content.decode()
-        titles = ('Station', 'Listening', 'Public details', 'Owner', 'Metadata', 'Platforms', 'Reviews', 'Technical',
+        # Who owns it second (the user, 2026-12-19, didn't find it under Public details).
+        titles = ('Station', 'Owner', 'Listening', 'Public details', 'Metadata', 'Platforms', 'Reviews', 'Technical',
                   'Recent activity')
         places = [html.index(f'>{title}</h2>') for title in titles]
         self.assertEqual(places, sorted(places))
@@ -292,7 +293,7 @@ class StationPageTests(StationsThemeTestCase):
                                             public_email='public@exemplu.test')
         Stations.objects.filter(pk=self.private.pk).update(owner=owner, email='', phone='')
         html = self.client.get(change(Stations, self.private.pk)).content.decode()
-        public = html[html.index('id="ui-public"'):html.index('id="ui-owner"')]
+        public = html[html.index('id="ui-public"'):html.index('id="ui-metadata"')]
         self.assertIn('public@exemplu.test', public)
         self.assertIn("The owner&#x27;s: the station has none of its own", public)
         self.assertIn('<span class="el-muted">—</span>', public)  # no phone, its own or the owner's
