@@ -24017,3 +24017,19 @@ msgstr[2] "Toate cele %(count)d de stații sunt verificate"
 #: superapp/apps/partners/views/guide.py
 msgid "Here you see your listeners; each day's numbers come the following day. Next: tell your listeners what's new with an announcement."
 msgstr "Aici vedeți ascultătorii stațiilor. Cifrele fiecărei zile apar a doua zi. Pasul următor: spuneți-le ascultătorilor noutățile printr-un anunț."
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Who owns the stations?"
+msgstr "Cine deține stațiile?"
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Why we ask: so that we may legally play your content on the website and in the apps. We don’t publish these details."
+msgstr "De ce întrebăm: ca să putem difuza legal conținutul dumneavoastră pe site și în aplicații. Nu publicăm aceste date."
+
+#: superapp/apps/partners/templates/partners/onboarding/owner.html
+msgid "Address, registration number, country, phone (optional)"
+msgstr "Adresă, nr. de înregistrare, țară, telefon (opțional)"
+
+#: superapp/apps/partners/templates/partners/access/set_password.html
+msgid "Password rules"
+msgstr "Regulile parolei"

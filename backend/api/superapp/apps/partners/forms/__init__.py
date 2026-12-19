@@ -60,7 +60,7 @@ class RulesForm(forms.Form):
             if not values.get(name) and name not in errors:
                 errors[name] = 'required'
         for name, code in errors.items():
-            if name in self.fields:
+            if name in self.fields and name not in self.errors:  # a field's own check said it already
                 self.add_error(name, copy.error(code))
         cleaned.update(values)
         return cleaned
@@ -83,6 +83,11 @@ def show_logo(form, name, *, subject, current_url='', pending_url=''):
 
 # Signing up and onboarding ---------------------------------------------------------------------------------
 
+# Django's password validators, by what the sign-up page checks as the partner types (admin.js partnerPasswordRules).
+PASSWORD_RULES = {'MinimumLengthValidator': 'length', 'NumericPasswordValidator': 'numeric',
+                  'CommonPasswordValidator': 'common', 'UserAttributeSimilarityValidator': 'similar'}
+
+
 class PartnerPasswordForm(SetPasswordForm):
     """The link's sign-up: the account's address, the one we wrote to until the partner types its own (the user: "let
     the user put their own email address and use that one"), and its password, twice, checked by Django's password
@@ -93,6 +98,10 @@ class PartnerPasswordForm(SetPasswordForm):
 
     field_order = ('email', 'new_password1', 'new_password2')
 
+    class Media:  # the password's rules, ticked as it is typed (admin.js)
+        js = ['partners/admin.js']
+        css = {'all': ['partners/onboarding.css']}
+
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
         self.fields['email'].initial = user.email
@@ -102,6 +111,20 @@ class PartnerPasswordForm(SetPasswordForm):
         large_inputs(self)
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
+        self.fields['new_password1'].help_text = ''  # the rules are a checklist under it (password_rules)
+
+    def password_rules(self) -> list[dict]:
+        """The password validators' own rules (AUTH_PASSWORD_VALIDATORS, unchanged; their words), for the checklist
+        that ticks as the partner types (admin.js): {key, text, min}; a rule the page can't check ("other") ticks only
+        on the server's word."""
+        from django.contrib.auth import password_validation
+
+        rules = []
+        for validator in password_validation.get_default_password_validators():
+            key = PASSWORD_RULES.get(type(validator).__name__, 'other')
+            rules.append({'key': key, 'text': validator.get_help_text(),
+                          'min': getattr(validator, 'min_length', 0)})
+        return rules
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
@@ -242,6 +265,35 @@ class RepresentativeForm(RulesForm):
     representative_name = text(_("Representative's full name"), placeholder=_('e.g. Ion Popescu'), autocomplete='name')
     representative_role = text(_('Job title'), placeholder=_('e.g. President'),
                                hint=_('Director, president or administrator'))
+
+
+class OwnerStepForm(OwnerForm):
+    """The first steps' owner page (views/onboarding.py OwnerStep; the user, 2026-12-19, RADIO-040's suggestion 6):
+    the owner and, for an organization, who signs for it, on one page, so the representative's own step is skipped.
+    Stored as before: the owner's part and the representative's (services/onboarding.py). A form posted without the
+    page's `with_representative` (an older page) is the owner alone, and the representative's step follows."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in (*OWNER_PART, *REPRESENTATIVE_PART)}
+    representative_name = RepresentativeForm.base_fields['representative_name']
+    representative_role = RepresentativeForm.base_fields['representative_role']
+    with_representative = forms.BooleanField(required=False, widget=forms.HiddenInput)
+
+    class Media:
+        css = {'all': ['partners/onboarding.css']}
+
+    def names_representative(self, values) -> bool:
+        return bool(self.cleaned_data.get('with_representative')) and not self.is_individual(values)
+
+    def required_names(self, values):
+        return (*OWNER_REQUIRED, *REPRESENTATIVE_PART) if self.names_representative(values) else OWNER_REQUIRED
+
+    def parts(self) -> dict:
+        """What the page saves: {"owner": ...}, and {"representative": ...} when it named one."""
+        cleaned = self.cleaned_data
+        found = {'owner': {name: cleaned.get(name, '') for name in OWNER_PART}}
+        if self.names_representative(cleaned):
+            found['representative'] = {name: cleaned.get(name, '') for name in REPRESENTATIVE_PART}
+        return found
 
 
 class OwnershipForm(OwnerForm):

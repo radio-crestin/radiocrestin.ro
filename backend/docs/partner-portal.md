@@ -90,8 +90,10 @@ Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views
 `templates/partners/onboarding/`), one section each under a stepper; the fields at the card's large size.
 
 1. The password (the link above): "Vă creați contul cu adresa …", in a sentence (a hidden username field keeps it for
-   password managers).
-2. The owner (`/portal/partener/incepe/titular/`): an organization (a company, an association, a church: any legal
+   password managers). Under the password, its rules (Django's validators' own texts, `PartnerPasswordForm.password_rules`)
+   tick green as one types (admin.js, `data-password-rules`; RADIO-048); the server still checks them all.
+2. The owner (`/portal/partener/incepe/titular/`, "Cine deține stațiile?", with one sentence on why we ask; RADIO-048):
+   an organization (a company, an association, a church: any legal
    entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
    phone (not published) and its rights. Only the type, the name, the country and the rights are required: an
    organization's CUI, address and phone are optional too (the user, 2026-12-12), and each optional label says
@@ -101,8 +103,14 @@ Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views
    UCMR-ADA, CREDIDAM or UPFR with its number (optional), "Am obținut aprobarea compozitorilor", "Difuzăm doar
    conținut propriu" (alone), or "Altele" with a text; kept
    as text in `rights_info`, a line per choice, which reads back into them (an older free text as "Altele").
-3. The representative (`…/reprezentant/`), an organization's only: name and position. No email: the account's
-   address is the one (the user, 2026-12-11). An individual represents itself (role "Titular").
+   An organization names its representative on the same page (name and position, `OwnerStepForm`); the registration
+   number, address, country and phone are folded under "Adresă, nr. de înregistrare, țară, telefon (opțional)", open
+   when one has a problem or a value. The page stores what the two pages did: an owner part and a representative part
+   in the draft (`with_representative`, a hidden field, says the page names both; a post without it is the owner
+   alone, and the representative's page follows).
+3. The representative (`…/reprezentant/`), an organization's only: name and position, asked here only when the owner's
+   page didn't. No email: the account's address is the one (the user, 2026-12-11). An individual represents itself
+   (role "Titular").
 4. The terms (`…/termeni/`), accepted by the representative or the person just named ("You accept as …"): each
    confirmation ticked (`TermsDecision`, explicit). Then the owner and the representative become an accepting
    `AgreementAnswer` (evidence, with these confirmations; into the owner at once, `apply_legal_details`), and the
