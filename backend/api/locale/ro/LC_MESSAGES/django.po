@@ -12991,9 +12991,9 @@ msgstr "Verificăm modificările trimise. Până la finalizarea verificării, as
 #, python-format
 msgid "%(checked)d of %(count)d station checked"
 msgid_plural "%(checked)d of %(count)d stations checked"
-msgstr[0] "Stații verificate: %(checked)d din %(count)d"
-msgstr[1] "Stații verificate: %(checked)d din %(count)d"
-msgstr[2] "Stații verificate: %(checked)d din %(count)d"
+msgstr[0] "%(checked)d din %(count)d stație verificată"
+msgstr[1] "%(checked)d din %(count)d stații verificate"
+msgstr[2] "%(checked)d din %(count)d de stații verificate"
 
 #: superapp/apps/partners/admin/partner_stations.py
 msgid "Check this station"
@@ -14569,10 +14569,6 @@ msgctxt "verb, stations to review"
 msgid "Check"
 msgstr "Verifică"
 
-#: superapp/apps/partners/templates/partners/admin/stations_guide.html
-msgid "Complete your stations' details"
-msgstr "Completați datele stațiilor"
-
 #: superapp/apps/partners/templates/partners/admin/terms.html
 #, python-format
 msgid "They apply from %(day)s. If you don't answer by then, they count as accepted."
@@ -14771,27 +14767,6 @@ msgstr "Toate (%(count)s)"
 msgctxt "stations"
 msgid "All"
 msgstr "Toate"
-
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgid "The station %(title)s is waiting for your review: check what listeners see."
-msgstr "Verificați ce informații văd ascultătorii despre stația %(title)s."
-
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgid "Your %(count)d station is waiting for your review: check what listeners see."
-msgid_plural "All %(count)d of your stations are waiting for your review: check what listeners see of each."
-msgstr[0] "Aveți %(count)d stație de verificat. Verificați ce informații văd ascultătorii."
-msgstr[1] "Verificați ce informații văd ascultătorii despre fiecare dintre cele %(count)d stații."
-msgstr[2] "Verificați ce informații văd ascultătorii despre fiecare dintre cele %(count)d de stații."
-
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgid "%(left)d of your %(count)d station is waiting for your review: check what listeners see."
-msgid_plural "%(left)d of your %(count)d stations are waiting for your review: check what listeners see of each."
-msgstr[0] "Stații de verificat: %(left)d din %(count)d. Verificați informațiile pe care le văd ascultătorii."
-msgstr[1] "Stații de verificat: %(left)d din %(count)d. Verificați informațiile pe care le văd ascultătorii."
-msgstr[2] "Stații de verificat: %(left)d din %(count)d. Verificați informațiile pe care le văd ascultătorii."
 
 #: superapp/apps/partners/views/onboarding.py
 msgctxt "partner first steps"
@@ -23903,3 +23878,142 @@ msgstr "Stații alese"
 #: superapp/apps/radio_crestin/templates/radio_crestin/widgets/owner_stations.html
 msgid "No stations: the owner has none."
 msgstr "Proprietarul nu are încă stații."
+
+#: superapp/apps/partners/models/partner_accounts.py
+msgid "Saw where announcements appear"
+msgstr "A văzut unde apar anunțurile"
+
+#: superapp/apps/partners/models/partner_accounts.py
+msgid "When the partner first saw the explainer of where announcements appear: it opens by itself only until then."
+msgstr "Când partenerul a văzut prima dată explicația despre locul în care apar anunțurile. Până atunci, explicația se deschide singură."
+
+#: superapp/apps/partners/templates/partners/admin/home.html
+#: superapp/apps/partners/templates/partners/admin/announcements_explained.html
+msgid "Go to Announcements"
+msgstr "Mergeți la Anunțuri"
+
+#: superapp/apps/partners/templates/partners/admin/home.html
+msgid "Your stations’ listeners, listening hours and most played songs appear here once you have checked your stations."
+msgstr "Aici vor apărea ascultătorii, orele de ascultare și melodiile cele mai difuzate, după ce verificați stațiile."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+#, python-format
+msgid "<b>On radiocrestin.ro</b>, on %(station)s’s page: the bell next to the player opens the station’s announcements."
+msgstr "<b>Pe radiocrestin.ro</b>, pe pagina stației %(station)s: clopoțelul de lângă player deschide anunțurile stației."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+msgid "<b>In the Radio Creștin app</b>, on Android and iPhone: the bell in the player, while the station plays."
+msgstr "<b>În aplicația Radio Creștin</b>, pe Android și iPhone: clopoțelul din player, cât timp se ascultă stația."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+msgid "How an announcement looks"
+msgstr "Cum arată un anunț"
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+msgid "Listeners see an announcement between its start and end, once we approve it. They can hide it with “Ascunde”."
+msgstr "Ascultătorii văd anunțul între data de început și cea de sfârșit, după ce îl aprobăm. Îl pot ascunde cu „Ascunde”."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_dialog.html
+msgid "Got it"
+msgstr "Am înțeles"
+
+#: superapp/apps/partners/templates/partners/admin/stations_guide.html
+msgctxt "a station, from the checklist"
+msgid "Open"
+msgstr "Deschide"
+
+#: superapp/apps/partners/templates/partners/admin/stations_guide_page.html
+msgid "The filters and the statistics columns appear once every station is checked."
+msgstr "Filtrele și coloanele cu statistici apar după ce verificați toate stațiile."
+
+#: superapp/apps/partners/admin/partner_content.py
+#: superapp/apps/partners/views/announcements.py
+msgid "Where do announcements appear?"
+msgstr "Unde apar anunțurile?"
+
+#: superapp/apps/partners/views/announcements.py
+msgid "Christmas concert, live"
+msgstr "Concert de Crăciun, în direct"
+
+#: superapp/apps/partners/views/announcements.py
+msgid "Join us on {} for carols sung live in the studio."
+msgstr "Vă așteptăm {} la colindele cântate în direct, în studio."
+
+#: superapp/apps/partners/views/announcements.py
+msgid "Sunday at 18:00"
+msgstr "duminică, la ora 18:00,"
+
+#: superapp/apps/partners/views/announcements.py
+msgid "Where your announcements appear"
+msgstr "Unde apar anunțurile dumneavoastră"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "Start with %(title)s"
+msgstr "Începeți cu %(title)s"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "Next station: %(title)s"
+msgstr "Următoarea stație: %(title)s"
+
+#: superapp/apps/partners/views/guide.py
+msgctxt "a station, from the checklist"
+msgid "Checked"
+msgstr "Verificată"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "One more step: check your station"
+msgid_plural "One more step: check your %(count)d stations"
+msgstr[0] "Mai aveți un pas: verificați stația"
+msgstr[1] "Mai aveți un pas: verificați cele %(count)d stații"
+msgstr[2] "Mai aveți un pas: verificați cele %(count)d de stații"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "%(count)d station left to check"
+msgid_plural "%(count)d stations left to check"
+msgstr[0] "Mai aveți %(count)d stație de verificat"
+msgstr[1] "Mai aveți %(count)d stații de verificat"
+msgstr[2] "Mai aveți %(count)d de stații de verificat"
+
+#: superapp/apps/partners/views/guide.py
+msgid "Listeners see these details on the website and in the apps. It takes about a minute per station."
+msgstr "Ascultătorii văd aceste date pe site și în aplicații. Durează cam un minut pentru fiecare stație."
+
+#: superapp/apps/partners/views/guide.py
+msgid "First steps"
+msgstr "Primii pași"
+
+#: superapp/apps/partners/views/guide.py
+msgid "Check what listeners see of your station: then its numbers appear here."
+msgid_plural "Check what listeners see of each of your stations: then their numbers appear here."
+msgstr[0] "Verificați ce văd ascultătorii despre stația dumneavoastră. Apoi, aici vor apărea cifrele ei."
+msgstr[1] "Verificați ce văd ascultătorii despre fiecare stație. Apoi, aici vor apărea cifrele lor."
+msgstr[2] "Verificați ce văd ascultătorii despre fiecare stație. Apoi, aici vor apărea cifrele lor."
+
+#: superapp/apps/partners/views/guide.py
+msgid "We received your changes and will approve them soon. Until then, listeners see the details below."
+msgstr "Am primit modificările și le vom aproba în curând. Până atunci, ascultătorii văd datele de mai jos."
+
+#: superapp/apps/partners/views/guide.py
+msgid "Thank you: the details are confirmed."
+msgstr "Vă mulțumim, datele sunt confirmate."
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "%(title)s is checked"
+msgstr "Stația %(title)s este verificată"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "Your station is checked"
+msgid_plural "All %(count)d of your stations are checked"
+msgstr[0] "Stația dumneavoastră este verificată"
+msgstr[1] "Toate cele %(count)d stații sunt verificate"
+msgstr[2] "Toate cele %(count)d de stații sunt verificate"
+
+#: superapp/apps/partners/views/guide.py
+msgid "Here you see your listeners; each day's numbers come the following day. Next: tell your listeners what's new with an announcement."
+msgstr "Aici vedeți ascultătorii stațiilor. Cifrele fiecărei zile apar a doua zi. Pasul următor: spuneți-le ascultătorilor noutățile printr-un anunț."

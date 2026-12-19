@@ -1,15 +1,14 @@
 """A partner's home in the admin (/portal/; radio_crestin/views/overview.py hands it partners): a station owner's
 dashboard (dashboard_widgets.py) for all its stations, or for the one the URL names (`?station=<id>`; another's
 station is a 404), picked with the "Station" chip in the toolbar's row; a music producer's has no numbers yet. A new
-terms version waiting for the partner's answer shows above it (views/pages.py terms_banner), and a station owner's
-stations that still wait for its review (services/station_reviews.py: "Complete your stations' details", to the
-station, or to My stations' "To check" tab)."""
+terms version waiting for the partner's answer shows above it (views/pages.py terms_banner). A station owner whose
+stations still wait for its review sees "Welcome" and their checklist instead of the statistics, empty until then
+(views/guide.py); right after the last one, a note leads on to Announcements."""
 import json
 
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 from django.utils.translation import pgettext_lazy
 
 from superapp.apps.admin_portal.ui.dashboard.filters import DashboardFilters
@@ -20,20 +19,26 @@ from superapp.apps.radio_crestin.admin.picture_cells import thumb
 from .. import access
 from ..dashboard_widgets import PAGE
 from ..services import station_reviews, stats
+from . import guide
 from .pages import terms_banner
-from .station_review import review_page_url
 
 TITLE = _('Home')
+WELCOME = _('Welcome')
 SEARCH_FROM = 9  # stations: from this many the chip is a list with a search field
 CHIP_TEMPLATE = 'partners/admin/station_chip.html'
 
 
 def partner_home(request, context):
     context.update(title=TITLE, ui_page=PageHeader(title=TITLE), dashboard_template='partners/admin/home.html',
-                   terms_banner=terms_banner(request))
+                   terms_banner=terms_banner(request), guide_css=guide.CSS)
     if not access.is_station_owner(request):
         return context
-    context['stations_guide'] = stations_guide(request)
+    first_steps = station_reviews.guide(access.owner_for(request))
+    if first_steps is not None:
+        # A new partner: "Welcome" and its stations' checklist instead of statistics with nothing in them yet.
+        context.update(title=WELCOME, ui_page=PageHeader(title=WELCOME), checklist=guide.home_checklist(first_steps))
+        return context
+    context['all_checked'] = guide.all_checked_note(request)
     owned = stats.owned_stations(request)
     chosen = stats.chosen_station(request, owned)
     context['dashboard'] = board(request, PAGE, title=heading(owned, chosen),
@@ -69,28 +74,3 @@ def station_chip(request, owned, chosen) -> dict:
         'search': len(owned) >= SEARCH_FROM, 'url': reverse('admin:index'),
         'dates': json.dumps(filters.values),
     }
-
-
-def stations_guide(request) -> dict | None:
-    """Its stations waiting for the owner's review, until none is ({text, url}): one is named and opens its page with
-    its review; several open My stations' "To check" tab (each row there opens its review)."""
-    owner = access.owner_for(request)
-    left = station_reviews.count(owner)
-    if not left:
-        return None
-    if left == 1:
-        station = station_reviews.pending(owner)[0]
-        return {'url': review_page_url(station.pk),
-                'text': _('The station %(title)s is waiting for your review: check what listeners see.') % {
-                    'title': station.title}}
-    total = owner.stations.filter(disabled=False).count()
-    if left >= total:
-        text = ngettext('Your %(count)d station is waiting for your review: check what listeners see.',
-                        'All %(count)d of your stations are waiting for your review: check what listeners see of each.',
-                        total) % {'count': total}
-    else:
-        text = ngettext('%(left)d of your %(count)d station is waiting for your review: check what listeners see.',
-                        '%(left)d of your %(count)d stations are waiting for your review: check what listeners see '
-                        'of each.', total) % {'left': left, 'count': total}
-    return {'url': f"{reverse('admin:partners_partnerstation_changelist')}?view=to_check", 'text': text}
-

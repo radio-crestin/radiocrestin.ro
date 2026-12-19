@@ -1,0 +1,37 @@
+{% load i18n static ui %}{% comment %}
+Where a station owner's announcements appear and how one looks (views/announcements.py), in the dialog over
+Announcements or as a page: two lines on where, then the website's and the app's sheet with one card, as listeners
+see them (partners/guide.css copies their styles), then when they show.
+{% endcomment %}<link rel="stylesheet" href="{% static guide_css %}">
+<div class="el-stack">
+    <ul class="partner-ann-where">
+        <li>{% icon "globe" size=16 %}<span>{% blocktranslate with station=sample.station %}<b>On radiocrestin.ro</b>, on {{ station }}’s page: the bell next to the player opens the station’s announcements.{% endblocktranslate %}</span></li>
+        <li>{% icon "phone" size=16 %}<span>{% blocktranslate %}<b>In the Radio Creștin app</b>, on Android and iPhone: the bell in the player, while the station plays.{% endblocktranslate %}</span></li>
+    </ul>
+    <div class="partner-ann-previews" aria-label="{% translate "How an announcement looks" %}">
+        <figure class="partner-ann-preview m-0">
+            <figcaption>{% translate "On the website" %}</figcaption>
+            <div class="partner-ann-web" aria-hidden="true">
+                <div class="pa-head"><div><b>Anunțuri ale postului</b><small>De la {{ sample.station }}</small></div><span class="pa-x">✕</span></div>
+                <div class="pa-card">
+                    <div class="pa-top"><span class="pa-icon">{% icon "info" size=22 %}</span><p class="pa-title">{{ sample.title }}</p></div>
+                    {% if sample.body %}<p class="pa-body">{{ sample.body }}</p>{% endif %}
+                    <div class="pa-actions">{% if sample.button %}<span class="pa-cta">{{ sample.button }} ›</span>{% endif %}<span class="pa-hide">✕ Ascunde</span></div>
+                </div>
+            </div>
+        </figure>
+        <figure class="partner-ann-preview m-0">
+            <figcaption>{% translate "In the app" %}</figcaption>
+            <div class="partner-ann-app" aria-hidden="true">
+                <div class="pa-handle"></div>
+                <div class="pa-head"><div><b>Anunțuri ale postului</b><small>De la {{ sample.station }}</small></div><span class="pa-x">✕</span></div>
+                <div class="pa-card">
+                    <div class="pa-top"><span class="pa-icon">{% icon "send" size=22 %}</span><p class="pa-title">{{ sample.title }}</p></div>
+                    {% if sample.body %}<p class="pa-body">{{ sample.body }}</p>{% endif %}
+                    <div class="pa-actions">{% if sample.button %}<span class="pa-cta">{{ sample.button }} ›</span>{% endif %}<span class="pa-hide">✕ Ascunde</span></div>
+                </div>
+            </div>
+        </figure>
+    </div>
+    <p class="partner-ann-note">{% translate "Listeners see an announcement between its start and end, once we approve it. They can hide it with “Ascunde”." %}</p>
+</div>

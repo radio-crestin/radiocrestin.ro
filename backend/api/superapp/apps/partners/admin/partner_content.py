@@ -31,10 +31,11 @@ from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.models import AnnouncementStatus, HiddenBy, PostSource, Stations
 
-from ..access import owner_for
+from ..access import account_for, owner_for
 from ..models import ContentAction, ContentChange, ContentChangeStatus, PartnerAnnouncement, PartnerPost
 from ..partner_admin import PartnerModelAdmin
 from ..services import content_changes
+from ..views import announcements
 from .partner_reviews import StationFilter
 
 PENDING, REJECTED, HIDDEN, TEAM_HIDDEN, SHOWN, DRAFT, SCHEDULED, ENDED = (
@@ -404,6 +405,11 @@ class PartnerAnnouncementAdmin(SentForApprovalAdmin):
     def get_ui_summary(self, request, cl=None):
         return _("Messages listeners see in the apps and on the website while one of your stations plays. We check "
                  "every new announcement and every change before listeners see it.")
+
+    def get_ui_actions(self, request):
+        """"Where do announcements appear?": a short explainer with how one looks, opened by itself on the first
+        visit (views/announcements.py)."""
+        return [*super().get_ui_actions(request), announcements.explainer_action(account_for(request))]
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         if db_field.name == 'stations':

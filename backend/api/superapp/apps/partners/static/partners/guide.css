@@ -1,0 +1,88 @@
+/* A new station owner's guided path (views/guide.py): the stations checklist (My stations and Home), Home's welcome,
+   and the announcements' explainer with its previews. The theme's tokens only; the previews copy the website's and the
+   app's own announcement cards (web/public/styles/_announcements.scss, mobile/lib/widgets/announcement_card.dart). */
+.partner-guide { padding: 0; overflow: hidden; border-color: var(--brand-border, var(--border)); }
+.partner-guide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 18px 20px 12px; }
+.partner-guide-words { flex: 1 1 280px; min-width: 0; }
+.partner-guide-words h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 700; color: var(--text); }
+.partner-guide-words p { margin: 2px 0 0; color: var(--text-2); }
+.partner-guide-next { gap: 6px; }
+.partner-guide-progress { display: flex; align-items: center; gap: 12px; padding: 0 20px 14px; color: var(--text-2);
+  font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.partner-guide-progress > span { white-space: nowrap; font-weight: 600; color: var(--text); }
+.partner-guide-bar { display: block; flex: 1 1 auto; min-width: 64px; height: 6px; border-radius: 3px; }
+.partner-guide-track { fill: var(--border); }
+.partner-guide-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.partner-guide-list > li + li { border-top: 1px solid var(--border); }
+.partner-guide-row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; color: inherit; text-decoration: none; }
+.partner-guide-row:hover { background: var(--row-hover, var(--bg-sub)); }
+.partner-guide-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.partner-guide-name b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.partner-guide-name small { color: var(--text-3); font-size: 12px; line-height: 16px; }
+.partner-guide-state { margin-top: 2px; }
+.partner-guide-row .el-btn { flex: none; }
+.partner-guide-row.is-done b { color: var(--text-2); }
+.partner-guide-foot { margin: 0; color: var(--text-3); font-size: 13px; line-height: 18px; }
+@media (max-width: 639.98px) {
+  .partner-guide-head, .partner-guide-progress, .partner-guide-row { padding-left: 16px; padding-right: 16px; }
+  .partner-guide-next { width: 100%; justify-content: center; }
+}
+
+/* Home for a new station owner: "Welcome", then the checklist. */
+.partner-welcome { margin: 0 0 4px; font-size: 28px; line-height: 36px; font-weight: 700; color: var(--text); }
+.partner-welcome-text { margin: 0 0 20px; color: var(--text-2); }
+
+/* The announcements' explainer (views/announcements.py): where they show, then how one looks on the website and in
+   the app. */
+.partner-ann-where { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.partner-ann-where li { display: flex; gap: 10px; align-items: flex-start; color: var(--text-2); }
+.partner-ann-where li > svg { flex: none; margin-top: 2px; color: var(--primary-text, var(--primary)); }
+.partner-ann-where b { color: var(--text); font-weight: 600; }
+.partner-ann-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px; }
+@media (max-width: 639.98px) { .partner-ann-previews { grid-template-columns: 1fr; } }
+.partner-ann-preview figcaption { margin: 0 0 6px; color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em; }
+.partner-ann-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 18px; }
+
+/* The website's station sheet ("Anunțuri ale postului", light theme): a 14 px popover with 12 px cards. */
+.partner-ann-web { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 20px 40px rgba(0,0,0,.15);
+  border: 1px solid #e0e0e0; font-family: var(--font); color: #000; }
+.partner-ann-web .pa-head, .partner-ann-app .pa-head { display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin: 0 2px 10px; }
+.partner-ann-web .pa-head b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.partner-ann-web .pa-head small { display: block; font-size: 12.5px; color: #656565; }
+.pa-x { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid transparent;
+  color: #656565; font-size: 14px; line-height: 1; }
+.partner-ann-web .pa-card { border: 1px solid #e0e0e0; border-radius: 12px; padding: 14px 14px 16px;
+  background: linear-gradient(140deg, color-mix(in srgb, #0066CC 7%, #FFFBEF) 0%, #FFFBEF 62%); }
+.pa-top { display: flex; align-items: center; gap: 12px; }
+.pa-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 10px;
+  background: rgba(0,0,0,.05); border: 1px solid #e0e0e0; color: #656565; }
+.partner-ann-web .pa-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; color: #000; }
+.partner-ann-web .pa-body { margin: 10px 0 0; font-size: 13.5px; line-height: 1.48; color: #656565; }
+.pa-body strong { font-weight: 600; color: #000; }
+.pa-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.partner-ann-web .pa-cta { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 5px 16px;
+  border-radius: 8px; background: #0066CC; color: #fff; font-size: 14px; font-weight: 600; }
+.partner-ann-web .pa-hide { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 13px 0 11px;
+  border-radius: 8px; border: 1px solid #e0e0e0; background: rgba(0,0,0,.05); font-size: 13px; font-weight: 600; color: #000; }
+
+/* The app's sheet (light theme): a 24 px sheet on #fafafa, 16 px cards, the pink button. */
+.partner-ann-app { background: #fafafa; border-radius: 24px 24px 0 0; padding: 8px 14px 18px; border: 1px solid #e7e7e7;
+  font-family: var(--font); color: #000; }
+.partner-ann-app .pa-handle { width: 36px; height: 4px; border-radius: 2px; background: #c9c9c9; margin: 0 auto 10px; }
+.partner-ann-app .pa-head b { display: block; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.partner-ann-app .pa-head small { display: block; font-size: 13px; color: rgba(0,0,0,.6); }
+.partner-ann-app .pa-x { width: 36px; height: 36px; background: rgba(127,127,127,.15); color: #000; }
+.partner-ann-app .pa-card { border: 1px solid #e7e7e7; border-radius: 16px; padding: 14px 16px 16px 14px;
+  background: color-mix(in srgb, #e4e4e4 54%, #fafafa); }
+.partner-ann-app .pa-top { gap: 14px; }
+.partner-ann-app .pa-icon { border-radius: 13px; background: rgba(0,0,0,.05); border-color: #e7e7e7; color: #555b66; }
+.partner-ann-app .pa-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: -.08px; color: #000; }
+.partner-ann-app .pa-body { margin: 10px 0 0; font-size: 13.5px; line-height: 1.48; color: #555b66; }
+.partner-ann-app .pa-actions { justify-content: stretch; gap: 8px; margin-top: 12px; flex-wrap: nowrap; }
+.partner-ann-app .pa-cta { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 14px 0 15px; border-radius: 10px; background: #d81b60; color: #fff; font-size: 13.5px;
+  font-weight: 700; }
+.partner-ann-app .pa-hide { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid #e7e7e7; background: rgba(0,0,0,.05); font-size: 13px; font-weight: 600; color: #1a1a1a; }
