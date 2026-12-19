@@ -39,7 +39,8 @@ class HistoryAdminTests(BucketTestCase):
         self.client.get(url)
         with CaptureQueriesContext(connection) as before:
             response = self.client.get(url)
-        self.assertContains(response, 'class="chart"', count=2)
+        self.assertContains(response, 'id="ui-announcement-history"')
+        self.assertContains(response, 'class="el-chart is-', count=2)  # impressions, and clicks and closes
         AnnouncementStatBucket.objects.bulk_create([
             AnnouncementStatBucket(announcement=self.announcement, granularity=StatGranularity.HOUR,
                                    bucket_start=self.now - timedelta(hours=index), impressions=index)

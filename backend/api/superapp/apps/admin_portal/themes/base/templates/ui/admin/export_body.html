@@ -1,0 +1,54 @@
+{% load i18n ui unfold %}{% comment %}
+An export's fields (export.html, export_container.html; ui/list_export.py), as Stripe's export: the time zone (the
+project's or UTC), the format, the date range as radios that say their dates, Custom with the date range control
+(only with an export date field); the columns: "Default (N)" (the list's visible ones) or "All columns (M)", listed
+as plain text under the select, or "Custom", whose boxes are grouped by the admin's fieldsets, each group with
+"Select all" (elExportFields, js/components/exchange.js). What it covers (the view's rows, with its search and
+filters) is the dialog's summary. Inside the export's own form (#ui-export-form).
+{% endcomment %}{% if ui_exchange.zones %}
+    <fieldset class="el-xp-group">
+        <legend class="el-xp-legend">{% trans "Time zone" %}</legend>
+        <div class="el-xp-zones">{% for zone in ui_exchange.zones %}<label class="el-xp-zone"><input type="radio" class="el-radio" name="ui_tz" value="{{ zone.key }}"{% if zone.checked %} checked{% endif %}><span>{{ zone.label }}</span></label>{% endfor %}</div>
+    </fieldset>
+{% endif %}{% if form.non_field_errors %}{% component "ui/components/callout.html" with tone="bad" icon="error" role="alert" %}{% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}{% endif %}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% with fmt=form.format %}
+    <div class="el-field">
+        <label for="{{ fmt.id_for_label }}">{% trans "Format" %}</label>
+        <span class="el-exchange-format">{{ fmt }}</span>
+    </div>
+{% endwith %}
+{% for field in form.visible_fields %}{% if field.name == "resource" %}
+    <div class="el-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>
+{% endif %}{% endfor %}
+{% if ui_exchange.ranges %}
+    <fieldset class="el-xp-group">
+        <legend class="el-xp-legend">{% trans "Date range" %} <span class="el-xp-hint">{% blocktrans with name=ui_exchange.date_label|lower %}by {{ name }}{% endblocktrans %}</span></legend>
+        <div class="el-xp-ranges">
+            {% for choice in ui_exchange.ranges %}
+                <label class="el-xp-radio"><input type="radio" class="el-radio" name="ui_range" value="{{ choice.key }}"{% if choice.checked %} checked{% endif %} x-on:change="pickRange($event)"><span class="el-xp-radio-label">{{ choice.label }}</span>{% if choice.dates %}<span class="el-xp-dates el-num">{{ choice.dates }}</span>{% endif %}</label>
+            {% endfor %}
+        </div>
+        <div class="el-xp-custom" x-show="custom" data-custom{% if ui_exchange.custom %} data-open{% endif %}>{% include "components/inputs/date_range_picker.html" with picker=ui_exchange.picker %}</div>
+    </fieldset>
+{% endif %}
+<fieldset class="el-xp-group">
+    <legend class="el-xp-legend">{% trans "Columns" %}</legend>
+    <span class="el-select-wrap el-xp-preset"><select class="el-native-select" name="ui_columns" data-no-combo aria-label="{% trans 'Columns' %}" x-ref="preset" x-on:change="preset()">
+        <option value="default">{% blocktrans with n=ui_exchange.default_count %}Default ({{ n }}){% endblocktrans %}</option>
+        <option value="all">{% blocktrans with n=ui_exchange.all_count %}All columns ({{ n }}){% endblocktrans %}</option>
+        <option value="custom">{% trans "Custom" %}</option>
+    </select>{% icon "chevdown" size=16 css="el-select-chev" %}</span>
+    <p class="el-xp-names" x-show="isColumns('default')" data-names="default">{{ ui_exchange.columns_default }}</p>
+    <p class="el-xp-names" x-cloak x-show="isColumns('all')" data-names="all">{{ ui_exchange.columns_all }}</p>
+    <div class="el-xp-cols" x-show="isCustom()" data-cols>
+        {% for group in ui_exchange.groups %}
+            <div class="el-xp-colgroup" data-group>
+                <label class="el-xp-colhead"><input type="checkbox" class="el-check" data-group-all x-on:change="group($event)"><span>{{ group.title }}</span></label>
+                <div class="el-xp-colboxes">
+                    {% for field in group.boxes %}<span class="el-fp-opt">{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label></span>{% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</fieldset>

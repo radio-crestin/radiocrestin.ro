@@ -1,0 +1,18 @@
+{% load i18n ui_charts %}{% comment %}The gallery's charts (ui/gallery_charts.py): every chart of components/charts/ with sample data.{% endcomment %}<section class="el-gallery-sec" aria-labelledby="g-charts">
+    <h2 id="g-charts" class="el-sec-title">{% trans "Charts" %}</h2>
+    <p class="el-muted">{% trans "Drawn on the server as SVG from the theme's tokens. Hover or focus a chart and use the arrow keys to read each point." %}</p>
+    <div class="el-gallery-metrics">{% for card in charts.metrics %}{{ card }}{% endfor %}</div>
+    <div class="el-gallery-charts">
+        <div class="el-card el-card-pad">{{ charts.line }}</div>
+        <div class="el-card el-card-pad">{% chart charts.area %}</div>
+        <div class="el-card el-card-pad">{{ charts.bars }}</div>
+        <div class="el-card el-card-pad">{{ charts.grouped }}</div>
+        <div class="el-card el-card-pad">{{ charts.hours }}</div>
+        <div class="el-card el-card-pad">{{ charts.gaps }}</div>
+        <div class="el-card el-card-pad">{{ charts.empty }}</div>
+        <div class="el-card el-card-pad"><div class="el-chart-head"><span class="el-chart-title">{% trans "Loading" %}</span></div>{{ charts.skeleton }}</div>
+        <div class="el-card el-card-pad">{{ charts.meter }}</div>
+        <div class="el-card el-card-pad">{{ charts.donut }}</div>
+    </div>
+    <div class="el-row"><span class="el-hint">{% trans "Sparkline" %}</span>{{ charts.spark }}</div>
+</section>

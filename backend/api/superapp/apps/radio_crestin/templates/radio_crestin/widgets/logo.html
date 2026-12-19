@@ -1,0 +1,40 @@
+{% load i18n ui %}{% comment %}
+The logo (radio_crestin/widgets/logo.py): a row with its picture, what will happen to it and the buttons, the file
+input the form posts, and the editor's dialog. rcLogoField (static/radio_crestin/widgets/widgets.js) marks the root
+data-ready: the buttons and the dialog show, the file input hides and receives the framed PNG. Without the script the
+file input and the "discard" box are what work.
+{% endcomment %}<div class="rc-logo" x-data="rcLogoField" data-current="{{ widget.current_url }}" data-pending="{{ widget.pending_url }}" data-current-source="{{ widget.current_source }}" data-pending-source="{{ widget.pending_source }}" data-side="{{ widget.side }}" data-min-side="{{ widget.min_side }}" data-max-bytes="{{ widget.max_bytes }}" data-text-view="{{ widget.copy.view }}" data-text-rule="{{ widget.copy.rule }}" data-text-pending="{{ widget.copy.pending }}" data-text-new="{{ widget.copy.new }}" data-text-change="{{ widget.copy.change }}" data-text-choose="{{ widget.copy.choose }}" data-text-not-image="{{ widget.copy.not_image }}" data-text-too-large="{{ widget.copy.too_large }}" data-text-too-small="{{ widget.copy.too_small }}" data-text-opening="{{ widget.copy.opening }}" data-text-open-failed="{{ widget.copy.open_failed }}">
+<div class="rc-logo-row">
+<button type="button" class="rc-logo-thumb" x-ref="thumb" x-on:click="reframe()" aria-label="{{ widget.copy.view }}" aria-describedby="{{ widget.attrs.id }}_status" disabled><img class="rc-logo-img" x-ref="picture" x-on:error="broken()" src="{{ widget.shown_url }}" alt="" width="56" height="56"{% if not widget.shown_url %} hidden{% endif %}><span class="rc-logo-none" x-ref="none"{% if widget.shown_url %} hidden{% endif %}>{% icon widget.copy.icon size=24 %}</span></button>
+<p class="rc-logo-status" id="{{ widget.attrs.id }}_status" x-ref="status" aria-live="polite">{{ widget.status }}</p>
+<div class="rc-logo-actions rc-js">
+<button type="button" class="el-btn el-btn-sm" x-ref="discard" x-on:click="discard()" aria-label="{{ widget.copy.discard_label }}"{% if not widget.pending_url or widget.discarded %} hidden{% endif %}>{{ widget.copy.discard }}</button>
+<button type="button" class="el-btn el-btn-sm" x-ref="pick" x-on:click="pick()">{% if widget.shown_url %}{{ widget.copy.change }}{% else %}{{ widget.copy.choose }}{% endif %}</button>
+</div>
+</div>
+{% comment %}Unfold's app.js writes a chosen file's name into the first text input three levels above a file input
+(for its own file widget). Wrapped twice, three levels up is this widget, whose first text input is the disabled sink
+below, never the form's next field (the station's name).{% endcomment %}<input type="text" class="rc-logo-sink" disabled hidden tabindex="-1" aria-hidden="true">
+<span class="rc-logo-file-box"><span><input type="file" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %} x-ref="file" x-on:change="chosen($event)"></span></span>
+{% if widget.pending_url %}<label class="el-check-row rc-logo-drop"><input type="checkbox" class="el-check" name="{{ widget.discard_name }}" value="1" x-ref="dropBox" x-on:change="sync()"{% if widget.discarded %} checked{% endif %}><span>{{ widget.copy.discard_label }}</span></label>{% endif %}
+<p class="el-err rc-logo-problem" x-ref="problem" role="alert" hidden>{% icon "error" size=14 %}<span x-ref="problemText"></span></p>
+<dialog class="rc-dialog rc-js" x-ref="dialog" aria-labelledby="{{ widget.attrs.id }}_editor" x-on:cancel="escape($event)" x-on:keydown="dialogKey($event)">
+<div class="rc-dialog-head"><h2 class="rc-dialog-title" id="{{ widget.attrs.id }}_editor">{{ widget.copy.editor_title }}</h2><button type="button" class="el-btn el-btn-ghost el-btn-icon el-btn-sm" x-on:click="cancel()" aria-label="{{ widget.copy.close }}" title="{{ widget.copy.close }}">{% icon "x" size=16 %}</button></div>
+<div class="rc-dialog-body">
+<p class="rc-dialog-hint">{{ widget.copy.hint }}</p>
+<div class="rc-stage" x-ref="stage" data-background="transparent">
+<p class="rc-stage-message" x-ref="message" role="status">{{ widget.copy.opening }}</p>
+<canvas class="rc-stage-canvas" x-ref="canvas" tabindex="0" role="img" aria-label="{{ widget.copy.canvas_label }}" hidden x-on:pointerdown="grab($event)" x-on:pointermove="drag($event)" x-on:pointerup="release($event)" x-on:pointercancel="release($event)" x-on:wheel="wheel($event)" x-on:keydown="key($event)"></canvas>
+</div>
+<div class="rc-tools">
+<label class="rc-zoom"><span>{{ widget.copy.zoom }}</span><input type="range" class="rc-zoom-range" min="0" max="1" step="0.01" value="0" x-ref="zoom" x-on:input="zoomed($event)"></label>
+<button type="button" class="el-btn" x-ref="rotate" x-on:click="rotate()">{% icon "refresh" size=16 %}<span>{{ widget.copy.rotate }}</span></button>
+</div>
+<div class="rc-backgrounds" role="group" aria-labelledby="{{ widget.attrs.id }}_background"><span class="rc-backgrounds-label" id="{{ widget.attrs.id }}_background">{{ widget.copy.background }}</span>{% for value, label in widget.copy.backgrounds %}<button type="button" class="rc-swatch" data-background="{{ value }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" x-on:click="background($event)">{{ label }}</button>{% endfor %}</div>
+</div>
+<div class="rc-dialog-foot">
+<button type="button" class="el-btn el-btn-sm" x-on:click="cancel()">{{ widget.copy.cancel }}</button>
+<button type="button" class="el-btn el-btn-sm el-btn-primary" x-ref="use" x-on:click="use()">{{ widget.copy.use }}<kbd class="el-c-kbd" x-ref="kbd" aria-hidden="true">⌘↵</kbd></button>
+</div>
+</dialog>
+</div>

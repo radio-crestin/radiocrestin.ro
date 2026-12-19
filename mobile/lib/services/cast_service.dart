@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show protected;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart';
 import 'package:rxdart/rxdart.dart';
@@ -15,9 +16,29 @@ import 'analytics_service.dart';
 class CastService {
   static const _tag = 'CastService';
 
-  /// Google Default Media Receiver — native UI with artwork, metadata,
-  /// and playback controls on all Cast devices.
-  static const String _customReceiverAppId = 'CC1AD845';
+  /// Google's Default Media Receiver. It needs no registration and draws
+  /// the LOAD's music metadata on the TV: the station small on top, the
+  /// song large, its artist under it, and the artwork beside them.
+  static const _defaultReceiverAppId = 'CC1AD845';
+
+  /// Radio Creștin's own receiver (`cast_receiver/`, served at
+  /// cast.radiocrestin.ro), the Apple TV's resting screen: empty until it
+  /// is registered in the Cast SDK Developer Console. How to register it
+  /// and switch to it: `docs/cast_testing.md`.
+  static const _radioCrestinReceiverAppId = '';
+
+  /// The receiver the TV launches.
+  static const receiverAppId = _radioCrestinReceiverAppId == ''
+      ? _defaultReceiverAppId
+      : _radioCrestinReceiverAppId;
+
+  /// Our receiver follows the songs itself, from the API: the phone sends
+  /// it no new LOAD when the song changes, which would restart the stream.
+  static const _receiverFollowsSongs = receiverAppId != _defaultReceiverAppId;
+
+  /// How long a receiver gets to report that a LOAD started; past it the
+  /// LOAD is sent once more (see [_loadOnReceiver]).
+  static const _loadConfirmTimeout = Duration(seconds: 6);
 
   /// Set once the user has tapped the cast button, i.e. has seen the
   /// Local Network prompt. From then on discovery starts at launch, so
@@ -73,9 +94,12 @@ class CastService {
   /// the same stream with updated metadata without picking a new URL.
   String? _lastCastStreamUrl;
 
-  /// Type of the currently loaded Cast stream ('HLS' or 'direct_stream').
-  /// Drives `contentType` and `hlsSegmentFormat` on metadata reloads.
-  String? _lastCastStreamType;
+  /// What the TV shows now ([_metadataKey]): a song change that shows the
+  /// same sends nothing.
+  String? _lastMetadataKey;
+
+  /// Counts the LOADs sent, so a LOAD's retry knows a newer one came.
+  int _loadGeneration = 0;
 
   /// True when the current Cast session was started by another sender
   /// (another phone, another app) and this app is merely observing /
@@ -165,7 +189,7 @@ class CastService {
   }
 
   Future<void> initialize() async {
-    _log('Initializing with appId=$_customReceiverAppId, platform=${Platform.operatingSystem}');
+    _log('Initializing with appId=$receiverAppId, platform=${Platform.operatingSystem}');
     try {
       // Configure Cast context with app ID — MUST happen before discovery
       if (Platform.isIOS) {
@@ -173,7 +197,7 @@ class CastService {
         await GoogleCastContext.instance.setSharedInstanceWithOptions(
           IOSGoogleCastOptions(
             GoogleCastDiscoveryCriteriaInitialize.initWithApplicationID(
-              _customReceiverAppId,
+              receiverAppId,
             ),
             suspendSessionsWhenBackgrounded: false,
             // Discovery is started from Dart, see `_discoveryUnlocked`.
@@ -188,7 +212,7 @@ class CastService {
         _log('Setting up Android Cast options...');
         await GoogleCastContext.instance.setSharedInstanceWithOptions(
           GoogleCastOptionsAndroid(
-            appId: _customReceiverAppId,
+            appId: receiverAppId,
             stopCastingOnAppTerminated: true,
           ),
         );
@@ -216,7 +240,6 @@ class CastService {
         if (!nowCasting) {
           castPlayerState.add(CastMediaPlayerState.unknown);
           _lastCastStreamUrl = null;
-          _lastCastStreamType = null;
           _adoptedSession = false;
         }
         _log('Session changed: state=$state, wasCasting=$wasCasting, nowCasting=$nowCasting, device=${session?.device?.friendlyName}');
@@ -351,7 +374,6 @@ class CastService {
       await GoogleCastSessionManager.instance.endSessionAndStopCasting();
       lastCastSlug = null;
       _lastCastStreamUrl = null;
-      _lastCastStreamType = null;
       _adoptedSession = false;
       _log('Disconnected successfully');
       AnalyticsService.instance.capture('cast_disconnected');
@@ -411,112 +433,180 @@ class CastService {
 
     final trackedUrl = _addCastTrackingParams(pick.url);
     _lastCastStreamUrl = trackedUrl;
-    _lastCastStreamType = pick.type;
-
-    final mediaInfo = _buildMediaInfo(station, trackedUrl, pick.type);
+    _lastMetadataKey = _metadataKey(station);
 
     _log('castStation: loadMedia $trackedUrl (type=${pick.type})');
-    try {
-      await GoogleCastRemoteMediaClient.instance.loadMedia(mediaInfo);
-      _log('castStation: loadMedia OK');
-      AnalyticsService.instance.capture('cast_station', {
-        'station_id': station.id,
-        'station_slug': station.slug,
-        'stream_type': pick.type,
-      });
-      AnalyticsService.instance.log('cast station', {
-        'station_slug': station.slug,
-        'stream_type': pick.type,
-      });
-    } catch (e) {
-      _log('castStation: loadMedia FAILED: $e');
+    final started = await _loadUntilStarted(
+        _buildMediaInfo(station, trackedUrl), ++_loadGeneration);
+    if (!started) {
       AnalyticsService.instance.logWarning('cast load failed', {
         'station_slug': station.slug,
         'stream_type': pick.type,
-        'error': '$e',
       });
+      return;
+    }
+    AnalyticsService.instance.capture('cast_station', {
+      'station_id': station.id,
+      'station_slug': station.slug,
+      'stream_type': pick.type,
+    });
+    AnalyticsService.instance.log('cast station', {
+      'station_slug': station.slug,
+      'stream_type': pick.type,
+    });
+  }
+
+  /// Sends [media] and waits for the receiver to start it, sending it once
+  /// more if it doesn't: the Cast SDK drops, without an error, a LOAD sent
+  /// before the new session's media channel is open. Gives up when a newer
+  /// LOAD ([load] is no longer [_loadGeneration]) or a disconnect came.
+  Future<bool> _loadUntilStarted(
+      GoogleCastMediaInformation media, int load) async {
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await loadOnReceiver(media);
+      } catch (e) {
+        _log('LOAD failed: $e');
+      }
+      if (await _receiverStarted()) return true;
+      if (load != _loadGeneration || !isCasting.value) return false;
+      _log('LOAD not started after ${_loadConfirmTimeout.inSeconds}s '
+          '(attempt $attempt)');
+    }
+    return false;
+  }
+
+  /// Whether the receiver reports media loading or playing within
+  /// [_loadConfirmTimeout].
+  Future<bool> _receiverStarted() async {
+    const starting = {
+      CastMediaPlayerState.loading,
+      CastMediaPlayerState.buffering,
+      CastMediaPlayerState.playing,
+    };
+    try {
+      await castPlayerState.stream
+          .firstWhere(starting.contains)
+          .timeout(_loadConfirmTimeout);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
-  /// Push updated metadata (song title, artist, artwork) to the Cast
-  /// device without changing the audio stream. Called when the station
-  /// poll detects a new song while casting.
+  /// Sends a LOAD of [media] to the receiver: the one place a LOAD leaves
+  /// the app, which the e2e tests' fake receiver overrides.
+  ///
+  /// `customData` goes in the media (read on iOS) and in the request (on
+  /// Android).
+  @protected
+  Future<void> loadOnReceiver(GoogleCastMediaInformation media) =>
+      GoogleCastRemoteMediaClient.instance
+          .loadMedia(media, customData: media.customData);
+
+  /// Shows the new song on the TV, on the stream already playing. Called
+  /// when the station poll sees a new song while casting.
+  ///
+  /// The Default Media Receiver only takes new metadata with a new LOAD,
+  /// which restarts the stream for a moment, so one is sent only when what
+  /// the TV shows changes. Our own receiver follows the songs itself.
   Future<void> updateCastMetadata(Station station) async {
-    if (!isCasting.value) return;
+    if (!isCasting.value || _receiverFollowsSongs) return;
     if (_adoptedSession) {
       // Another sender owns this session — they're already pushing
       // metadata. Sending our own LOAD would replace their media.
       return;
     }
     final castUrl = _lastCastStreamUrl;
-    final castType = _lastCastStreamType;
-    if (castUrl == null || castType == null) {
+    if (castUrl == null) {
       _log('updateCastMetadata: no active stream, falling back to full castStation');
       return castStation(station);
     }
-
-    final mediaInfo = _buildMediaInfo(station, castUrl, castType);
+    final key = _metadataKey(station);
+    if (key == _lastMetadataKey) return;
+    _lastMetadataKey = key;
+    _loadGeneration++;
     _log('updateCastMetadata: reloading with updated metadata for ${station.title}');
     try {
-      await GoogleCastRemoteMediaClient.instance.loadMedia(mediaInfo);
-      _log('updateCastMetadata: OK');
+      await loadOnReceiver(_buildMediaInfo(station, castUrl));
     } catch (e) {
       _log('updateCastMetadata: FAILED: $e');
     }
   }
 
-  /// Builds a GoogleCastMediaInformation with current station metadata.
-  /// [streamType] is the API-declared type — currently always a non-HLS
-  /// direct stream because Google Home / Nest audio-only receivers don't
-  /// implement an HLS playlist parser (LOAD hangs in LOADING indefinitely
-  /// regardless of segment format).
+  /// What the TV shows for [station]: its song, artist and artwork.
+  String _metadataKey(Station station) => [
+        station.slug,
+        station.songTitle,
+        station.songArtist,
+        station.rawStationData.now_playing?.song?.thumbnail_url,
+      ].join('|');
+
+  /// The LOAD for [station]'s [streamUrl], with the music metadata the
+  /// Default Media Receiver draws: the station small on top (`albumName`),
+  /// the song large (`title`), its artist, and the song's artwork, else
+  /// the station's (`images[0]`). Without a song, the station's name is
+  /// the title too, as in the app.
+  ///
+  /// The song is the one the receiver plays: it plays live, and so the
+  /// station data has no listening delay while casting. `customData` is
+  /// for our own receiver, which polls the API for the songs.
   GoogleCastMediaInformation _buildMediaInfo(
-      Station station, String trackedUrl, String streamType) {
-    final thumbnailUrl = station.rawStationData.thumbnail_url ?? '';
-    final songThumbnailUrl =
-        station.rawStationData.now_playing?.song?.thumbnail_url;
+      Station station, String streamUrl) {
+    final stationArt =
+        _castImageUrl(station.rawStationData.thumbnail_url ?? '');
+    final songArt = _castImageUrl(
+        station.rawStationData.now_playing?.song?.thumbnail_url ?? '');
+    final images = [
+      for (final url in {songArt, stationArt})
+        if (url.isNotEmpty) GoogleCastImage(url: Uri.parse(url)),
+    ];
+    final song = station.songTitle;
+    final artist = station.songArtist;
+    final contentType = _guessContentType(streamUrl);
 
-    final images = <GoogleCastImage>[];
-    final artUrl = _castImageUrl(songThumbnailUrl ?? thumbnailUrl);
-    if (artUrl.isNotEmpty) {
-      images.add(GoogleCastImage(url: Uri.parse(artUrl)));
-    }
-
-    final subtitle = _buildSubtitle(station);
-    final contentType = _guessContentType(trackedUrl);
-
-    _log('_buildMediaInfo: title=${station.title}, '
-        'artist=${subtitle.isNotEmpty ? subtitle : station.title}, '
-        'streamType=$streamType, contentType=$contentType, artUrl=$artUrl');
+    _log('_buildMediaInfo: station=${station.title}, song=$song, '
+        'artist=$artist, contentType=$contentType, art=${images.length}');
 
     return GoogleCastMediaInformation(
-      contentId: trackedUrl,
+      contentId: streamUrl,
       streamType: CastMediaStreamType.live,
-      contentUrl: Uri.parse(trackedUrl),
+      contentUrl: Uri.parse(streamUrl),
       contentType: contentType,
       metadata: GoogleCastMusicMediaMetadata(
-        title: station.title,
-        albumName: 'Radio Creștin',
-        artist: subtitle.isNotEmpty ? subtitle : station.title,
+        albumName: station.title,
+        title: station.songTitleOrStationName,
+        artist: !station.namesSong || artist.isEmpty ? null : artist,
         images: images,
       ),
+      customData: {
+        'stationSlug': station.slug,
+        'stationTitle': station.title,
+        'stationArtwork': stationArt,
+      },
     );
-  }
-
-  String _buildSubtitle(Station station) {
-    final parts = <String>[];
-    if (station.songTitle.isNotEmpty) parts.add(station.songTitle);
-    if (station.songArtist.isNotEmpty) parts.add(station.songArtist);
-    return parts.join(' — ');
   }
 
   /// Pick a stream for Cast. Skips HLS entirely (audio-only Google/Nest
   /// receivers hang on HLS LOAD) and returns the first non-HLS stream in
   /// API order. Returns null when the station has no non-HLS variant —
   /// those stations cannot be cast.
+  ///
+  /// A TV station is the exception: its HLS carries the picture, which a
+  /// Chromecast or Google TV plays (a speaker can't show it anyway).
   ({String url, String type})? _pickCastStream(Station station) {
     final streams = Utils.getStationStreamObjects(station.rawStationData);
     if (streams.isEmpty) return null;
+
+    if (station.isTv) {
+      final hls = streams.where((s) => (s['url'] ?? '').isNotEmpty);
+      final video = hls.firstWhere((s) => s['type'] == 'HLS',
+          orElse: () => hls.isEmpty ? const {} : hls.first);
+      final url = video['url'];
+      if (url != null && url.isNotEmpty) {
+        return (url: url, type: video['type'] ?? 'HLS');
+      }
+    }
 
     for (final s in streams) {
       final type = s['type'];

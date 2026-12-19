@@ -49,8 +49,8 @@ export default function NoInternetConnection({
             </div>
             <h2>Fără conexiune la internet</h2>
             <p>
-              Verifică rețeaua Wi-Fi sau datele mobile. Redarea va continua
-              automat imediat ce conexiunea revine.
+              Verifică rețeaua Wi-Fi sau datele mobile. Redarea se reia
+              automat când ai din nou acces la internet.
             </p>
             <div className={styles.status}>
               <span className={styles.status_dot} />

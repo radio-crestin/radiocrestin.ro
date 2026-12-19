@@ -10,15 +10,16 @@ import { getRadioBuildSnapshot } from "@/services/announcementsBuild";
 import { getStoryBubblesForBuild } from "@/services/stories";
 
 export async function getStaticPaths() {
-  const { stations } = await getStations();
+  const { stations, maintenance } = await getStations();
   return stations.map((station: IStation) => ({
     params: { station_slug: station.slug },
-    props: { stations },
+    props: { stations, maintenance },
   }));
 }
 
 const { station_slug } = Astro.params;
 const rawStations = Astro.props.stations as IStation[];
+const { maintenance } = Astro.props;
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 const stations = cleanStationsMetadata(rawStations);
 const selectedStation = stations.find((s: IStation) => s.slug === station_slug)!;
@@ -29,6 +30,6 @@ const stories = await getStoryBubblesForBuild();
 ---
 
 <BaseLayout {...seo}>
-  <RadioApp client:load stories={stories} announcements={announcements} stations={toIslandStations(stations)} selectedStation={toIslandStations([selectedStation])[0]} showReviews={true} />
+  <RadioApp client:load stories={stories} announcements={announcements} stations={toIslandStations(stations)} selectedStation={toIslandStations([selectedStation])[0]} showReviews={true} maintenance={maintenance} />
   <PinStations />
 </BaseLayout>

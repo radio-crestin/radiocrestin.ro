@@ -133,8 +133,8 @@ class AnnouncementActions {
       'https://www.radiocrestin.ro/descarca-aplicatia-radio-crestin';
 
   /// The text shared with the link when the announcement sets none.
-  static const _defaultShareText = 'Instalează și tu aplicația Radio Creștin '
-      'și ascultă peste 60 de stații de radio creștin:';
+  static const _defaultShareText = 'Instalează Radio Creștin '
+      'și ascultă peste 60 de posturi de radio creștine.';
 
   /// Opens the system share sheet with the announcement's link and text;
   /// either absent, the listener's own invitation link (which counts the

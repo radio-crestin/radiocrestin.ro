@@ -1,0 +1,17 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}
+The public API reference (/api/v1/docs/): Scalar, from the api_docs app's vendored copy (never a CDN), draws
+/api/v1/schema/. No inline script, so it runs under the strict Content Security Policy.
+{% endcomment %}
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radio Crestin API Docs</title>
+</head>
+<body>
+<div id="radio-crestin-api-reference" data-url="{% url 'api_schema' %}"></div>
+<script src="{% static 'api_docs/vendor/scalar/standalone.js' %}" defer nonce="{{ csp_nonce }}"></script>
+<script src="{% static 'radio_crestin/api_docs.js' %}" defer nonce="{{ csp_nonce }}"></script>
+</body>
+</html>

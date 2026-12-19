@@ -1,0 +1,17 @@
+{
+  "name": "superapp-admin-portal-ui",
+  "private": true,
+  "description": "The admin theme's build: Tailwind (its compiler, scanner and optimizer, through css.mjs: no CLI, no file-watcher package) compiles unfold's Tailwind source plus the theme's tokens and components into one stylesheet; esbuild bundles the theme's scripts; htmx, Alpine.js (its CSP build) and the Roboto fonts are copied as published. Build machine only: projects run without Node.",
+  "license": "MIT",
+  "devDependencies": {
+    "@alpinejs/csp": "3.17.6",
+    "@fontsource/roboto": "5.3.1",
+    "@fontsource/roboto-mono": "5.3.1",
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5",
+    "@tailwindcss/typography": "0.5.20",
+    "esbuild": "0.28.2",
+    "htmx.org": "2.0.11",
+    "tailwindcss": "4.3.5"
+  }
+}

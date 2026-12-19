@@ -1,9 +1,17 @@
 """
 Song metadata monitor — detects song changes via ICY metadata + silence detection.
 
-Runs FFmpeg with the source stream to extract:
-1. ICY metadata (StreamTitle) — authoritative song info from the radio station
-2. Silence detection — catches gaps between songs as backup
+1. ICY metadata (StreamTitle) — authoritative song info from the radio
+   station, read on the connection that carries the audio we publish
+   (input_relay.py or the transcoder ffmpeg's log, ffmpeg_log.py), which
+   hand each title over with the moment they read it (audio_titles.py). A
+   stall on that connection delays the audio and its titles alike; this
+   monitor's own connection drifted from the audio by every such stall.
+2. Silence detection — this monitor's own FFmpeg reads the stream, logs each
+   silence of the source and how long it lasted; index.json carries the one
+   in progress (`silent_since`), so health_server can report dead air (a
+   source sending silence). The StreamTitles it reads are the song titles
+   only while the audio connection has given none (no ICY on it).
 
 Writes song history to a 15-minute file tree:
   /data/metadata/index.json              → current song + aggregated info
@@ -15,11 +23,11 @@ partial file. A restarted monitor (supervised restart, container restart
 with the data volume kept) continues the song timeline from index.json:
 the playlists it feeds continue across such restarts too.
 
-A song's `started_at` is the wall-clock time its StreamTitle was read, minus
-the station's `id3_metadata_delay_offset` (from station.json, written by
-scraper_engine). That one value feeds index.json, the playlist's
-EXT-X-DATERANGE / EXT-X-RC-METADATA-CHANGED and the API history, so all of
-them describe the same instant. Song starts only move forward: a new song
+A song's `started_at` is the wall-clock time its StreamTitle was read on the
+audio connection, minus the station's `id3_metadata_delay_offset` (from
+station.json, written by scraper_engine). That one value feeds index.json,
+the playlist's EXT-X-DATERANGE / EXT-X-RC-METADATA-CHANGED and the API
+history, so all of them describe the same instant. Song starts only move forward: a new song
 starts at least MIN_SONG_SECONDS after the current one.
 
 Runs as a background process alongside the main FFmpeg transcoder.
@@ -37,6 +45,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import audio_titles
 import posthog_reporter
 import song_titles
 
@@ -75,6 +84,9 @@ MAX_DELAY_OFFSET = 30.0
 # larger offset would date it earlier: durations stay positive and every
 # song gets its own whole-second EPOCH.
 MIN_SONG_SECONDS = 1.0
+# How often the audio connection's latest title is looked at. The title is
+# dated by when it was read there, not by when it is seen here.
+AUDIO_TITLE_POLL = 0.25
 # A restored current song is carried over only when the previous process
 # was alive this recently. After a longer outage it ends when that process
 # was last alive, instead of stretching over the whole gap.
@@ -83,7 +95,11 @@ RESTORE_MAX_GAP = 120
 # `-progress` output is `key=value` lines (out_time_us=..., progress=...).
 _PROGRESS_LINE = re.compile(r"^[a-z][a-z0-9_]*=")
 _MEDIA_TIME = re.compile(r"^out_time_(?:us|ms)=(\d+)$")
-_SILENCE = re.compile(r"silencedetect.*silence_start:\s*([\d.]+)")
+# silencedetect reports a silence once the source has stayed below -40 dB
+# for this long, and again when it sounds (or ends) with its length.
+SILENCE_MIN_SECONDS = 1.5
+_SILENCE_START = re.compile(r"silencedetect.*silence_start:")
+_SILENCE_END = re.compile(r"silencedetect.*silence_duration:\s*([\d.]+)")
 
 # Current song state
 _current_song = {
@@ -92,14 +108,27 @@ _current_song = {
     "raw": "",
     "started_at": 0,
     "started_at_iso": "",
+    # When its StreamTitle was read on the audio connection, before the delay offset: audio_signature
+    # sends it, and Django measures the station's ICY delay against the song's audio
+    # (services/audio_sync.py).
+    "detected_at": None,
 }
 _song_history: list[dict] = []
 _lock = threading.Lock()
 # When the stream last delivered media (or a title); see READER_STALL_TIMEOUT.
 _reader_alive_at = 0.0
+# Wall-clock start of the silence the source is in; None while it sounds.
+_silent_since: float | None = None
 _current_proc: subprocess.Popen | None = None
 # The out-of-range offset last logged, so a clamp is logged once per value.
 _clamp_logged_offset: float | None = None
+# Once the audio connection has given a title, it is the only title source.
+_audio_titles_seen = False
+# When the latest audio-connection title handled was read; one read before
+# the previous process last wrote index.json was handled by it.
+_audio_title_read_at = 0.0
+# Titles come from two threads (this reader, the audio titles' follower).
+_title_lock = threading.Lock()
 
 
 def _parse_stream_title(raw: str) -> tuple[str, str]:
@@ -246,6 +275,7 @@ def _restore_state() -> None:
     the previous process was last alive: the audio after the gap is a new
     song instance, even when the station announces the same title.
     """
+    global _audio_title_read_at
     try:
         with open(INDEX_PATH, "r") as f:
             data = json.load(f)
@@ -253,6 +283,7 @@ def _restore_state() -> None:
         recent = data.get("recent") or []
         alive_at = float(data.get("monitor_alive_at")
                          or data.get("updated_at") or 0)
+        _audio_title_read_at = float(data.get("updated_at") or 0)
     except (FileNotFoundError, json.JSONDecodeError, AttributeError,
             TypeError, ValueError):
         return
@@ -270,7 +301,8 @@ def _restore_state() -> None:
                 outage_ended = _end_current_song(
                     max(alive_at, _current_song["started_at"]))
                 _current_song.update(title="", artist="", raw="",
-                                     started_at=0, started_at_iso="")
+                                     started_at=0, started_at_iso="",
+                                     detected_at=None)
     if outage_ended:
         _archive_song(outage_ended)
     carried = restored and not outage_ended
@@ -284,7 +316,8 @@ def _save_index():
     """Write index.json with current song and recent history.
 
     `monitor_alive_at` lets health_server tell a stalled monitor from a
-    station that simply did not change songs.
+    station that simply did not change songs; `silent_since` lets it tell a
+    pause from dead air.
     """
     with _lock:
         now = time.time()
@@ -296,6 +329,7 @@ def _save_index():
                 "%Y-%m-%dT%H:%M:%S+0000"
             ),
             "monitor_alive_at": _reader_alive_at,
+            "silent_since": _silent_since,
         }
     try:
         _write_json_atomic(INDEX_PATH, data, indent=1)
@@ -303,7 +337,8 @@ def _save_index():
         print(f"metadata: index write error: {e}", flush=True)
 
 
-def _on_song_change(raw_title: str, epoch: float):
+def _on_song_change(raw_title: str, epoch: float, detected_at: float | None = None,
+                    source: str = ""):
     """Handle a song change event.
 
     The previous song ends and the new one becomes current in one step
@@ -322,6 +357,7 @@ def _on_song_change(raw_title: str, epoch: float):
         "raw": raw_title,
         "started_at": epoch,
         "started_at_iso": iso,
+        "detected_at": detected_at,
     }
 
     with _lock:
@@ -330,31 +366,72 @@ def _on_song_change(raw_title: str, epoch: float):
     if ended:
         _archive_song(ended)
     _save_index()
-    print(f"metadata: song change: {artist} - {title}", flush=True)
+    read_by = f" (read by {source})" if source else ""
+    print(f"metadata: song change: {artist} - {title}{read_by}", flush=True)
 
 
-def _on_title(raw_title: str, detected_at: float) -> None:
+def _on_title(raw_title: str, detected_at: float, source: str = "") -> None:
     """A StreamTitle was read. Only a title different from the current
     song is a song change: ffmpeg re-announces the current title at every
     (re)connect, and dating it again would invent a song boundary."""
-    with _lock:
-        current = _current_song["raw"]
-        current_start = _current_song["started_at"]
-    if raw_title == current:
+    with _title_lock:
+        with _lock:
+            current = _current_song["raw"]
+            current_start = _current_song["started_at"]
+        if raw_title == current:
+            return
+        started_at = song_started_at(detected_at, _load_delay_offset())
+        if current:
+            started_at = max(started_at, current_start + MIN_SONG_SECONDS)
+        _on_song_change(raw_title, started_at, detected_at, source)
+
+
+def _on_reader_title(raw_title: str, detected_at: float) -> None:
+    """A StreamTitle read on this monitor's own connection: the song's
+    title only while the audio connection has given none."""
+    if not _audio_titles_seen:
+        _on_title(raw_title, detected_at, "metadata_monitor")
+
+
+def _audio_title_tick() -> None:
+    """Take the audio connection's latest title, dated when it was read
+    there, if it is one not handled yet."""
+    global _audio_titles_seen, _audio_title_read_at
+    entry = audio_titles.latest()
+    if entry is None:
         return
-    started_at = song_started_at(detected_at, _load_delay_offset())
-    if current:
-        started_at = max(started_at, current_start + MIN_SONG_SECONDS)
-    _on_song_change(raw_title, started_at)
+    if not _audio_titles_seen:
+        _audio_titles_seen = True
+        print(f"metadata: titles come from the audio connection "
+              f"({entry['source']}), no longer from this monitor's own",
+              flush=True)
+    if entry["read_at"] <= _audio_title_read_at:
+        return
+    _audio_title_read_at = entry["read_at"]
+    _on_title(entry["raw"], entry["read_at"], entry["source"])
 
 
-def _on_silence(epoch: float, duration: float):
-    """Handle silence detection (possible song boundary)."""
-    # Only log — ICY metadata is the primary song change signal
-    print(
-        f"metadata: silence at {epoch:.0f} ({duration:.1f}s)",
-        flush=True,
-    )
+def _follow_audio_titles():
+    while True:
+        try:
+            _audio_title_tick()
+        except Exception as e:
+            print(f"metadata: audio title error: {e}", flush=True)
+        time.sleep(AUDIO_TITLE_POLL)
+
+
+def _on_silence_start(detected_at: float) -> None:
+    """The source went quiet SILENCE_MIN_SECONDS ago: a pause, or dead air.
+    Not a song boundary: ICY metadata is the song change signal."""
+    global _silent_since
+    _silent_since = detected_at - SILENCE_MIN_SECONDS
+    print(f"metadata: silence started at {_silent_since:.0f}", flush=True)
+
+
+def _on_silence_end(duration: float) -> None:
+    global _silent_since
+    _silent_since = None
+    print(f"metadata: silence ended after {duration:.1f}s", flush=True)
 
 
 def _decode_line(raw: bytes) -> str:
@@ -364,10 +441,7 @@ def _decode_line(raw: bytes) -> str:
     and many Romanian stations send Windows-1250 (ş, ţ, â, î), not UTF-8.
     Strict UTF-8 decoding raised mid-read and leaked the FFmpeg child.
     """
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("cp1250", errors="replace")
+    return song_titles.decode(raw)
 
 
 def _monitor_ffmpeg_output(proc):
@@ -391,11 +465,13 @@ def _monitor_ffmpeg_output(proc):
         title = song_titles.title_from_ffmpeg_line(line)
         if title is not None:
             _mark_alive()
-            _on_title(title, time.time())
+            _on_reader_title(title, time.time())
             continue
 
-        if _SILENCE.search(line):
-            _on_silence(time.time(), 0)
+        if _SILENCE_START.search(line):
+            _on_silence_start(time.time())
+        elif (end := _SILENCE_END.search(line)):
+            _on_silence_end(float(end.group(1)))
 
 
 def _ffmpeg_command() -> list[str]:
@@ -418,7 +494,7 @@ def _ffmpeg_command() -> list[str]:
         "-reconnect_delay_max", "30",
         "-i", STREAM_URL,
         # Silence detection filter (low CPU)
-        "-af", "silencedetect=noise=-40dB:d=1.5",
+        "-af", f"silencedetect=noise=-40dB:d={SILENCE_MIN_SECONDS}",
         # Null output — we only care about stderr metadata
         "-f", "null", "-",
     ]
@@ -443,9 +519,12 @@ def _run_ffmpeg_once(cmd) -> int:
     The child is stopped and reaped on every exit path, so a parse error
     can never leave an orphan behind (it used to: one leaked per retry).
     """
-    global _current_proc
+    global _current_proc, _silent_since
     # A new process gets the full stall timeout to connect.
     _mark_alive()
+    # Its silencedetect starts afresh: a silence the last reader was in
+    # ends with it, and is reported again once the new reader hears it.
+    _silent_since = None
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     _current_proc = proc
     try:
@@ -514,7 +593,7 @@ def main():
     _restore_state()
     _mark_alive()
 
-    for target in (_periodic_index_update, _watchdog):
+    for target in (_periodic_index_update, _watchdog, _follow_audio_titles):
         threading.Thread(target=target, daemon=True).start()
 
     # Run the metadata extractor (blocks)

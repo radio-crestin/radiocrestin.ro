@@ -191,28 +191,3 @@ final class HomeTopTests: XCTestCase {
         XCTAssertFalse(top.isPastFirstRow)
     }
 }
-
-/// What is drawn over the page leaves the screen with it.
-@MainActor
-final class MovesWithPageTests: XCTestCase {
-
-    func test_the_buttons_show_whole_with_the_page_at_its_top() {
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: 0), 1)
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: -200), 1)
-    }
-
-    /// A row is 417 pt: the buttons' lower edge would still show along
-    /// the screen's top.
-    func test_the_buttons_are_gone_once_the_page_is_a_row_up() {
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: -417), 0)
-        XCTAssertEqual(MovesWithPage.opacity(pageTop: -3000), 0)
-    }
-
-    func test_the_buttons_fade_as_they_reach_the_screens_top() {
-        let opacity = MovesWithPage.opacity(
-            pageTop: -HomeLayout.heroControlsTop + 40
-        )
-
-        XCTAssertEqual(opacity, 0.5, accuracy: 0.001)
-    }
-}

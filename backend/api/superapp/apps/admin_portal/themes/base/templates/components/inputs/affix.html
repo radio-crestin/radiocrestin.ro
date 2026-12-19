@@ -1,0 +1,4 @@
+{% load ui %}{% comment %}
+A text or number input with words or an icon inside its box (components/inputs/affix.py: AffixInput, CurrencyInput,
+PercentInput). The box carries the ring and the focus; the affixes describe the field (aria-describedby).
+{% endcomment %}<span class="el-control{% if widget.align == 'end' %} is-end{% endif %}">{% if widget.icon %}<span class="el-control-ic">{% icon widget.icon size=16 %}</span>{% endif %}{% if widget.prefix %}<span class="el-control-affix"{% if widget.prefix_id %} id="{{ widget.prefix_id }}"{% endif %}>{{ widget.prefix }}</span>{% endif %}{% include "django/forms/widgets/input.html" %}{% if widget.suffix %}<span class="el-control-affix"{% if widget.suffix_id %} id="{{ widget.suffix_id }}"{% endif %}>{{ widget.suffix }}</span>{% endif %}</span>

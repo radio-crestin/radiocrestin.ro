@@ -12,6 +12,7 @@ import 'package:radio_crestin/constants.dart';
 import 'package:radio_crestin/performance_monitor.dart';
 import 'package:radio_crestin/seek_mode_manager.dart';
 import 'package:radio_crestin/services/analytics_service.dart';
+import 'package:radio_crestin/services/api_maintenance.dart';
 import 'package:radio_crestin/services/audible_now_playing_resolver.dart';
 import 'package:radio_crestin/services/audible_song_policy.dart';
 import 'package:radio_crestin/services/car_play_layout.dart';
@@ -21,12 +22,15 @@ import 'package:radio_crestin/services/now_playing_sanitizer.dart';
 import 'package:radio_crestin/services/play_count_service.dart';
 import 'package:radio_crestin/services/private_stations_service.dart';
 import 'package:radio_crestin/services/song_history_service.dart';
+import 'package:radio_crestin/services/home_display.dart';
+import 'package:radio_crestin/services/station_filter.dart';
 import 'package:radio_crestin/services/station_sort_service.dart';
 import 'package:radio_crestin/queries/getStations.graphql.dart';
 import 'package:radio_crestin/graphql_rest_mappings.dart';
 import 'package:radio_crestin/services/hls_timeline.dart' show SongBoundaryHint;
 import 'package:radio_crestin/services/image_cache_service.dart';
 import 'package:radio_crestin/types/Station.dart';
+import 'package:radio_crestin/types/station_platform.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -135,6 +139,9 @@ class StationDataService {
   /// Network restore and mobile-data/WiFi switches (see [_watchNetwork]).
   final List<StreamSubscription<bool>> _networkSubscriptions = [];
 
+  /// The API entering and leaving maintenance (see [_watchMaintenance]).
+  StreamSubscription<bool>? _maintenanceSubscription;
+
   /// Mutex over the sync pipeline. All paths funnel through `enqueueSync`,
   /// so a single in-flight call is enough — overlapping triggers coalesce
   /// into [_pendingReasons].
@@ -220,6 +227,33 @@ class StationDataService {
   /// is final on the server (see [_looksAhead]); empty otherwise.
   Map<int, Map<String, dynamic>> _listeningAhead = {};
 
+  /// The songs the live and listening lists named lately, by id: a song
+  /// heard from the playlist's tag gets its lyrics flag and moods from
+  /// here, as the live list named it minutes before it is heard.
+  final Map<int, Map<String, dynamic>> _songsSeen = {};
+
+  /// Songs [_songsSeen] keeps; the oldest go first.
+  static const _songsSeenLimit = 300;
+
+  /// Remembers the songs [nowPlayingRows] name ([_songsSeen]).
+  void _rememberSongs(Iterable<Object?> nowPlayingRows) {
+    for (final row in nowPlayingRows) {
+      final song = _songOf(row);
+      final id = song?['id'];
+      if (song == null || id is! int) continue;
+      _songsSeen
+        ..remove(id)
+        ..[id] = song;
+    }
+    while (_songsSeen.length > _songsSeenLimit) {
+      _songsSeen.remove(_songsSeen.keys.first);
+    }
+  }
+
+  /// The song [songId] as a list named it lately; null if none did.
+  Map<String, dynamic>? _songSeen(int? songId) =>
+      songId == null ? null : _songsSeen[songId];
+
   /// Lookahead cursor (Unix seconds, 10s-rounded); 0 while not fetched.
   int _listeningAheadCursor = 0;
 
@@ -258,24 +292,43 @@ class StationDataService {
   Duration Function()? getListeningDelay;
 
   /// When true, show LIVE now-playing metadata for the playing station instead
-  /// of the HLS-buffered (delayed) metadata. Set on Android TV: the buffered
-  /// audio lag is acceptable on a 10-foot UI, and the live song is what users
-  /// expect to see. Mobile leaves this false (delayed/aligned metadata).
+  /// of the HLS-buffered (delayed) metadata. Every platform leaves it false:
+  /// Android TV set it and showed the live song, its picture, its like
+  /// target and "Melodii recente" two minutes ahead of the audio it played
+  /// behind live (the seek offset applies there too). Kept for tests.
   bool preferLiveMetadata = false;
 
   // ---------------------------------------------------------------------------
   // Streams
   // ---------------------------------------------------------------------------
 
+  /// The stations this app may show ([StationPlatform.screen]); the car
+  /// (CarPlay, Android Auto) shows the phone's. Every list, search, link and
+  /// widget is made from it, so a station left out here is unknown to them.
   final BehaviorSubject<List<Station>> stations = BehaviorSubject.seeded(<Station>[]);
   final BehaviorSubject<List<Station>> filteredStations = BehaviorSubject.seeded(<Station>[]);
   final BehaviorSubject<List<String>> favoriteStationSlugs = BehaviorSubject.seeded([]);
 
-  /// Slugs of the stations the listener hid, oldest first.
+  /// Which stations the listener has the app list (Settings' "Stații
+  /// afișate"): all, all but some, or only some. [hiddenStationSlugs]
+  /// follows it.
+  final BehaviorSubject<StationFilter> stationFilter =
+      BehaviorSubject.seeded(const StationFilter());
+
+  /// How the station lists are laid out and which categories show
+  /// (Settings' "Aranjare" and "Categorii"), applied after
+  /// [stationFilter]. See [HomeDisplay].
+  final BehaviorSubject<HomeDisplay> homeDisplay =
+      BehaviorSubject.seeded(const HomeDisplay());
+
+  /// Slugs of the stations [stationFilter] leaves out, oldest hidden first
+  /// ("Doar unele": every station not chosen, in catalog order).
   ///
   /// A hidden station leaves every list: the home page, its favorites, the
-  /// search, CarPlay and Android Auto. [stations] still holds it, so it
-  /// keeps playing, and showing its song, while it is the current station.
+  /// search, CarPlay, Android Auto and the home screen widgets. [stations]
+  /// still holds it, so it keeps playing, and showing its song, while it is
+  /// the current station. A hidden favorite stays in
+  /// [favoriteStationSlugs]: shown again, it is back among the favorites.
   final BehaviorSubject<List<String>> hiddenStationSlugs =
       BehaviorSubject.seeded([]);
   final BehaviorSubject<List<Query$GetStations$station_groups>> stationGroups =
@@ -350,6 +403,9 @@ class StationDataService {
   static const _favoriteStationsKey = 'favoriteStationSlugs';
   static const _favoriteOrderKeptKey = 'favorite_order_kept';
   static const _hiddenStationsKey = 'hiddenStationSlugs';
+  static const _onlyStationsKey = 'onlyStationSlugs';
+  static const _stationFilterModeKey = 'stationFilterMode';
+  static const _homeDisplayKey = 'homeDisplay';
   static const _startedFromFavoritesKey = 'started_from_favorites';
   static const _startedFromGroupKey = 'started_from_group';
   static const _cachedStationsKey = 'cached_stations_data';
@@ -458,7 +514,8 @@ class StationDataService {
 
   Future<void> initialize() async {
     // Before the first list is built, so a hidden station never shows.
-    _initHiddenStationSlugs();
+    _initStationFilter();
+    _initHomeDisplay();
     _initFilteredStationsStream();
     await _initFavoriteStationSlugs();
     // Once the catalog is known: from the cache, or only from the network.
@@ -468,7 +525,26 @@ class StationDataService {
           onError: (Object _) {},
         );
     _watchNetwork();
+    _watchMaintenance();
     await _bootstrap();
+  }
+
+  /// Hides the API's live data while the API is in maintenance (see
+  /// [_withoutApiData]) and brings it back when it ends: the sync that
+  /// follows fetches what changed meanwhile, then the list shows it.
+  void _watchMaintenance() {
+    _maintenanceSubscription = ApiMaintenance.instance.active.stream
+        .distinct()
+        .skip(1)
+        .listen((inMaintenance) {
+      _log("API maintenance ${inMaintenance ? 'started' : 'ended'}");
+      if (inMaintenance) {
+        if (stations.value.isNotEmpty) _publishMerged(force: true);
+        return;
+      }
+      unawaited(enqueueSync(SyncReason.networkRestored)
+          .then((_) => _publishMerged()));
+    });
   }
 
   /// Reacts to connectivity changes. Each stream replays its current value
@@ -662,6 +738,8 @@ class StationDataService {
       subscription.cancel();
     }
     _networkSubscriptions.clear();
+    _maintenanceSubscription?.cancel();
+    _maintenanceSubscription = null;
     _resolver.cancelAll();
     _audibleRequest++;
     _audibleRecheck++;
@@ -845,6 +923,7 @@ class StationDataService {
     final listening = await listeningFuture;
     final aheadRows = await aheadFuture;
     var changed = false;
+    _rememberSongs([...?listening?.values, ...?aheadRows?.values]);
     if (listening != null) {
       _listeningNowPlaying = listening;
       _listeningCursor = ts;
@@ -1183,8 +1262,10 @@ class StationDataService {
     return [
       for (final station in merged)
         station.id == overlay.stationId
-            ? _rebuild(station,
-                (json) => _withNowPlaying(json, overlay.row.nowPlaying))
+            ? _rebuild(
+                station,
+                (json) => _withNowPlaying(json, overlay.row.nowPlaying,
+                    alsoKnown: _songSeen(overlay.row.songId)))
             : station,
     ];
   }
@@ -1194,6 +1275,26 @@ class StationDataService {
     final now = _now();
     return [
       for (final station in merged) _sanitized(station, now),
+    ];
+  }
+
+  /// [merged] without what only the API can keep true, while it is in
+  /// maintenance ([ApiMaintenance]): the song, the listeners, whether the
+  /// station is up, and its reviews. The cached copy would show a song
+  /// played hours ago as playing now. Every screen then shows a station
+  /// as one without a song: its name and logo.
+  static List<Station> _withoutApiData(List<Station> merged) {
+    if (!ApiMaintenance.instance.isActive) return merged;
+    return [
+      for (final station in merged)
+        Station(
+          rawStationData: station.rawStationData.copyWith(
+            now_playing: null,
+            uptime: null,
+            total_listeners: null,
+            reviews: const [],
+          ),
+        ),
     ];
   }
 
@@ -1239,18 +1340,24 @@ class StationDataService {
     return [...privateOnly, ..._publicStations];
   }
 
-  /// Publishes the merged catalog (with the listening timeline, the audible
-  /// overlay on top of it and the display sanitizer) to [stations].
+  /// Publishes the merged catalog's stations this app may show (with the
+  /// listening timeline, the audible overlay on top of it and the display
+  /// sanitizer) to [stations].
   /// Change-gated by default so a no-op refresh doesn't churn downstream
   /// streams; [force] bypasses the gate for structural changes (bootstrap,
   /// full refresh, private list cleared). Returns whether it emitted.
   bool _publishMerged({bool force = false}) {
-    final merged = _sanitizedForDisplay(_withAudibleOverlay(
-        _withListeningTimeline(_mergePublicPrivate())));
+    final merged = _withoutApiData(_sanitizedForDisplay(_withAudibleOverlay(
+        _withListeningTimeline(_shownHere(_mergePublicPrivate())))));
     if (!force && !hasStationsChanged(stations.value, merged)) return false;
     stations.add(merged);
     return true;
   }
+
+  static List<Station> _shownHere(List<Station> all) => [
+        for (final station in all)
+          if (station.isShownOn(StationPlatform.screen)) station,
+      ];
 
   // ---------------------------------------------------------------------------
   // Favorites
@@ -1350,18 +1457,52 @@ class StationDataService {
   // ---------------------------------------------------------------------------
 
   /// Hides [station] from every station list, or shows it again. See
-  /// [hiddenStationSlugs].
+  /// [hiddenStationSlugs] and [StationFilter.withHidden].
   Future<void> setStationIsHidden(Station station, bool isHidden) async {
-    final hidden = hiddenStationSlugs.value;
-    if (hidden.contains(station.slug) == isHidden) return;
-    _log("setStationIsHidden: ${station.slug} $isHidden");
-    hiddenStationSlugs.add(isHidden
-        ? [...hidden, station.slug]
-        : hidden.where((slug) => slug != station.slug).toList());
-    final prefs = GetIt.instance<SharedPreferences>();
-    await prefs.setString(
-        _hiddenStationsKey, json.encode(hiddenStationSlugs.value));
+    final slug = station.slug as String;
+    if (hiddenStationSlugs.value.contains(slug) == isHidden) return;
+    _log("setStationIsHidden: $slug $isHidden");
+    await setStationFilter(
+        stationFilter.value.withHidden(slug, isHidden, _catalogSlugs));
   }
+
+  /// Takes the listener's choice of stations, and keeps it on the device.
+  Future<void> setStationFilter(StationFilter filter) async {
+    if (filter == stationFilter.value) return;
+    _log("setStationFilter: ${filter.mode.name} "
+        "${filter.hidden.length} hidden, ${filter.only.length} only");
+    stationFilter.add(filter);
+    final prefs = GetIt.instance<SharedPreferences>();
+    await prefs.setString(_stationFilterModeKey, filter.mode.name);
+    await prefs.setString(_hiddenStationsKey, json.encode(filter.hidden));
+    await prefs.setString(_onlyStationsKey, json.encode(filter.only));
+  }
+
+  /// Takes the listener's layout and categories, and keeps them on the
+  /// device.
+  Future<void> setHomeDisplay(HomeDisplay display) async {
+    if (display == homeDisplay.value) return;
+    _log("setHomeDisplay: ${display.layout.name} ${display.categories.name} "
+        "${display.hiddenCategories.length} hidden");
+    homeDisplay.add(display);
+    await GetIt.instance<SharedPreferences>()
+        .setString(_homeDisplayKey, json.encode(display.toJson()));
+  }
+
+  void _initHomeDisplay() {
+    final stored =
+        GetIt.instance<SharedPreferences>().getString(_homeDisplayKey);
+    if (stored == null) return;
+    try {
+      homeDisplay.add(HomeDisplay.fromJson(
+          Map<String, dynamic>.from(json.decode(stored) as Map)));
+    } catch (e) {
+      _log("Error loading $_homeDisplayKey: $e");
+    }
+  }
+
+  List<String> get _catalogSlugs =>
+      [for (final s in stations.value) s.slug as String];
 
   /// The catalog the listener sees: [stations] without the hidden ones.
   List<Station> get visibleStations => _withoutHidden(stations.value);
@@ -1375,22 +1516,48 @@ class StationDataService {
     ];
   }
 
+  /// [list] without the stations the filter leaves out. Asks the filter
+  /// itself, not [hiddenStationSlugs], which follows a new catalog a
+  /// moment later.
   List<Station> _withoutHidden(List<Station> list) {
-    final hidden = hiddenStationSlugs.value;
+    final hidden = _hiddenAmong(stations.value);
     if (hidden.isEmpty) return list;
-    final slugs = hidden.toSet();
-    return list.where((s) => !slugs.contains(s.slug)).toList();
+    return list.where((s) => !hidden.contains(s.slug)).toList();
   }
 
-  /// Synchronous: the instance loaded at startup already holds the value.
-  void _initHiddenStationSlugs() {
-    final stored =
-        GetIt.instance<SharedPreferences>().getString(_hiddenStationsKey);
-    if (stored == null) return;
+  Set<String> _hiddenAmong(List<Station> catalog) => stationFilter.value
+      .hiddenAmong([for (final s in catalog) s.slug as String]).toSet();
+
+  /// Synchronous: the instance loaded at startup already holds the values.
+  /// Before "Posturi afișate", hidden stations were kept without a mode:
+  /// such a list starts in "Ascunde unele", so they stay hidden.
+  void _initStationFilter() {
+    final prefs = GetIt.instance<SharedPreferences>();
+    final hidden = _storedSlugs(prefs, _hiddenStationsKey);
+    final storedMode = prefs.getString(_stationFilterModeKey);
+    stationFilter.add(StationFilter(
+      mode: storedMode == null && hidden.isNotEmpty
+          ? StationFilterMode.hideSome
+          : StationFilterMode.byName(storedMode),
+      hidden: hidden,
+      only: _storedSlugs(prefs, _onlyStationsKey),
+    ));
+    Rx.combineLatest2<StationFilter, List<Station>, List<String>>(
+      stationFilter.stream,
+      stations.stream,
+      (filter, all) =>
+          filter.hiddenAmong([for (final s in all) s.slug as String]),
+    ).distinct(listEquals).listen(hiddenStationSlugs.add);
+  }
+
+  List<String> _storedSlugs(SharedPreferences prefs, String key) {
+    final stored = prefs.getString(key);
+    if (stored == null) return const [];
     try {
-      hiddenStationSlugs.add(List<String>.from(json.decode(stored)));
+      return List<String>.from(json.decode(stored));
     } catch (e) {
-      _log("Error loading hidden stations: $e");
+      _log("Error loading $key: $e");
+      return const [];
     }
   }
 
@@ -1488,11 +1655,13 @@ class StationDataService {
   }
 
   /// Cheap fingerprint of what a cold start renders before the network
-  /// answers: the station set, names, logos, stream URLs and groups.
+  /// answers: the station set, names, logos, stream URLs, platforms and
+  /// groups.
   static String _stationsCacheKey(Query$GetStations data) => [
         for (final s in data.stations)
           '${s.id}|${s.slug}|${s.title}|${s.thumbnail_url}|${s.station_type}|'
-              '${s.station_streams.map((e) => e.stream_url).join(',')}',
+              '${s.station_streams.map((e) => e.stream_url).join(',')}|'
+              '${s.platforms?.join(',')}',
         for (final g in data.station_groups)
           'g${g.id}:${g.station_to_station_groups.length}',
       ].join(';');
@@ -1792,6 +1961,7 @@ class StationDataService {
         _withUptime(json, metadata['uptime']);
         final nowPlaying = metadata['now_playing'];
         if (nowPlaying is! Map<String, dynamic>) return json;
+        _rememberSongs([nowPlaying]);
         json['total_listeners'] = nowPlaying['listeners'];
         return _withNowPlaying(json, nowPlaying);
       });
@@ -1824,19 +1994,81 @@ class StationDataService {
   /// [stationJson] with `now_playing` taken from an API-shaped [nowPlaying]
   /// (live list, history row or B14 hint). Shared by the live merge and the
   /// audible overlay.
+  ///
+  /// The song keeps the details the station's previous row, or [alsoKnown]
+  /// (the same song in another list, [_songSeen]), knew of it
+  /// ([_withKnownDetails]).
   static Map<String, dynamic> _withNowPlaying(
     Map<String, dynamic> stationJson,
-    Map<String, dynamic> nowPlaying,
-  ) {
+    Map<String, dynamic> nowPlaying, {
+    Map<String, dynamic>? alsoKnown,
+  }) {
     final previous = stationJson['now_playing'];
+    final song = _withKnownDetails(
+      _withKnownDetails(_songJson(nowPlaying['song']), _songOf(previous)),
+      alsoKnown,
+    );
     stationJson['now_playing'] = {
       '__typename': 'StationNowPlayingType',
       // The metadata API has no now_playing.id; keep the previous one.
       'id': previous is Map<String, dynamic> ? previous['id'] ?? 0 : 0,
       'timestamp': nowPlaying['timestamp'],
-      'song': _songJson(nowPlaying['song']),
+      ..._recordingOf(nowPlaying['recording_started_at'] != null
+          ? nowPlaying
+          : _samePlay(previous, nowPlaying)),
+      'song': song,
     };
     return stationJson;
+  }
+
+  /// When [nowPlaying]'s recording started and the rate it plays at, both
+  /// from one source; null when unmeasured.
+  static Map<String, dynamic> _recordingOf(Map<String, dynamic>? nowPlaying) =>
+      {
+        'recording_started_at': nowPlaying?['recording_started_at'],
+        'recording_rate': nowPlaying?['recording_rate'],
+      };
+
+  /// [previous] when it is the same play as [nowPlaying]: the recording's
+  /// start and rate are measured after the song starts, so a source read
+  /// before that lacks them while the previous row has them.
+  static Map<String, dynamic>? _samePlay(
+    Object? previous,
+    Map<String, dynamic> nowPlaying,
+  ) {
+    if (previous is! Map<String, dynamic>) return null;
+    final start = DateTime.tryParse('${nowPlaying['timestamp']}');
+    final previousStart = DateTime.tryParse('${previous['timestamp']}');
+    final sameStart = start != null &&
+        previousStart != null &&
+        start.isAtSameMomentAs(previousStart);
+    final sameSong =
+        _songOf(previous)?['id'] == _songJson(nowPlaying['song'])?['id'];
+    return sameStart && sameSong ? previous : null;
+  }
+
+  static Map<String, dynamic>? _songOf(Object? nowPlaying) =>
+      nowPlaying is Map<String, dynamic> &&
+              nowPlaying['song'] is Map<String, dynamic>
+          ? nowPlaying['song'] as Map<String, dynamic>
+          : null;
+
+  /// [song] with what [known], the same song from the live or listening
+  /// list, says that [song] doesn't: a song heard from the playlist's tag
+  /// (B14 hint) has no `has_lyrics` or `categories`, and would otherwise
+  /// hide its lyrics button.
+  static Map<String, dynamic>? _withKnownDetails(
+    Map<String, dynamic>? song,
+    Map<String, dynamic>? known,
+  ) {
+    if (song == null || known == null || known['id'] != song['id']) {
+      return song;
+    }
+    return {
+      ...song,
+      'has_lyrics': song['has_lyrics'] ?? known['has_lyrics'],
+      'categories': song['categories'] ?? known['categories'],
+    };
   }
 
   /// GraphQL `SongType` JSON, or null when [song] lacks an id or a name.
@@ -1852,6 +2084,12 @@ class StationDataService {
       'id': song['id'],
       'name': song['name'],
       'thumbnail_url': song['thumbnail_url'],
+      // The heard song keeps it, so the lyrics button follows that song.
+      'has_lyrics': song['has_lyrics'] is bool ? song['has_lyrics'] : null,
+      // And its moods, which the TV's background pictures follow.
+      'categories': song['categories'] is List
+          ? (song['categories'] as List).whereType<String>().toList()
+          : null,
       'artist': hasArtist
           ? {
               '__typename': 'ArtistType',
@@ -2195,12 +2433,12 @@ class StationDataService {
 
   void _initFilteredStationsStream() {
     Rx.combineLatest3<Query$GetStations$station_groups?, List<Station>,
-        List<String>, List<Station>>(
+        StationFilter, List<Station>>(
       selectedStationGroup.stream,
       stations.stream,
-      hiddenStationSlugs.stream,
-      (group, all, hidden) =>
-          filterByGroup(group, all, hiddenSlugs: hidden.toSet()),
+      stationFilter.stream,
+      (group, all, _) =>
+          filterByGroup(group, all, hiddenSlugs: _hiddenAmong(all)),
     ).listen((filtered) => filteredStations.add(filtered));
   }
 

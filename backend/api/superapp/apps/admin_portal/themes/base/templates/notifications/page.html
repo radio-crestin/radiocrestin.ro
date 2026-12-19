@@ -1,0 +1,31 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n ui %}
+{% comment %}
+The Notifications page (notifications/views.py NotificationsPage; DESIGN_SYSTEM.md §14): the count cards (All · Action
+required · Updates, kept in the address as ?kind=), the person's notifications in one card, unread "action required"
+first, read ones without the dot, then "Viewing 1–20 of N results" with Previous and Next. The cards and the pager load
+only #ui-content (htmx); "Mark all as read" is the header's action.
+{% endcomment %}
+{% block page %}
+    {% partialdef ui-content inline %}
+        {% url "admin:notifications" as page_url %}
+        <section id="ui-content" class="el-notif-page" aria-label="{% translate 'Notifications' %}">
+            {% include "notifications/_cards.html" with fetch=page_url target="ui-content" swap="outerHTML" push=True %}
+            <div class="el-card el-notif-card">
+                {% if notifications %}
+                    <ul class="el-notif-list">{% for n in notifications %}<li>{% include "notifications/_row.html" %}</li>{% endfor %}</ul>
+                {% else %}
+                    {% include "notifications/_empty.html" %}
+                {% endif %}
+            </div>
+            {% if page_obj.paginator.count %}
+                <nav class="el-notif-pager" aria-label="{% translate 'Pages' %}" data-ui-page-turn>
+                    <span class="el-num">{% blocktranslate with start=page_obj.start_index end=page_obj.end_index total=page_obj.paginator.count trimmed %}Viewing <b>{{ start }}–{{ end }}</b> of <b>{{ total }}</b> results{% endblocktranslate %}</span>
+                    <span class="el-grow"></span>
+                    {% if page_obj.has_previous %}{% querystring p=page_obj.previous_page_number as previous %}<a class="el-btn el-btn-sm" href="{{ previous }}" hx-get="{{ previous }}" hx-target="#ui-content" hx-swap="outerHTML" hx-push-url="true">{% translate "Previous" %}</a>{% else %}<button type="button" class="el-btn el-btn-sm" disabled>{% translate "Previous" %}</button>{% endif %}
+                    {% if page_obj.has_next %}{% querystring p=page_obj.next_page_number as next %}<a class="el-btn el-btn-sm" href="{{ next }}" hx-get="{{ next }}" hx-target="#ui-content" hx-swap="outerHTML" hx-push-url="true">{% translate "Next" %}</a>{% else %}<button type="button" class="el-btn el-btn-sm" disabled>{% translate "Next" %}</button>{% endif %}
+                </nav>
+            {% endif %}
+        </section>
+    {% endpartialdef %}
+{% endblock %}

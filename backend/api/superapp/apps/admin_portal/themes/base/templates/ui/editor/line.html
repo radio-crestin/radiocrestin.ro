@@ -1,0 +1,34 @@
+{% load i18n ui unfold %}{% comment %}
+One line item (lines.html): its summary row (title × quantity, the amount, ✎) and its sub-form, open while it is
+edited ("Item details" with the live maths "€1,200.00 × 1 = €1,200.00", the title and quantity side by side, the
+price, the inline's other fields; Cancel, "Add and add another", "Add item" — "Save and add another" / "Save" for a
+saved line, "Remove item" left). A line marked for deletion stays in the form, hidden, until the next save.
+{% endcomment %}{% with form=row.form %}<li class="el-ed-line" data-ed-line="{{ row.index }}"{% if open %} data-open{% endif %}{% if row.saved %} data-saved{% endif %}{% if row.deleted %} hidden{% endif %}>
+    <div class="el-ed-line-sum"{% if open %} hidden{% endif %}>
+        <span class="el-ed-line-name"><span class="el-ed-line-title">{{ row.title }}</span> <span class="el-ed-line-qty">× {{ row.quantity }}</span></span>
+        <span class="el-ed-line-amount">{{ row.amount }}</span>
+        <button type="button" class="el-btn el-btn-ghost el-btn-icon el-btn-sm" data-ed-line-edit title="{% trans 'Edit item' %}" aria-label="{% blocktrans with name=row.title %}Edit {{ name }}{% endblocktrans %}">{% icon "edit" size=14 %}</button>
+    </div>
+    <div class="el-ed-line-form" role="group" aria-labelledby="ui-ed-line-{{ form.prefix }}"{% if not open %} hidden{% endif %}>
+        <div class="el-ed-line-head">
+            <h3 id="ui-ed-line-{{ form.prefix }}">{% trans "Item details" %}</h3>
+            <output class="el-ed-maths" data-ed-maths aria-live="polite"></output>
+        </div>
+        {% if form.non_field_errors %}{% component "ui/components/callout.html" with tone="bad" icon="error" role="alert" %}{% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}{% endif %}
+        <div class="el-ed-line-grid">
+            {% include "ui/editor/input.html" with bound=row.title_field field_css="el-ed-line-title-field" %}
+            {% include "ui/editor/input.html" with bound=row.quantity_field field_css="el-ed-line-qty-field" %}
+            {% include "ui/editor/input.html" with bound=row.price_field field_css="el-ed-line-price-field" %}
+            {% for bound in row.others %}{% include "ui/editor/input.html" %}{% endfor %}
+        </div>
+        {% for bound in row.hidden %}{{ bound }}{% endfor %}
+        {% if row.delete %}<span hidden>{{ row.delete }}</span>{% endif %}
+        <div class="el-ed-line-foot">
+            {% if row.saved and row.delete %}<button type="button" class="el-btn el-btn-ghost el-btn-sm el-btn-dangerous" data-ed-line-remove>{% trans "Remove item" %}</button>{% endif %}
+            <span class="el-grow"></span>
+            <button type="button" class="el-btn el-btn-sm" data-ed-line-cancel>{% trans "Cancel" %}</button>
+            <button type="button" class="el-btn el-btn-sm" data-ed-line-commit="another">{% if row.saved %}{% trans "Save and add another" %}{% else %}{% trans "Add and add another" %}{% endif %}</button>
+            <button type="button" class="el-btn el-btn-primary el-btn-sm" data-ed-line-commit><span class="el-spinner" aria-hidden="true"></span>{% if row.saved %}{% trans "Save" %}{% else %}{% trans "Add item" %}{% endif %}</button>
+        </div>
+    </div>
+</li>{% endwith %}

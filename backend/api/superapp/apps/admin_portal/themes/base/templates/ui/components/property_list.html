@@ -1,0 +1,23 @@
+{% load i18n ui %}{% comment %}
+A property list (themes/dashboard/DESIGN_SYSTEM.md §9 "Property list"): each label (14/20 600, --text) above its value
+(14/20); a small icon before a value, IDs mono with a copy button, related records as links, "Edit ✎" after a value
+that has its own dialog (DetailRow.edit). After six rows (three on a phone) the rest
+waits behind "Show more". Arguments: rows (ui.pages.DetailRow: label, value, mono, copy, href, hint, icon, edit), columns (two
+columns of rows, for a wide card), shown (rows before "Show more", default 6).
+    {% include "ui/components/property_list.html" with rows=ui_details_rows %}
+{% endcomment %}<div class="el-plist-wrap" x-data="elPropertyList" x-bind:class="{ 'is-open': more }">
+    <dl class="el-plist{% if columns %} el-plist-2{% endif %}">
+        {% for row in rows %}
+            <div class="el-plist-row{% if forloop.counter > shown|default:6 %} is-more{% endif %}{% if forloop.counter > 3 %} is-more-phone{% endif %}">
+                <dt>{{ row.label }}</dt>
+                <dd>
+                    {% if row.icon %}<span class="el-plist-ic" aria-hidden="true">{% icon row.icon size=14 %}</span>{% endif %}{% if row.value is None or row.value == "" %}<span class="el-muted">—</span>{% else %}{% if row.href %}<a class="el-link" href="{{ row.href }}">{% endif %}<span{% if row.mono %} class="el-mono el-plist-id"{% endif %}>{{ row.value }}</span>{% if row.href %}</a>{% endif %}{% if row.copy %} <button type="button" class="el-copy" data-copy="{{ row.value|striptags }}" data-copied="{% trans 'Copied' %}" title="{% trans 'Copy' %}" aria-label="{% blocktrans with label=row.label %}Copy {{ label }}{% endblocktrans %}">{% icon "clipboard" size=13 %}</button>{% endif %}{% endif %}{% if row.edit %} <a class="el-plist-edit" href="{{ row.edit }}" data-ui-dialog data-ui-size="sm" data-no-prefetch aria-label="{% blocktrans with label=row.label|lower %}Edit {{ label }}{% endblocktrans %}">{% trans "Edit" %}{% icon "edit" size=13 %}</a>{% endif %}
+                    {% if row.hint %}<div class="el-hint">{{ row.hint }}</div>{% endif %}
+                </dd>
+            </div>
+        {% endfor %}
+    </dl>
+    {% if rows|length > 3 %}
+        <button type="button" class="el-linkish el-plist-more{% if rows|length <= shown|default:6 %} is-phone-only{% endif %}" x-on:click="toggle()" x-bind:aria-expanded="more"><span x-show="!more">{% trans "Show more" %}</span><span x-cloak x-show="more">{% trans "Show less" %}</span></button>
+    {% endif %}
+</div>

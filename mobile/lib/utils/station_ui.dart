@@ -1,5 +1,6 @@
 import '../types/Station.dart';
 import '../types/playlist_item.dart';
+import 'romanian_count.dart';
 
 /// Localized subtitle line for a station wherever it is listed or shown in a
 /// player (station list rows, mini player, full player and the CarPlay /
@@ -31,16 +32,22 @@ String? computeStationSubtitle({
       if (itemTitle.isNotEmpty) return itemTitle;
       final base = isRomanian ? 'Listă de redare' : 'Playlist';
       if (playlistItemCount > 0) {
-        final noun = isRomanian
-            ? (playlistItemCount == 1 ? 'element' : 'elemente')
-            : (playlistItemCount == 1 ? 'item' : 'items');
+        if (isRomanian) {
+          final items = romanianCount(
+            playlistItemCount,
+            one: 'element',
+            many: 'elemente',
+          );
+          return '$base · $items';
+        }
+        final noun = playlistItemCount == 1 ? 'item' : 'items';
         return '$base · $playlistItemCount $noun';
       }
       return base;
     case StationMediaType.tv:
       if (songLine.isNotEmpty) return songLine;
       if (tvLiveFallback) {
-        return isRomanian ? 'Transmisiune live' : 'Live broadcast';
+        return isRomanian ? 'Transmisiune în direct' : 'Live broadcast';
       }
       return null;
     case StationMediaType.radio:
@@ -53,7 +60,7 @@ String? computeStationSubtitle({
 /// mini player.
 ///
 /// True for live TV channels and for playlist stations whose first *playable*
-/// item is a video. Radio and audio-first playlists keep the mini-player-only
+/// item is a video (a file or a YouTube clip). Radio and audio-first playlists keep the mini-player-only
 /// behavior. Pure so the decision is unit-testable.
 bool stationOpensFullPlayerOnTap(Station station) {
   if (station.isTv) return true;
@@ -61,13 +68,22 @@ bool stationOpensFullPlayerOnTap(Station station) {
   return false;
 }
 
-/// Returns true when the first playable playlist entry is a video. Items of an
+/// Returns true when the first playable playlist entry is a video or a
+/// YouTube clip. Items of an
 /// unrecognized ([PlaylistItemType.unknown]) kind are never playable, so they
 /// are skipped; the first recognized entry decides.
 bool _firstPlayableIsVideo(List<PlaylistItem> items) {
   for (final item in items) {
-    if (item.type == PlaylistItemType.unknown) continue;
-    return item.type == PlaylistItemType.video;
+    switch (item.type) {
+      case PlaylistItemType.unknown:
+        continue;
+      case PlaylistItemType.video:
+      case PlaylistItemType.youtube:
+      case PlaylistItemType.youtubePlaylist:
+        return true;
+      case PlaylistItemType.audio:
+        return false;
+    }
   }
   return false;
 }

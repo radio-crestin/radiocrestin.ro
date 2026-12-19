@@ -1,0 +1,37 @@
+{% load i18n ui %}{% comment %}
+The Filter button and its popover (ui/filters/popover.py; DESIGN_SYSTEM.md §10 "Filter"), Stripe's: the button reads
+"Filter", or "2 filters" in the accent while filters are applied. The popover lists the list's filters (the applied
+ones first, each with its value as a pill whose ⊗ removes it; a search field when there are many); a field swaps the
+popover to its own view: ‹ back, its name, an operator, the value and a full-width Apply that waits for a value
+(ui/list/filter_field.html). Apply writes the filter into the URL as plain lookups and fetches the results
+(elFilterPop, elFilterField: js/components/filters.js); its contents are built when it first opens. Esc closes it from any level; on a phone it is a bottom sheet
+over a dimmed page (a tap on it closes the sheet: the popover's click outside).
+Context: cl, request, ui_today.
+{% endcomment %}{% with fields=cl.ui_filters pills=cl.ui_pills %}{% if fields %}<div class="el-filter" x-data="elFilterPop" data-path="{{ request.path }}">
+    <button type="button" class="el-btn el-filter-btn{% if pills %} is-active{% endif %}" x-ref="trigger" aria-haspopup="dialog" x-bind:aria-expanded="open" aria-controls="ui-filter-pop" x-on:click="toggle()">
+        {% icon "filter" size=14 %}<span>{% if pills %}{% blocktrans count n=pills|length %}{{ n }} filter{% plural %}{{ n }} filters{% endblocktrans %}{% else %}{% trans "Filter" %}{% endif %}</span>
+    </button>
+    <div class="el-filter-scrim" aria-hidden="true" x-cloak x-show="open" x-transition.opacity></div>
+    <div class="el-pop el-filter-pop" id="ui-filter-pop" role="dialog" aria-label="{% trans 'Filter' %}" x-ref="pop" x-cloak x-show="open" x-anchor.bottom-end.offset.6="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)"><template x-if="built"><div class="el-pop-body">
+        <div class="el-filter-list" x-show="!field">
+            <h2 class="el-filter-title">{% trans "Filter" %}</h2>
+            {% if fields|length > 8 %}<div class="el-filter-q">{% icon "search" size=14 %}<input type="search" class="el-filter-q-input" placeholder="{% trans 'Search filters' %}" aria-label="{% trans 'Search filters' %}" autocomplete="off" x-ref="q" x-on:input="search($event)"></div>{% endif %}
+            <ul class="el-filter-fields">
+                {% for item in fields %}{% if item.active %}{% include "ui/list/filter_row.html" %}{% endif %}{% endfor %}
+                {% for item in fields %}{% if not item.active %}{% include "ui/list/filter_row.html" %}{% endif %}{% endfor %}
+            </ul>
+            <p class="el-filter-none" x-cloak x-show="nothing">{% trans "No filter by that name." %}</p>
+        </div>
+        {% for item in fields %}
+            <form class="el-filter-field" x-cloak x-show="isField('{{ item.key }}')" x-data="elFilterField" data-key="{{ item.key }}" data-kind="{{ item.kind }}" data-names="{{ item.names|json_attr }}" data-expected="{{ item.expected|json_attr }}" data-today="{{ ui_today }}"{% if item.search_url %} data-search="{{ item.search_url }}"{% endif %} novalidate x-on:submit.prevent="apply()" x-on:input="refresh()" x-on:change="refresh()">
+                <div class="el-filter-field-head">
+                    <button type="button" class="el-filter-back" x-on:click="back()" aria-label="{% trans 'Back to the filters' %}">{% icon "chevleft" size=16 %}</button>
+                    <h3>{{ item.title }}</h3>
+                </div>
+                {% include "ui/list/filter_field.html" %}
+                <button type="submit" class="el-btn el-btn-primary el-filter-apply" x-bind:disabled="!ready">{% trans "Apply" %}</button>
+            </form>
+        {% endfor %}
+    </div></template>
+    </div>
+</div>{% endif %}{% endwith %}

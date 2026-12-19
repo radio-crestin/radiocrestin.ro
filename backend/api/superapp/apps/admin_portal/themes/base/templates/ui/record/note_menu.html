@@ -1,0 +1,12 @@
+{% load i18n ui %}{% comment %}
+A note's "…" in the timeline (ui_record note_menu): "Pin to page" / "Unpin" (a POST that swaps "Recent activity")
+for whoever may write notes, and "Delete note" (red, a small confirmation) for its author. Arguments: note, pin, delete.
+{% endcomment %}{% if pin or delete %}<div class="el-menu el-tl-menu" x-data="elMenu">
+    <button type="button" class="el-btn el-btn-sm el-btn-icon el-btn-ghost" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()" aria-label="{% trans 'Note actions' %}" data-tip="{% trans 'Note actions' %}">{% icon "dots" size=16 %}</button>
+    <div class="el-pop el-menu-pop el-pop-motion" role="menu" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-pop-in" x-transition:enter-start="el-pop-from" x-transition:leave="el-pop-out" x-transition:leave-end="el-pop-from" x-anchor.bottom-end.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+        <div class="el-pop-list">
+            {% if pin %}<form method="post" action="{{ pin }}" hx-post="{{ pin }}" hx-target="#ui-activity" hx-swap="outerHTML" class="contents">{% csrf_token %}<button type="submit" role="menuitem" tabindex="-1" class="el-pop-opt" x-on:click="close()">{% icon "pin" size=16 css="el-opt-ic" %}<span class="el-opt-main"><span>{% if note.pinned %}{% trans "Unpin" %}{% else %}{% trans "Pin to page" %}{% endif %}</span></span></button></form>{% endif %}
+            {% if delete %}{% if pin %}<div class="el-pop-sep" role="separator"></div>{% endif %}<a href="{{ delete }}" role="menuitem" tabindex="-1" class="el-pop-opt danger" data-ui-dialog data-ui-size="sm" data-no-prefetch x-on:click="close()">{% icon "trash" size=16 css="el-opt-ic" %}<span class="el-opt-main"><span>{% trans "Delete note" %}</span></span></a>{% endif %}
+        </div>
+    </div>
+</div>{% endif %}

@@ -395,7 +395,21 @@ const documentNodeQueryGetStations = DocumentNode(
                   selectionSet: null,
                 ),
                 FieldNode(
+                  name: NameNode(value: 'platforms'),
+                  alias: null,
+                  arguments: [],
+                  directives: [],
+                  selectionSet: null,
+                ),
+                FieldNode(
                   name: NameNode(value: 'audio_gain_db'),
+                  alias: null,
+                  arguments: [],
+                  directives: [],
+                  selectionSet: null,
+                ),
+                FieldNode(
+                  name: NameNode(value: 'playlist_refresh_seconds'),
                   alias: null,
                   arguments: [],
                   directives: [],
@@ -595,6 +609,20 @@ const documentNodeQueryGetStations = DocumentNode(
                         selectionSet: null,
                       ),
                       FieldNode(
+                        name: NameNode(value: 'recording_started_at'),
+                        alias: null,
+                        arguments: [],
+                        directives: [],
+                        selectionSet: null,
+                      ),
+                      FieldNode(
+                        name: NameNode(value: 'recording_rate'),
+                        alias: null,
+                        arguments: [],
+                        directives: [],
+                        selectionSet: null,
+                      ),
+                      FieldNode(
                         name: NameNode(value: 'song'),
                         alias: null,
                         arguments: [],
@@ -617,6 +645,20 @@ const documentNodeQueryGetStations = DocumentNode(
                             ),
                             FieldNode(
                               name: NameNode(value: 'thumbnail_url'),
+                              alias: null,
+                              arguments: [],
+                              directives: [],
+                              selectionSet: null,
+                            ),
+                            FieldNode(
+                              name: NameNode(value: 'has_lyrics'),
+                              alias: null,
+                              arguments: [],
+                              directives: [],
+                              selectionSet: null,
+                            ),
+                            FieldNode(
+                              name: NameNode(value: 'categories'),
                               alias: null,
                               arguments: [],
                               directives: [],
@@ -970,7 +1012,9 @@ class Query$GetStations$stations {
     required this.station_streams,
     this.station_type,
     this.hls_dvr_stream_url,
+    this.platforms,
     this.audio_gain_db,
+    this.playlist_refresh_seconds,
     this.playlist_items,
     required this.posts,
     this.uptime,
@@ -996,7 +1040,9 @@ class Query$GetStations$stations {
     final l$station_streams = json['station_streams'];
     final l$station_type = json['station_type'];
     final l$hls_dvr_stream_url = json['hls_dvr_stream_url'];
+    final l$platforms = json['platforms'];
     final l$audio_gain_db = json['audio_gain_db'];
+    final l$playlist_refresh_seconds = json['playlist_refresh_seconds'];
     final l$playlist_items = json['playlist_items'];
     final l$posts = json['posts'];
     final l$uptime = json['uptime'];
@@ -1026,7 +1072,11 @@ class Query$GetStations$stations {
           .toList(),
       station_type: (l$station_type as String?),
       hls_dvr_stream_url: (l$hls_dvr_stream_url as String?),
+      platforms: (l$platforms as List<dynamic>?)
+          ?.map((e) => (e as String))
+          .toList(),
       audio_gain_db: (l$audio_gain_db as num?)?.toDouble(),
+      playlist_refresh_seconds: (l$playlist_refresh_seconds as int?),
       playlist_items: (l$playlist_items as List<dynamic>?)
           ?.map(
             (e) => Query$GetStations$stations$playlist_items.fromJson(
@@ -1094,7 +1144,11 @@ class Query$GetStations$stations {
 
   final String? hls_dvr_stream_url;
 
+  final List<String>? platforms;
+
   final double? audio_gain_db;
+
+  final int? playlist_refresh_seconds;
 
   final List<Query$GetStations$stations$playlist_items>? playlist_items;
 
@@ -1144,8 +1198,12 @@ class Query$GetStations$stations {
     _resultData['station_type'] = l$station_type;
     final l$hls_dvr_stream_url = hls_dvr_stream_url;
     _resultData['hls_dvr_stream_url'] = l$hls_dvr_stream_url;
+    final l$platforms = platforms;
+    _resultData['platforms'] = l$platforms?.map((e) => e).toList();
     final l$audio_gain_db = audio_gain_db;
     _resultData['audio_gain_db'] = l$audio_gain_db;
+    final l$playlist_refresh_seconds = playlist_refresh_seconds;
+    _resultData['playlist_refresh_seconds'] = l$playlist_refresh_seconds;
     final l$playlist_items = playlist_items;
     _resultData['playlist_items'] = l$playlist_items
         ?.map((e) => e.toJson())
@@ -1181,7 +1239,9 @@ class Query$GetStations$stations {
     final l$station_streams = station_streams;
     final l$station_type = station_type;
     final l$hls_dvr_stream_url = hls_dvr_stream_url;
+    final l$platforms = platforms;
     final l$audio_gain_db = audio_gain_db;
+    final l$playlist_refresh_seconds = playlist_refresh_seconds;
     final l$playlist_items = playlist_items;
     final l$posts = posts;
     final l$uptime = uptime;
@@ -1205,7 +1265,9 @@ class Query$GetStations$stations {
       Object.hashAll(l$station_streams.map((v) => v)),
       l$station_type,
       l$hls_dvr_stream_url,
+      l$platforms == null ? null : Object.hashAll(l$platforms.map((v) => v)),
       l$audio_gain_db,
+      l$playlist_refresh_seconds,
       l$playlist_items == null
           ? null
           : Object.hashAll(l$playlist_items.map((v) => v)),
@@ -1313,9 +1375,30 @@ class Query$GetStations$stations {
     if (l$hls_dvr_stream_url != lOther$hls_dvr_stream_url) {
       return false;
     }
+    final l$platforms = platforms;
+    final lOther$platforms = other.platforms;
+    if (l$platforms != null && lOther$platforms != null) {
+      if (l$platforms.length != lOther$platforms.length) {
+        return false;
+      }
+      for (int i = 0; i < l$platforms.length; i++) {
+        final l$platforms$entry = l$platforms[i];
+        final lOther$platforms$entry = lOther$platforms[i];
+        if (l$platforms$entry != lOther$platforms$entry) {
+          return false;
+        }
+      }
+    } else if (l$platforms != lOther$platforms) {
+      return false;
+    }
     final l$audio_gain_db = audio_gain_db;
     final lOther$audio_gain_db = other.audio_gain_db;
     if (l$audio_gain_db != lOther$audio_gain_db) {
+      return false;
+    }
+    final l$playlist_refresh_seconds = playlist_refresh_seconds;
+    final lOther$playlist_refresh_seconds = other.playlist_refresh_seconds;
+    if (l$playlist_refresh_seconds != lOther$playlist_refresh_seconds) {
       return false;
     }
     final l$playlist_items = playlist_items;
@@ -1409,7 +1492,9 @@ abstract class CopyWith$Query$GetStations$stations<TRes> {
     List<Query$GetStations$stations$station_streams>? station_streams,
     String? station_type,
     String? hls_dvr_stream_url,
+    List<String>? platforms,
     double? audio_gain_db,
+    int? playlist_refresh_seconds,
     List<Query$GetStations$stations$playlist_items>? playlist_items,
     List<Query$GetStations$stations$posts>? posts,
     Query$GetStations$stations$uptime? uptime,
@@ -1488,7 +1573,9 @@ class _CopyWithImpl$Query$GetStations$stations<TRes>
     Object? station_streams = _undefined,
     Object? station_type = _undefined,
     Object? hls_dvr_stream_url = _undefined,
+    Object? platforms = _undefined,
     Object? audio_gain_db = _undefined,
+    Object? playlist_refresh_seconds = _undefined,
     Object? playlist_items = _undefined,
     Object? posts = _undefined,
     Object? uptime = _undefined,
@@ -1545,9 +1632,15 @@ class _CopyWithImpl$Query$GetStations$stations<TRes>
       hls_dvr_stream_url: hls_dvr_stream_url == _undefined
           ? _instance.hls_dvr_stream_url
           : (hls_dvr_stream_url as String?),
+      platforms: platforms == _undefined
+          ? _instance.platforms
+          : (platforms as List<String>?),
       audio_gain_db: audio_gain_db == _undefined
           ? _instance.audio_gain_db
           : (audio_gain_db as double?),
+      playlist_refresh_seconds: playlist_refresh_seconds == _undefined
+          ? _instance.playlist_refresh_seconds
+          : (playlist_refresh_seconds as int?),
       playlist_items: playlist_items == _undefined
           ? _instance.playlist_items
           : (playlist_items
@@ -1682,7 +1775,9 @@ class _CopyWithStubImpl$Query$GetStations$stations<TRes>
     List<Query$GetStations$stations$station_streams>? station_streams,
     String? station_type,
     String? hls_dvr_stream_url,
+    List<String>? platforms,
     double? audio_gain_db,
+    int? playlist_refresh_seconds,
     List<Query$GetStations$stations$playlist_items>? playlist_items,
     List<Query$GetStations$stations$posts>? posts,
     Query$GetStations$stations$uptime? uptime,
@@ -2458,6 +2553,8 @@ class Query$GetStations$stations$now_playing {
   Query$GetStations$stations$now_playing({
     required this.id,
     required this.timestamp,
+    this.recording_started_at,
+    this.recording_rate,
     this.song,
     this.$__typename = 'StationNowPlayingType',
   });
@@ -2467,11 +2564,15 @@ class Query$GetStations$stations$now_playing {
   ) {
     final l$id = json['id'];
     final l$timestamp = json['timestamp'];
+    final l$recording_started_at = json['recording_started_at'];
+    final l$recording_rate = json['recording_rate'];
     final l$song = json['song'];
     final l$$__typename = json['__typename'];
     return Query$GetStations$stations$now_playing(
       id: (l$id as int),
       timestamp: (l$timestamp as String),
+      recording_started_at: (l$recording_started_at as String?),
+      recording_rate: (l$recording_rate as num?)?.toDouble(),
       song: l$song == null
           ? null
           : Query$GetStations$stations$now_playing$song.fromJson(
@@ -2485,6 +2586,10 @@ class Query$GetStations$stations$now_playing {
 
   final String timestamp;
 
+  final String? recording_started_at;
+
+  final double? recording_rate;
+
   final Query$GetStations$stations$now_playing$song? song;
 
   final String $__typename;
@@ -2495,6 +2600,10 @@ class Query$GetStations$stations$now_playing {
     _resultData['id'] = l$id;
     final l$timestamp = timestamp;
     _resultData['timestamp'] = l$timestamp;
+    final l$recording_started_at = recording_started_at;
+    _resultData['recording_started_at'] = l$recording_started_at;
+    final l$recording_rate = recording_rate;
+    _resultData['recording_rate'] = l$recording_rate;
     final l$song = song;
     _resultData['song'] = l$song?.toJson();
     final l$$__typename = $__typename;
@@ -2506,9 +2615,18 @@ class Query$GetStations$stations$now_playing {
   int get hashCode {
     final l$id = id;
     final l$timestamp = timestamp;
+    final l$recording_started_at = recording_started_at;
+    final l$recording_rate = recording_rate;
     final l$song = song;
     final l$$__typename = $__typename;
-    return Object.hashAll([l$id, l$timestamp, l$song, l$$__typename]);
+    return Object.hashAll([
+      l$id,
+      l$timestamp,
+      l$recording_started_at,
+      l$recording_rate,
+      l$song,
+      l$$__typename,
+    ]);
   }
 
   @override
@@ -2528,6 +2646,16 @@ class Query$GetStations$stations$now_playing {
     final l$timestamp = timestamp;
     final lOther$timestamp = other.timestamp;
     if (l$timestamp != lOther$timestamp) {
+      return false;
+    }
+    final l$recording_started_at = recording_started_at;
+    final lOther$recording_started_at = other.recording_started_at;
+    if (l$recording_started_at != lOther$recording_started_at) {
+      return false;
+    }
+    final l$recording_rate = recording_rate;
+    final lOther$recording_rate = other.recording_rate;
+    if (l$recording_rate != lOther$recording_rate) {
       return false;
     }
     final l$song = song;
@@ -2565,6 +2693,8 @@ abstract class CopyWith$Query$GetStations$stations$now_playing<TRes> {
   TRes call({
     int? id,
     String? timestamp,
+    String? recording_started_at,
+    double? recording_rate,
     Query$GetStations$stations$now_playing$song? song,
     String? $__typename,
   });
@@ -2587,6 +2717,8 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing<TRes>
   TRes call({
     Object? id = _undefined,
     Object? timestamp = _undefined,
+    Object? recording_started_at = _undefined,
+    Object? recording_rate = _undefined,
     Object? song = _undefined,
     Object? $__typename = _undefined,
   }) => _then(
@@ -2595,6 +2727,12 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing<TRes>
       timestamp: timestamp == _undefined || timestamp == null
           ? _instance.timestamp
           : (timestamp as String),
+      recording_started_at: recording_started_at == _undefined
+          ? _instance.recording_started_at
+          : (recording_started_at as String?),
+      recording_rate: recording_rate == _undefined
+          ? _instance.recording_rate
+          : (recording_rate as double?),
       song: song == _undefined
           ? _instance.song
           : (song as Query$GetStations$stations$now_playing$song?),
@@ -2626,6 +2764,8 @@ class _CopyWithStubImpl$Query$GetStations$stations$now_playing<TRes>
   call({
     int? id,
     String? timestamp,
+    String? recording_started_at,
+    double? recording_rate,
     Query$GetStations$stations$now_playing$song? song,
     String? $__typename,
   }) => _res;
@@ -2639,6 +2779,8 @@ class Query$GetStations$stations$now_playing$song {
     required this.id,
     required this.name,
     this.thumbnail_url,
+    this.has_lyrics,
+    this.categories,
     this.artist,
     this.$__typename = 'SongType',
   });
@@ -2649,12 +2791,18 @@ class Query$GetStations$stations$now_playing$song {
     final l$id = json['id'];
     final l$name = json['name'];
     final l$thumbnail_url = json['thumbnail_url'];
+    final l$has_lyrics = json['has_lyrics'];
+    final l$categories = json['categories'];
     final l$artist = json['artist'];
     final l$$__typename = json['__typename'];
     return Query$GetStations$stations$now_playing$song(
       id: (l$id as int),
       name: (l$name as String),
       thumbnail_url: (l$thumbnail_url as String?),
+      has_lyrics: (l$has_lyrics as bool?),
+      categories: (l$categories as List<dynamic>?)
+          ?.map((e) => (e as String))
+          .toList(),
       artist: l$artist == null
           ? null
           : Query$GetStations$stations$now_playing$song$artist.fromJson(
@@ -2670,6 +2818,10 @@ class Query$GetStations$stations$now_playing$song {
 
   final String? thumbnail_url;
 
+  final bool? has_lyrics;
+
+  final List<String>? categories;
+
   final Query$GetStations$stations$now_playing$song$artist? artist;
 
   final String $__typename;
@@ -2682,6 +2834,10 @@ class Query$GetStations$stations$now_playing$song {
     _resultData['name'] = l$name;
     final l$thumbnail_url = thumbnail_url;
     _resultData['thumbnail_url'] = l$thumbnail_url;
+    final l$has_lyrics = has_lyrics;
+    _resultData['has_lyrics'] = l$has_lyrics;
+    final l$categories = categories;
+    _resultData['categories'] = l$categories?.map((e) => e).toList();
     final l$artist = artist;
     _resultData['artist'] = l$artist?.toJson();
     final l$$__typename = $__typename;
@@ -2694,12 +2850,16 @@ class Query$GetStations$stations$now_playing$song {
     final l$id = id;
     final l$name = name;
     final l$thumbnail_url = thumbnail_url;
+    final l$has_lyrics = has_lyrics;
+    final l$categories = categories;
     final l$artist = artist;
     final l$$__typename = $__typename;
     return Object.hashAll([
       l$id,
       l$name,
       l$thumbnail_url,
+      l$has_lyrics,
+      l$categories == null ? null : Object.hashAll(l$categories.map((v) => v)),
       l$artist,
       l$$__typename,
     ]);
@@ -2727,6 +2887,27 @@ class Query$GetStations$stations$now_playing$song {
     final l$thumbnail_url = thumbnail_url;
     final lOther$thumbnail_url = other.thumbnail_url;
     if (l$thumbnail_url != lOther$thumbnail_url) {
+      return false;
+    }
+    final l$has_lyrics = has_lyrics;
+    final lOther$has_lyrics = other.has_lyrics;
+    if (l$has_lyrics != lOther$has_lyrics) {
+      return false;
+    }
+    final l$categories = categories;
+    final lOther$categories = other.categories;
+    if (l$categories != null && lOther$categories != null) {
+      if (l$categories.length != lOther$categories.length) {
+        return false;
+      }
+      for (int i = 0; i < l$categories.length; i++) {
+        final l$categories$entry = l$categories[i];
+        final lOther$categories$entry = lOther$categories[i];
+        if (l$categories$entry != lOther$categories$entry) {
+          return false;
+        }
+      }
+    } else if (l$categories != lOther$categories) {
       return false;
     }
     final l$artist = artist;
@@ -2765,6 +2946,8 @@ abstract class CopyWith$Query$GetStations$stations$now_playing$song<TRes> {
     int? id,
     String? name,
     String? thumbnail_url,
+    bool? has_lyrics,
+    List<String>? categories,
     Query$GetStations$stations$now_playing$song$artist? artist,
     String? $__typename,
   });
@@ -2788,6 +2971,8 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing$song<TRes>
     Object? id = _undefined,
     Object? name = _undefined,
     Object? thumbnail_url = _undefined,
+    Object? has_lyrics = _undefined,
+    Object? categories = _undefined,
     Object? artist = _undefined,
     Object? $__typename = _undefined,
   }) => _then(
@@ -2799,6 +2984,12 @@ class _CopyWithImpl$Query$GetStations$stations$now_playing$song<TRes>
       thumbnail_url: thumbnail_url == _undefined
           ? _instance.thumbnail_url
           : (thumbnail_url as String?),
+      has_lyrics: has_lyrics == _undefined
+          ? _instance.has_lyrics
+          : (has_lyrics as bool?),
+      categories: categories == _undefined
+          ? _instance.categories
+          : (categories as List<String>?),
       artist: artist == _undefined
           ? _instance.artist
           : (artist as Query$GetStations$stations$now_playing$song$artist?),
@@ -2831,6 +3022,8 @@ class _CopyWithStubImpl$Query$GetStations$stations$now_playing$song<TRes>
     int? id,
     String? name,
     String? thumbnail_url,
+    bool? has_lyrics,
+    List<String>? categories,
     Query$GetStations$stations$now_playing$song$artist? artist,
     String? $__typename,
   }) => _res;

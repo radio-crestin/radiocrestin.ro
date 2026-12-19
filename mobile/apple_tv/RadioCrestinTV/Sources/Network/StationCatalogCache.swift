@@ -15,17 +15,36 @@ import Foundation
 ///
 /// The categories are saved with the stations, so the home screen opens
 /// with its rows in place.
+///
+/// The app also ships a catalog (`loadBundled`), the last resort when the
+/// API does not answer and nothing was saved: live API, then the saved
+/// catalog, then the bundled one, which is never saved over the cache.
 struct StationCatalogCache {
     /// Where the catalog is kept. Nil keeps nothing.
     let fileURL: URL?
 
-    init(fileURL: URL? = Self.defaultFileURL) {
+    /// The catalog shipped in the app; nil ships none.
+    let bundledFileURL: URL?
+
+    init(fileURL: URL? = Self.defaultFileURL, bundledFileURL: URL? = nil) {
         self.fileURL = fileURL
+        self.bundledFileURL = bundledFileURL
     }
+
+    /// The app's: its Caches directory, and the catalog it ships.
+    static let app = StationCatalogCache(bundledFileURL: Self.appBundledFileURL)
 
     static let defaultFileURL: URL? = FileManager.default
         .urls(for: .cachesDirectory, in: .userDomainMask).first?
         .appendingPathComponent("station-catalog.json")
+
+    /// `Resources/bundled-catalog.json`, refreshed with
+    /// `scripts/update_bundled_catalog.py`: the stations the Apple TV may
+    /// show, their streams, logos, playlists and categories, without songs,
+    /// uptime, listeners or reviews, which would be stale.
+    static let appBundledFileURL: URL? = Bundle.main.url(
+        forResource: "bundled-catalog", withExtension: "json"
+    )
 
     /// The saved catalog. Nil when there is none: a first launch, a purged
     /// cache, or a save that no longer decodes into `Station`.
@@ -43,6 +62,22 @@ struct StationCatalogCache {
                 .map { StationCatalog(stations: $0) }
         guard let catalog, !catalog.stations.isEmpty else { return nil }
         return catalog
+    }
+
+    /// The catalog shipped in the app, without the stations the Apple TV
+    /// may not show; nil when there is none or it does not decode.
+    func loadBundled() -> StationCatalog? {
+        guard let bundledFileURL,
+              let data = try? Data(contentsOf: bundledFileURL),
+              let shipped = try? JSONDecoder().decode(
+                  StationCatalog.self, from: data
+              ).shownOnAppleTV,
+              !shipped.stations.isEmpty
+        else { return nil }
+        return StationCatalog(
+            stations: shipped.stations.map(\.withoutLiveData),
+            groups: shipped.groups
+        )
     }
 
     /// Replaces the saved catalog with `catalog`, without its songs.

@@ -1,0 +1,10 @@
+{% comment %}
+A card that edits in place whose rows the page draws itself (a policy's
+sections, a settings section), where edit_card.html's form-driven
+rows don't fit: the card, its "editing" outline and its Alpine state. The
+children are the card's head, form and rows (Edit / Save / Cancel too).
+Arguments: id, labelledby (its title's id), open (start in edit mode),
+oob (swapped out of band), x_data (another Alpine object instead of
+elEditCard(id, open); a settings section), x_class (its class binding,
+default "{ editing: editing }"), extra_attrs (captured, e.g. x-init).
+{% endcomment %}<section class="el-card el-ecard" id="{{ id }}"{% if oob %} hx-swap-oob="true"{% endif %} aria-labelledby="{{ labelledby }}" x-data="{% if x_data %}{{ x_data }}{% else %}elEditCard('{{ id }}', {{ open|yesno:'true,false' }}){% endif %}" x-bind:class="{{ x_class|default:'{ editing: editing }' }}"{% if extra_attrs %} {{ extra_attrs }}{% endif %}>{{ children }}</section>

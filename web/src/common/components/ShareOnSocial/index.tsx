@@ -202,10 +202,10 @@ export default function ShareOnSocial() {
       <button
         className={`${styles.trigger} ${isOpen ? styles.trigger_open : ""}`}
         onClick={toggleMenu}
-        aria-label={`Share ${station.title}`}
+        aria-label={`Distribuie ${station.title}`}
         aria-haspopup="true"
         aria-expanded={isOpen}
-        title={`Share ${station.title}`}
+        title={`Distribuie ${station.title}`}
       >
         <ShareNodesIcon />
         Share

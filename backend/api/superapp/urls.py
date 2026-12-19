@@ -69,3 +69,9 @@ extend_with_superapp_urlpatterns(
     main_urlpatterns=urlpatterns,
     superapp_apps=superapp_apps
 )
+
+# The admin's error pages (admin_portal/errors): in the admin's look and language; Django's own are English.
+handler400 = "superapp.apps.admin_portal.errors.bad_request"
+handler403 = "superapp.apps.admin_portal.errors.permission_denied"
+handler404 = "superapp.apps.admin_portal.errors.page_not_found"
+handler500 = "superapp.apps.admin_portal.errors.server_error"

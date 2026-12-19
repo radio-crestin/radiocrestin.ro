@@ -1,0 +1,77 @@
+// strawberry-graphql-django 0.99.0's strawberry_django/debug_toolbar.html script, as a static file: the Content
+// Security Policy allows scripts from the site but no inline script without the request's nonce, and the debug
+// toolbar middleware renders that template without a request (templates/strawberry_django/debug_toolbar.html).
+(function (JSON, Response) {
+  function getDebugElement() {
+    const root = document.getElementById("djDebugRoot");
+    if (root) {
+      return (root.shadowRoot || root).querySelector("#djDebug");
+    }
+    return document.getElementById("djDebug");
+  }
+
+  function update(data) {
+    // Batched responses are an array of results that each carry the same data
+    if (Array.isArray(data)) {
+      data.forEach((item) => update(item));
+      return data;
+    }
+    if (data === null || typeof data !== "object" || !data.hasOwnProperty("debugToolbar")) return data;
+
+    const djDebug = getDebugElement();
+    if (!djDebug) {
+      delete data.debugToolbar;
+      return data;
+    }
+
+    Object.entries(data.debugToolbar.panels).forEach(([id, panel]) => {
+      if (panel.title) {
+        const content = djDebug.querySelector(`#${id}`);
+        if (content) {
+          const titleEl = content.querySelector(".djDebugPanelTitle h3");
+          if (titleEl) {
+            titleEl.textContent = panel.title;
+          }
+
+          const scrollEl = content.querySelector(".djdt-scroll");
+          if (scrollEl) {
+            scrollEl.innerHTML = "";
+          }
+
+          if (content.querySelector(".djdt-loader") === null) {
+            const loader = document.createElement("div");
+            loader.className = "djdt-loader";
+            const panelContent = content.querySelector(".djDebugPanelContent");
+            if (panelContent) {
+              panelContent.prepend(loader);
+            }
+          }
+        }
+      }
+      if (panel.subtitle) {
+        const panelButton = djDebug.querySelector(`#djdt-${id}`);
+        if (panelButton) {
+          const smallEl = panelButton.querySelector("small");
+          if (smallEl) {
+            smallEl.textContent = panel.subtitle;
+          }
+        }
+      }
+    });
+
+    djDebug.setAttribute("data-request-id", data.debugToolbar.requestId);
+    delete data.debugToolbar;
+    return data;
+  }
+
+  const origParse = JSON.parse;
+  JSON.parse = function (text) {
+    return update(origParse(text));
+  };
+
+  const origJson = Response.prototype.json;
+  Response.prototype.json = function () {
+    return origJson.apply(this, arguments).then((data) => update(data));
+  };
+
+})(JSON, Response);

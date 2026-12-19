@@ -10,10 +10,18 @@ bool isHlsStream(Object? stream) =>
 /// [directFirst] the direct streams move ahead of the HLS ones; each group
 /// keeps its own order, so the station's preferred direct stream still
 /// comes first.
-List<T> orderStreams<T>(List<T> streams, {required bool directFirst}) {
+///
+/// With [withoutHls] (the API is in maintenance, and the HLS origin with
+/// it) the HLS streams are left out, so that a station starts on its proxy
+/// or its own server at once; a station with only HLS keeps it, as there
+/// is nothing else to try.
+List<T> orderStreams<T>(
+  List<T> streams, {
+  required bool directFirst,
+  bool withoutHls = false,
+}) {
+  final direct = streams.where((stream) => !isHlsStream(stream)).toList();
+  if (withoutHls && direct.isNotEmpty) return direct;
   if (!directFirst) return streams;
-  return [
-    ...streams.where((stream) => !isHlsStream(stream)),
-    ...streams.where(isHlsStream),
-  ];
+  return [...direct, ...streams.where(isHlsStream)];
 }

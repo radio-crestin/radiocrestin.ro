@@ -1,0 +1,2623 @@
+{
+ "source": "file cached-catalog.json",
+ "written_at": "2026-12-12T14:38:08+00:00",
+ "stations": [
+  {
+   "id": 0,
+   "slug": "aripi-spre-cer",
+   "title": "Aripi Spre Cer",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/aripisprecer_61Mv959.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -6,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://mobile.stream.aripisprecer.ro/radio.mp3;"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "slug": "aripi-spre-cer-instrumental",
+   "title": "Aripi Spre Cer Instrumental",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/aripisprecer_61Mv959.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://instrumental.stream.aripisprecer.ro/radio.mp3;"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "slug": "aripi-spre-cer-popular",
+   "title": "Aripi Spre Cer Popular",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/aripisprecer_61Mv959.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -6,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://popular.stream.aripisprecer.ro/radio.mp3;"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "slug": "aripi-spre-cer-predici",
+   "title": "Aripi Spre Cer Predici",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/aripisprecer_61Mv959.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -10,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://predici.stream.aripisprecer.ro/radio.mp3;"
+    }
+   ]
+  },
+  {
+   "id": 46,
+   "slug": "aripi-spre-cer-special",
+   "title": "Aripi Spre Cer Special",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/aripisprecer_61Mv959.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -6,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://special.stream.aripisprecer.ro/radio.mp3;"
+    }
+   ]
+  },
+  {
+   "id": 61,
+   "slug": "radio-calea-spre-cer-biblia",
+   "title": "Calea Spre Cer Biblia",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-calea-spre-cer-biblia.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -1.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-calea-spre-cer-biblia/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://panel.radiocaleasprecer.com/radio/8010/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 60,
+   "slug": "radio-calea-spre-cer-copii",
+   "title": "Calea Spre Cer Copii",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-calea-spre-cer-copii.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-calea-spre-cer-copii/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://panel.radiocaleasprecer.com/radio/8040/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 62,
+   "slug": "radio-calea-spre-cer-popular",
+   "title": "Calea Spre Cer Popular",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-calea-spre-cer-popular.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-calea-spre-cer-popular/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://panel.radiocaleasprecer.com/radio/8020/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 39,
+   "slug": "cross-one",
+   "title": "Cross One",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/cross-one.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/cross-one/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://lb01.bpstream.com:8630/;"
+    }
+   ]
+  },
+  {
+   "id": 97,
+   "slug": "rve-bacau",
+   "title": "RVE Bacau",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-bacau.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-bacau/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://bacau.rve.ro/bacau"
+    }
+   ]
+  },
+  {
+   "id": 98,
+   "slug": "rve-barlad",
+   "title": "RVE Barlad",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-barlad.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-barlad/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://barlad.rve.ro/barlad"
+    }
+   ]
+  },
+  {
+   "id": 81,
+   "slug": "rve-brasov",
+   "title": "RVE Brasov",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-brasov.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-brasov/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://stream.rve-brasov.ro/rvebv.mp3"
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "slug": "rve-bucuresti",
+   "title": "RVE Bucuresti",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-bucuresti.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-bucuresti/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://lb01.bpstream.com:8618/stream"
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "slug": "rve-cluj",
+   "title": "RVE Cluj",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/RVECluj.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-cluj/index.m3u8"
+    },
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://cj.rve.ro/rvecj.mp3"
+    }
+   ]
+  },
+  {
+   "id": 82,
+   "slug": "rve-constanta",
+   "title": "RVE Constanta",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-constanta.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -7.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-constanta/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://stream.rvect.ro/rvect.mp3"
+    }
+   ]
+  },
+  {
+   "id": 83,
+   "slug": "rve-hunedoara",
+   "title": "RVE Hunedoara",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-hunedoara.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-hunedoara/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://stream.rvehunedoara.ro/rvehd.mp3"
+    }
+   ]
+  },
+  {
+   "id": 101,
+   "slug": "rve-ludus",
+   "title": "RVE Ludus",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-ludus.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-ludus/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://ludus.rve.ro/ludus"
+    }
+   ]
+  },
+  {
+   "id": 47,
+   "slug": "rve-oradea",
+   "title": "RVE Oradea",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-oradea.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -1,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-oradea/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://162.244.80.32:6700/;stream"
+    }
+   ]
+  },
+  {
+   "id": 57,
+   "slug": "rve-oradea-international",
+   "title": "RVE Oradea International",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-oradea-international.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": 2,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-oradea-international/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://162.244.80.34:9648/;"
+    }
+   ]
+  },
+  {
+   "id": 49,
+   "slug": "rve-oradea-muzica",
+   "title": "RVE Oradea Muzica",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-oradea-muzica.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -1.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-oradea-muzica/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://162.244.80.32:9470/;stream.mp3"
+    }
+   ]
+  },
+  {
+   "id": 102,
+   "slug": "rve-piatra-neamt",
+   "title": "RVE Piatra Neamt",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-piatra-neamt.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-piatra-neamt/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://piatra-neamt.rve.ro/piatra-neamt"
+    }
+   ]
+  },
+  {
+   "id": 48,
+   "slug": "rve-predici",
+   "title": "RVE Predici",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-predici.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": 2,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-predici/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://162.244.80.32:9468/;stream.mp3"
+    }
+   ]
+  },
+  {
+   "id": 50,
+   "slug": "rve-satu-mare",
+   "title": "RVE Satu Mare",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-satu-mare.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": 2,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-satu-mare/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://162.244.80.37:7560/;stream.mp3"
+    }
+   ]
+  },
+  {
+   "id": 42,
+   "slug": "rve-sibiu",
+   "title": "RVE Sibiu",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-sibiu.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2.5,
+   "station_streams": [
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://stream.rvesibiu.ro/rvesibiu.mp3"
+    }
+   ]
+  },
+  {
+   "id": 91,
+   "slug": "rve-soveja",
+   "title": "RVE Soveja",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve_soveja.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-soveja/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://so.rve.ro/rveso.mp3"
+    }
+   ]
+  },
+  {
+   "id": 43,
+   "slug": "rve-suceava",
+   "title": "RVE Suceava",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-suceava.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-suceava/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://stream.rvesv.ro/rvesv.mp3"
+    }
+   ]
+  },
+  {
+   "id": 90,
+   "slug": "rve-targoviste",
+   "title": "RVE Targoviste",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve_targoviste.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://tg.rve.ro/rvetg.mp3"
+    },
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-targoviste/index.m3u8"
+    }
+   ]
+  },
+  {
+   "id": 45,
+   "slug": "rve-timisoara",
+   "title": "RVE Timisoara",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-timisoara.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -9,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-timisoara/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://tm.rve.ro/rvetm.mp3"
+    }
+   ]
+  },
+  {
+   "id": 54,
+   "slug": "rve-viena",
+   "title": "RVE Viena",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-viena.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-viena/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://s3.free-shoutcast.com/stream/18202/;stream.mp3"
+    }
+   ]
+  },
+  {
+   "id": 56,
+   "slug": "rve-viena-muzica",
+   "title": "RVE Viena Muzica",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-viena-muzica.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -6.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-viena-muzica/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://s2.free-shoutcast.com/stream/18028/;stream.mp3"
+    }
+   ]
+  },
+  {
+   "id": 55,
+   "slug": "rve-viena-tineri",
+   "title": "RVE Viena Tineri [DE]",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-viena-tineri.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-viena-tineri/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://s3.free-shoutcast.com/stream/18202/;stream.mp3"
+    }
+   ]
+  },
+  {
+   "id": 84,
+   "slug": "rve-zalau",
+   "title": "RVE Zalau",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/rve-zalau.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/rve-zalau/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://stream.rve-zalau.ro/rvezalau.mp3"
+    }
+   ]
+  },
+  {
+   "id": 67,
+   "slug": "radio-9-fm",
+   "title": "Radio 9 FM - Moldova Noua",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-9-fm.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-9-fm/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://mn.rve.ro/rvemn.mp3"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "slug": "alt-fm",
+   "title": "Radio ALT FM Arad",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/alt-fm.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": 6.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/alt-fm/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://altfm.faur.cc/alt_fm_128"
+    }
+   ]
+  },
+  {
+   "id": 71,
+   "slug": "radio-allelon",
+   "title": "Radio Allelon",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-allelon.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-allelon/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://lb01.bpstream.com:8636/;"
+    }
+   ]
+  },
+  {
+   "id": 53,
+   "slug": "radio-antiohia",
+   "title": "Radio Antiohia",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-antiohia.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -6.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-antiohia/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://asculta.radiofiladelfia.ro:7000/antiohia_128.aac"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "slug": "radio-armonia",
+   "title": "Radio Armonia",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-armonia.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -7,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-armonia/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://video.bluespot.ro:8001/listen.mp3"
+    }
+   ]
+  },
+  {
+   "id": 58,
+   "slug": "radio-betel-alcala",
+   "title": "Radio Betel Alcala",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-betel-alcala.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -1.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-betel-alcala/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://betelalcala.radioca.st/stream"
+    }
+   ]
+  },
+  {
+   "id": 44,
+   "slug": "radio-calea-spre-cer",
+   "title": "Radio Calea Spre Cer",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-calea-spre-cer.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-calea-spre-cer/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://panel.radiocaleasprecer.com/radio/8000/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 70,
+   "slug": "radio-crestin-autentic",
+   "title": "Radio Crestin Autentic",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-crestin-autentic.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-crestin-autentic/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://78.47.64.186:8082/radio/8000/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "slug": "radio-ekklesia",
+   "title": "Radio Ekklesia",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-ekklesia.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://radio.sonicpanel.ro/8056/stream"
+    }
+   ]
+  },
+  {
+   "id": 105,
+   "slug": "radio-el-roi",
+   "title": "Radio El Roi",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-el-roi-v2.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-el-roi/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://radio.radioelroi.com/listen/radio_elroi/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 92,
+   "slug": "radio-eldad",
+   "title": "Radio Eldad",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio_eldad.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -5.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-eldad/index.m3u8"
+    },
+    {
+     "order": 1,
+     "type": "direct_stream",
+     "stream_url": "https://c40.radioboss.fm/stream/170"
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "slug": "radio-elim",
+   "title": "Radio Elim Air",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-elim-air.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "http://91.213.11.102:8011/stream"
+    },
+    {
+     "order": 2,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-elim/index.m3u8"
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "slug": "radio-elim-kids",
+   "title": "Radio Elim Kids",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-elim-kids.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-elim-kids/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://91.213.11.102:8007/stream"
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "slug": "radio-elim-plus",
+   "title": "Radio Elim Plus",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-elim-plus.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -7,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-elim-plus/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://91.213.11.102:8003/stream"
+    }
+   ]
+  },
+  {
+   "id": 80,
+   "slug": "radio-emanuel",
+   "title": "Radio Emanuel",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-emanuel.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-emanuel/index.m3u8"
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "slug": "radio-filadelfia",
+   "title": "Radio Filadelfia",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-filadelfia.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-filadelfia/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://b3.radiofiladelfia.ro:7000/filadelfia_128.aac"
+    }
+   ]
+  },
+  {
+   "id": 51,
+   "slug": "radio-filadelfia-christmas",
+   "title": "Radio Filadelfia Christmas",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-filadelfia-christmas.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -8,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-filadelfia-christmas/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://asculta.radiofiladelfia.ro:7000/christmas_128.aac"
+    }
+   ]
+  },
+  {
+   "id": 52,
+   "slug": "radio-filadelfia-special",
+   "title": "Radio Filadelfia Special",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-filadelfia-special.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -6.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-filadelfia-special/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://asculta.radiofiladelfia.ro:7000/special_128.aac"
+    }
+   ]
+  },
+  {
+   "id": 89,
+   "slug": "radio-flacara-rusaliilor",
+   "title": "Radio Flacăra Rusaliilor",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-flacara-rusaliilor.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "direct_stream",
+     "stream_url": "https://stream.radio-flacararusaliilor.ro/stream"
+    },
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-flacara-rusaliilor/index.m3u8"
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "slug": "radio-gosen",
+   "title": "Radio Gosen",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-gosen.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-gosen/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://sp.totalstreaming.net/8125/stream"
+    }
+   ]
+  },
+  {
+   "id": 73,
+   "slug": "radio-joy",
+   "title": "Radio Joy",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-joy.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-joy/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://c13.radioboss.fm:18349/stream"
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "slug": "radio-levi",
+   "title": "Radio Levi",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-levi.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-levi/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://audio-radioleviro.bisericilive.com/radioleviro.mp3"
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "slug": "radio-micul-samaritean",
+   "title": "Radio Micul Samaritean",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-micul-samaritean.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": 1.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-micul-samaritean/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://online.miculsamaritean.com:8000/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "slug": "radio-moody-chicago",
+   "title": "Radio Moody Chicago",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-moody-chicago.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -0.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-moody-chicago/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://14123.live.streamtheworld.com/MB2.mp3?tdsdk=js-2.9&swm=false&pname=TDSdk&pversion=2.9&banners=none&burst-time=15&sbmid=6797dcac-8e11-4b2d-f0ab-e7fac250eb7f"
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "slug": "radio-o-noua-sansa",
+   "title": "Radio O Noua Sansa",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-o-noua-sansa.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -1.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-o-noua-sansa/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://radioonouasansa.sytes.net:8700/;"
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "slug": "radio-old-christian-radio",
+   "title": "Radio Old Christian Radio",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-old-christian-radio.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2,
+   "station_streams": [
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://stream.radio.co/sf2c714555/listen"
+    }
+   ]
+  },
+  {
+   "id": 72,
+   "slug": "radio-biserica-penticostala-nadlac",
+   "title": "Radio Pentinădlac",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-pentinadlac.jpeg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": 1,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-biserica-penticostala-nadlac/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://radio.pentinadlac.ro/listen/pentinadlac/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 64,
+   "slug": "radio-philadelphia-clasic",
+   "title": "Radio Philadelphia Clasic",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-philadelphia-clasic.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-philadelphia-clasic/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://94.130.106.91:8020/clasic.mp3"
+    }
+   ]
+  },
+  {
+   "id": 63,
+   "slug": "radio-philadelphia-copii",
+   "title": "Radio Philadelphia Copii",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-philadelphia-copii.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-philadelphia-copii/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://94.130.106.91:8030/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "slug": "radio-philadelphia",
+   "title": "Radio Philadelphia Mansuè",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio_philadelphia_mansue_ga3zRjs.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-philadelphia/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "http://94.130.106.91/radio/8000/radio.mp3"
+    }
+   ]
+  },
+  {
+   "id": 76,
+   "slug": "radio-philadelphia-melbourne",
+   "title": "Radio Philadelphia Melbourne",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-philadelphia-melbourne.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-philadelphia-melbourne/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://s4.radio.co/sa99b786e4/listen"
+    }
+   ]
+  },
+  {
+   "id": 68,
+   "slug": "radio-predic",
+   "title": "Radio Predic",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-predic.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -7,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-predic/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://s16.myradiostream.com/:15576/listen.mp3"
+    }
+   ]
+  },
+  {
+   "id": 41,
+   "slug": "sos-ploiesti",
+   "title": "Radio SOS",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio_sos.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": 12,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/sos-ploiesti/index.m3u8"
+    }
+   ]
+  },
+  {
+   "id": 59,
+   "slug": "radio-vestea-buna",
+   "title": "Radio Vestea Buna",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-vestea-buna.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -6.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-vestea-buna/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://c34.radioboss.fm:18175/stream"
+    }
+   ]
+  },
+  {
+   "id": 66,
+   "slug": "radio-vocea-credintei",
+   "title": "Radio Vocea Credintei",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-vocea-credintei.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -3,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-vocea-credintei/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://c26.radioboss.fm:18191/stream"
+    }
+   ]
+  },
+  {
+   "id": 77,
+   "slug": "radio-vocea-crestinilor",
+   "title": "Radio Vocea Creștinilor",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-vocea-crestinilor.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -4,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-vocea-crestinilor/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://listen.radioking.com/radio/494884/stream/551902"
+    }
+   ]
+  },
+  {
+   "id": 69,
+   "slug": "radio-vocea-sperantei",
+   "title": "Radio Vocea Sperantei",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-vocea-sperantei.png?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-vocea-sperantei/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://live.rvs.ro/play"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "slug": "radio-de-cuvant",
+   "title": "Radio de Cuvant",
+   "order": 0,
+   "thumbnail_url": "https://cdn.radiocrestin.ro/stations/radio-de-cuvant.jpg?w=250&f=webp&max_age=2592000",
+   "station_type": "radio",
+   "platforms": [
+    "web",
+    "ios",
+    "android",
+    "apple_tv",
+    "android_tv",
+    "desktop"
+   ],
+   "audio_gain_db": -2.5,
+   "station_streams": [
+    {
+     "order": 0,
+     "type": "HLS",
+     "stream_url": "https://hls.radiocrestin.ro/hls/radio-de-cuvant/index.m3u8"
+    },
+    {
+     "order": 2,
+     "type": "direct_stream",
+     "stream_url": "https://streamer.radio.co/sb94ce6fe2/listen"
+    }
+   ]
+  }
+ ],
+ "station_groups": [
+  {
+   "id": 12,
+   "slug": "radio",
+   "name": "Toate",
+   "order": -1,
+   "station_to_station_groups": [
+    {
+     "station_id": 55
+    },
+    {
+     "station_id": 23
+    },
+    {
+     "station_id": 54
+    },
+    {
+     "station_id": 53
+    },
+    {
+     "station_id": 52
+    },
+    {
+     "station_id": 51
+    },
+    {
+     "station_id": 24
+    },
+    {
+     "station_id": 2
+    },
+    {
+     "station_id": 50
+    },
+    {
+     "station_id": 25
+    },
+    {
+     "station_id": 92
+    },
+    {
+     "station_id": 89
+    },
+    {
+     "station_id": 102
+    },
+    {
+     "station_id": 27
+    },
+    {
+     "station_id": 90
+    },
+    {
+     "station_id": 97
+    },
+    {
+     "station_id": 26
+    },
+    {
+     "station_id": 98
+    },
+    {
+     "station_id": 105
+    },
+    {
+     "station_id": 48
+    },
+    {
+     "station_id": 101
+    },
+    {
+     "station_id": 91
+    },
+    {
+     "station_id": 81
+    },
+    {
+     "station_id": 49
+    },
+    {
+     "station_id": 47
+    },
+    {
+     "station_id": 5
+    },
+    {
+     "station_id": 46
+    },
+    {
+     "station_id": 80
+    },
+    {
+     "station_id": 45
+    },
+    {
+     "station_id": 42
+    },
+    {
+     "station_id": 39
+    },
+    {
+     "station_id": 44
+    },
+    {
+     "station_id": 43
+    },
+    {
+     "station_id": 84
+    },
+    {
+     "station_id": 6
+    },
+    {
+     "station_id": 77
+    },
+    {
+     "station_id": 0
+    },
+    {
+     "station_id": 76
+    },
+    {
+     "station_id": 7
+    },
+    {
+     "station_id": 73
+    },
+    {
+     "station_id": 1
+    },
+    {
+     "station_id": 72
+    },
+    {
+     "station_id": 11
+    },
+    {
+     "station_id": 71
+    },
+    {
+     "station_id": 83
+    },
+    {
+     "station_id": 41
+    },
+    {
+     "station_id": 70
+    },
+    {
+     "station_id": 12
+    },
+    {
+     "station_id": 69
+    },
+    {
+     "station_id": 13
+    },
+    {
+     "station_id": 68
+    },
+    {
+     "station_id": 15
+    },
+    {
+     "station_id": 16
+    },
+    {
+     "station_id": 67
+    },
+    {
+     "station_id": 66
+    },
+    {
+     "station_id": 17
+    },
+    {
+     "station_id": 64
+    },
+    {
+     "station_id": 63
+    },
+    {
+     "station_id": 18
+    },
+    {
+     "station_id": 62
+    },
+    {
+     "station_id": 61
+    },
+    {
+     "station_id": 60
+    },
+    {
+     "station_id": 20
+    },
+    {
+     "station_id": 59
+    },
+    {
+     "station_id": 82
+    },
+    {
+     "station_id": 58
+    },
+    {
+     "station_id": 57
+    },
+    {
+     "station_id": 56
+    },
+    {
+     "station_id": 21
+    },
+    {
+     "station_id": 22
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "slug": "general",
+   "name": "General",
+   "order": 1,
+   "station_to_station_groups": [
+    {
+     "station_id": 42
+    },
+    {
+     "station_id": 89
+    },
+    {
+     "station_id": 27
+    },
+    {
+     "station_id": 97
+    },
+    {
+     "station_id": 90
+    },
+    {
+     "station_id": 98
+    },
+    {
+     "station_id": 101
+    },
+    {
+     "station_id": 0
+    },
+    {
+     "station_id": 6
+    },
+    {
+     "station_id": 7
+    },
+    {
+     "station_id": 11
+    },
+    {
+     "station_id": 41
+    },
+    {
+     "station_id": 21
+    },
+    {
+     "station_id": 25
+    },
+    {
+     "station_id": 26
+    },
+    {
+     "station_id": 43
+    },
+    {
+     "station_id": 44
+    },
+    {
+     "station_id": 45
+    },
+    {
+     "station_id": 47
+    },
+    {
+     "station_id": 48
+    },
+    {
+     "station_id": 50
+    },
+    {
+     "station_id": 76
+    },
+    {
+     "station_id": 81
+    },
+    {
+     "station_id": 82
+    },
+    {
+     "station_id": 83
+    },
+    {
+     "station_id": 84
+    },
+    {
+     "station_id": 91
+    },
+    {
+     "station_id": 102
+    },
+    {
+     "station_id": 105
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "slug": "muzica",
+   "name": "Muzica",
+   "order": 2,
+   "station_to_station_groups": [
+    {
+     "station_id": 56
+    },
+    {
+     "station_id": 21
+    },
+    {
+     "station_id": 59
+    },
+    {
+     "station_id": 20
+    },
+    {
+     "station_id": 89
+    },
+    {
+     "station_id": 27
+    },
+    {
+     "station_id": 91
+    },
+    {
+     "station_id": 102
+    },
+    {
+     "station_id": 97
+    },
+    {
+     "station_id": 90
+    },
+    {
+     "station_id": 98
+    },
+    {
+     "station_id": 101
+    },
+    {
+     "station_id": 62
+    },
+    {
+     "station_id": 18
+    },
+    {
+     "station_id": 64
+    },
+    {
+     "station_id": 17
+    },
+    {
+     "station_id": 66
+    },
+    {
+     "station_id": 13
+    },
+    {
+     "station_id": 12
+    },
+    {
+     "station_id": 11
+    },
+    {
+     "station_id": 7
+    },
+    {
+     "station_id": 84
+    },
+    {
+     "station_id": 76
+    },
+    {
+     "station_id": 77
+    },
+    {
+     "station_id": 6
+    },
+    {
+     "station_id": 80
+    },
+    {
+     "station_id": 83
+    },
+    {
+     "station_id": 81
+    },
+    {
+     "station_id": 44
+    },
+    {
+     "station_id": 43
+    },
+    {
+     "station_id": 42
+    },
+    {
+     "station_id": 45
+    },
+    {
+     "station_id": 105
+    },
+    {
+     "station_id": 46
+    },
+    {
+     "station_id": 0
+    },
+    {
+     "station_id": 26
+    },
+    {
+     "station_id": 82
+    },
+    {
+     "station_id": 49
+    },
+    {
+     "station_id": 92
+    },
+    {
+     "station_id": 25
+    },
+    {
+     "station_id": 51
+    },
+    {
+     "station_id": 24
+    },
+    {
+     "station_id": 52
+    },
+    {
+     "station_id": 55
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "slug": "emisiuni",
+   "name": "Emisiuni",
+   "order": 3,
+   "station_to_station_groups": [
+    {
+     "station_id": 11
+    },
+    {
+     "station_id": 39
+    },
+    {
+     "station_id": 26
+    },
+    {
+     "station_id": 21
+    },
+    {
+     "station_id": 6
+    },
+    {
+     "station_id": 7
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "slug": "popular",
+   "name": "Popular",
+   "order": 3,
+   "station_to_station_groups": [
+    {
+     "station_id": 18
+    },
+    {
+     "station_id": 2
+    },
+    {
+     "station_id": 24
+    },
+    {
+     "station_id": 21
+    },
+    {
+     "station_id": 64
+    },
+    {
+     "station_id": 62
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "slug": "predici",
+   "name": "Predici",
+   "order": 4,
+   "station_to_station_groups": [
+    {
+     "station_id": 53
+    },
+    {
+     "station_id": 77
+    },
+    {
+     "station_id": 25
+    },
+    {
+     "station_id": 68
+    },
+    {
+     "station_id": 1
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "slug": "worship",
+   "name": "Worship",
+   "order": 5,
+   "station_to_station_groups": [
+    {
+     "station_id": 17
+    },
+    {
+     "station_id": 16
+    },
+    {
+     "station_id": 20
+    },
+    {
+     "station_id": 39
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "slug": "international",
+   "name": "International",
+   "order": 6,
+   "station_to_station_groups": [
+    {
+     "station_id": 23
+    },
+    {
+     "station_id": 57
+    },
+    {
+     "station_id": 22
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "slug": "gospel",
+   "name": "Gospel",
+   "order": 7,
+   "station_to_station_groups": [
+    {
+     "station_id": 23
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "slug": "instrumental",
+   "name": "Instrumental",
+   "order": 8,
+   "station_to_station_groups": [
+    {
+     "station_id": 5
+    },
+    {
+     "station_id": 13
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "slug": "copii",
+   "name": "Copii",
+   "order": 9,
+   "station_to_station_groups": [
+    {
+     "station_id": 59
+    },
+    {
+     "station_id": 60
+    },
+    {
+     "station_id": 15
+    },
+    {
+     "station_id": 63
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "slug": "biblia",
+   "name": "Biblia",
+   "order": 10,
+   "station_to_station_groups": [
+    {
+     "station_id": 61
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "slug": "colinde",
+   "name": "Colinde",
+   "order": 20,
+   "station_to_station_groups": [
+    {
+     "station_id": 51
+    },
+    {
+     "station_id": 46
+    }
+   ]
+  }
+ ]
+}

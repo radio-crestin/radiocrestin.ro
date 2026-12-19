@@ -1,0 +1,20 @@
+{% load i18n ui %}{% comment %}
+The breadcrumbs above a page's title (ui/crumbs.py; themes/dashboard/DESIGN_SYSTEM.md §8, Stripe's): the page's
+ancestors, outermost first, never the page itself. Each one a link in the accent (14/20 600), or its words alone when
+the person may not open it; a 12 px chevron between them. A trail of more than three keeps its first and last crumbs,
+the ones between behind "…" (a menu). On a phone only the way back: "‹ Transactions", a 44 px tall target. Drawn by
+the `ui_breadcrumbs` tag (templatetags/ui_shell.py) in every page header; arguments: crumbs (ui.pages.Crumb, or
+Unfold's header parts), lead (True: the trail runs into the title on the same line, a chevron after it: the editor).
+{% endcomment %}{% if items %}<nav class="el-crumbs" aria-label="{% trans 'Breadcrumbs' %}"><ol>
+    {% for item in items %}<li{% if item.phone %} class="is-phone"{% endif %}>{% if not forloop.first %}{% icon "chevron" size=12 css="el-crumb-sep" %}{% endif %}{% if item.more %}
+        <div class="el-menu" x-data="elMenu">
+            {% blocktrans count counter=item.more|length asvar more_label %}Show {{ counter }} more page{% plural %}Show {{ counter }} more pages{% endblocktrans %}
+            <button type="button" class="el-crumb-more" x-ref="trigger" aria-haspopup="menu" x-bind:aria-expanded="open" x-on:click="toggle()" x-on:keydown.arrow-down.prevent="openAndFocus()" aria-label="{{ more_label }}" data-tip="{{ more_label }}">{% icon "dots" size=16 %}</button>
+            <div class="el-pop el-menu-pop el-pop-motion" role="menu" aria-label="{{ more_label }}" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-pop-in" x-transition:enter-start="el-pop-from" x-transition:leave="el-pop-out" x-transition:leave-end="el-pop-from" x-anchor.bottom-start.offset.4="$refs.trigger" x-on:click.outside="close()" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+                <div class="el-pop-list">
+                    {% for crumb in item.more %}{% if crumb.href %}<a class="el-pop-opt" role="menuitem" tabindex="-1" href="{{ crumb.href }}" x-on:click="close()"><span class="el-opt-main"><span>{{ crumb.label }}</span></span></a>{% else %}<span class="el-pop-opt" role="menuitem" tabindex="-1" aria-disabled="true"><span class="el-opt-main"><span>{{ crumb.label }}</span></span></span>{% endif %}{% endfor %}
+                </div>
+            </div>
+        </div>
+    {% elif item.href %}<a href="{{ item.href }}">{% if item.back %}{% icon "chevleft" size=16 css="el-crumb-back" %}{% endif %}{{ item.label }}</a>{% else %}<span class="el-crumb-plain">{{ item.label }}</span>{% endif %}</li>
+    {% endfor %}</ol>{% if lead %}{% icon "chevron" size=12 css="el-crumb-sep" %}{% endif %}</nav>{% endif %}

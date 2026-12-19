@@ -18,26 +18,25 @@ import '../services/playlist_controller.dart';
 import '../services/station_data_service.dart';
 import '../services/station_deep_link.dart';
 import '../types/Station.dart';
+import '../utils.dart';
+import 'ambient/tv_activity.dart';
+import 'ambient/tv_ambient_settings.dart';
+import 'ambient/tv_background_gallery.dart';
+import 'ambient/tv_daily_verse.dart';
+import 'ambient/tv_fireplace.dart';
 import 'desktop_shell.dart';
 import 'tv_lifecycle.dart';
+import 'tv_media_keys.dart';
 import 'tv_platform.dart';
 import 'tv_theme.dart';
 import 'tv_youtube_auto_advance.dart';
-import 'pages/tv_now_playing.dart';
 import 'pages/tv_home.dart';
 import 'pages/tv_settings.dart';
 
-/// Song history entry with real timestamp.
-class TvSongEntry {
-  final String title;
-  final String artist;
-  final DateTime timestamp;
-  TvSongEntry({required this.title, required this.artist, DateTime? at})
-      : timestamp = at ?? DateTime.now();
-}
-
-/// TV app — two pages: station page + station list.
-/// Song history tracked here so it persists across page switches.
+/// The TV and desktop app's root.
+///
+/// Android TV shows one screen ([TvHome]: the player over the station
+/// rows, as Apple TV) and Settings over it; desktop has its own shell.
 class TvShell extends StatefulWidget {
   const TvShell({super.key});
 
@@ -46,13 +45,7 @@ class TvShell extends StatefulWidget {
 }
 
 class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
-  late bool _browsing;
-  bool _showSettings = false;
   bool _autoPlayDone = false;
-
-  /// Remembers which browse card was focused so returning from the player
-  /// lands on the same card / scroll position (TvBrowse is recreated on swap).
-  String? _browseFocusKey;
 
   late final AppAudioHandler _audioHandler;
   late final StationDataService _stationDataService;
@@ -61,10 +54,6 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       TvLifecycleTracker(hiddenIsBackground: TvPlatform.isDesktop);
   late final TvYoutubeAutoAdvance _youtubeAutoAdvance;
   Station? _currentStation;
-
-  /// Song history persisted across page switches.
-  /// Index 0 = current song, 1+ = previous songs.
-  final List<TvSongEntry> songHistory = [];
 
   /// Opens the station links on desktop (see [_initDesktopLinks]).
   late final StationDeepLinks _desktopLinks =
@@ -110,66 +99,72 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       onAdvance: (itemId) => playlist.notifyYoutubeItemEnded(itemId: itemId),
     );
 
-    _browsing = _currentStation == null;
-
     if (TvPlatform.isDesktop) {
       // As on the phone: the station of the link that opened the app, or
       // else the last station played, if the user wants it started.
       _initDesktopLinks();
     } else {
-      if (_currentStation != null &&
-          !_audioHandler.playbackState.value.playing) {
-        _audioHandler.play();
-        _autoPlayDone = true;
-      }
-
+      _startAmbient();
       // Handle deep links (e.g. from TV home screen channel programs)
       _initDeepLinks();
     }
 
-    // Track station changes
     _subscriptions.add(
       _audioHandler.currentStation.stream.listen((station) {
-        if (mounted) {
-          final oldStation = _currentStation;
-          _currentStation = station;
-          // The pages subscribe themselves; this build only depends on
-          // whether a station exists (TvHome's BACK behaviour), so skip the
-          // whole-tree rebuild on every station-list publish.
-          if ((oldStation == null) != (station == null)) setState(() {});
-          // Track song history
-          if (station != null &&
-              station.songTitle.isNotEmpty &&
-              (oldStation == null ||
-                  oldStation.songId != station.songId)) {
-            songHistory.insert(0,
-                TvSongEntry(title: station.songTitle, artist: station.songArtist));
-            if (songHistory.length > 20) {
-              songHistory.removeRange(20, songHistory.length);
-            }
-          }
-        }
+        _currentStation = station;
       }),
     );
 
-    // Auto-play first station if none loaded (TV; desktop starts the last
-    // station played instead, see _autoPlayOnDesktop).
+    // As on Apple TV, opening the app shows the station played last (or
+    // the first one) without starting it; a link from the TV's home screen
+    // plays its own.
     if (!TvPlatform.isDesktop && _currentStation == null) {
-      _subscriptions.add(
-        _stationDataService.stations.stream.listen((stations) {
-          if (!_autoPlayDone && stations.isNotEmpty && mounted) {
-            _autoPlayDone = true;
-            _audioHandler.playStation(stations.first);
-          }
-        }),
-      );
+      _showLastStation();
     }
   }
+
+  Future<void> _showLastStation() async {
+    final stations = _stationDataService.stations;
+    if (stations.value.isEmpty) {
+      await stations.stream.firstWhere((list) => list.isNotEmpty);
+    }
+    if (!mounted || _autoPlayDone) return;
+    _autoPlayDone = true;
+    if (_audioHandler.currentStation.valueOrNull != null) return;
+    final station = await _audioHandler.getLastPlayedStation() ??
+        _stationDataService.visibleStations.firstOrNull;
+    if (station == null || !mounted) return;
+    if (_audioHandler.currentStation.valueOrNull != null) return;
+    await _audioHandler.selectStation(station);
+  }
+
+  /// Android TV's resting screens: the pictures, the verse of the day,
+  /// the night modes, and the remote's presses that wake them.
+  void _startAmbient() {
+    unawaited(TvSettingsDefaults.resetIfOutdated().then((_) {
+      TvAmbientSettings.instance.reload();
+      TvNightModes.instance.reload();
+    }));
+    TvActivity.instance.start();
+    final gallery = TvBackgroundGallery.instance;
+    unawaited(gallery.refresh());
+    gallery.rotate(TvAmbientSettings.instance.pictureInterval);
+    TvAmbientSettings.instance.addListener(() =>
+        gallery.rotate(TvAmbientSettings.instance.pictureInterval));
+    TvDailyVerse.instance.keepCurrent();
+    TvNightModes.instance.onFallAsleep = _audioHandler.pause;
+    TvFireplace.instance.start();
+  }
+
+  /// A station opened from the TV's home screen: the main screen goes to
+  /// its playing screen once it plays.
+  final _linkPlayed = ValueNotifier<int>(0);
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _youtubeAutoAdvance.dispose();
+    _linkPlayed.dispose();
     for (final sub in _subscriptions) {
       sub.cancel();
     }
@@ -195,6 +190,8 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
   }
 
   void _onReturnedToForeground() {
+    // Opening the app starts the idle times again (Apple TV does too).
+    if (TvPlatform.isAndroidTV) TvActivity.instance.touch();
     // Only while the handler reports playing: a reconnect calls play(), and
     // a video or playlist item the user paused must stay paused.
     if (_audioHandler.playbackState.value.playing) {
@@ -327,7 +324,7 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       _autoPlayDone = true;
       if (station == null) return;
       final prefs = GetIt.instance<SharedPreferences>();
-      if (prefs.getBool('_autoStartStation') ?? true) {
+      if (prefs.getBool('_autoStartStation') ?? false) {
         await _audioHandler.playStation(station);
       } else {
         await _audioHandler.selectStation(station);
@@ -376,38 +373,46 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       slug = segments.isNotEmpty ? segments.last : '';
     }
 
-    if (slug.isEmpty) return;
+    if (slug.isEmpty || _desktopLinks.isDuplicate(uri)) return;
+    unawaited(_playLinked(slug, uri));
+  }
 
-    // Find and play the station
-    final allStations = _stationDataService.stations.value;
-    final station = allStations.cast<Station?>().firstWhere(
-      (s) => s!.slug == slug,
-      orElse: () => null,
-    );
-
-    if (station != null) {
-      _audioHandler.playStation(station, fromFavorites: false);
-      if (mounted) setState(() => _browsing = false);
-    } else {
+  /// Plays the station a link names once the list has loaded (a launch
+  /// from the TV's home screen comes before it); a playlist at the item
+  /// and the moment the link names ("Continue watching").
+  Future<void> _playLinked(String slug, Uri uri) async {
+    final station = await _desktopLinks.stationFor(slug);
+    if (!mounted) return;
+    if (station == null) {
       developer.log('Station not found for slug: $slug', name: 'TvShell');
+      return;
     }
+    _autoPlayDone = true;
+    // Before the tune-in, whose future may last as long as the item plays:
+    // the main screen waits for it to play.
+    _linkPlayed.value++;
+    await _audioHandler.playStation(
+      station,
+      fromFavorites: false,
+      startPlaylistItemId: Utils.playlistItemIdFromUri(uri),
+      startPlaylistPosition: Utils.playlistPositionFromUri(uri),
+    );
   }
 
-  void _openBrowse() {
-    // Returning to the list (e.g. BACK from the player) — refresh station data
-    // so the browse content is current when it reappears.
-    _stationDataService.refreshStations();
-    setState(() => _browsing = true);
-  }
-
-  void _closeBrowse() => setState(() => _browsing = false);
-
-  void _openSettings() => setState(() => _showSettings = true);
-  void _closeSettings() => setState(() => _showSettings = false);
-
-  void _onStationSelected(Station station) {
-    _audioHandler.playStation(station, fromFavorites: false);
-    setState(() => _browsing = false);
+  void _openSettings() {
+    Navigator.of(context).push(PageRouteBuilder<void>(
+      settings: const RouteSettings(name: '/tv-settings'),
+      transitionDuration: const Duration(milliseconds: 250),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (context, _, __) =>
+          TvSettings(onClose: () => Navigator.of(context).pop()),
+      // Slides in: a move, never a fade of the whole page.
+      transitionsBuilder: (context, animation, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+        child: child,
+      ),
+    ));
   }
 
   @override
@@ -417,68 +422,19 @@ class _TvShellState extends State<TvShell> with WidgetsBindingObserver {
       return DesktopShell(youtubeCountdown: _youtubeAutoAdvance.countdown);
     }
 
-    // TV: D-pad navigable two-page layout.
-    //
-    // The DpadNavigator key is bound to the current page identity so that
-    // swapping between Browse and Now Playing fully recreates the navigator
-    // subtree (its region manager and focus history). Without this key the
-    // navigator persists across swaps, holding stale `np-controls` region
-    // entries from the disposed play button — which left the Browse home
-    // page with a card that *looked* focused but no D-pad routing.
-    return KeyedSubtree(
-      key: ValueKey(_showSettings
-          ? 'tv-settings'
-          : (_browsing ? 'tv-browse' : 'tv-now-playing')),
-      child: DpadNavigator(
+    // Android TV: one screen. The D-pad navigator moves the focus where
+    // the screen doesn't steer it itself; the media keys act everywhere.
+    return DpadNavigator(
       enabled: true,
-      regionNavigation: const RegionNavigationOptions(
-        enabled: true,
-        rules: [
-          // Now Playing: bridge top bar (back + heart) ↔ controls row.
-          // The vertical gap is too large for the geometric heuristic; an
-          // explicit rule keeps both regions reachable without dead-ends.
-          RegionNavigationRule(
-            fromRegion: 'np-top',
-            toRegion: 'np-controls',
-            direction: TraversalDirection.down,
-            strategy: RegionNavigationStrategy.fixedEntry,
-            bidirectional: true,
-            reverseStrategy: RegionNavigationStrategy.memory,
+      child: TvMediaKeys(
+        child: Scaffold(
+          backgroundColor: TvColors.background,
+          body: TvHome(
+            onOpenSettings: _openSettings,
+            youtubeCountdown: _youtubeAutoAdvance.countdown,
+            linkPlayed: _linkPlayed,
           ),
-        ],
-      ),
-      child: Scaffold(
-        backgroundColor: TvColors.background,
-        body: _showSettings ? TvSettings(onClose: _closeSettings) : _browsing
-            ? TvHome(
-                onStationSelected: _onStationSelected,
-                onOpenNowPlaying: _closeBrowse,
-                onOpenSettings: _openSettings,
-                initialFocusKey: _browseFocusKey,
-                onCardFocused: (key) => _browseFocusKey = key,
-              )
-            : TweenAnimationBuilder<double>(
-                // One-shot slide-up + fade so the player feels like it opens
-                // "on top of" the list. Purely visual (the page isn't a
-                // scrollable, so it doesn't affect D-pad focus/scroll).
-                key: const ValueKey('np-enter'),
-                tween: Tween(begin: 0.0, end: 1.0),
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                builder: (context, t, child) => Opacity(
-                  opacity: t.clamp(0.0, 1.0),
-                  child: Transform.translate(
-                    offset: Offset(0, (1 - t) * 48),
-                    child: child,
-                  ),
-                ),
-                child: TvNowPlaying(
-                  onBrowse: _openBrowse,
-                  songHistory: songHistory,
-                  youtubeCountdown: _youtubeAutoAdvance.countdown,
-                ),
-              ),
-      ),
+        ),
       ),
     );
   }

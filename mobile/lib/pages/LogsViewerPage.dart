@@ -8,6 +8,7 @@ import '../services/analytics_service.dart';
 import '../services/local_log_store.dart';
 import '../services/log_upload_service.dart';
 import '../theme.dart';
+import '../utils/romanian_count.dart';
 
 /// Developer-mode viewer for the on-device log files ([LocalLogStore]).
 ///
@@ -61,22 +62,22 @@ class _LogsViewerPageState extends State<LogsViewerPage> {
   Future<void> _copy() async {
     final text = await LocalLogStore.instance.readRecent();
     if (text.isEmpty) {
-      _showSnack('Niciun log de copiat');
+      _showSnack('Nu există înregistrări de copiat');
       return;
     }
     await Clipboard.setData(ClipboardData(text: text));
-    _showSnack('Loguri copiate');
+    _showSnack('Jurnale copiate');
   }
 
   Future<void> _share() async {
     final files = await LocalLogStore.instance.collectLogFiles();
     if (files.isEmpty) {
-      _showSnack('Niciun log de distribuit');
+      _showSnack('Nu există înregistrări de distribuit');
       return;
     }
     await SharePlus.instance.share(ShareParams(
       files: [for (final f in files) XFile(f.path, mimeType: 'text/plain')],
-      subject: 'Loguri Radio Crestin',
+      subject: 'Jurnale Radio Creștin',
     ));
   }
 
@@ -87,8 +88,9 @@ class _LogsViewerPageState extends State<LogsViewerPage> {
     if (!mounted) return;
     setState(() => _uploading = false);
     _showSnack(result.success
-        ? 'Loguri trimise (${result.parts} părți)'
-        : 'Trimiterea logurilor a eșuat. Încearcă din nou.');
+        ? 'Jurnale trimise '
+          '(${romanianCount(result.parts, one: 'parte', many: 'părți')})'
+        : 'Nu am putut trimite jurnalele. Încearcă din nou.');
     if (result.success) {
       AnalyticsService.instance
           .capture('button_clicked', {'button_name': 'logs_viewer_upload'});
@@ -116,7 +118,7 @@ class _LogsViewerPageState extends State<LogsViewerPage> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         centerTitle: true,
         title: Text(
-          'Loguri aplicație',
+          'Jurnalele aplicației',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w600,
@@ -150,7 +152,7 @@ class _LogsViewerPageState extends State<LogsViewerPage> {
                     ),
                   )
                 : const Icon(Icons.cloud_upload_outlined, size: 22),
-            tooltip: 'Trimite către noi',
+            tooltip: 'Trimite-ne jurnalele',
             onPressed: _uploading ? null : _upload,
           ),
         ],
@@ -163,7 +165,7 @@ class _LogsViewerPageState extends State<LogsViewerPage> {
               ),
             )
           : _lines.isEmpty
-              ? const Center(child: Text('Niciun log încă.'))
+              ? const Center(child: Text('Încă nu există înregistrări.'))
               : RefreshIndicator(
                   color: AppColors.primary,
                   onRefresh: _load,

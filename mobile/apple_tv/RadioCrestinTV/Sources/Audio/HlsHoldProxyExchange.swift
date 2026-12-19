@@ -253,6 +253,9 @@ extension HlsHoldProxy {
             if (200..<300).contains(response.status) {
                 proxy?.markEstablished(session: target.session)
             }
+            if response.isMaintenance {
+                proxy?.markMaintenance(session: target.session)
+            }
             finish()
             client.respond(
                 status: response.status,

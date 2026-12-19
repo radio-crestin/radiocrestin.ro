@@ -1,0 +1,7 @@
+{% load i18n ui %}{% comment %}
+A table row's "…" menu (themes/dashboard/DESIGN_SYSTEM.md §10): a 32 px icon button, always there (on a phone too),
+opening the row's menu (ui/table.py row_menu: Open, the admin's row actions, Copy ID, History, the destructive ones
+last). The list goes to <body> so a scrolling table doesn't cut it off. Arguments: items (ui.pages.MenuItem),
+name (the record's name, for the button's label).
+    {% include "ui/components/row_menu.html" with items=row.menu name=row.label %}
+{% endcomment %}{% if items %}{% blocktrans asvar menu_title with name=name %}Actions for {{ name }}{% endblocktrans %}<span class="el-row-menu">{% include "ui/components/menu.html" with items=items title=menu_title size="sm" ghost=1 teleport=1 %}</span>{% endif %}

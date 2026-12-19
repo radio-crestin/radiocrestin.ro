@@ -1,0 +1,1 @@
+{% load i18n %}<span class="el-diff-counts el-num">{% if file.fields %}{% blocktrans count count=file.fields|length %}{{ count }} value{% plural %}{{ count }} values{% endblocktrans %}{% endif %}{% if file.added %}<span class="el-diff-plus">+{{ file.added }}</span>{% endif %}{% if file.removed %}<span class="el-diff-minus">&minus;{{ file.removed }}</span>{% endif %}</span>

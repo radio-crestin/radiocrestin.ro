@@ -1,0 +1,17 @@
+{% load i18n admin_urls %}
+{% comment %}Our version of Unfold's add button (pinned, ui/lint/unfold_pins.py): on lists
+only, and saying what it adds ("Add order"); narrow screens show only the "+"
+(css/unfold-skin.css). Change and add pages don't offer it. It
+opens the add dialog (ui/admin.py UIAddDialogMixin) when the admin has it.{% endcomment %}
+{% if cl %}
+    {% url cl.opts|admin_urlname:"add" as add_url %}
+    {% blocktranslate with name=cl.opts.verbose_name asvar title %}Add {{ name }}{% endblocktranslate %}
+    {% if add_url and cl.model_admin.show_add_link %}
+        <div class="flex flex-row items-center">
+            <a href="{% add_preserved_filters add_url is_popup to_field %}"{% if cl.model_admin.ui_add_dialog %} hx-get="{{ add_url }}" hx-target="#modal-content" hx-swap="innerHTML" hx-push-url="false" x-on:htmx:after-on-load="openModal = true" data-no-prefetch{% endif %} class="addlink border border-primary-700 bg-primary-600 flex font-medium gap-1 items-center h-[38px] justify-center -my-1 px-3 rounded-default text-sm text-white whitespace-nowrap hover:bg-primary-600/80 dark:border-primary-500" title="{{ title }}">
+                <span class="material-symbols-outlined text-white">add</span>
+                <span class="el-add-label">{{ title }}</span>
+            </a>
+        </div>
+    {% endif %}
+{% endif %}

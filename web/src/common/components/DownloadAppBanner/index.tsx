@@ -17,7 +17,7 @@ export default function DownloadAppBanner() {
           Descarcă aplicația Radio Creștin
         </h2>
         <p className={styles.sub_heading}>
-          Toate posturile tale preferate într-un singur loc, gratis, fără
+          Ascultă toate posturile tale preferate într-un singur loc, gratuit și fără
           reclame.
         </p>
         <div className={styles.download_links_wrapper}>
@@ -31,7 +31,7 @@ export default function DownloadAppBanner() {
                 <img
                   loading="lazy"
                   src="/images/download_appstore_ro.svg"
-                  alt="AppStore Image Radio Crestin"
+                  alt="Descarcă Radio Creștin din App Store"
                   width={120}
                   height={40}
                 />
@@ -46,22 +46,25 @@ export default function DownloadAppBanner() {
                 <img
                   loading="lazy"
                   src="/images/download_playstore_ro.svg"
-                  alt="PlayStore Image Radio Crestin"
+                  alt="Descarcă Radio Creștin din Google Play"
                   width={135}
                   height={40}
                 />
               </a>
             </div>
           </div>
+          {/* No star ratings anywhere while the API is in maintenance */}
+          {!ctx?.maintenance && (
           <div className={styles.reviews_badge}>
             <span className={styles.stars}>
               {[1, 2, 3, 4, 5].map((i) => (
                 <Star key={i} fillWidth={1} height={18} color="#FFD700" strokeColor="#DAA520" />
               ))}
             </span>
-            <span className={styles.rating}>{APP_RATING}</span>
-            <span className={styles.review_count}>({APP_REVIEW_COUNT}+ recenzii)</span>
+            <span className={styles.rating}>{APP_RATING.replace(".", ",")}</span>
+            <span className={styles.review_count}>(peste {APP_REVIEW_COUNT} de recenzii)</span>
           </div>
+          )}
         </div>
       </div>
       <div className={styles.image_container}>
@@ -69,7 +72,7 @@ export default function DownloadAppBanner() {
           loading="lazy"
           className={styles.iphone13_mock_image}
           src="https://radio-crestin.s3.eu-central-1.amazonaws.com/media/public/iphone_desktop_size.png"
-          alt="iPhone 13 Radio Crestin"
+          alt="Aplicația Radio Creștin pe iPhone 13"
           width={300}
           height={600}
         />
@@ -77,7 +80,7 @@ export default function DownloadAppBanner() {
           className={styles.iphone13_mobile_image}
           loading="lazy"
           src="https://radio-crestin.s3.eu-central-1.amazonaws.com/media/public/iphone_mob_size.png"
-          alt="iPhone 13 Radio Crestin"
+          alt="Aplicația Radio Creștin pe iPhone 13"
           width={200}
           height={400}
         />

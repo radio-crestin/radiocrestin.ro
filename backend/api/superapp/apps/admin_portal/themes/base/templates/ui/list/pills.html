@@ -1,0 +1,14 @@
+{% load i18n ui %}{% comment %}
+The applied filters above the table (ui/filters/popover.py pills; DESIGN_SYSTEM.md §10 "Filter"): accent pills "Status |
+Succeeded ⊗"; the name opens that filter in the popover, ⊗ removes it; a lookup no filter covers (a "View all" link's
+?customer__id__exact=12) has only its ⊗. "Clear filters" while any is applied. Out of band after each results swap.
+Context: cl, ui_oob.
+{% endcomment %}{% with pills=cl.ui_pills %}<div id="ui-pills" class="el-fpills"{% if ui_oob %} hx-swap-oob="true"{% endif %}{% if not pills %} hidden{% endif %} role="group" aria-label="{% trans 'Applied filters' %}">
+    {% for pill in pills %}
+        <span class="el-fpill is-applied">
+            {% if pill.fixed %}<span class="el-fpill-main is-fixed">{% else %}<button type="button" class="el-fpill-main" data-open-filter="{{ pill.key }}" aria-label="{% blocktrans with title=pill.title %}Change the {{ title }} filter{% endblocktrans %}">{% endif %}<span class="el-fpill-title">{{ pill.title }}</span><span class="el-fpill-sep" aria-hidden="true"></span><span class="el-fpill-value">{{ pill.value|default:_("Applied") }}</span>{% if pill.fixed %}</span>{% else %}</button>{% endif %}
+            <a class="el-fpill-x" href="{{ pill.remove }}" hx-get="{{ pill.remove }}" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true" aria-label="{% blocktrans with title=pill.title %}Remove the {{ title }} filter{% endblocktrans %}" data-tip="{% trans 'Remove' %}">{% icon "circlex" size=14 %}</a>
+        </span>
+    {% endfor %}
+    {% if pills %}<a class="el-fpills-clear" href="{{ cl.ui_clear_filters }}" hx-get="{{ cl.ui_clear_filters }}" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true">{% trans "Clear filters" %}</a>{% endif %}
+</div>{% endwith %}

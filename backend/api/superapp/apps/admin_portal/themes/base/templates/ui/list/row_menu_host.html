@@ -1,0 +1,9 @@
+{% load i18n %}{% comment %}
+The list's one "…" menu (js/components/row_menu.js elRowMenu): a row has only its button (results.html,
+data-row-menu: where its menu comes from); opening it fills this menu with that row's actions (ui/list/row_menu.html)
+and places it under the button. One menu instead of one per row keeps the page small.
+{% endcomment %}<div class="el-row-menu-host" x-data="elRowMenu" data-failed="{% translate "This didn't load. Try again." %}">
+    <div class="el-pop el-menu-pop el-pop-motion el-actions-pop el-row-menu-pop" id="ui-row-menu" role="menu" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-pop-in" x-transition:enter-start="el-pop-from" x-transition:leave="el-pop-out" x-transition:leave-end="el-pop-from" x-on:keydown.escape.prevent.stop="close(true)" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.tab="close()">
+        <div class="el-pop-list" x-ref="list"></div>
+    </div>
+</div>

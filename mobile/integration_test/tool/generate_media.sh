@@ -8,6 +8,8 @@
 #   format most stations stream: the direct stream loops it, as an Icecast
 #   server sends frames.
 # - A 64 px pink PNG: every station thumbnail and song cover.
+# - The fireplace's loop: a 2 s 160×90 orange H.264 MP4 without sound, and
+#   a 3 s brown-noise AAC (M4A) for its crackle.
 #
 # The tones are 34 dB down, so a test run is barely audible.
 set -euo pipefail
@@ -23,6 +25,12 @@ ffmpeg -v error -y \
   -f lavfi -i "sine=frequency=330:sample_rate=44100:duration=6,volume=0.02" \
   -ac 2 -c:a libmp3lame -b:a 128k -write_xing 0 -id3v2_version 0 \
   -f mp3 "$work/loop.mp3"
+ffmpeg -v error -y -f lavfi -i "color=c=0xE65100:s=160x90:r=10:d=2" \
+  -vf "noise=alls=30:allf=t,format=yuv420p" -c:v libx264 -profile:v baseline \
+  -g 10 -an -movflags +faststart "$work/fireplace.mp4"
+ffmpeg -v error -y \
+  -f lavfi -i "anoisesrc=color=brown:amplitude=0.02:duration=3:sample_rate=16000" \
+  -ac 1 -c:a aac -b:a 24k -movflags +faststart -f mp4 "$work/fire-crackle.m4a"
 ffmpeg -v error -y -f lavfi -i "color=c=0xE91E63:s=64x64" -frames:v 1 \
   "$work/thumbnail.png"
 
@@ -37,6 +45,8 @@ constant() {
   constant aacSegmentBase64 "$work/segment.aac"
   constant mp3LoopBase64 "$work/loop.mp3"
   constant thumbnailPngBase64 "$work/thumbnail.png"
+  constant fireplaceMp4Base64 "$work/fireplace.mp4"
+  constant fireCrackleM4aBase64 "$work/fire-crackle.m4a"
 } > harness/media.g.dart
 
 echo "Wrote integration_test/harness/media.g.dart"

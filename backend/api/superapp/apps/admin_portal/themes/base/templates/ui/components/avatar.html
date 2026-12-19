@@ -1,0 +1,5 @@
+{% load ui_components %}{% comment %}
+An avatar (DESIGN_SYSTEM.md §9): initials on --brand-bg. Arguments: name (its initials are drawn; or initials=),
+size 32 (default) or 24, account=1 for an account (radius 6 instead of round), label (what screen readers hear;
+default the name; label="" when the name is written next to it).
+{% endcomment %}<span class="el-av{% if size == 24 or size == "24" %} is-sm{% endif %}{% if account %} is-account{% endif %}"{% if label != "" %} role="img" aria-label="{% firstof label name %}"{% else %} aria-hidden="true"{% endif %}>{% firstof initials name|initials %}</span>

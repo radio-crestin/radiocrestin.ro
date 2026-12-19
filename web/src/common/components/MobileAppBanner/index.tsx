@@ -22,12 +22,12 @@ export default function MobileAppBanner() {
       <div className={styles.app_info}>
         <span className={styles.app_name}>Radio Creștin</span>
         <span className={styles.app_subtitle}>
-          Peste 50 de radiouri creștine
+          Peste 50 de posturi creștine
         </span>
         <div className={styles.app_rating}>
           <span className={styles.stars}>★★★★★</span>
           <span className={styles.rating_text}>
-            {APP_RATING} ({APP_REVIEW_COUNT}+)
+            {APP_RATING.replace(".", ",")} ({APP_REVIEW_COUNT}+)
           </span>
         </div>
       </div>
@@ -41,7 +41,7 @@ export default function MobileAppBanner() {
         >
           <img
             src="/images/download_appstore_ro.svg"
-            alt="App Store"
+            alt="Descarcă Radio Creștin din App Store"
             height={40}
           />
         </a>
@@ -53,7 +53,7 @@ export default function MobileAppBanner() {
         >
           <img
             src="/images/download_playstore_ro.svg"
-            alt="Google Play"
+            alt="Descarcă Radio Creștin din Google Play"
             height={40}
           />
         </a>

@@ -5,7 +5,7 @@ import { cleanStationsMetadata, stationsInGroup, toIslandStations } from "@/util
 import { SEO_PREDICI } from "@/utils/seo";
 import type { IStation } from "@/models/Station";
 
-const { stations: rawStations, station_groups } = await getStations();
+const { stations: rawStations, station_groups, maintenance } = await getStations();
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 const stations = cleanStationsMetadata(rawStations);
 const groupStations = stationsInGroup(stations, station_groups, "predici");
@@ -14,22 +14,22 @@ const faqs = [
   {
     question: "De ce să ascult predici la radio?",
     answer:
-      `<p>E cel mai simplu mod de a asculta învățătură biblică: apeși play, iar predicile se succed de la sine — fără să cauți înregistrări sau să alegi ce urmează. Le poți asculta oriunde: la volan, în timpul lucrului sau seara, acasă.</p>`,
+      `<p>Alegi un post și asculți predicile una după alta, fără să cauți fiecare înregistrare. Poți asculta învățătură biblică la volan, în timp ce lucrezi sau seara, acasă.</p>`,
   },
   {
-    question: "Unde ascult direct Scriptura?",
+    question: "Unde pot asculta Biblia?",
     answer:
-      `<p><a href="/radio-calea-spre-cer-biblia/">Radio Calea spre Cer Biblia</a> difuzează citirea Bibliei în continuu, iar <a href="/rve-predici/">RVE Predici</a> transmite mesaje de la Radio Vocea Evangheliei.</p>`,
+      `<p><a href="/radio-calea-spre-cer-biblia/">Radio Calea spre Cer Biblia</a> difuzează neîntrerupt lecturi din Biblie, iar <a href="/rve-predici/">RVE Predici</a> transmite mesaje de la Radio Vocea Evangheliei.</p>`,
   },
   {
     question: "Ce fel de predici găsesc?",
     answer:
-      `<p>Mesaje evanghelice și de încurajare, serii de învățătură pe cărți din Biblie, mărturii și emisiuni cu întrebări biblice — de la vorbitori și biserici de diferite confesiuni evanghelice. Între predici, multe stații difuzează și <a href="/muzica-crestina/">muzică creștină</a>.</p>`,
+      `<p>Poți asculta mesaje evanghelice și de încurajare, serii de studii pe cărți ale Bibliei, mărturii și emisiuni cu întrebări biblice. Vorbitorii și bisericile sunt din mai multe confesiuni evanghelice. Între predici, multe posturi difuzează și <a href="/muzica-crestina/">muzică creștină</a>.</p>`,
   },
   {
     question: "Costă ceva sau am nevoie de cont?",
     answer:
-      `<p>Nu — totul e gratuit, fără cont și fără descărcări. Deschizi pagina, apeși play și asculți. Pentru telefon există și <a href="/descarca-aplicatia-radio-crestin/">aplicația Radio Creștin</a>.</p>`,
+      `<p>Nu. Apasă pe un post și asculți gratuit, fără cont și fără să descarci nimic. Pentru telefon există și <a href="/descarca-aplicatia-radio-crestin/">aplicația Radio Creștin</a>.</p>`,
   },
 ];
 
@@ -37,12 +37,13 @@ const faqs = [
 
 <CategoryLayout
   seo={SEO_PREDICI}
-  h1="Predici Creștine Online"
-  lead="Ascultă predici creștine audio, non-stop și gratuit: mesaje biblice, învățătură și emisiuni de zidire sufletească de la pastori și biserici din România și din diaspora. Nu cauți înregistrări una câte una — doar apeși play."
+  h1="Predici creștine online"
+  lead="Ascultă gratuit, la orice oră, predici de la pastori și biserici din România și din diaspora. Alege un post pentru a asculta mesaje biblice și emisiuni de învățătură și zidire sufletească."
   stations={toIslandStations(stations)}
+  maintenance={maintenance}
   groupStations={groupStations}
   defaultStationSlug="radio-philadelphia"
-  stationsHeading="Radiouri cu predici creștine – ascultă live"
+  stationsHeading="Posturi care difuzează predici"
   faqHeading="Întrebări frecvente despre predici la radio"
   faqs={faqs}
 />

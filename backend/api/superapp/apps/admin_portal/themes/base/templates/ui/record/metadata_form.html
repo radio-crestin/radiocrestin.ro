@@ -1,0 +1,13 @@
+{% load i18n ui %}{% comment %}
+The metadata dialog's rows (ui/record_views.py metadata; inside dialog.html): one row per pair, Key (40 characters)
+and Value (500), a bin that empties the row, "+ Add another item" under them (elMetadataForm clones the formset's
+empty row). Save is off until something changed. An empty row is dropped on save.
+{% endcomment %}<div class="el-meta" x-data="elMetadataForm">
+    {{ formset.management_form }}
+    <div class="el-meta-head" aria-hidden="true"><span>{% trans "Key" %}</span><span>{% trans "Value" %}</span></div>
+    <div class="el-meta-rows" x-ref="rows">
+        {% for form in formset %}{% include "ui/record/metadata_row.html" %}{% endfor %}
+    </div>
+    <template x-ref="empty">{% with form=formset.empty_form %}{% include "ui/record/metadata_row.html" %}{% endwith %}</template>
+    <button type="button" class="el-btn el-btn-link el-meta-add" x-on:click="add()">{% icon "plus" size=14 %}{% trans "Add another item" %}</button>
+</div>

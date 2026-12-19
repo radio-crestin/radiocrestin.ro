@@ -1,0 +1,18 @@
+{% load i18n ui %}{% comment %}
+An inline in a container's form as an editable table (`ui_inline_table = True` on the inline: truly tabular rows such
+as price tiers; container_inlines.js): a column per field, ✕ per row, "+ Add another <name>"; errors under the field.
+{% endcomment %}{% with prefix=inline.formset.formset.prefix %}<section class="el-fsec el-cinl el-cinl-table" data-inline="{{ prefix }}" data-table data-min="{{ inline.min_num }}" data-max="{{ inline.max_num }}" data-count="{{ inline.rows|length }}" data-min-reason="{% blocktranslate count n=inline.min_num with names=inline.title|lower %}Keep at least one.{% plural %}Keep at least {{ n }} {{ names }}.{% endblocktranslate %}">
+    <h3 class="el-fsec-title">{{ inline.title }}</h3>
+    {{ inline.formset.formset.management_form }}
+    {% for error in inline.errors %}<p class="el-ff-err" role="alert">{% icon "alert" size=12 %}<span>{{ error }}</span></p>{% endfor %}
+    <div class="el-cinl-grid-wrap">
+        <table class="el-cinl-grid">
+            <thead><tr>{% for column in inline.columns %}<th scope="col">{{ column }}</th>{% endfor %}<th scope="col"><span class="el-sr">{% translate "Remove" %}</span></th></tr></thead>
+            <tbody data-inline-rows>{% for row in inline.rows %}{% include "ui/forms/inline_tr.html" %}{% endfor %}</tbody>
+        </table>
+    </div>
+    {% if inline.can_add %}
+        <button type="button" class="el-btn el-btn-sm el-cinl-add" data-inline-act="add">{% icon "plus" size=14 %}<span>{% blocktranslate with name=inline.name %}Add another {{ name }}{% endblocktranslate %}</span></button>
+        <template data-inline-template>{% include "ui/forms/inline_tr.html" with row=inline.template %}</template>
+    {% endif %}
+</section>{% endwith %}

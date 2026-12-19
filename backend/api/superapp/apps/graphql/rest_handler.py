@@ -106,11 +106,14 @@ class GraphQLRestApiView(View):
                     # Handle redirect
                     return HttpResponseRedirect(pre_result['redirect'])
                 elif pre_result and 'error' in pre_result:
-                    # Handle error from pre-processor
-                    return JsonResponse(
-                        {"error": pre_result['error']},
+                    # Handle error from pre-processor. `details` adds keys to the body ({"field": "email"}); the
+                    # CORS headers let a browser on another origin read why it was refused.
+                    response = JsonResponse(
+                        {"error": pre_result['error'], **pre_result.get('details', {})},
                         status=pre_result.get('status', 400)
                     )
+                    self._add_cors_headers(response)
+                    return response
 
             # Serve from Redis when the endpoint opts in. These endpoints round
             # their timestamp into fixed windows, so one URL names one snapshot

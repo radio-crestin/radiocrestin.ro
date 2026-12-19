@@ -1,0 +1,17 @@
+{% load i18n ui %}{% comment %}
+A record's metadata in its rail (ui/record.py metadata_rows; DESIGN_SYSTEM.md §8 Detail): each key (14/20 600) above
+its value; the pencil opens the keys-and-values dialog (ui/record_views.py metadata) for whoever may change the
+record; none: a dashed box "No metadata". Context: ui_metadata_rows, ui_metadata_edit.
+{% endcomment %}<section class="el-module" id="ui-metadata" aria-labelledby="ui-metadata-title">
+    <div class="el-module-head">
+        <h2 id="ui-metadata-title">{% trans "Metadata" %}</h2>
+        {% if ui_metadata_edit %}<a class="el-btn el-btn-sm el-btn-icon" href="{{ ui_metadata_edit }}" data-ui-dialog data-no-prefetch aria-label="{% trans 'Edit metadata' %}" data-tip="{% trans 'Edit metadata' %}">{% icon "edit" size=14 %}</a>{% endif %}
+    </div>
+    {% if ui_metadata_rows %}
+        <dl class="el-props el-props-rail">
+            {% for row in ui_metadata_rows %}<div class="el-prop"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>{% endfor %}
+        </dl>
+    {% else %}
+        <p class="el-module-empty">{% trans "No metadata" %}</p>
+    {% endif %}
+</section>

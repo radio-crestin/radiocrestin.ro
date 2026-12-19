@@ -1,0 +1,13 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold ui %}
+{% comment %}"Add authentication method" as a page of the admin (no JavaScript, a new tab): the same choices, Cancel back to Personal details.{% endcomment %}
+{% block page_title %}{% endblock %}
+{% block content %}
+    <div class="el-page-body">
+        {% component "ui/components/page_header.html" with title=title %}{% endcomponent %}
+        <section class="el-card el-c-page el-rdialog">
+            <div class="el-c-body">{% include "authentication/profile/_choices.html" %}</div>
+            <footer class="el-c-foot"><a class="el-btn el-btn-sm" href="{{ cancel }}">{% translate "Cancel" %}</a></footer>
+        </section>
+    </div>
+{% endblock %}

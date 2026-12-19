@@ -4,9 +4,11 @@ Everything lives under /api/: the public ingress routes only /api, /graphql and 
 """
 import hashlib
 import json
+import secrets
 
 from django.core.cache import cache
 from django.http import JsonResponse
+from django.middleware.csp import get_nonce
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -26,8 +28,10 @@ RESULTS_CACHE_SECONDS = 30
 SUBMIT_RATE_PER_IP = '20/m'
 SUBMIT_RATE_PER_DEVICE = '5/m'
 # The website embeds the page in an iframe; the apps load it top-level in a WebView.
+# The page's own policy: its inline styles, and its one script only with this response's nonce (a cached copy keeps
+# its header and its body together, so the two still match).
 CONTENT_SECURITY_POLICY = (
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; "
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{nonce}'; img-src https: data:; "
     "connect-src 'self'; form-action 'self'; "
     "frame-ancestors https://www.radiocrestin.ro https://radiocrestin.ro http://localhost:3005"
 )
@@ -54,7 +58,7 @@ PAGE_STRINGS = {
     'text_placeholder': 'Scrie răspunsul aici…',
     'text_too_long': 'Răspunsul tău este prea lung',
     'closed_title': 'Acest formular este închis',
-    'closed_body': 'Nu mai acceptă răspunsuri. Îți mulțumim pentru interes!',
+    'closed_body': 'Nu mai primim răspunsuri. Îți mulțumim pentru interes!',
     'already_title': 'Ai răspuns deja',
     'already_body': 'Mulțumim! Am primit răspunsul tău mai devreme.',
     'error': 'A apărut o eroare. Încearcă din nou.',
@@ -85,10 +89,11 @@ class FormPageView(View):
 
     def get(self, request, slug: str):
         theme = 'dark' if request.GET.get('theme') == 'dark' else 'light'
+        nonce = str(get_nonce(request) or secrets.token_urlsafe(16))
         form = _form(slug)
         if form is None:
             response = render(request, 'radio_crestin/forms/not_found.html',
-                              {'theme': theme, 'text': PAGE_STRINGS['not_found']}, status=404)
+                              {'theme': theme, 'text': PAGE_STRINGS['not_found'], 'csp_nonce': nonce}, status=404)
         else:
             config = {
                 **form_service.page_config(form),
@@ -98,10 +103,10 @@ class FormPageView(View):
             }
             response = render(request, 'radio_crestin/forms/page.html', {
                 'theme': theme, 'title': form.title, 'config': config,
-                'accent': form.accent, 'accent_text': text_color_on(form.accent),
+                'accent': form.accent, 'accent_text': text_color_on(form.accent), 'csp_nonce': nonce,
             })
         response['Cache-Control'] = PAGE_CACHE_CONTROL
-        response['Content-Security-Policy'] = CONTENT_SECURITY_POLICY
+        response['Content-Security-Policy'] = CONTENT_SECURITY_POLICY.format(nonce=nonce)
         return response
 
 

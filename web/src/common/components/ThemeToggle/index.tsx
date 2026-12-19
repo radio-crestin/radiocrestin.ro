@@ -40,9 +40,9 @@ const ThemeToggle: React.FC = () => {
   }, [dropdownOpen, isClosing]);
 
   const themeNames: { [key: string]: string } = {
-    system: "Sistem",
-    light: "Luminos",
-    dark: "Întunecat",
+    system: "Tema sistemului",
+    light: "Temă deschisă",
+    dark: "Temă închisă",
   };
 
   return (
@@ -60,7 +60,7 @@ const ThemeToggle: React.FC = () => {
         <span className={styles.buttonContent}>
           <img
             src={"/icons/sun.svg"}
-            alt={"sun"}
+            alt={"Alege tema"}
             height={20}
             width={20}
             draggable={false}
@@ -68,7 +68,7 @@ const ThemeToggle: React.FC = () => {
           />
           <img
             src={"/icons/luna.svg"}
-            alt={"moon"}
+            alt={"Alege tema"}
             height={20}
             width={20}
             draggable={false}

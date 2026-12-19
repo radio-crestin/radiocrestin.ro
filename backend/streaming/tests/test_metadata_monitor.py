@@ -1,5 +1,6 @@
-"""metadata_monitor: song start = detection - delay offset, atomic
-index.json, and a reader heartbeat with a watchdog."""
+"""metadata_monitor: song start = detection - delay offset, titles read on
+the audio connection, atomic index.json, and a reader heartbeat with a
+watchdog."""
 
 import contextlib
 import io
@@ -15,6 +16,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "live_streaming", "scripts"))
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 
+import audio_titles  # noqa: E402
 import hls_watch  # noqa: E402
 import metadata_monitor as mm  # noqa: E402
 import playlist_rewriter as pr  # noqa: E402
@@ -49,8 +51,13 @@ class MonitorFixture(unittest.TestCase):
                 started_at_iso="")),
             mock.patch.object(mm, "_song_history", []),
             mock.patch.object(mm, "_reader_alive_at", 0.0),
+            mock.patch.object(mm, "_silent_since", None),
             mock.patch.object(mm, "_current_proc", None),
             mock.patch.object(mm, "_clamp_logged_offset", None),
+            mock.patch.object(mm, "_audio_titles_seen", False),
+            mock.patch.object(mm, "_audio_title_read_at", 0.0),
+            mock.patch.object(audio_titles, "AUDIO_TITLE_FILE",
+                              root / "audio_title.json"),
         ]
         for p in self.patches:
             p.start()
@@ -68,6 +75,14 @@ class MonitorFixture(unittest.TestCase):
     def index(self):
         return json.loads(mm.INDEX_PATH.read_text())
 
+    def audio_title(self, raw, read_at, now=None):
+        """The audio connection read `raw` at `read_at`; the monitor looks
+        at `now`."""
+        audio_titles.publish(raw, read_at, "relay")
+        with mock.patch.object(mm.time, "time",
+                               return_value=now or read_at + 0.2):
+            mm._audio_title_tick()
+
 
 class SongStartTests(MonitorFixture):
     def test_started_at_is_detection_minus_offset(self):
@@ -77,6 +92,8 @@ class SongStartTests(MonitorFixture):
         current = self.index()["current"]
         self.assertEqual(current["raw"], "Artist - Song")
         self.assertEqual(current["started_at"], 990.0)
+        # When the title was read, before the offset: Django measures the station's delay from it.
+        self.assertEqual(current["detected_at"], 1_000.0)
 
     def test_negative_offset_dates_later(self):
         mm.STATION_CONFIG_PATH.write_text(json.dumps(
@@ -139,6 +156,81 @@ class SongStartTests(MonitorFixture):
                    UPDATE.format("")], now=1_000.0)
         self.assertFalse(mm.INDEX_PATH.exists())
         self.assertEqual(mm._current_song["raw"], "")
+
+
+class AudioTitleTests(MonitorFixture):
+    """Titles read on the connection that carries the published audio date
+    the songs; this monitor's own connection is only a fallback."""
+
+    def test_a_song_is_dated_when_the_audio_connection_read_its_title(self):
+        mm.STATION_CONFIG_PATH.write_text(json.dumps(
+            {"id3_metadata_delay_offset": 10}))
+        # Seen 0.25 s later here: the read time on the audio connection
+        # counts.
+        self.audio_title("Artist - Song", 1_000.0, now=1_000.25)
+        current = self.index()["current"]
+        self.assertEqual((current["raw"], current["started_at"],
+                          current["detected_at"]),
+                         ("Artist - Song", 990.0, 1_000.0))
+
+    def test_own_titles_count_only_until_the_audio_connection_gives_one(self):
+        self.feed([UPDATE.format("A - One")], now=1_000.0)
+        self.assertEqual(self.index()["current"]["started_at"], 1_000.0)
+        # The same title on the audio connection: no new song.
+        self.audio_title("A - One", 1_000.4)
+        self.assertEqual(self.index()["current"]["started_at"], 1_000.0)
+        # A stall delays the audio connection by 5 s: this monitor's own
+        # connection reads B first, and is no longer listened to.
+        self.feed([UPDATE.format("B - Two")], now=1_200.0)
+        self.assertEqual(self.index()["current"]["raw"], "A - One")
+        self.audio_title("B - Two", 1_205.0)
+        index = self.index()
+        self.assertEqual(index["current"]["started_at"], 1_205.0)
+        self.assertEqual(index["recent"][0]["ended_at"], 1_205.0)
+
+    def test_each_title_read_is_taken_once(self):
+        self.audio_title("A - One", 1_000.0)
+        with mock.patch.object(mm, "_on_title") as on_title:
+            mm._audio_title_tick()
+        on_title.assert_not_called()
+        # A new transcoder run announces the current title again.
+        self.audio_title("A - One", 1_100.0)
+        self.audio_title("B - Two", 1_200.0)
+        index = self.index()
+        self.assertEqual([s["raw"] for s in index["recent"]], ["A - One"])
+        self.assertEqual(index["recent"][0]["started_at"], 1_000.0)
+
+    def _restart_at(self, now):
+        mm._current_song.update(title="", artist="", raw="", started_at=0,
+                                started_at_iso="")
+        mm._song_history.clear()
+        mm._audio_titles_seen = False
+        mm._audio_title_read_at = 0.0
+        with mock.patch.object(mm.time, "time", return_value=now):
+            mm._restore_state()
+
+    def test_a_restart_takes_the_title_read_while_no_monitor_ran(self):
+        self.audio_title("A - One", 1_000.0)
+        with mock.patch.object(mm.time, "time", return_value=1_100.0):
+            mm._save_index()  # the last heartbeat before the restart
+        self._restart_at(1_110.0)
+        self.audio_title("B - Two", 1_105.0, now=1_110.0)
+        self.assertEqual(self.index()["current"]["started_at"], 1_105.0)
+
+    def test_a_title_read_before_the_last_heartbeat_was_handled(self):
+        # Down for 10 minutes: the restored song ended at the outage. The
+        # title the audio connection read before it is not dated again;
+        # the next run of the transcoder announces the one on air.
+        self.audio_title("A - One", 1_000.0)
+        with mock.patch.object(mm.time, "time", return_value=1_100.0):
+            mm._save_index()
+        self._restart_at(1_700.0)
+        with mock.patch.object(mm.time, "time", return_value=1_700.0):
+            mm._audio_title_tick()
+        self.assertEqual(mm._current_song["raw"], "")
+        self.assertTrue(mm._audio_titles_seen)
+        self.audio_title("A - One", 1_705.0)
+        self.assertEqual(self.index()["current"]["started_at"], 1_705.0)
 
 
 class FailedWriteTests(MonitorFixture):
@@ -213,6 +305,36 @@ class HeartbeatTests(MonitorFixture):
         mm._reader_alive_at = 1_234.5
         mm._save_index()
         self.assertEqual(self.index()["monitor_alive_at"], 1_234.5)
+
+
+class SilenceTests(MonitorFixture):
+    START = "[Parsed_silencedetect_0 @ 0x75d3] silence_start: 2.999977"
+    END = ("[Parsed_silencedetect_0 @ 0x75d3] silence_end: 102.000045"
+           " | silence_duration: 99.000068")
+
+    def test_a_silence_starts_when_silencedetect_first_heard_it(self):
+        self.feed([self.START], now=1_000.0)
+        mm._save_index()
+        self.assertEqual(self.index()["silent_since"],
+                         1_000.0 - mm.SILENCE_MIN_SECONDS)
+
+    def test_its_end_clears_it_and_logs_how_long_it_lasted(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.feed([self.START, self.END], now=1_000.0)
+        mm._save_index()
+        self.assertIsNone(self.index()["silent_since"])
+        self.assertIn("silence ended after 99.0s", out.getvalue())
+
+    def test_a_duration_without_decimals_is_read(self):
+        self.feed([self.START, "[silencedetect @ 0x1] silence_end: 5"
+                   " | silence_duration: 3"], now=1_000.0)
+        self.assertIsNone(mm._silent_since)
+
+    def test_a_new_reader_starts_without_a_silence(self):
+        mm._silent_since = 900.0
+        mm._run_ffmpeg_once([sys.executable, "-c", "pass"])
+        self.assertIsNone(mm._silent_since)
 
 
 class AtomicWriteTests(MonitorFixture):
@@ -375,7 +497,7 @@ class RestartTests(MonitorFixture):
                 mock.patch.object(mm.signal, "signal"), \
                 mock.patch.object(mm.time, "time", return_value=1_330.0):
             mm.main()
-        self.assertEqual(current_when_started, ["A - Song 2"] * 2)
+        self.assertEqual(current_when_started, ["A - Song 2"] * 3)
 
     def test_long_outage_ends_the_restored_song(self):
         # Pod down for 10 minutes, data volume kept: the restored song must

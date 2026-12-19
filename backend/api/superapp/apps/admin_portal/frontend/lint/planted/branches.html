@@ -1,0 +1,4 @@
+{# expect 2: the elif and the else branch are read too #}
+{% if a %}<b x-show="a">fine</b>
+{% elif b %}<b x-show="() => b">elif</b>
+{% else %}<b x-show="document.title">else</b>{% endif %}

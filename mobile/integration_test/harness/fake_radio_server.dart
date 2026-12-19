@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'live_hls.dart';
+import 'live_video_hls.dart';
 import 'media.g.dart';
 import 'story_media.g.dart';
 import 'network_conditions.dart';
@@ -17,10 +18,12 @@ const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
 
 /// A request the server answered, or tried to.
 class ServedRequest {
-  ServedRequest(this.origin, this.path, this.station, this.at);
+  ServedRequest(this.origin, this.path, this.station, this.at,
+      {this.method = 'GET'});
 
   final Origin origin;
   final String path;
+  final String method;
 
   /// The station whose stream it was for, if any.
   final String? station;
@@ -29,6 +32,11 @@ class ServedRequest {
   /// Response body bytes sent so far; grows while a stream plays.
   int bytesSent = 0;
 
+  /// When the first body byte went out, and when the response ended (null
+  /// while a stream still plays); for the timing reports.
+  DateTime? firstByteAt;
+  DateTime? doneAt;
+
   /// The body the app posted, if any.
   String? body;
 
@@ -36,9 +44,6 @@ class ServedRequest {
   Map<String, String> query = const {};
   String? ifNoneMatch;
   String? range;
-
-  /// The HTTP method.
-  String method = 'GET';
 
   bool get isMedia => origin == Origin.hls || origin == Origin.mp3;
 }
@@ -121,8 +126,62 @@ class FakeRadioServer {
   /// The events of [type] the app reported for stories.
   List<Map<String, Object?>> storyEventsOf(String type) =>
       storyEvents.where((event) => event['type'] == type).toList();
+
+  /// The reviews the app sent to `POST /reviews/`, as their bodies.
+  final List<Map<String, Object?>> reviews = [];
+
+  /// Emails the API refuses with its 400 (`field: "email"`), as it refuses
+  /// an address that is not one.
+  final Set<String> refusedReviewEmails = {};
+
+  /// Each station's reviews, newest first, by station id, as
+  /// `GET /reviews` lists them a page at a time.
+  final Map<int, List<Map<String, Object?>>> stationReviews = {};
+
+  /// While set, `GET /reviews` answers `503`.
+  bool reviewListFails = false;
+
+  /// The API's message for a refused email.
+  static const refusedEmailMessage =
+      'Adresa de e-mail nu este validă. Verificați-o, vă rugăm.';
+
+  /// The maintenance page's text, in Romanian and in English.
+  static const maintenanceMessageRo = 'Serverele Radio Creștin sunt în '
+      'mentenanță. Posturile vor reveni în curând — îți mulțumim pentru '
+      'răbdare.';
+  static const maintenanceMessageEn = "Radio Crestin's servers are under "
+      'maintenance. The stations will be back shortly — thank you for your '
+      'patience.';
+
+  /// The JSON Cloudflare's maintenance page answers a GET with (see
+  /// [Outage.maintenance]).
+  static const maintenanceBody = {
+    'error': 'maintenance',
+    'message': maintenanceMessageRo,
+    'messages': {'ro': maintenanceMessageRo, 'en': maintenanceMessageEn},
+    'retry_after_seconds': 300,
+    'until': null,
+    'data': null,
+    'errors': [
+      {
+        'message': maintenanceMessageRo,
+        'extensions': {
+          'code': 'SERVICE_UNAVAILABLE',
+          'maintenance': true,
+          'retry_after_seconds': 300,
+          'until': null,
+        },
+      },
+    ],
+    'data-maintenance-page': true,
+  };
+
   final Map<String, LiveHlsStream> _hls = {
-    for (final station in Stations.all) station.slug: LiveHlsStream(),
+    for (final station in Stations.published) station.slug: LiveHlsStream(),
+  };
+  final Map<String, LiveVideoHls> _video = {
+    for (final station in Stations.all)
+      if (station.isTv) station.slug: LiveVideoHls(),
   };
 
   String get baseUrl => catalog.baseUrl;
@@ -132,6 +191,59 @@ class FakeRadioServer {
 
   /// The live HLS stream of [station].
   LiveHlsStream hls(FakeStation station) => _hls[station.slug]!;
+
+  /// Stations whose HLS requests the server relays to a real origin
+  /// directory (`https://hls.radiocrestin.ro/hls/<slug>/`), by slug: the
+  /// app plays the real stream through the [conditions] of [Origin.hls],
+  /// and [requests] logs it. Needs the internet. Set for a timing report.
+  final Map<String, Uri> relayedHls = {};
+
+  final HttpClient _relayClient = HttpClient();
+
+  /// The fireplace's loop and its crackle, served as images are.
+  static const fireplaceVideoPath = '/images/fireplace.mp4';
+  static const fireCracklePath = '/images/fire-crackle.m4a';
+
+  /// The fireplace's version the list offers: another one is a new video
+  /// at a new address, `/images/fireplace-2.mp4`.
+  int fireplaceVersion = 1;
+
+  /// The fireplace's video address in the list now.
+  String get fireplaceVideoPathNow => fireplaceVersion == 1
+      ? fireplaceVideoPath
+      : '/images/fireplace-$fireplaceVersion.mp4';
+
+  /// Media paths that fail with a server error (500), as a CDN in trouble.
+  final Set<String> failingMediaPaths = {};
+
+  /// `GET /background-videos/`, as the backend lists them: a fireplace
+  /// with its sound, after a video of another kind.
+  Map<String, Object?> backgroundVideosResponse() => {
+        'videos': [
+          {
+            'id': 2,
+            'slug': 'rain',
+            'title': 'Ploaie',
+            'kind': 'rain',
+            'video_url': '$baseUrl/images/rain.mp4',
+            'poster_url': '',
+            'sound_url': '',
+            'author': '',
+            'source_url': '',
+          },
+          {
+            'id': 1,
+            'slug': 'fireplace-hearth',
+            'title': 'Șemineu cu lemne',
+            'kind': 'fireplace',
+            'video_url': '$baseUrl$fireplaceVideoPathNow',
+            'poster_url': '$baseUrl/images/fireplace.png',
+            'sound_url': '$baseUrl$fireCracklePath',
+            'author': 'dabatepatvideos',
+            'source_url': 'https://www.pexels.com/video/11353677/',
+          },
+        ],
+      };
 
   /// Media bytes sent for [station] since [since], from [origin] only when
   /// given.
@@ -163,6 +275,10 @@ class FakeRadioServer {
     conditions.restore();
     announcements.clear();
     announcementEvents.clear();
+    reviews.clear();
+    refusedReviewEmails.clear();
+    stationReviews.clear();
+    reviewListFails = false;
     announcementSettings = defaultAnnouncementSettings;
     announcementListDelay = Duration.zero;
     forms.clear();
@@ -176,24 +292,31 @@ class FakeRadioServer {
     storyCommentsProfilesOnly = true;
     storyLikes.clear();
     storySettings = const {'auto_open_gap_actions': 0};
+    fireplaceVersion = 1;
+    failingMediaPaths.clear();
+    catalog.resetPlaylists();
+    catalog.resetSongs();
     for (final stream in _hls.values) {
       stream.unfreeze();
     }
   }
 
-  Future<void> close() => _server.close(force: true);
+  Future<void> close() {
+    _relayClient.close(force: true);
+    return _server.close(force: true);
+  }
 
   Future<void> _handle(HttpRequest request) async {
     final path = request.uri.path;
     final origin = _originOf(path);
     final served = ServedRequest(origin, path, _stationOf(request.uri, origin),
-        DateTime.now());
+        DateTime.now(),
+        method: request.method);
     requests.add(served);
     served
       ..query = request.uri.queryParameters
       ..ifNoneMatch = request.headers.value('if-none-match')
-      ..range = request.headers.value('range')
-      ..method = request.method;
+      ..range = request.headers.value('range');
     if (request.method == 'POST') {
       served.body = await utf8.decoder.bind(request).join();
     }
@@ -202,7 +325,9 @@ class FakeRadioServer {
     final socket = await request.response.detachSocket(writeHeaders: false);
     final connection = _Connection(socket, served, conditions);
     try {
-      if (!await _arrive(connection)) return;
+      // A relayed stream has the real network's latency already.
+      final relayed = relayedHls.containsKey(served.station);
+      if (!relayed && !await _arrive(connection)) return;
       await _route(request.uri, connection);
     } catch (_) {
       // The link went down mid-body, or the app hung up: a switch, a
@@ -245,6 +370,9 @@ class FakeRadioServer {
         case Outage.notFound:
           await connection.status(HttpStatus.notFound);
           return false;
+        case Outage.maintenance:
+          await connection.maintenance();
+          return false;
         case Outage.silent:
           continue;
         case null:
@@ -276,6 +404,17 @@ class FakeRadioServer {
         if (uri.path.endsWith('.svg')) {
           return connection.send(utf8.encode(iconSvg), 'image/svg+xml');
         }
+        if (failingMediaPaths.contains(uri.path)) {
+          return connection.status(HttpStatus.internalServerError);
+        }
+        if (uri.path.startsWith('/images/fireplace') &&
+            uri.path.endsWith('.mp4')) {
+          return connection.send(base64Decode(fireplaceMp4Base64), 'video/mp4');
+        }
+        if (uri.path == fireCracklePath) {
+          return connection.send(
+              base64Decode(fireCrackleM4aBase64), 'audio/mp4');
+        }
         return connection.send(
             base64Decode(thumbnailPngBase64), 'image/png');
       case Origin.internetProbe:
@@ -285,6 +424,10 @@ class FakeRadioServer {
 
   Future<void> _api(Uri uri, _Connection connection) {
     final path = uri.path;
+    if (path == '/video/subtitled/master.m3u8') {
+      return connection.send(utf8.encode(StationCatalog.subtitledVideoMaster),
+          'application/vnd.apple.mpegurl');
+    }
     if (path == '/api/v1/announcements/') return _announcementList(connection);
     if (path == '/api/v1/stories/') return _storyList(connection);
     final comments = RegExp(r'^/api/v1/stories/([^/]+)/comments/(?:([^/]+)/)?$')
@@ -292,6 +435,8 @@ class FakeRadioServer {
     if (comments != null) {
       return _comments(connection, comments.group(1)!, comments.group(2));
     }
+    if (path == '/api/v1/reviews/') return _acceptReview(connection);
+    if (path == '/api/v1/reviews') return _reviewList(uri, connection);
     if (path.startsWith('/api/v1/forms/') && path.endsWith('/page/')) {
       return connection.send(
           utf8.encode(_formPage(uri.pathSegments[3],
@@ -311,6 +456,8 @@ class FakeRadioServer {
           .firstOrNull,
       _ when path.startsWith('/api/v1/share-links/') =>
         catalog.shareLinkResponse(uri.pathSegments[3]),
+      _ when path.startsWith('/api/v1/songs/') && path.endsWith('/lyrics/') =>
+        catalog.lyricsResponse(int.tryParse(uri.pathSegments[3]) ?? -1),
       '/api/v1/stations' => catalog.stationsResponse(),
       '/api/v1/stations-metadata' => catalog.metadataResponse(),
       '/api/v1/station-playlist' =>
@@ -318,15 +465,68 @@ class FakeRadioServer {
       '/api/v1/private-stations' => {
           'data': {'stations': <Object>[]},
         },
-      '/api/v1/stations-metadata-history' => {
-          'data': {'stations_metadata_history': null},
-        },
+      '/api/v1/stations-metadata-history' => catalog.historyResponse(
+          uri.queryParameters['station_slug'],
+          int.tryParse(uri.queryParameters['from_timestamp'] ?? ''),
+          int.tryParse(uri.queryParameters['to_timestamp'] ?? ''),
+        ),
       '/api/v1/devices/register/' => {'data': <String, Object>{}},
+      '/api/v1/background-images/' =>
+        catalog.backgroundImagesResponse(uri.queryParameters),
+      '/api/v1/background-videos/' => backgroundVideosResponse(),
       _ => null,
     };
     if (body == null) return connection.status(HttpStatus.notFound);
     return connection.send(
         utf8.encode(jsonEncode(body)), 'application/json; charset=utf-8');
+  }
+
+  /// Saves a review, or refuses its email as the API does: a 400 whose JSON
+  /// names the field, sent without a charset as Django's `JsonResponse` is.
+  Future<void> _acceptReview(_Connection connection) {
+    final body = jsonDecode(connection.served.body ?? '{}') as Map;
+    final review = body.cast<String, Object?>();
+    reviews.add(review);
+    if (refusedReviewEmails.contains(review['email'])) {
+      return connection.send(
+        utf8.encode(jsonEncode(
+            {'error': refusedEmailMessage, 'field': 'email'})),
+        'application/json',
+        status: HttpStatus.badRequest,
+      );
+    }
+    return connection.send(
+      utf8.encode(jsonEncode({
+        'data': {
+          'submit_review': {
+            '__typename': 'SubmitReviewResponse',
+            'success': true,
+            'created': reviews.length == 1,
+            'message': 'Review saved successfully',
+          },
+        },
+      })),
+      'application/json',
+    );
+  }
+
+  /// A page of a station's reviews: `limit` of them after `offset`.
+  Future<void> _reviewList(Uri uri, _Connection connection) {
+    if (reviewListFails) {
+      return connection.status(HttpStatus.serviceUnavailable);
+    }
+    final query = uri.queryParameters;
+    final all = stationReviews[int.tryParse(query['station_id'] ?? '')] ??
+        const <Map<String, Object?>>[];
+    final offset = min(int.tryParse(query['offset'] ?? '') ?? 0, all.length);
+    final limit = int.tryParse(query['limit'] ?? '') ?? all.length;
+    final page = all.skip(offset).take(limit).toList();
+    return connection.send(
+      utf8.encode(jsonEncode({
+        'data': {'reviews': page},
+      })),
+      'application/json',
+    );
   }
 
   /// The list as the API caches it: no page markdown (it comes with the
@@ -536,9 +736,25 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
   }
 
   Future<void> _hlsRequest(Uri uri, _Connection connection) {
-    final stream = _hls[connection.served.station];
     final file = uri.pathSegments.last;
+    final relayed = relayedHls[connection.served.station];
+    if (relayed != null) return _relay(relayed.resolve(file), connection);
+    final stream = _hls[connection.served.station];
     if (stream == null) return connection.status(HttpStatus.notFound);
+    if (file.startsWith('video') || file.endsWith('.ts')) {
+      return _videoRequest(file, connection);
+    }
+    if (file == LiveHlsStream.vodPlaylistFile) {
+      return connection.send(utf8.encode(LiveHlsStream.vodPlaylist()),
+          'application/vnd.apple.mpegurl');
+    }
+    if (file.startsWith(LiveHlsStream.vodSegmentPrefix)) {
+      final sequence = int.tryParse(file
+          .replaceFirst(LiveHlsStream.vodSegmentPrefix, '')
+          .replaceAll('.aac', ''));
+      if (sequence == null) return connection.status(HttpStatus.notFound);
+      return connection.send(stream.segment(sequence), 'audio/aac');
+    }
     if (file.endsWith('.m3u8')) {
       final start = _startVariants[file];
       if (start == null) return connection.status(HttpStatus.notFound);
@@ -550,6 +766,56 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
       return connection.status(HttpStatus.notFound);
     }
     return connection.send(stream.segment(sequence), 'audio/aac');
+  }
+
+  /// Answers with what the real origin serves at [target], passed on as it
+  /// arrives. Without the app's query: its tracking parameters would count
+  /// a listener on the real origin.
+  Future<void> _relay(Uri target, _Connection connection) async {
+    final request = await _relayClient.getUrl(target);
+    final response = await request.close();
+    final length = response.contentLength;
+    connection.head(response.statusCode, {
+      'Content-Type': response.headers.contentType?.toString() ??
+          'application/octet-stream',
+      if (length >= 0) 'Content-Length': '$length',
+      'Cache-Control': 'no-store',
+    });
+    await for (final chunk in response) {
+      await connection.write(chunk);
+    }
+    await connection._end();
+  }
+
+  /// A TV channel's live video, or a video item's, from its master
+  /// playlist to its segments ([LiveVideoHls]).
+  Future<void> _videoRequest(String file, _Connection connection) {
+    const playlistType = 'application/vnd.apple.mpegurl';
+    final live = _video[connection.served.station];
+    if (file == LiveVideoHls.masterFile || file == LiveVideoHls.vodMasterFile) {
+      final vod = file == LiveVideoHls.vodMasterFile;
+      return connection.send(
+          utf8.encode(LiveVideoHls.master(vod: vod)), playlistType);
+    }
+    final variant = RegExp(r'^video-(vod-)?([a-z]+)\.m3u8$').firstMatch(file);
+    if (variant != null) {
+      final name = variant.group(2)!;
+      final vod = variant.group(1) != null;
+      if (!LiveVideoHls.variants.containsKey(name) || (!vod && live == null)) {
+        return connection.status(HttpStatus.notFound);
+      }
+      final playlist =
+          vod ? LiveVideoHls.vodPlaylist(name) : live!.livePlaylist(name);
+      return connection.send(utf8.encode(playlist), playlistType);
+    }
+    final sequence = LiveVideoHls.sequenceOf(file);
+    final vod = file.startsWith(LiveVideoHls.vodSegmentPrefix);
+    final exists = sequence != null &&
+        (vod
+            ? sequence < LiveVideoHls.vodSegments
+            : live != null && sequence <= live.liveSequence());
+    if (!exists) return connection.status(HttpStatus.notFound);
+    return connection.send(LiveVideoHls.segment(sequence), 'video/mp2t');
   }
 
   /// The playlists the origin publishes, by where they start the player:
@@ -624,13 +890,37 @@ class _Connection {
     await _end();
   }
 
+  /// Cloudflare's maintenance answer for the origin (see
+  /// [Outage.maintenance]): the JSON 404 to a GET, an empty 405 to a POST
+  /// or OPTIONS.
+  Future<void> maintenance() async {
+    final headers = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+      'Retry-After': '300',
+      'X-Maintenance': 'radio_crestin_${served.origin.name}',
+    };
+    if (served.method != 'GET' && served.method != 'HEAD') {
+      head(HttpStatus.methodNotAllowed, {...headers, 'Content-Length': '0'});
+      return _end();
+    }
+    final body = utf8.encode(jsonEncode(FakeRadioServer.maintenanceBody));
+    head(HttpStatus.notFound,
+        {...headers, 'Content-Length': '${body.length}'});
+    if (served.method == 'GET') _socket.add(body);
+    await _end();
+  }
+
+
   /// A whole response with [body].
   Future<void> send(
     List<int> body,
     String contentType, {
     Map<String, String> headers = const {},
+    int status = HttpStatus.ok,
   }) async {
-    head(HttpStatus.ok, {
+    head(status, {
       'Content-Type': contentType,
       'Content-Length': '${body.length}',
       'Cache-Control': 'no-store',
@@ -653,6 +943,7 @@ class _Connection {
       final end = min(bytes.length, start + slice);
       _socket.add(bytes.sublist(start, end));
       await _socket.flush();
+      served.firstByteAt ??= DateTime.now();
       served.bytesSent += end - start;
       final cap = link.bytesPerSecond;
       if (cap != null) {
@@ -675,6 +966,7 @@ class _Connection {
     await _socket.flush();
     await _socket.close();
     _open = false;
+    served.doneAt = DateTime.now();
   }
 
   static const _reasons = {
@@ -684,7 +976,9 @@ class _Connection {
     201: 'Created',
     429: 'Too Many Requests',
     304: 'Not Modified',
+    400: 'Bad Request',
     404: 'Not Found',
+    405: 'Method Not Allowed',
     503: 'Service Unavailable',
   };
 }

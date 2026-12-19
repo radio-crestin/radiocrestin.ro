@@ -192,7 +192,7 @@ class Story(models.Model):
 class StorySlide(models.Model):
     """One full-screen slide of a story, with its optional call to action."""
 
-    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name='slides')
+    story = models.ForeignKey(Story, verbose_name=_("Story"), on_delete=models.CASCADE, related_name='slides')
     position = models.PositiveIntegerField(_("Position"), default=0, db_index=True)
     type = models.CharField(_("Type"), max_length=16, choices=SlideType.choices, default=SlideType.IMAGE)
 

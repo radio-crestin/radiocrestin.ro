@@ -185,6 +185,61 @@ final class AppStateListOrderTests: XCTestCase {
         XCTAssertEqual(shownIds(appState), [3, 2, 1])
     }
 
+    // MARK: - "Pentru tine"
+
+    private func forYouRow(_ appState: AppState) throws -> StationShelf {
+        try XCTUnwrap(appState.homeShelves.first { $0.id == .forYou })
+    }
+
+    /// The row is the phone's "Pentru tine" whatever the sort chosen
+    /// (here by listeners), second, after "Favorite".
+    func test_pentru_tine_is_the_recommended_order_after_favorite() async throws {
+        let appState = makeAppState()
+        let catalog = (1...8).map { station($0, listeners: $0 * 10) }
+        try await load(catalog, into: appState)
+
+        let shelves = appState.homeShelves
+        let recommended = StationSortService.sort(
+            appState.stations, by: .recommended,
+            playCounts: [:], favoriteSlugs: []
+        )
+
+        XCTAssertEqual(shelves.prefix(2).map(\.id), [.favorites, .forYou])
+        XCTAssertEqual(
+            try forYouRow(appState).stations.map(\.id),
+            recommended.map(\.id)
+        )
+        XCTAssertEqual(shownIds(appState), [8, 7, 6, 5, 4, 3, 2, 1])
+    }
+
+    /// Like the other rows it keeps the order it showed while the numbers
+    /// behind it change.
+    func test_pentru_tine_keeps_its_order_when_listener_counts_change() async throws {
+        let appState = makeAppState()
+        try await load((1...8).map { station($0, listeners: $0 * 10) },
+                       into: appState)
+        let shown = try forYouRow(appState).stations.map(\.id)
+
+        try await load((1...8).map { station($0, listeners: 100 - $0 * 10) },
+                       into: appState)
+
+        XCTAssertEqual(try forYouRow(appState).stations.map(\.id), shown)
+    }
+
+    /// A card pressed in the row: previous / next walk the row as shown.
+    func test_next_and_previous_walk_pentru_tine_when_opened_from_it() async throws {
+        let appState = makeAppState()
+        try await load((1...8).map { station($0, listeners: $0 * 10) },
+                       into: appState)
+        let row = try forYouRow(appState).stations
+        appState.browse(row.map(\.id))
+
+        XCTAssertEqual(appState.nextStation(after: row[0])?.id, row[1].id)
+        XCTAssertEqual(appState.nextStation(after: row[6])?.id, row[7].id)
+        XCTAssertEqual(appState.nextStation(after: row[7])?.id, row[0].id)
+        XCTAssertEqual(appState.previousStation(before: row[0])?.id, row[7].id)
+    }
+
     // MARK: - Previous / next without a browsing snapshot
 
     /// Four stations, so the order shown and the live ranking are not just

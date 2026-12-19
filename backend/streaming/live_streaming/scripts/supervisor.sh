@@ -7,10 +7,14 @@
 #                        start ffmpeg in the background and set FFMPEG_PID,
 #                        and RELAY_PID when input_relay.py feeds ffmpeg)
 #                        forever, with backoff between runs
+#   spawn_ffmpeg MODE A  start ffmpeg A in the background, fed by
+#                        input_relay.py in relay mode, its log through
+#                        ffmpeg_log.py (for start_ffmpeg)
 #   supervise NAME CMD   run CMD forever, with the same backoff
 #
-# Both are meant to run in their own background subshell (`ffmpeg_loop &`);
-# SIGTERM to that subshell stops its child and ends the loop.
+# The two loops are meant to run in their own background subshell
+# (`ffmpeg_loop &`); SIGTERM to that subshell stops its child and ends the
+# loop.
 
 # First retry delay; doubled after every quick exit up to the max.
 FFMPEG_RETRY_DELAY="${FFMPEG_RETRY_DELAY:-2}"
@@ -39,6 +43,32 @@ ffmpeg_input_mode() {
         mode=inprocess
     fi
     echo "$mode"
+}
+
+# spawn_ffmpeg MODE ARGS...: `ffmpeg ARGS` in the background (FFMPEG_PID),
+# reading the pipe of input_relay.py "$STREAM_URL" in relay mode (RELAY_PID).
+# Its stderr goes through ffmpeg_log.py, which publishes the StreamTitles
+# ffmpeg prints and logs its warnings and errors. ffmpeg's stderr is that
+# pipe's only writer (the relay closes its copy), so ffmpeg_log.py ends with
+# ffmpeg.
+spawn_ffmpeg() {
+    local mode=$1 ffmpeg_log relay_out
+    shift
+    exec {ffmpeg_log}> >(exec python3 "$SCRIPTS_DIR/ffmpeg_log.py")
+    if [ "$mode" = relay ]; then
+        # The relay is this shell's child, not part of ffmpeg's job, so
+        # ffmpeg_loop gets ffmpeg's own exit code and can stop the relay
+        # first. The relay ends as soon as ffmpeg has (it watches the pipe).
+        exec {relay_out}< <(exec python3 "$SCRIPTS_DIR/input_relay.py" "$STREAM_URL" {ffmpeg_log}>&-)
+        RELAY_PID=$!
+        ffmpeg "$@" <&"$relay_out" {relay_out}<&- 2>&"$ffmpeg_log" {ffmpeg_log}>&- &
+        FFMPEG_PID=$!
+        exec {relay_out}<&-
+    else
+        ffmpeg "$@" 2>&"$ffmpeg_log" {ffmpeg_log}>&- &
+        FFMPEG_PID=$!
+    fi
+    exec {ffmpeg_log}>&-
 }
 
 # next_retry_delay DELAY MAX: DELAY doubled, at most MAX.

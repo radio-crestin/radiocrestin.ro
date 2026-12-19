@@ -1,0 +1,11 @@
+/* {% icon %}: inline SVG; under Tailwind's preflight an svg is a block. */
+@layer components {
+  .el-ic { display: inline-block; flex: none; vertical-align: -0.125em; }
+  /* Unfold's Material Symbols elements hold our SVG (material_icons.py): the
+   * glyph's 1em box, so its size classes (md-18, text-sm, text-xl...) and
+   * its place in the line stay as they were. A name without our SVG stays a
+   * glyph of Unfold's font (linked on every page, downloaded only then). */
+  .material-symbols-outlined { overflow: hidden; }
+  .material-symbols-outlined:has(> .el-msi) { font-family: inherit; }
+  .material-symbols-outlined > .el-msi { display: block; width: 1em; height: 1em; }
+}

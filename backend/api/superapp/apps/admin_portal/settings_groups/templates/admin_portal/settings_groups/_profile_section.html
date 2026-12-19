@@ -1,0 +1,55 @@
+{% load i18n ui %}{% comment %}
+One section of Personal details (profile.py ShownSection; DESIGN_SYSTEM.md §15 "Personal details"), as Stripe's: the
+title (20/28 bold) and an optional grey line on the left, the section's actions on the right of that row (Stripe's
+small outlined buttons, an icon and a label: "Edit" opens the section's form in the dialog; an inline section's "Save"
+waits disabled until its form changes), then the body: label / value rows (the label 188 px, 500, an (i) with a
+tooltip; the value with its hint and badge; an action at the row's end, unless the section edits in the dialog, which
+offers it there), a table (the compact one of record pages: hairlines between rows, badges after the first cell, a
+"…" menu per row, a sortable column's header a link; on a phone a row is its first cell over the others, each named),
+a template of the section's own, or an inline section's fields; then the note, a line with links. An inline section
+is a form of its own posting to its edit URL (elDirtyForm). The answer to an htmx request whose target is this
+section's id is this template alone, with the toasts out of band. Arguments: section, section_only.
+{% endcomment %}{% with form=section.form %}<{% if form %}form method="post" action="{{ section.section.edit_url }}" novalidate data-dirty-guard x-data="elDirtyForm"{% if section.failed %} data-dirty-start{% endif %}{% else %}section{% endif %} id="{{ section.id }}" class="el-pro-sec" aria-labelledby="{{ section.id }}-title" data-profile-section="{{ section.key }}">
+    {% if form %}{% csrf_token %}{% endif %}
+    <div class="el-pro-head">
+        <div class="el-pro-heading">
+            <h2 id="{{ section.id }}-title" class="el-pro-title">{{ section.section.title }}</h2>
+            {% if section.section.description %}<p class="el-pro-desc">{{ section.section.description }}</p>{% endif %}
+        </div>
+        {% if section.actions or form %}<div class="el-pro-actions">
+            {% if section.failed %}<span class="el-set-bad" role="alert" data-dirty-errors>{% icon "error" size=14 %}{% translate "Couldn't save" %}</span>{% endif %}
+            {% for action in section.actions %}{% include "ui/components/action.html" with size="sm" %}{% endfor %}
+            {% if form %}<button type="submit" class="el-btn el-btn-sm" data-dirty-save><span class="el-spinner" aria-hidden="true"></span>{% translate "Save" %}</button>{% endif %}
+        </div>{% endif %}
+    </div>
+    {% if form %}
+        <div class="el-set-rows el-pro-fields">{% for field in form %}{% include "admin_portal/settings_groups/_field.html" %}{% endfor %}</div>
+    {% elif section.section.template_name %}
+        {% include section.section.template_name with section=section %}
+    {% else %}
+        {% if section.rows %}<dl class="el-pro-list">
+            {% for row in section.rows %}<div class="el-pro-row">
+                <dt class="el-pro-label">{{ row.label|capfirst }}{% if row.info %}<span class="el-pro-info" tabindex="0" role="img" aria-label="{{ row.info }}" data-tip="{{ row.info }}">{% icon "info" size=12 %}</span>{% endif %}</dt>
+                <dd class="el-pro-value">
+                    <span class="el-pro-val{% if row.muted %} el-muted{% endif %}">{{ row.value }}</span>{% if row.badge %} {% include "ui/components/badge.html" with tone=row.badge.0 text=row.badge.1 %}{% endif %}
+                    {% if row.hint %}<span class="el-hint">{{ row.hint }}</span>{% endif %}
+                </dd>
+                {% if row.action %}<dd class="el-pro-act">{% if row.action.post or row.action.variant != "default" or row.action.icon or row.action.css or row.action.attrs %}{% include "ui/components/action.html" with action=row.action size="sm" %}{% else %}<a class="el-link" href="{{ row.action.href }}"{% attrs row.action.attrs %}>{{ row.action.label }}</a>{% endif %}</dd>{% endif %}
+            </div>{% endfor %}
+        </dl>{% endif %}
+        {% if section.table %}{% with table=section.table %}{% if table.rows %}
+            <div class="el-dt-scroll el-pro-table" data-dt-scroll data-no-row-link>
+                <table class="el-dt el-dt-mini el-dt-related">
+                    <thead><tr>{% for column in section.headers %}<th scope="col"{% if column.sorted %} class="is-sorted" aria-sort="{{ column.sorted }}"{% endif %}>{% if column.url %}<a class="el-dt-sort" href="{{ column.url }}">{{ column.label }}{% if not column.sorted %}{% icon "unfold_more" size=14 css="el-dt-arrow is-idle" %}{% elif column.sorted == "ascending" %}{% icon "arrowup" size=12 css="el-dt-arrow" %}<span class="el-sr">{% translate "(sorted ascending)" %}</span>{% else %}{% icon "arrowdown" size=12 css="el-dt-arrow" %}<span class="el-sr">{% translate "(sorted descending)" %}</span>{% endif %}</a>{% else %}{{ column.label }}{% endif %}</th>{% endfor %}<th scope="col" class="el-dt-menu"><span class="sr-only">{% translate "Actions" %}</span></th></tr></thead>
+                    <tbody>
+                        {% for row, cells in table.lines %}<tr>
+                            {% for column, cell in cells %}<td data-label="{{ column }}">{{ cell }}{% if forloop.first %}{% for tone, text in row.badges %} {% include "ui/components/badge.html" with tone=tone text=text %}{% endfor %}{% endif %}</td>{% endfor %}
+                            <td class="el-dt-menu">{% include "ui/components/row_menu.html" with items=row.menu name=row.label|default:row.cells.0 %}</td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% elif table.empty %}<p class="el-pro-empty">{{ table.empty }}</p>{% endif %}{% endwith %}{% endif %}
+    {% endif %}
+    {% if section.note %}<p class="el-pro-note">{{ section.note.text }}{% for link in section.note.links %} <a class="el-link" href="{{ link.href }}"{% attrs link.attrs %}>{{ link.label }}</a>{% if not forloop.last %} <span aria-hidden="true">·</span>{% endif %}{% endfor %}</p>{% endif %}
+</{% if form %}form{% else %}section{% endif %}>{% endwith %}{% if section_only %}{% include "ui/shell/toasts_oob.html" %}{% endif %}

@@ -1,0 +1,4 @@
+{% load i18n ui %}{% comment %}One filter in the Filter popover's list: its name (opens its view) and, applied, its value as a pill with ⊗.{% endcomment %}<li class="el-filter-row" data-title="{{ item.title|lower }}">
+    <button type="button" class="el-filter-row-btn" data-key-row="{{ item.key }}" x-on:click="openField('{{ item.key }}')">{{ item.title }}</button>
+    {% if item.active %}<span class="el-fpill"><span class="el-fpill-value">{{ item.value|default:_("Applied") }}</span><a class="el-fpill-x" href="{{ item.remove }}" hx-get="{{ item.remove }}" hx-target="#ui-results" hx-swap="outerHTML" hx-push-url="true" aria-label="{% blocktrans with title=item.title %}Remove the {{ title }} filter{% endblocktrans %}">{% icon "circlex" size=14 %}</a></span>{% endif %}
+</li>

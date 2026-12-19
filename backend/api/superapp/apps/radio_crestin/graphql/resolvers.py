@@ -39,7 +39,7 @@ class GetStationsQuery:
             # Prefetch posts without slicing - the custom resolver will handle limiting
             Prefetch(
                 'posts',
-                queryset=Posts.objects.order_by('-published')
+                queryset=Posts.objects.filter(hidden=False).order_by('-published')
             )
         ).filter(
             disabled=False
@@ -84,7 +84,7 @@ def get_optimized_stations_queryset():
         ),
         Prefetch(
             'posts', 
-            queryset=Posts.objects.order_by('-published')
+            queryset=Posts.objects.filter(hidden=False).order_by('-published')
         )
     ).filter(disabled=False).order_by('order', 'title')
 

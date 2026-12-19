@@ -60,8 +60,17 @@ class ContactMessage(models.Model):
         Stations, verbose_name=_("Created station"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='+',
     )
+    station_owner = models.ForeignKey(
+        'radio_crestin.StationOwner', verbose_name=_("Station owner"), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='contact_messages',
+        help_text=_("A station its owner asked us to add, from its update page: the new station is the owner's."),
+    )
     created_announcement = models.ForeignKey(
         Announcement, verbose_name=_("Created announcement"), on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+',
+    )
+    email_thread = models.ForeignKey(
+        'email.Thread', verbose_name=_("Conversation in the inbox"), on_delete=models.SET_NULL,
         null=True, blank=True, related_name='+',
     )
 
@@ -72,8 +81,8 @@ class ContactMessage(models.Model):
         managed = True
         db_table = 'contact_messages'
         ordering = ('-created_at',)
-        verbose_name = _("Contact Message")
-        verbose_name_plural = _("Contact Messages")
+        verbose_name = _("contact message")
+        verbose_name_plural = _("contact messages")
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.subject or self.email}"
@@ -91,7 +100,8 @@ class ContactImageRole(models.TextChoices):
 class ContactMessageImage(models.Model):
     """An image sent with a contact message, re-encoded on upload and kept in private storage."""
 
-    message = models.ForeignKey(ContactMessage, on_delete=models.CASCADE, related_name='images')
+    message = models.ForeignKey(
+        ContactMessage, on_delete=models.CASCADE, related_name='images', verbose_name=_("Message"))
     role = models.CharField(_("Role"), max_length=16, choices=ContactImageRole.choices, default=ContactImageRole.IMAGE)
     image = models.ImageField(_("Image"), storage=get_private_storage, upload_to=_image_path)
     width = models.PositiveIntegerField(_("Width"), default=0)
@@ -102,8 +112,8 @@ class ContactMessageImage(models.Model):
         managed = True
         db_table = 'contact_message_images'
         ordering = ('message', 'id')
-        verbose_name = _("Contact Message Image")
-        verbose_name_plural = _("Contact Message Images")
+        verbose_name = _("contact message image")
+        verbose_name_plural = _("contact message images")
 
     def __str__(self):
         return self.image.name

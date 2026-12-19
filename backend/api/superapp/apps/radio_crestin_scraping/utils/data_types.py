@@ -20,6 +20,9 @@ class StationNowPlayingData:
     listeners: Optional[int] = None
     raw_data: Dict[str, Any] = None
     error: List[Dict[str, Any]] = None
+    # When the song began on our clock, if the station's server says;
+    # None dates it by the scrape that first sees it.
+    song_started_at: Optional[datetime] = None
 
     def __post_init__(self):
         if self.timestamp is None:

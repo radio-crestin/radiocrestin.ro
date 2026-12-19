@@ -1,0 +1,23 @@
+{% load i18n ui_charts %}{% comment %}
+An announcement's History module (admin/announcement_history.py render): the period as tabs (htmx swaps this module;
+without scripts the record page with ?history=), impressions and clicks / closes as two charts, the totals of both
+periods, when the numbers were last rolled up, and the CSV downloads.
+{% endcomment %}<section class="el-module" id="ui-announcement-history" aria-labelledby="ui-announcement-history-title">
+    <div class="el-module-head"><h2 id="ui-announcement-history-title">{% trans "History" %}</h2></div>
+    <nav class="el-tabs" aria-label="{% trans 'Period' %}">
+        {% for tab in tabs %}<a href="{{ tab.href }}" hx-get="{{ tab.fragment }}" hx-target="#ui-announcement-history" hx-swap="outerHTML" hx-push-url="false"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
+    </nav>
+    <div class="mt-4 grid gap-6 lg:grid-cols-2">
+        {% for item in charts %}<div>{% chart item %}</div>{% endfor %}
+    </div>
+    {% if zone_note %}<p class="el-module-desc mt-2">{{ zone_note }}</p>{% endif %}
+    <div class="el-dt-scroll mt-4" data-no-row-link>
+        <table class="el-dt el-dt-mini">
+            <thead><tr><th scope="col">{% trans "Period" %}</th><th scope="col" class="el-dt-num">{% trans "Impressions" %}</th><th scope="col" class="el-dt-num">{% trans "Clicks" %}</th><th scope="col" class="el-dt-num">{% trans "Closes" %}</th><th scope="col" class="el-dt-num">{% trans "Click rate" %}</th></tr></thead>
+            <tbody>
+                {% for row in totals %}<tr><td>{{ row.label }}</td><td class="el-dt-num">{{ row.impressions }}</td><td class="el-dt-num">{{ row.clicks }}</td><td class="el-dt-num">{{ row.closes }}</td><td class="el-dt-num">{{ row.rate }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="el-module-desc mt-2">{{ updated }} <a class="el-link" href="{{ csv_day }}" download>{% trans "Download per day (CSV)" %}</a> · <a class="el-link" href="{{ csv_hour }}" download>{% trans "Download per hour (CSV)" %}</a></p>
+</section>

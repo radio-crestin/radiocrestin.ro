@@ -1,0 +1,8 @@
+{% load ui ui_shell %}{% comment %}
+Our copy of Unfold's unfold/helpers/shortcuts.html (pinned): instead of Unfold's dialog, the map shell.js runs the
+keys from (the drawer itself is ui/shortcuts.py, opened by "?" in R1's small drawer): its address, the person's switch
+(data-enabled: UserPreference.shortcuts; the drawer's switch updates it) and the "g" chords to the sidebar's pages
+(ui_go_shortcuts). The "c" chords are on the Create menu's entries. Nothing visible.
+{% endcomment %}{% ui_held as held %}{% if request.user.is_staff and not held %}{% ui_prefs as prefs %}{% url_or_empty "admin:ui_shortcuts" as keys_url %}{% ui_go_shortcuts as go %}
+<div id="ui-keys" hidden data-url="{{ keys_url }}" data-enabled="{% if prefs.shortcuts == 'off' %}off{% else %}on{% endif %}">{% for entry in go %}<a data-chord="g {{ entry.key }}" href="{{ entry.link }}" tabindex="-1"></a>{% endfor %}</div>
+{% endif %}

@@ -12,19 +12,29 @@ struct SongEntry: Identifiable, Hashable {
     let songId: Int
     let timestamp: Date
     let thumbnailUrl: String?
+    /// The API has its lyrics: a play standing as the station's song
+    /// keeps the player's lyrics button.
+    let hasLyrics: Bool
+    /// The song's moods (`Song.categories`): a play standing as the
+    /// station's song keeps steering the background pictures.
+    let categories: [String]
 
     init(
         title: String,
         artist: String,
         songId: Int = 0,
         timestamp: Date,
-        thumbnailUrl: String? = nil
+        thumbnailUrl: String? = nil,
+        hasLyrics: Bool = false,
+        categories: [String] = []
     ) {
         self.title = title
         self.artist = artist
         self.songId = songId
         self.timestamp = timestamp
         self.thumbnailUrl = thumbnailUrl
+        self.hasLyrics = hasLyrics
+        self.categories = categories
     }
 }
 
@@ -43,6 +53,11 @@ struct SongEntry: Identifiable, Hashable {
 /// live payloads are at live, so a play the listener has not reached yet
 /// can already be known. `record(..., heardAt:)` marks where the audio is,
 /// and later plays stay hidden until the audio gets there.
+///
+/// The plays keep to `SongTimeline.capacity`; every play the API sent, the
+/// older hours "Melodii recente" pages in as the listener moves down
+/// included (`beginOlderPage(for:at:)`), is kept in an archive whose
+/// plays older than the timeline's list under it.
 @MainActor
 final class SongHistoryStore: ObservableObject {
     /// What "Melodii recente" shows, per station slug: newest first, one
@@ -62,6 +77,15 @@ final class SongHistoryStore: ObservableObject {
     /// When the API last sent each station's history, an empty one
     /// included.
     private var loadedAt: [String: Date] = [:]
+
+    /// Every play the API sent per station, newest first, uncapped: its
+    /// last hours and the older ones paged in. Continuous back from the
+    /// latest history (`seed(_:for:at:)` starts it again after a gap).
+    private var archives: [String: [SongEntry]] = [:]
+
+    /// Per station, how far back the history has been fetched and whether
+    /// an older hour is on its way. Set by the first history.
+    @Published private(set) var pagings: [String: SongHistoryPaging] = [:]
 
     /// How long the API's history of a station stays current. While the
     /// station plays, the songs it shows keep its plays up to date, but
@@ -86,6 +110,8 @@ final class SongHistoryStore: ObservableObject {
         songId: Int = 0,
         startedAt: Date? = nil,
         thumbnailUrl: String? = nil,
+        hasLyrics: Bool = false,
+        categories: [String] = [],
         heardAt: Date? = nil,
         for stationSlug: String
     ) {
@@ -97,7 +123,9 @@ final class SongHistoryStore: ObservableObject {
                 artist: artist,
                 songId: songId,
                 timestamp: startedAt ?? Date(),
-                thumbnailUrl: thumbnailUrl
+                thumbnailUrl: thumbnailUrl,
+                hasLyrics: hasLyrics,
+                categories: categories
             )
             timelines[stationSlug] = SongTimeline.inserting(
                 entry, into: timelines[stationSlug] ?? []
@@ -126,17 +154,91 @@ final class SongHistoryStore: ObservableObject {
     /// Merges API-supplied history (newest first), sent at `now`, into the
     /// station's plays. Locally recorded plays newer than the API's newest
     /// stay on top: the API may lag the live metadata by a few seconds.
+    ///
+    /// The history covers the hour before `now`: one that meets the last
+    /// one adds to the archive and keeps its paging; after a longer gap
+    /// the archive and the paging start again from it, so the list never
+    /// runs over a gap.
     func seed(
         _ newEntries: [SongEntry],
         for stationSlug: String,
         at now: Date = Date()
     ) {
+        let previous = loadedAt[stationSlug]
         loadedAt[stationSlug] = now
-        guard !newEntries.isEmpty else { return }
+        let meetsLast = previous.map {
+            $0 >= now.addingTimeInterval(-SongHistoryPaging.hour)
+        } ?? false
+        if meetsLast {
+            archives[stationSlug] = SongTimeline.merging(
+                newEntries, into: archives[stationSlug] ?? []
+            )
+        } else {
+            archives[stationSlug] = newEntries
+            pagings[stationSlug] = SongHistoryPaging(
+                seededAt: now, foundSongs: !newEntries.isEmpty
+            )
+        }
+        guard !newEntries.isEmpty else {
+            publish(stationSlug)
+            return
+        }
         timelines[stationSlug] = SongTimeline.seeding(
             newEntries, into: timelines[stationSlug] ?? []
         )
         publish(stationSlug)
+    }
+
+    // MARK: - Older hours
+
+    /// An older hour of the station's history is on its way.
+    func isLoadingOlder(for stationSlug: String) -> Bool {
+        pagings[stationSlug]?.isLoading ?? false
+    }
+
+    /// Older hours of the station's history can still be fetched: it has
+    /// a history, and the paging has not stopped (`isExhausted`).
+    func hasOlder(for stationSlug: String) -> Bool {
+        pagings[stationSlug].map { !$0.isExhausted } ?? false
+    }
+
+    /// The range of the station's history to fetch next, marked as on its
+    /// way; nil while one is, when the station has no history yet, or when
+    /// the paging has stopped. One request at a time per station.
+    func beginOlderPage(
+        for stationSlug: String,
+        at now: Date = Date()
+    ) -> DateInterval? {
+        guard var paging = pagings[stationSlug],
+              let range = paging.begin(now: now)
+        else { return nil }
+        pagings[stationSlug] = paging
+        return range
+    }
+
+    /// Adds the plays of an older `range` (newest first) under the list,
+    /// each once, and returns how many it did not have. A range asked for
+    /// before the paging started again (a history after a gap) is dropped.
+    @discardableResult
+    func appendOlder(
+        _ plays: [SongEntry],
+        covering range: DateInterval,
+        for stationSlug: String
+    ) -> Int {
+        guard var paging = pagings[stationSlug], paging.isLoading else { return 0 }
+        let archive = archives[stationSlug] ?? []
+        let merged = SongTimeline.merging(plays, into: archive)
+        let newPlays = merged.count - archive.count
+        paging.finish(range, newPlays: newPlays)
+        archives[stationSlug] = merged
+        pagings[stationSlug] = paging
+        publish(stationSlug)
+        return newPlays
+    }
+
+    /// The older range failed; the next move down asks for it again.
+    func olderPageFailed(for stationSlug: String) {
+        pagings[stationSlug]?.fail()
     }
 
     func entries(for stationSlug: String) -> [SongEntry] {
@@ -162,7 +264,10 @@ final class SongHistoryStore: ObservableObject {
     /// unchanged list must not redraw Now Playing.
     private func publish(_ stationSlug: String) {
         let visible = SongTimeline.audible(
-            timelines[stationSlug] ?? [],
+            SongTimeline.extending(
+                timelines[stationSlug] ?? [],
+                with: archives[stationSlug] ?? []
+            ),
             horizon: audibleHorizons[stationSlug]
         )
         let shown = entries[stationSlug] ?? []
@@ -210,6 +315,45 @@ enum SongTimeline {
         return Array(
             collapsingRepeats(droppingBlips(newer + seeded)).prefix(capacity)
         )
+    }
+
+    /// `plays` (newest first) with the `incoming` ones it did not have, by
+    /// start and song, in start order. The plays it had keep their rows:
+    /// the focus stays on the one the listener is on.
+    static func merging(
+        _ incoming: [SongEntry],
+        into plays: [SongEntry]
+    ) -> [SongEntry] {
+        var known = Set(plays.map(PlayKey.init))
+        let fresh = incoming.filter { known.insert(PlayKey($0)).inserted }
+        guard !fresh.isEmpty else { return plays }
+        return (plays + fresh).sorted { $0.timestamp > $1.timestamp }
+    }
+
+    /// `timeline` (newest first) followed by the `archive` plays older than
+    /// its oldest one, which the capacity left out or no live payload had.
+    static func extending(
+        _ timeline: [SongEntry],
+        with archive: [SongEntry]
+    ) -> [SongEntry] {
+        let older = timeline.last.map { oldest in
+            archive.filter { $0.timestamp < oldest.timestamp }
+        } ?? archive
+        guard !older.isEmpty else { return timeline }
+        return collapsingRepeats(droppingBlips(timeline + older))
+    }
+
+    /// One play: when it started, and the song.
+    private struct PlayKey: Hashable {
+        let start: Int
+        let title: String
+        let artist: String
+
+        init(_ entry: SongEntry) {
+            start = Int(entry.timestamp.timeIntervalSince1970.rounded())
+            title = entry.title.lowercased()
+            artist = entry.artist.lowercased()
+        }
     }
 
     /// `entries` (newest first) without the plays shorter than
@@ -315,14 +459,21 @@ enum SongTimeline {
     ) -> SongEntry {
         let thumbnailUrl = older.thumbnailUrl ?? newer.thumbnailUrl
         let songId = older.songId > 0 ? older.songId : newer.songId
+        let hasLyrics = older.hasLyrics || newer.hasLyrics
+        let categories = older.categories.isEmpty
+            ? newer.categories : older.categories
         guard thumbnailUrl != older.thumbnailUrl || songId != older.songId
+                || hasLyrics != older.hasLyrics
+                || categories != older.categories
         else { return older }
         return SongEntry(
             title: older.title,
             artist: older.artist,
             songId: songId,
             timestamp: older.timestamp,
-            thumbnailUrl: thumbnailUrl
+            thumbnailUrl: thumbnailUrl,
+            hasLyrics: hasLyrics,
+            categories: categories
         )
     }
 }
@@ -338,6 +489,22 @@ extension Station {
         nowPlaying?.timestamp
             .flatMap(SongTimestamp.date(from:))
             .flatMap { SongTimestamp.songStart($0, seenAt: Date()) }
+    }
+
+    /// When the current song's recording started on the broadcast timeline
+    /// (`now_playing.recording_started_at`), nil until it is measured.
+    var recordingStartDate: Date? {
+        nowPlaying?.recordingStartedAt
+            .flatMap(SongTimestamp.date(from:))
+            .flatMap { SongTimestamp.songStart($0, seenAt: Date()) }
+    }
+
+    /// Seconds of the recording the station plays each second
+    /// (`now_playing.recording_rate`); 1 until measured, or when out of the
+    /// range a copy's speed can be off by.
+    var recordingRate: Double {
+        guard let rate = nowPlaying?.recordingRate, (0.95...1.05).contains(rate) else { return 1 }
+        return rate
     }
 }
 

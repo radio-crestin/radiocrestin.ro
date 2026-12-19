@@ -1,0 +1,20 @@
+{% load i18n ui ui_notifications %}{% comment %}
+The notifications bell in the top bar (unfold/helpers/header.html includes it; DESIGN_SYSTEM.md §14): a 32 px icon
+button with the accent dot while something is unread (notifications/_state.html), and its 450 px panel (a full-width
+sheet on a phone), whose body loads the first time it opens (notifications/panel.html; a skeleton until then). Esc or
+a click outside closes it and gives focus back to the bell. Every 30 seconds, only while the tab is visible
+(live.js, data-ui-live), the poll asks whether anything changed: 304 while not; a new one swings the bell, shows the
+dot and a toast (notifications.js). Nothing for a held account, nobody signed in, or an admin site without the
+notifications' URLs (ui_notifications).
+{% endcomment %}{% notification_bell as bell %}{% if bell %}<div class="el-bell" x-data="elBell" x-on:keydown.escape="escape($event)" x-on:click.outside="close()" x-on:focusout="leave($event)" x-on:ui-notified="ring()">
+    <button type="button" class="el-icon-btn el-bell-btn" x-ref="trigger" aria-haspopup="dialog" aria-controls="ui-notif-pop" x-bind:aria-expanded="open" aria-expanded="false" aria-labelledby="ui-bell-label" title="{% translate 'Notifications' %}" x-on:click="toggle()">
+        <span class="el-bell-ic" x-ref="icon" x-on:animationend="rung()">{% icon "bell" size=20 %}</span>{% include "notifications/_state.html" with state=bell.state %}
+    </button>
+    <div class="el-bell-pop" id="ui-notif-pop" role="dialog" aria-label="{% translate 'Notifications' %}" tabindex="-1" x-ref="pop" x-cloak x-show="open" x-transition:enter="el-bell-enter" x-transition:enter-start="el-bell-from" x-transition:leave="el-bell-leave" x-transition:leave-end="el-bell-from">
+        <div id="ui-notif-panel" class="el-notif-panel" x-ref="panel" hx-get="{{ bell.panel_url }}" hx-trigger="ui-bell-load" hx-swap="innerHTML">
+            <div class="el-notif-head"><span class="el-skel el-skel-line w-32"></span></div>
+            {% include "ui/components/skeleton.html" with shape="lines" rows=6 %}
+        </div>
+    </div>
+    <span hidden data-bell-poll data-ui-live hx-get="{{ bell.poll_url }}" hx-trigger="every 30s, ui-bell-poll" hx-swap="none"></span>
+</div>{% endif %}

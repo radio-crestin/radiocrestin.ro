@@ -1,0 +1,24 @@
+{% load i18n ui unfold %}{% comment %}
+The editor's form (editor.html; drawn again in place when a save comes back with errors): a banner with the problems
+of the whole form, then a section per fieldset (a 20/28 heading, its description as help text, its fields: field.html;
+the fieldset marked "ui-lines" holds the line items: lines.html). The key field's section first stays open; the
+sections after it are inert and dimmed until it has a value (data-ed-after-key).
+{% endcomment %}<div id="ui-editor-sections" class="el-ed-sections">
+    {% if ui_editor.errors %}
+        {% blocktrans asvar fix_text count counter=ui_editor.errors|length %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktrans %}
+        {% component "ui/components/callout.html" with tone="bad" icon="error" text=fix_text role="alert" css="el-ed-banner" %}{% for error in adminform.form.non_field_errors %}<span>{{ error }}</span>{% endfor %}{% endcomponent %}
+    {% endif %}
+    {% for section in ui_editor.sections %}
+        {% with fieldset=section.fieldset %}
+        <section class="el-ed-section{% if section.lines %} el-ed-section-lines{% endif %}"{% if section.after_key %} data-ed-after-key{% if not ui_editor.keyed %} inert{% endif %}{% endif %}{% if section.title %} aria-labelledby="ui-ed-sec-{{ forloop.counter }}"{% endif %}>
+            {% if section.title %}<h2 class="el-ed-h" id="ui-ed-sec-{{ forloop.counter }}">{{ section.title }}</h2>{% endif %}
+            {% if section.description %}<p class="el-ed-desc">{{ section.description|safe }}</p>{% endif %}
+            {% if section.lines %}
+                {% for block in ui_editor.lines %}{% include "ui/editor/lines.html" %}{% endfor %}
+            {% else %}
+                {% for line in fieldset %}<div class="el-ed-row{% if line.fields|length > 1 %} el-ed-row-split{% endif %}">{% for field in line %}{% include "ui/editor/field.html" with required_mark=ui_editor.required_mark key_field=ui_editor.key_field %}{% endfor %}</div>{% endfor %}
+            {% endif %}
+        </section>
+        {% endwith %}
+    {% endfor %}
+</div>

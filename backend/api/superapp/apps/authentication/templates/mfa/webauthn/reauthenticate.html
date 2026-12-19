@@ -1,0 +1,29 @@
+{% extends "mfa/webauthn/reauthenticate.html" %}
+{% load i18n %}
+{% load allauth_ui %}
+{% block reauthenticate_content %}
+    {% url 'mfa_reauthenticate_webauthn' as action_url %}
+    {% #form form=form url=action_url render_fields="false" use_default_button="false" %}
+    {# The form component renders visible fields only; the passkey's answer travels in this hidden one. #}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    {{ redirect_field }}
+    {# allauth's script asks the browser for the passkey when this button (by its id) is clicked. #}
+    <button type="button" id="mfa_webauthn_reauthenticate"
+            class="inline-flex w-full items-center justify-center gap-2 mt-3 rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-700">
+        <span class="material-symbols-outlined">passkey</span>
+        {% translate "Use a passkey" %}
+    </button>
+    {% csrf_token %}
+    {% /form %}
+    {{ js_data|json_script:"js_data" }}
+    {% include "mfa/webauthn/snippets/scripts.html" %}
+    {# allauth's onload.js starts the button from this data block: no inline script (the CSP blocks those). #}
+    <script data-allauth-onload="allauth.webauthn.forms.authenticateForm" type="application/json">{
+    "ids": {
+        "authenticate": "mfa_webauthn_reauthenticate",
+        "credential": "{{ form.credential.auto_id }}",
+        "data": "js_data"
+    }
+}
+    </script>
+{% endblock reauthenticate_content %}

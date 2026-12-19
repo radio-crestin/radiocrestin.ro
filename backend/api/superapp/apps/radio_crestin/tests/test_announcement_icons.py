@@ -91,3 +91,17 @@ class IconUploadFormTests(TestCase):
     def test_other_files_are_refused(self):
         for name, content in (('icon.exe', b'MZ'), ('icon.png', b'not a picture'), ('icon.svg', b'<html/>')):
             self.assertIn('icon_image', self.form(name, content).errors, name)
+
+
+class CleanSvgNamespaceTests(TestCase):
+    """The cleaned file keeps plain <svg> tags even after a two-factor QR code was drawn: qrcode registers the
+    "svg" prefix for the SVG namespace in ElementTree's process-wide map."""
+
+    def test_plain_tags_after_a_qr_code(self):
+        import qrcode
+        import qrcode.image.svg
+
+        qrcode.make('otpauth://totp/x', image_factory=qrcode.image.svg.SvgImage).to_string()
+        cleaned = clean_svg(CLEAN_SVG).decode()
+        self.assertTrue(cleaned.startswith('<svg xmlns="http://www.w3.org/2000/svg"'), cleaned[:80])
+        self.assertNotIn('svg:', cleaned)

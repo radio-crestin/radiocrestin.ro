@@ -4,6 +4,7 @@ import type { IStation } from "@/models/Station";
 import styles from "./styles.module.scss";
 import useFavourite from "@/store/useFavourite";
 import usePlayer from "@/store/usePlayer";
+import { openStationWindowInGesture } from "@/utils/httpStreamPopup";
 import React, { useContext, useMemo, useRef } from "react";
 import Heart from "@/icons/Heart";
 import useSwapTransition, { songSwapEqual } from "@/hooks/useSwapTransition";
@@ -69,6 +70,8 @@ const FavouriteItem = (data: IStation) => {
     if (station) {
       // Picked from the favourites strip → player prev/next cycles favourites
       usePlayer.getState().setPlaybackSource("favorites");
+      // Inside the click: a plain-http stream's window may only open now
+      openStationWindowInGesture(station, !!ctx.maintenance);
       setCtx({ selectedStation: station });
       window.history.pushState(null, "", `/${data.slug}/`);
     }

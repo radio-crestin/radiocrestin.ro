@@ -255,15 +255,16 @@ final class StationModelTests: XCTestCase {
         XCTAssertEqual(makeStation(nowPlaying: np).cardSubtitle, "Osana")
     }
 
-    func test_cardSubtitle_radio_empty_when_no_song() {
-        // Radio with no now_playing shows only its title — an empty second
-        // line is the intended (unchanged) behavior for radio.
-        XCTAssertEqual(makeStation(nowPlaying: nil).cardSubtitle, "")
+    func test_cardSubtitle_radio_without_a_song_names_the_station_again() {
+        // As the player: the station's name stands in for the song, so
+        // every card says the same two things.
+        let station = makeStation(nowPlaying: nil)
+        XCTAssertEqual(station.cardSubtitle, station.title)
     }
 
     func test_cardSubtitle_tv_is_live_label() {
         XCTAssertEqual(makeStation(stationType: "tv").cardSubtitle,
-                       "Transmisiune live")
+                       "Transmisie în direct")
     }
 
     func test_cardSubtitle_playlist_counts_playable_items() {
@@ -277,7 +278,7 @@ final class StationModelTests: XCTestCase {
         ]
         // youtube is unplayable → 2 counted.
         let s = makeStation(stationType: "playlist", playlistItems: items)
-        XCTAssertEqual(s.cardSubtitle, "Listă de redare · 2 piese")
+        XCTAssertEqual(s.cardSubtitle, "Playlist · 2 clipuri")
     }
 
     func test_cardSubtitle_playlist_singular_item() {
@@ -286,7 +287,22 @@ final class StationModelTests: XCTestCase {
                          title: "A", thumbnailUrl: nil, durationSeconds: nil),
         ]
         let s = makeStation(stationType: "playlist", playlistItems: items)
-        XCTAssertEqual(s.cardSubtitle, "Listă de redare · o piesă")
+        XCTAssertEqual(s.cardSubtitle, "Playlist · 1 clip")
+    }
+
+    func test_cardSubtitle_playlist_uses_romanian_plurals() {
+        let items = (1...120).map {
+            PlaylistItem(id: $0, order: $0, type: "audio", url: "a",
+                         title: "A", thumbnailUrl: nil, durationSeconds: nil)
+        }
+        for (count, expected) in [(19, "19 clipuri"), (20, "20 de clipuri"),
+                                  (100, "100 de clipuri"), (101, "101 clipuri"),
+                                  (120, "120 de clipuri")] {
+            let station = makeStation(
+                stationType: "playlist", playlistItems: Array(items.prefix(count))
+            )
+            XCTAssertEqual(station.cardSubtitle, "Playlist · \(expected)")
+        }
     }
 
     func test_cardSubtitle_playlist_label_when_nothing_countable() {
@@ -298,11 +314,11 @@ final class StationModelTests: XCTestCase {
         ]
         XCTAssertEqual(
             makeStation(stationType: "playlist", playlistItems: youtubeOnly).cardSubtitle,
-            "Listă de redare"
+            "Playlist"
         )
         XCTAssertEqual(
             makeStation(stationType: "playlist", playlistItems: nil).cardSubtitle,
-            "Listă de redare"
+            "Playlist"
         )
     }
 

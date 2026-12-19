@@ -10,6 +10,17 @@ from django.contrib.auth import get_user_model
 from os import environ
 
 
+def is_partner(user) -> bool:
+    """A station owner's or producer's login (staff in the admin's sense, but not the team). Never raises: it runs
+    while an error is being reported."""
+    try:
+        from superapp.apps.partners.access import is_partner as partner
+
+        return partner(user)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def get_user_info(request):
     """Extract user information for PostHog tracking"""
     user_id = 'anonymous'
@@ -21,6 +32,7 @@ def get_user_info(request):
             'email': getattr(request.user, 'email', ''),
             'username': getattr(request.user, 'username', ''),
             'is_staff': getattr(request.user, 'is_staff', False),
+            'is_partner': is_partner(request.user),
             'is_superuser': getattr(request.user, 'is_superuser', False),
         }
     

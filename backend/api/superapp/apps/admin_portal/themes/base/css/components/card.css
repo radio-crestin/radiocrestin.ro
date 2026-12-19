@@ -1,0 +1,19 @@
+/* Unfold's card component as the theme's card (card.html). */
+@layer components {
+  .el-card-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .el-card-title h2 { font-size: 14px; line-height: 20px; font-weight: 600; }
+  .el-card-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--primary-soft); color: var(--primary-text); flex: none; }
+  .el-card-action { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .el-card-body-sm { padding: 12px 16px; }
+  .el-card-flush { min-width: 0; }
+  .el-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--border); }
+  a.el-card-link { color: inherit; transition: box-shadow 120ms ease, background-color 120ms ease; }
+  a.el-card-link:hover { background: var(--bg-sub2); }
+  /* A card a link opened (edit_card.js "ui-card-edit"): a ring that pulses once. */
+  .el-card.el-flash { animation: card-flash 1.2s ease-out; }
+  @keyframes card-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--primary), var(--ring); } 100% { box-shadow: var(--ring); } }
+  @media (prefers-reduced-motion: reduce) { .el-card.el-flash { animation: none; } }
+  /* The one row a link asked for (a policy's setting from "Add the value"): marked. */
+  .el-tvx-row.el-flash { background: var(--primary-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--primary-soft); }
+  .el-stack-xs { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+}

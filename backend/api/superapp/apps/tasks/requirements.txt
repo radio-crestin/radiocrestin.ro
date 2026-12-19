@@ -1,4 +1,6 @@
-django_celery_beat==2.7.*
-celery==5.5.*
-django-celery-results==2.5.*
-watchdog==6.0.*
+# Exact pins so the image installs what was tested and make security-scan knows what runs.
+# django-celery-beat 2.9.0 supports Django <6.1: raise Django past 6.0 only together with a beat release that allows it.
+django-celery-beat==2.9.0
+celery==5.7.0
+django-celery-results==2.6.0
+watchdog==7.1.1

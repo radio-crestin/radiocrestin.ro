@@ -1,0 +1,14 @@
+{% load widget_tweaks %}
+{% comment %}One field of an account page's form, as the admin theme's fields: label above, error under.{% endcomment %}
+<div class="el-field">
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% if field.field.widget.input_type == "checkbox" %}
+        {{ field }}
+    {% elif field.errors %}
+        {% render_field field class="el-input el-input-lg" aria-invalid="true" %}
+    {% else %}
+        {% render_field field class="el-input el-input-lg" %}
+    {% endif %}
+    {% if field.help_text %}<span class="el-hint">{{ field.help_text|safe }}</span>{% endif %}
+    {% for error in field.errors %}<span class="el-err">{{ error }}</span>{% endfor %}
+</div>

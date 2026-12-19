@@ -1,0 +1,5 @@
+{% extends "ui/layouts/page.html" %}{% comment %}
+A DashboardPage (ui/dashboard/views.py) with nothing but its dashboard. A page with more (a "Today" strip) uses its
+own template, includes ui/dashboard/overview.html where the dashboard goes and defines the grid's partial (the
+catalogue's Apply loads only that again; without it the whole page is drawn and the grid picked from it).
+{% endcomment %}{% block page %}{% include "ui/dashboard/overview.html" %}{% partialdef dashboard-grid %}{% include "ui/dashboard/grid.html" %}{% endpartialdef %}{% endblock %}
