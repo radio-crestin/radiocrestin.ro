@@ -23897,17 +23897,8 @@ msgid "Your stations’ listeners, listening hours and most played songs appear 
 msgstr "Aici vor apărea ascultătorii, orele de ascultare și melodiile cele mai difuzate, după ce verificați stațiile."
 
 #: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
-#, python-format
-msgid "<b>On radiocrestin.ro</b>, on %(station)s’s page: the bell next to the player opens the station’s announcements."
-msgstr "<b>Pe radiocrestin.ro</b>, pe pagina stației %(station)s: clopoțelul de lângă player deschide anunțurile stației."
-
-#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
 msgid "<b>In the Radio Creștin app</b>, on Android and iPhone: the bell in the player, while the station plays."
 msgstr "<b>În aplicația Radio Creștin</b>, pe Android și iPhone: clopoțelul din player, cât timp se ascultă stația."
-
-#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
-msgid "How an announcement looks"
-msgstr "Cum arată un anunț"
 
 #: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
 msgid "Listeners see an announcement between its start and end, once we approve it. They can hide it with “Ascunde”."
@@ -23930,18 +23921,6 @@ msgstr "Filtrele și coloanele cu statistici apar după ce verificați toate sta
 #: superapp/apps/partners/views/announcements.py
 msgid "Where do announcements appear?"
 msgstr "Unde apar anunțurile?"
-
-#: superapp/apps/partners/views/announcements.py
-msgid "Christmas concert, live"
-msgstr "Concert de Crăciun, în direct"
-
-#: superapp/apps/partners/views/announcements.py
-msgid "Join us on {} for carols sung live in the studio."
-msgstr "Vă așteptăm {} la colindele cântate în direct, în studio."
-
-#: superapp/apps/partners/views/announcements.py
-msgid "Sunday at 18:00"
-msgstr "duminică, la ora 18:00,"
 
 #: superapp/apps/partners/views/announcements.py
 msgid "Where your announcements appear"
@@ -24033,3 +24012,12 @@ msgstr "Adresă, nr. de înregistrare, țară, telefon (opțional)"
 #: superapp/apps/partners/templates/partners/access/set_password.html
 msgid "Password rules"
 msgstr "Regulile parolei"
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+#, python-format
+msgid "<b>On radiocrestin.ro</b>, on %(station)s’s page: in the card under the station, ahead of the others; the bell next to the player opens them all."
+msgstr "<b>Pe radiocrestin.ro</b>, pe pagina stației %(station)s: în cardul de sub stație, înaintea celorlalte; clopoțelul de lângă player le deschide pe toate."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+msgid "A station's page on radiocrestin.ro, with an announcement in the card under the station"
+msgstr "Pagina unei stații pe radiocrestin.ro, cu un anunț în cardul de sub stație"

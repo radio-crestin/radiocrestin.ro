@@ -131,9 +131,9 @@ with a query, a tab or a station's statistics, still opens the list). Home is "B
 stație: …"; after the last one, Home with `?checked=all` ("Toate cele N stații sunt verificate", a button to
 Announcements). Every page counts the same way: "1 din 3 stații verificate" (`station_reviews.progress_words`).
 On the first visit to Announcements a dialog explains where they appear, on the station's page on radiocrestin.ro
-and in the app, with one sample drawn as a screenshot of the station's page on the website: the address bar, the
-sheet "Anunțuri ale postului" with the partner's newest announcement (else an example) and the player's bell
-(`views/announcements.py`, `partners/guide.css`); it opens by
+and in the app, with a real screenshot of a station's page on radiocrestin.ro and an announcement in its card
+(`partners/announcement-on-website.webp`, taken at 820 px in light mode; take it again when the website's look
+changes; `views/announcements.py`); it opens by
 itself once per partner (`PartnerAccount.announcements_explained_at`) and again from "Unde apar anunțurile?".
 
 Each station waits for its owner's review until the owner
