@@ -24015,5 +24015,5 @@ msgid "Your announcement shows like this <b>on radiocrestin.ro</b>, on %(station
 msgstr "Anunțul dumneavoastră apare așa <b>pe radiocrestin.ro</b>, pe pagina stației %(station)s, și <b>în aplicația Radio Creștin</b>, pe Android și iPhone."
 
 #: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
-msgid "An announcement on radiocrestin.ro: a WhatsApp group, with “Intră în grup” and “Ascunde”"
-msgstr "Un anunț pe radiocrestin.ro: un grup de WhatsApp, cu „Intră în grup” și „Ascunde”"
+msgid "An announcement on radiocrestin.ro: a WhatsApp group, with its join and hide buttons"
+msgstr "Un anunț pe radiocrestin.ro: un grup de WhatsApp, cu butoanele de intrare în grup și de ascundere"
