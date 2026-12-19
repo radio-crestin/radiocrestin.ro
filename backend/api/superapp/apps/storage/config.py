@@ -2,11 +2,10 @@
 Storage configuration for different storage types.
 Provides centralized configuration for private, public, and static file storage.
 """
-from functools import cache
 from os import environ
-from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from storages.backends.s3 import S3Storage
+from whitenoise.storage import CompressedManifestStaticFilesStorage
 
 
 def get_public_storage():
@@ -133,75 +132,30 @@ class PublicS3Storage(S3Storage):
         return "public-read"
 
 
-class StaticS3Storage(S3Storage):
-    """Custom S3 storage for static files."""
-    
-    @property
-    def access_key(self):
-        return environ.get("AWS_STATIC_ACCESS_KEY_ID", environ.get("AWS_PUBLIC_ACCESS_KEY_ID"))
-    
-    @property
-    def secret_key(self):
-        return environ.get("AWS_STATIC_SECRET_ACCESS_KEY", environ.get("AWS_PUBLIC_SECRET_ACCESS_KEY"))
-    
-    @property
-    def bucket_name(self):
-        return environ.get("AWS_STATIC_STORAGE_BUCKET_NAME", environ.get("AWS_PUBLIC_STORAGE_BUCKET_NAME"))
-    
-    @property
-    def endpoint_url(self):
-        return environ.get("AWS_STATIC_ENDPOINT_URL", environ.get("AWS_PUBLIC_ENDPOINT_URL"))
-    
-    @property
-    def region_name(self):
-        return environ.get("AWS_STATIC_S3_REGION_NAME", environ.get("AWS_PUBLIC_S3_REGION_NAME", "fsn1"))
-    
-    @property
-    def signature_version(self):
-        return environ.get("AWS_STATIC_S3_SIGNATURE_VERSION", environ.get("AWS_PUBLIC_S3_SIGNATURE_VERSION", "s3v4"))
-    
-    @property
-    def addressing_style(self):
-        return "path"
-    
-    @property
-    def use_ssl(self):
-        return environ.get("AWS_STATIC_USE_SSL", environ.get("AWS_PUBLIC_USE_SSL", "True")).lower() == "true"
-    
-    @property
-    def custom_domain(self):
-        return None
-    
-    @property
-    def location(self):
-        return environ.get("AWS_STATIC_LOCATION", "static/")
-    
-    @property
-    def querystring_auth(self):
-        return False
-    
-    @property
-    def default_acl(self):
-        return "public-read"
+class StaticFilesStorage(CompressedManifestStaticFilesStorage):
+    """The image's static files, served by the app itself (WhiteNoise), never from a bucket.
 
-    def url(self, name, parameters=None, expire=None, http_method=None):
-        """The file's address with `?v=` and its content's hash: the bucket keeps a file's name across releases
-        and sends no Cache-Control, so a browser would otherwise keep running an old Unfold or Alpine script
-        next to the new templates."""
-        url = super().url(name, parameters, expire, http_method)
-        digest = content_version(name)
-        if not digest or "v=" in url:
-            return url
-        return f"{url}{'&' if '?' in url else '?'}v={digest}"
+    The build's collectstatic gives every file a copy named by its content's hash, with gzip and brotli copies: pages
+    name the hashed copies, which WhiteNoise sends with a year's Cache-Control (immutable), so a browser fetches a
+    file once per release. The admin's files came from the object storage before: uncompressed, without
+    Cache-Control and 0.3-14 s each, which made every admin page take seconds to open.
+    """
 
+    manifest_strict = False
 
-@cache
-def content_version(name):
-    """First 12 hex digits of the static file's SHA-256, from the copy in the image ("" when there is none).
-    Kept for the process: the image's files never change while it runs."""
-    from superapp.apps.admin_portal.ui.assets import version
+    def hashed_name(self, name, content=None, filename=None):
+        """A stylesheet that points to a file nobody ships (a vendored font-awesome's old .eot) keeps the reference
+        as it is written, instead of failing the build."""
+        try:
+            return super().hashed_name(name, content, filename)
+        except ValueError:
+            return name
 
-    return version(name.split("?", 1)[0].split("#", 1)[0])
+    def stored_name(self, name):
+        """Without a collected manifest (tests, a checkout that never ran collectstatic) a file keeps its own name."""
+        if not self.hashed_files:
+            return name
+        return super().stored_name(name)
 
 
 class StorageConfig:
@@ -239,20 +193,11 @@ class StorageConfig:
 
     @staticmethod
     def get_static_storage_config():
-        """Get static files storage configuration."""
-        debug = getattr(settings, 'DEBUG', False)
-
-        # Check if static or public storage is configured and not in debug mode
-        if (environ.get("AWS_STATIC_ACCESS_KEY_ID") or environ.get("AWS_PUBLIC_ACCESS_KEY_ID")) and not debug:
-            return {
-                "BACKEND": "superapp.apps.storage.config.StaticS3Storage",
-                "OPTIONS": {},
-            }
-        else:
-            return {
-                "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
-                "OPTIONS": {},
-            }
+        """Static files are the image's own, served by the app (StaticFilesStorage), in every environment."""
+        return {
+            "BACKEND": "superapp.apps.storage.config.StaticFilesStorage",
+            "OPTIONS": {},
+        }
 
     @staticmethod
     def get_storage_settings():
@@ -266,21 +211,5 @@ class StorageConfig:
     
     @staticmethod
     def get_static_url():
-        """Get the static URL based on storage configuration."""
-        debug = getattr(settings, 'DEBUG', False)
-        
-        # If using S3 storage (not in debug mode and S3 configured)
-        if (environ.get("AWS_STATIC_ACCESS_KEY_ID") or environ.get("AWS_PUBLIC_ACCESS_KEY_ID")) and not debug:
-            endpoint_url = environ.get("AWS_STATIC_ENDPOINT_URL", environ.get("AWS_PUBLIC_ENDPOINT_URL"))
-            bucket_name = environ.get("AWS_STATIC_STORAGE_BUCKET_NAME", environ.get("AWS_PUBLIC_STORAGE_BUCKET_NAME"))
-            location = environ.get("AWS_STATIC_LOCATION", "static/")
-            
-            if endpoint_url and bucket_name:
-                # Remove trailing slash from endpoint_url and location
-                endpoint_url = endpoint_url.rstrip('/')
-                location = location.rstrip('/')
-                
-                return f"{endpoint_url}/{bucket_name}/{location}/"
-        
-        # Default static URL
+        """Static files are served by the app under /static/ (WhiteNoise)."""
         return "/static/"
