@@ -1,12 +1,13 @@
 {% load i18n static %}{% comment %}
 Where a station owner's announcements appear (views/announcements.py), in the dialog over Announcements or as a
-page: only the announcement itself, as it shows on radiocrestin.ro (a real screenshot of its card), then one line
-saying it shows on the website and in the app, then when (the user, 2026-12-19: "display only the notification
-section and explain that it will appear on the website and in the app").
+page: one line saying it shows on the website and in the app, then, below it, an announcement a station would post,
+in the card radiocrestin.ro draws (a real screenshot), then when (the user, 2026-12-19: "display only the
+notification section and explain that it will appear on the website and in the app"; "adapt the displayed message to
+what a station would like to advertise, display it below the description").
 {% endcomment %}<link rel="stylesheet" href="{% static guide_css %}">
 <div class="el-stack">
-    {% translate "An announcement on radiocrestin.ro: a WhatsApp group, with its join and hide buttons" as shot_alt %}
-    <img class="partner-ann-shot" src="{% static screenshot %}" width="1012" height="340" decoding="async" alt="{{ shot_alt }}">
     <p class="partner-ann-where">{% blocktranslate %}Your announcement shows like this <b>on radiocrestin.ro</b>, on {{ station }}’s page, and <b>in the Radio Creștin app</b> on Android and iPhone.{% endblocktranslate %}</p>
+    {% translate "An announcement on radiocrestin.ro: a WhatsApp group, with its join and hide buttons" as shot_alt %}
+    <img class="partner-ann-shot" src="{% static screenshot %}" width="1012" height="362" decoding="async" alt="{{ shot_alt }}">
     <p class="partner-ann-note">{% translate "Listeners see an announcement between its start and end, once we approve it. They can hide it with “Ascunde”." %}</p>
 </div>
