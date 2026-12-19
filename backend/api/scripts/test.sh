@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs every API test: Django's system check, the pytest tests in tests/ and the apps' Django tests
-# (superapp/apps/*/tests: radio_crestin, graphql, storage) against PostgreSQL. CI runs it (.github/workflows/ci.yml).
+# (superapp/apps/*/tests of our own apps: radio_crestin, partners, storage) against PostgreSQL. CI runs the check and
+# tests/ (.github/workflows/ci.yml).
 #
 #   backend/api/scripts/test.sh                                   # everything
 #   backend/api/scripts/test.sh superapp.apps.radio_crestin.tests.test_forms   # some Django tests only
@@ -36,7 +37,10 @@ if [ $# -gt 0 ]; then
 fi
 "$PYTHON" manage.py check
 "$PYTHON" -m pytest -q tests
-# Each app's tests package only: discovering all of superapp would import management commands named test_*.py.
-labels=$(find superapp/apps -mindepth 2 -maxdepth 2 -type d -name tests -exec test -e '{}/__init__.py' ';' -print | sort | tr / .)
+# Each of our apps' tests package only: discovering all of superapp would import management commands named
+# test_*.py. The shared apps (a .copier-answers.yml, from github.com/superapp-labs) are tested in their templates'
+# example projects (their README): their tests build models of their own (admin_portal's file and delete models).
+labels=$(find superapp/apps -mindepth 2 -maxdepth 2 -type d -name tests -exec test -e '{}/__init__.py' ';' -print \
+  | while read -r dir; do [ -e "$(dirname "$dir")/.copier-answers.yml" ] || echo "$dir"; done | sort | tr / .)
 # shellcheck disable=SC2086  # one label per word
 "$PYTHON" manage.py test --noinput $labels
