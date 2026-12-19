@@ -11,7 +11,7 @@
     const empty = root.querySelector("[data-empty]");
     if (!select || !list) return;
     root.dataset.ready = "";
-    const words = root.dataset.removeWords || "Remove %(name)s";
+    const words = root.dataset.removeWords || "Remove {name}";
 
     function row(option) {
       const item = document.createElement("li");
@@ -23,7 +23,7 @@
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "rc-os-remove";
-      remove.setAttribute("aria-label", words.replace("%(name)s", option.text.trim()));
+      remove.setAttribute("aria-label", words.replace("{name}", option.text.trim()));
       remove.title = remove.getAttribute("aria-label");
       remove.textContent = "×";
       remove.addEventListener("click", () => {

@@ -32,7 +32,7 @@ link() { ln -sf "$1" "$BIN/$(basename "$1")"; }
 install_system_packages() {
   local missing=()
   for pair in git:git curl:curl unzip:unzip xz:xz-utils jq:jq ffmpeg:ffmpeg java:openjdk-17-jdk-headless \
-    docker:docker.io clang:clang cmake:cmake ninja:ninja-build pkg-config:pkg-config; do
+    docker:docker.io clang:clang cmake:cmake ninja:ninja-build pkg-config:pkg-config msguniq:gettext; do
     have "${pair%%:*}" || missing+=("${pair#*:}")
   done
   # The Flutter Linux desktop target's headers, for `flutter build linux`.
