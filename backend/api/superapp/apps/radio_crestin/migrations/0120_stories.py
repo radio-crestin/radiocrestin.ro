@@ -110,7 +110,7 @@ class Migration(migrations.Migration):
                 ('cta_song', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='radio_crestin.songs', verbose_name='Song')),
                 ('cta_station', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='radio_crestin.stations', verbose_name='Station')),
                 ('cta_story', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='radio_crestin.story', verbose_name='Story')),
-                ('story', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='slides', to='radio_crestin.story')),
+                ('story', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='slides', to='radio_crestin.story', verbose_name='Story')),
             ],
             options={
                 'verbose_name': 'Story Slide',
@@ -127,7 +127,7 @@ class Migration(migrations.Migration):
                 ('device_id', models.CharField(max_length=512, verbose_name='Device ID')),
                 ('platform', models.CharField(blank=True, default='', max_length=32, verbose_name='Platform')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Liked at')),
-                ('story', models.ForeignKey(db_index=False, on_delete=django.db.models.deletion.CASCADE, related_name='likes', to='radio_crestin.story')),
+                ('story', models.ForeignKey(db_index=False, on_delete=django.db.models.deletion.CASCADE, related_name='likes', to='radio_crestin.story', verbose_name='Story')),
             ],
             options={
                 'verbose_name': 'Story Like',
@@ -153,8 +153,8 @@ class Migration(migrations.Migration):
                 ('ip', models.GenericIPAddressField(blank=True, null=True, verbose_name='IP address')),
                 ('occurred_at', models.DateTimeField(blank=True, null=True, verbose_name='Occurred at (client)')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Received at')),
-                ('story', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='events', to='radio_crestin.story')),
-                ('slide', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='events', to='radio_crestin.storyslide')),
+                ('story', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='events', to='radio_crestin.story', verbose_name='Story')),
+                ('slide', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='events', to='radio_crestin.storyslide', verbose_name='Slide')),
             ],
             options={
                 'verbose_name': 'Story Event',
@@ -179,7 +179,7 @@ class Migration(migrations.Migration):
                 ('likes', models.PositiveIntegerField(default=0, verbose_name='Likes')),
                 ('unlikes', models.PositiveIntegerField(default=0, verbose_name='Likes taken back')),
                 ('unique_viewers', models.PositiveIntegerField(default=0, verbose_name='Unique viewers')),
-                ('story', models.ForeignKey(db_index=False, on_delete=django.db.models.deletion.CASCADE, related_name='stat_buckets', to='radio_crestin.story')),
+                ('story', models.ForeignKey(db_index=False, on_delete=django.db.models.deletion.CASCADE, related_name='stat_buckets', to='radio_crestin.story', verbose_name='Story')),
             ],
             options={
                 'verbose_name': 'Story Stat Bucket',

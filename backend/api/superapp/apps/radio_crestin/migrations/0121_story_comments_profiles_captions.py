@@ -79,8 +79,8 @@ class Migration(migrations.Migration):
                 ('ip', models.GenericIPAddressField(blank=True, null=True, verbose_name='IP address')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Written at')),
                 ('profile', models.ForeignKey(blank=True, help_text='The profile it was written as.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='comments', to='radio_crestin.profile', verbose_name='Profile')),
-                ('slide', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='comments', to='radio_crestin.storyslide')),
-                ('story', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='comments', to='radio_crestin.story')),
+                ('slide', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='comments', to='radio_crestin.storyslide', verbose_name='Slide')),
+                ('story', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='comments', to='radio_crestin.story', verbose_name='Story')),
                 ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='story_comments', to='radio_crestin.appusers', verbose_name='App user')),
             ],
             options={
