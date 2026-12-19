@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Creates or reuses the backend's Python venvs: ~/.venvs/radiocrestin-api (the API's requirements as its
 # Dockerfile and CI gather them, at constraints.txt's versions, plus pytest) and ~/.venvs/radiocrestin-streaming.
-# Run by linux.sh (machine setup) and worktree-install.sh (each task's worktree), from the repo root.
+# Run by linux.sh (machine setup) and worktree-install.sh (each task's worktree); works from any folder.
 # Open it when a task lacks ~/.venvs/radiocrestin-api. Idempotent: a venv whose requirements did not change
 # since its last install (a hash stamp in the venv) is reused as it is.
 set -euo pipefail
+# Setup may start from any folder: work from the repo root (this script's ../.., else git's top level).
+here=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || here=
+if [ -n "$here" ] && [ -f "$here/../../superfactory.yaml" ]; then cd "$here/../.."; else cd "$(git rev-parse --show-toplevel)"; fi
 
 PYTHON_VERSION=3.14
 API_VENV="$HOME/.venvs/radiocrestin-api"
