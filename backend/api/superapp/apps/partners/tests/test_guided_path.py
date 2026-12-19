@@ -4,6 +4,7 @@ progress count everywhere, the last station leading Home and on to Announcements
 once per partner."""
 from unittest.mock import patch
 
+from django.contrib.staticfiles import finders
 from django.urls import reverse
 
 from superapp.apps.radio_crestin.models import Stations
@@ -182,29 +183,19 @@ class AnnouncementsExplainerTests(PortalTestCase):
         self.assertNotIn('data-ui-open-now', html)
         self.assertContains(self.client.get(explainer, **DIALOG), 'Where your announcements appear')
 
-    def test_it_says_where_announcements_show_and_previews_one_as_listeners_see_it(self):
+    def test_it_says_where_announcements_show_and_shows_the_real_website(self):
         html = self.client.get(reverse(EXPLAINER), **DIALOG).content.decode()
         self.assertIn('On radiocrestin.ro', html)
+        self.assertIn('Radio Unu', html)  # "on Radio Unu's page"
+        self.assertIn('in the card under the station', html)
         self.assertIn('In the Radio Creștin app', html)
-        self.assertIn('Radio Unu', html)  # the station's sheet: "De la Radio Unu"
-        self.assertIn('Anunțuri ale postului', html)  # the website's own heading
-        self.assertEqual(html.count('class="pa-card"'), 1)  # one sample, as on the website
-        self.assertIn('class="partner-ann-shot"', html)  # drawn as a screenshot of the station's page
-        self.assertIn('radiocrestin.ro/radio-unu/', html)  # its address bar
-        self.assertNotIn('partner-ann-app', html)
-        self.assertIn('Christmas concert, live', html)  # an example until the partner writes one
+        # One picture: a real screenshot of a station's page on the website, its announcement in the card.
+        self.assertEqual(html.count('<img'), 1)
+        self.assertIn('partners/announcement-on-website.webp', html)
+        self.assertIn('page on radiocrestin.ro, with an announcement in the card under the station">', html)  # its alt
+        self.assertTrue(finders.find('partners/announcement-on-website.webp'))
         # Opened directly: a page.
         self.assertContains(self.client.get(reverse(EXPLAINER)), 'Go to Announcements')
-
-    def test_the_preview_shows_the_partners_own_newest_announcement(self):
-        from superapp.apps.radio_crestin.models import Announcement
-
-        Announcement.objects.create(owner=self.agreement.owner, title='Seară de rugăciune', slug='seara-test',
-                                    body_markdown='Vineri la **20:00**.', action_label='Ascultă')
-        html = self.client.get(reverse(EXPLAINER), **DIALOG).content.decode()
-        self.assertIn('Seară de rugăciune', html)
-        self.assertIn('<strong>20:00</strong>', html)
-        self.assertNotIn('Christmas concert, live', html)
 
     def test_only_station_owners_have_it(self):
         self.client.logout()
