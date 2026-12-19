@@ -24,6 +24,9 @@ from .update_listening_days import update_listening_days
 from .record_hls_listeners import record_hls_listeners
 from .agreement_emails import send_agreement_answer_emails, send_agreement_request
 from .restore_station_logos import restore_station_logos
+from .update_story_stat_buckets import update_story_stat_buckets
+from .delete_old_story_events import delete_old_story_events
+from .refresh_story_embeds import refresh_story_embeds
 
 __all__ = [
     'delete_stale_listening_sessions',
@@ -39,6 +42,9 @@ __all__ = [
     'trigger_web_deploy',
     'notify_contact_message',
     'update_announcement_stat_buckets',
+    'update_story_stat_buckets',
+    'delete_old_story_events',
+    'refresh_story_embeds',
     'sync_daily_verses',
     'fill_in_song_lyrics',
     'queue_song_recordings',
