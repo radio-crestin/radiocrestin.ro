@@ -1,7 +1,8 @@
 """station_listing: live.radiocrestin.ro's list of live streams, and the page
 for any other address there. A station without a live-streaming pod (disabled,
 private, live transcoding off) has no ingress of its own, so its /<slug>/ lands
-here: a page that says so and leads to the list, not Python's "Error response"."""
+here: on to its page on the website when it has one, else a page that says so and
+leads to the list, not Python's "Error response"."""
 
 import os
 import sys
@@ -17,9 +18,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import station_listing as listing  # noqa: E402
 
 STATIONS = [
-    {"slug": "radio-unu", "title": "Radio Unu & Doi", "transcode_enabled": True},
-    {"slug": "radio-off", "title": "Radio Off", "transcode_enabled": False},
+    {"slug": "radio-unu", "title": "Radio Unu & Doi", "transcode_enabled": True, "platforms": ["web"]},
+    {"slug": "radio-off", "title": "Radio Off", "transcode_enabled": False, "platforms": ["web", "ios"]},
+    {"slug": "radio-off-web", "title": "Radio Off Web", "transcode_enabled": False, "platforms": ["ios"]},
 ]
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
 
 
 class ListingServerTests(unittest.TestCase):
@@ -67,6 +74,25 @@ class ListingServerTests(unittest.TestCase):
                 self.assertIn("No live stream for <code>radio-speranta</code>", page)
                 self.assertIn('<a href="/">All live streams</a>', page)
                 self.assertNotIn("Error response", page)
+
+    def redirect(self, path):
+        """(status, Location) of an address, not followed."""
+        try:
+            with urllib.request.build_opener(NoRedirect).open(self.base + path, timeout=5) as found:
+                return found.status, None
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers["Location"]
+
+    def test_a_website_station_without_a_pod_opens_its_page_there(self):
+        for path in ("/radio-off/", "/radio-off", "/radio-off/?ref=x", "/hls/radio-off/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.redirect(path), (302, "https://www.radiocrestin.ro/radio-off/"))
+
+    def test_only_a_page_of_a_station_on_the_website_redirects(self):
+        """A player asking for a playlist must not get a web page; a station off the website has no page there."""
+        for path in ("/radio-off/index.m3u8", "/hls/radio-off/index.m3u8", "/radio-off-web/", "/radio-gone/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.redirect(path), (404, None))
 
     def test_the_page_escapes_the_address(self):
         status, page = self.get("/%3Cscript%3E/")
