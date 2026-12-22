@@ -23,6 +23,7 @@ from .posts import HiddenBy, PostSource, Posts
 from .stations_now_playing import StationsNowPlaying
 from .stations_now_playing_history import StationsNowPlayingHistory
 from .stations_uptime import StationsUptime
+from .station_stream_checks import StationStreamCheck, StreamCheckKind
 from .hls_listener_minutes import HlsListenerMinute
 from .listening_sessions import ListeningSessions
 from .reviews import Reviews
@@ -99,6 +100,8 @@ __all__ = [
     'StationListeningDay',
     'HlsListenerMinute',
     'StationOutage',
+    'StationStreamCheck',
+    'StreamCheckKind',
     'StationSongDay',
     'ListeningSessions',
     'Reviews',

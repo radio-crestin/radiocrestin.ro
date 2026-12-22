@@ -3,6 +3,26 @@ from django.utils.translation import gettext_lazy as _
 
 from ..utils.apps_order import keep_apps_order
 
+# Every address the streaming pods answer on (streaming/controller.py's ingresses): live.radiocrestin.ro/<slug>/ and
+# /hls/<slug>/, and the legacy hls.radiocrestin.ro/hls/<slug>/, which the editors' streams name.
+POD_HLS_PREFIXES = ("https://live.radiocrestin.ro/", "https://hls.radiocrestin.ro/hls/")
+
+
+def on_pod_hosts() -> models.Q:
+    found = models.Q()
+    for prefix in POD_HLS_PREFIXES:
+        found |= models.Q(stream_url__startswith=prefix)
+    return found
+
+
+class StationStreamsQuerySet(models.QuerySet):
+    def playable(self):
+        """What the API gives the apps: the enabled streams, without our own HLS of a station that has no
+        live-streaming pod (Stations.has_live_pod, in SQL), a playlist that answers 404."""
+        with_pod = models.Q(station__transcode_enabled=True, station__disabled=False, station__is_public=True) & ~models.Q(
+            station__platforms=[])
+        return self.filter(enabled=True).filter(~on_pod_hosts() | with_pod)
+
 
 class StationStreams(models.Model):
     STREAM_TYPES = [
@@ -19,6 +39,8 @@ class StationStreams(models.Model):
     station_stream_order = models.FloatField(_("Station Stream Order"), blank=True, null=True, default=0)
     type = models.TextField(_("Type"), choices=STREAM_TYPES)
     enabled = models.BooleanField(_("Enabled"), default=True)
+
+    objects = StationStreamsQuerySet.as_manager()
 
     class Meta:
         managed = True

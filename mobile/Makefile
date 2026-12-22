@@ -302,7 +302,7 @@ release-notes: check-release-notes release-media-deps | $(DIST)
 	  printf -- "- macOS DMG: %s/%s\n"     "$$base" "$$(basename $(MACOS_DMG))"; \
 	  printf -- "- Windows zip: %s/%s\n"   "$$base" "$$(basename $(WINDOWS_ZIP))"; \
 	  printf -- "- Apple TV IPA: %s/%s\n"  "$$base" "$$(basename $(APPLE_TV_IPA))"; \
-	  printf "\n"; ../scripts/release/notes.sh $(GIT_TAG); \
+	  printf "\n"; ../scripts/release/notes.sh $(GIT_TAG) --app; \
 	} > $(RELEASE_NOTES)
 	@cat $(RELEASE_NOTES)
 
@@ -340,12 +340,12 @@ publish: release-notes
 	@gh auth status >/dev/null 2>&1 || { echo "ERROR: gh not authenticated (run: gh auth login)"; exit 1; }
 	@if ! gh release view $(GIT_TAG) -R $(GH_REPO) >/dev/null 2>&1; then \
 	  gh release create $(GIT_TAG) -R $(GH_REPO) \
-	    --title "Radio Crestin $(TAG)" \
+	    --title "$(TAG)" \
 	    --notes-file $(RELEASE_NOTES) \
 	    --prerelease; \
 	else \
 	  echo "release $(GIT_TAG) already exists — refreshing its notes and uploading artifacts"; \
-	  gh release edit $(GIT_TAG) -R $(GH_REPO) --notes-file $(RELEASE_NOTES); \
+	  gh release edit $(GIT_TAG) -R $(GH_REPO) --title "$(TAG)" --notes-file $(RELEASE_NOTES); \
 	fi
 	@for f in $(RELEASE_VIDEO) $(RELEASE_POSTER) $(RELEASE_DECK) $(ANDROID_APK) $(ANDROID_AAB) $(IOS_IPA) $(MACOS_DMG) $(WINDOWS_ZIP) $(APPLE_TV_IPA); do \
 	  if [ -f "$$f" ]; then \

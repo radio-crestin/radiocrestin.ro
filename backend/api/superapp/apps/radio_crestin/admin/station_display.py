@@ -1,7 +1,10 @@
 """What the station admins share: a station's state as one badge in words, its logo next to its name, a song with
 its cover, times as "5 min ago", and the redirect of the lists that live on a station's page (ListOnStationPage).
 
-Nothing here queries: it reads what the lists and record pages fetched (their select_related)."""
+Nothing here queries but stream_checks: it reads what the lists and record pages fetched (their select_related)."""
+from dataclasses import dataclass
+from datetime import datetime
+
 from django.db import models
 from django.db.models import Q
 from django.shortcuts import redirect
@@ -263,6 +266,63 @@ def uptime_problem(uptime):
     first = raw[0] if isinstance(raw, list) and raw and isinstance(raw[0], dict) else raw if isinstance(raw, dict) else {}
     found = first.get('error') or first.get('reason') or first.get('status_code') or ''
     return str(found)[:300]
+
+
+# The two streams of a station --------------------------------------------------------------------------------------
+
+# health_server.py's words in a pod's report while the source sends silence.
+SILENT = 'source silent'
+
+
+@dataclass(frozen=True)
+class StreamCheck:
+    """Whether one of a station's two streams works: a key of UPTIME_LABELS, since when (up or down) or when it was
+    checked, and what is wrong."""
+
+    key: str
+    since: datetime | None = None
+    checked_at: datetime | None = None
+    problem: str = ''
+
+
+def _of_uptime(uptime):
+    key, _words = uptime_status(uptime)
+    return StreamCheck(key, state_since(uptime) if key in (UP, DOWN) else None, uptime.timestamp, uptime_problem(uptime))
+
+
+def stream_checks(station):
+    """{StreamCheckKind: StreamCheck}: the station's own stream, and our HLS of it when it has a pod (one query).
+
+    Each is its own check (StationStreamCheck, every 5 minutes). Its pod's report knows more and sooner: a pod that
+    says it is down is our HLS down, and when it is because the station sends silence, the station's stream too (its
+    server still answers). Before a stream's first check, the station's uptime report stands for the stream it is of."""
+    from ..models import StreamCheckKind
+
+    uptime = station.latest_station_uptime
+    if uptime is not None:
+        uptime.station = station  # no query
+    report = None if uptime is None else _of_uptime(uptime)
+    of_pod = report is not None and pod_reported(uptime)
+    pod_down = report if of_pod and report.key == DOWN and not not_reporting(uptime) else None
+    rows = {row.kind: row for row in station.stream_checks.all()}
+    found = {}
+    for kind in StreamCheckKind:
+        if kind == StreamCheckKind.HLS and not station.has_live_pod:
+            continue
+        row = rows.get(kind)
+        if station.disabled:
+            found[kind] = StreamCheck(DISABLED)
+        elif pod_down and (kind == StreamCheckKind.HLS or SILENT in pod_down.problem):
+            found[kind] = pod_down
+        elif row is not None:
+            late = row.checked_at < timezone.now() - NOT_REPORTING_AFTER
+            key = NOT_REPORTING if late else UP if row.is_up else DOWN
+            found[kind] = StreamCheck(key, None if late else row.status_since, row.checked_at, row.problem)
+        elif report is not None and of_pod == (kind == StreamCheckKind.HLS):
+            found[kind] = report
+        else:
+            found[kind] = StreamCheck(NOT_CHECKED)
+    return found
 
 
 # Cells --------------------------------------------------------------------------------------------------------------

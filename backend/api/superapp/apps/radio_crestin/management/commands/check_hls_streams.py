@@ -4,34 +4,25 @@ A station with a live-streaming pod (Stations.has_live_pod) has its live
 playlist under TRANSCODED_HLS_PREFIX, but the apps only play HLS from an
 enabled `station_streams` row of type HLS. Without such a row the pod
 transcodes for nobody; with one on our hosts but no pod (transcoding off, a
-private station), the apps try a playlist that does not exist. Editors curate
+private station), the row names a playlist that does not exist: the API leaves it
+out (StationStreams.objects.playable) until the station has a pod. Editors curate
 station_streams, so this command only reports, and it exits with status 1 when
 it finds anything (for ops checks and CI).
 """
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef
 
 from superapp.apps.radio_crestin.models import Stations, StationStreams
+from superapp.apps.radio_crestin.models.station_streams import POD_HLS_PREFIXES, on_pod_hosts
 
 # Where the streaming pods publish a transcoded station's playlists
 # (StationType.hls_stream_url).
 TRANSCODED_HLS_PREFIX = "https://live.radiocrestin.ro/hls/"
-# Every address the pods answer on (streaming/controller.py's ingresses):
-# live.radiocrestin.ro/<slug>/ and /hls/<slug>/, and the legacy
-# hls.radiocrestin.ro/hls/<slug>/, which the editors' streams name.
-POD_HLS_PREFIXES = ("https://live.radiocrestin.ro/", "https://hls.radiocrestin.ro/hls/")
 
 
 def is_pod_hls(url: str) -> bool:
     return url.startswith(POD_HLS_PREFIXES)
-
-
-def on_pod_hosts() -> Q:
-    found = Q()
-    for prefix in POD_HLS_PREFIXES:
-        found |= Q(stream_url__startswith=prefix)
-    return found
 
 
 class Command(BaseCommand):

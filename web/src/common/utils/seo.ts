@@ -95,7 +95,7 @@ export const seoStationReviews = (station: IStation) => {
 };
 
 export const SEO_DEFAULT = {
-  title: "Radio Creștin | Ascultă gratuit posturi de radio creștine",
+  title: "Radio Creștin | Ascultă radiouri creștine online gratuit",
   description:
     "Ascultă gratuit peste 60 de posturi de radio creștine pe RadioCrestin.ro. Alege un post și ascultă muzică, predici și emisiuni în direct.",
   imageUrl: DEFAULT_SHARE_IMAGE,

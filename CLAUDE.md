@@ -26,6 +26,7 @@ people are in each folder's `README.md`; the overview is the root [`README.md`](
   the org's `maintainers` team can merge a pull request into it. Work on a branch and open a pull request.
 - **One version for every app**: `VERSION`, mirrored in `web/package.json` and `mobile/pubspec.yaml`; change it
   only with `make bump-patch|bump-minor|bump-major` at the root. Releases are tagged `vX.Y.Z` (never per app).
+  Every release needs its narrated video (`make release-video`; `make promote` refuses one without it).
   A release is "latest" only with the app's downloads attached (`make promote` checks): the app's download
   links use `/releases/latest`. How to release: the root [`README.md`](README.md#-releases).
 - **API contract changes cross folders.** A change to what `backend/api` returns must keep the website

@@ -27,4 +27,5 @@ __all__ = [
     # From uptime_tasks
     'check_station_uptime',
     'check_all_stations_uptime',
+    'check_station_streams',
 ]
