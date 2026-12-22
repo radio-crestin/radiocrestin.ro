@@ -254,6 +254,11 @@ producer's home has no numbers.
   as two lines; each station's row says both. A day or hour before the recording began is a gap for HLS, never 0; a
   station whose server sends no count shows its HLS listeners alone. The design: radio_crestin
   `services/listening_days.py`'s docstring.
+- The two streams, checked apart (radio_crestin_scraping `services/stream_checks.py`, Celery `check_station_streams`
+  every 5 minutes, and "Scrape now"): the station's page says for each whether it works and since when, „Fluxul
+  dumneavoastră” (its server's stream) and „Radio Creștin (HLS)” (stations with a live-streaming pod, asked at the
+  pod's `/health`, which is never counted as a listener). The station's overall state, the outages and what the apps
+  read stay the uptime reports'.
 - Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
   checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
   year). A station counts from when the log began (its migration; no history before it) or when it was made, until
