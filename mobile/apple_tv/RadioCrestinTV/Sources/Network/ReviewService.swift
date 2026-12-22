@@ -1,17 +1,23 @@
 import Foundation
 
-/// What the API is told when the listener likes or dislikes a song.
+/// What the API is told when the listener likes or dislikes a song, or
+/// reviews the station.
 enum ReviewRequest: Equatable {
     /// A review of the station, about its song when `songId` is set: 5
     /// stars for a like, 1 for a dislike.
     case submit(stationId: Int, stars: Int, message: String, songId: Int?)
+    /// The listener's own review of the station, written in its reviews
+    /// sheet (`StationReviewsSheet`). The slug goes along: the API takes a
+    /// `station_id` of 0 (Aripi spre Cer's) for none, and then finds the
+    /// station by its slug.
+    case station(id: Int, slug: String, stars: Int, message: String)
     /// Takes back the review of the station's song (`songId`), or of the
     /// station itself without one.
     case delete(stationId: Int, songId: Int?)
 }
 
-/// Why the API did not take a review. Reported to analytics only: nothing
-/// on screen waits for a review.
+/// Why the API did not take a review. A like's is reported to analytics
+/// only; a station review's is also said in its sheet.
 enum ReviewError: Error, LocalizedError {
     case http(Int)
     /// The API answered, but said no: its own words.
@@ -35,11 +41,13 @@ enum ReviewError: Error, LocalizedError {
 /// to take it back. The API keeps one review per listener (by IP),
 /// station and song, so a dislike after a like replaces it.
 ///
-/// Fire and forget: a failure goes to `reportFailure` (analytics by
-/// default), never to the screen.
+/// Likes are fire and forget (`send`): a failure goes to `reportFailure`
+/// (analytics by default), never to the screen. A station review waits
+/// for the answer (`submit`), which its sheet shows.
 struct ReviewService {
-    /// Takes a failure, where it happened (`review_submit` or
-    /// `review_delete`) and the station and song the request named.
+    /// Takes a failure, where it happened (`review_submit`,
+    /// `station_review_submit` or `review_delete`) and the station and
+    /// song the request named.
     typealias FailureReporter =
         (Error, _ context: String, _ extra: [String: Any]) -> Void
 
@@ -73,7 +81,24 @@ struct ReviewService {
         }
     }
 
-    private func post(_ request: ReviewRequest) async throws {
+    /// Sends `request` and waits for the API: the review it keeps (a new
+    /// one, or the listener's earlier one of the station, replaced). A
+    /// failure is reported as `send` reports it, and thrown for the screen
+    /// to tell.
+    func submit(_ request: ReviewRequest) async throws -> StationReview {
+        do {
+            let outcome = try await post(request)
+            return try Self.review(in: outcome)
+        } catch {
+            reportFailure(
+                error, request.analyticsContext, request.analyticsExtra
+            )
+            throw error
+        }
+    }
+
+    @discardableResult
+    private func post(_ request: ReviewRequest) async throws -> [String: Any] {
         guard let url = URL(string: baseURL + request.path) else {
             throw APIError.invalidURL
         }
@@ -95,7 +120,7 @@ struct ReviewService {
         guard (200..<300).contains(http.statusCode) else {
             throw ReviewError.http(http.statusCode)
         }
-        try Self.checkOutcome(data, field: request.outcomeField)
+        return try Self.checkOutcome(data, field: request.outcomeField)
     }
 
     /// The JSON body: the phone's fields, `song_id` only for a song the
@@ -111,6 +136,14 @@ struct ReviewService {
             ]
             if let songId, songId > 0 { body["song_id"] = songId }
             return body
+        case let .station(id, slug, stars, message):
+            return [
+                "station_id": id,
+                "station_slug": slug,
+                "stars": stars,
+                "message": message,
+                "user_identifier": userIdentifier(),
+            ]
         case let .delete(stationId, songId):
             var body: [String: Any] = ["station_id": stationId]
             if let songId, songId > 0 { body["song_id"] = songId }
@@ -118,10 +151,11 @@ struct ReviewService {
         }
     }
 
-    /// Throws unless the answer reports the review taken: the API answers
-    /// 200 with `data.<field>`, an `OperationInfo` (its messages) or a
-    /// `success` of false when it refuses one.
-    static func checkOutcome(_ data: Data, field: String) throws {
+    /// The outcome (`data.<field>`), or throws unless it reports the review
+    /// taken: the API answers 200 with an `OperationInfo` (its messages) or
+    /// a `success` of false when it refuses one.
+    @discardableResult
+    static func checkOutcome(_ data: Data, field: String) throws -> [String: Any] {
         let root = try? JSONSerialization.jsonObject(with: data)
         let answer = (root as? [String: Any])?["data"] as? [String: Any]
         guard let outcome = answer?[field] as? [String: Any] else {
@@ -136,13 +170,23 @@ struct ReviewService {
         if outcome["success"] as? Bool == false {
             throw ReviewError.rejected(outcome["message"] as? String ?? "")
         }
+        return outcome
+    }
+
+    /// The review an outcome names (`review`), as the list shows it.
+    static func review(in outcome: [String: Any]) throws -> StationReview {
+        guard let review = outcome["review"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: review),
+              let decoded = try? JSONDecoder().decode(StationReview.self, from: data)
+        else { throw ReviewError.unreadableAnswer }
+        return decoded
     }
 }
 
 private extension ReviewRequest {
     var path: String {
         switch self {
-        case .submit: return "/reviews/"
+        case .submit, .station: return "/reviews/"
         case .delete: return "/reviews/delete/"
         }
     }
@@ -150,7 +194,7 @@ private extension ReviewRequest {
     /// The field of `data` the API answers in.
     var outcomeField: String {
         switch self {
-        case .submit: return "submit_review"
+        case .submit, .station: return "submit_review"
         case .delete: return "delete_review"
         }
     }
@@ -158,6 +202,7 @@ private extension ReviewRequest {
     var analyticsContext: String {
         switch self {
         case .submit: return "review_submit"
+        case .station: return "station_review_submit"
         case .delete: return "review_delete"
         }
     }
@@ -168,6 +213,10 @@ private extension ReviewRequest {
         case let .submit(stationId, stars, _, songId):
             return [
                 "station_id": stationId, "stars": stars, "song_id": songId ?? 0,
+            ]
+        case let .station(id, _, stars, message):
+            return [
+                "station_id": id, "stars": stars, "has_message": !message.isEmpty,
             ]
         case let .delete(stationId, songId):
             return ["station_id": stationId, "song_id": songId ?? 0]

@@ -49,6 +49,15 @@ abstract final class TvPlaybackSteps {
 
   /// Plays [station], shown at once ([tuning]); the player gets it right
   /// after this frame. The context, as `AppAudioHandler.playStation`'s.
+  ///
+  /// Not at once, though `playStation` shows the station before it awaits
+  /// anything: measured in a profile build on the Android TV emulator, a
+  /// call in the press drew the press's frame in about 100 ms, not 47 (the
+  /// switch's work and what it sets off ran before it), and the stream's
+  /// load started no sooner (90 ms after the press, not 78): the UI
+  /// isolate shares Android's main thread, where the old player's pause
+  /// is answered only after the frame anyway. A debug build's slow frames
+  /// (85-180 ms) make the wait look far longer than it is.
   static void tuneIn(Station station,
       {bool? fromFavorites, String? fromGroup}) {
     tuning.value = station;

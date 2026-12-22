@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'fire_hls_media.g.dart';
 import 'live_hls.dart';
 import 'live_video_hls.dart';
 import 'media.g.dart';
@@ -216,6 +217,38 @@ class FakeRadioServer {
   /// Media paths that fail with a server error (500), as a CDN in trouble.
   final Set<String> failingMediaPaths = {};
 
+  /// How long a song's picture takes to come (the logos come at once).
+  Duration coverDelay = Duration.zero;
+
+  /// False: the list offers no fireplace, as between a deploy's migration
+  /// and its seed.
+  bool listsFireplace = true;
+
+  /// The list offers the fire as the backend does since it streams it: an
+  /// HLS master (`hls_url`) and four qualities (`qualities`), each the same
+  /// small fragmented MP4 ([fireHlsMp4Base64]) under its own name, also
+  /// read by byte range from its media playlist. Off: as an older backend.
+  bool fireplaceStreams = false;
+
+  /// Where the streamed fire's files are.
+  static const fireHlsFolder = '/images/fire-hls';
+
+  /// The streamed fire's crackle, at an address of its own.
+  static const fireHlsCracklePath = '$fireHlsFolder/fire-crackle.m4a';
+
+  /// While this holds, whole downloads of the streamed fire's videos wait;
+  /// the stream's byte ranges do not.
+  bool holdsFireVideoDownloads = false;
+
+  /// The streamed fire's qualities, best first, as the backend encodes
+  /// them (their bytes are all [fireHlsMp4Base64], 160x90 H.264).
+  static const fireQualities = [
+    (name: '2160p-hevc', width: 3840, height: 2160, codecs: 'hvc1.2.4.L150.B0'),
+    (name: '1080p-hevc', width: 1920, height: 1080, codecs: 'hvc1.2.4.L120.B0'),
+    (name: '1080p-avc', width: 1920, height: 1080, codecs: 'avc1.640028'),
+    (name: '720p-avc', width: 1280, height: 720, codecs: 'avc1.64001f'),
+  ];
+
   /// `GET /background-videos/`, as the backend lists them: a fireplace
   /// with its sound, after a video of another kind.
   Map<String, Object?> backgroundVideosResponse() => {
@@ -231,19 +264,69 @@ class FakeRadioServer {
             'author': '',
             'source_url': '',
           },
-          {
-            'id': 1,
-            'slug': 'fireplace-hearth',
-            'title': 'Șemineu cu lemne',
-            'kind': 'fireplace',
-            'video_url': '$baseUrl$fireplaceVideoPathNow',
-            'poster_url': '$baseUrl/images/fireplace.png',
-            'sound_url': '$baseUrl$fireCracklePath',
-            'author': 'dabatepatvideos',
-            'source_url': 'https://www.pexels.com/video/11353677/',
-          },
+          if (listsFireplace && fireplaceStreams)
+            _streamedFireplace()
+          else if (listsFireplace)
+            {
+              'id': 1,
+              'slug': 'fireplace-hearth',
+              'title': 'Șemineu cu lemne',
+              'kind': 'fireplace',
+              'video_url': '$baseUrl$fireplaceVideoPathNow',
+              'poster_url': '$baseUrl/images/fireplace.png',
+              'sound_url': '$baseUrl$fireCracklePath',
+              'author': 'dabatepatvideos',
+              'source_url': 'https://www.pexels.com/video/11353677/',
+            },
         ],
       };
+
+  Map<String, Object?> _streamedFireplace() {
+    String url(String file) => '$baseUrl$fireHlsFolder/$file';
+    return {
+      'id': 3,
+      'slug': 'fireplace-embers',
+      'title': 'Jar și flăcări mici',
+      'kind': 'fireplace',
+      'video_url': url('1080p-avc.mp4'),
+      'hls_url': url('master.m3u8'),
+      'qualities': [
+        for (final quality in fireQualities)
+          {
+            'name': quality.name,
+            'url': url('${quality.name}.mp4'),
+            'width': quality.width,
+            'height': quality.height,
+            'codecs': quality.codecs,
+            'bitrate': 60000,
+            'bytes': base64Decode(fireHlsMp4Base64).length,
+          },
+      ],
+      'poster_url': '$baseUrl/images/fireplace.png',
+      'sound_url': '$baseUrl$fireHlsCracklePath',
+      'author': 'IslandHopper X',
+      'source_url': 'https://www.pexels.com/video/26583810/',
+    };
+  }
+
+  /// The order of the streamed fire's master: 1080p HEVC first, where
+  /// players start, as the backend writes it.
+  static const _fireMasterOrder = [1, 0, 3, 2];
+
+  /// The streamed fire's master.
+  static String _fireMaster() {
+    final lines = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-INDEPENDENT-SEGMENTS',
+      for (final quality in _fireMasterOrder.map((i) => fireQualities[i])) ...[
+        '#EXT-X-STREAM-INF:BANDWIDTH=70000,CODECS="${quality.codecs}",'
+            'RESOLUTION=${quality.width}x${quality.height}',
+        '${quality.name}.m3u8',
+      ],
+    ];
+    return '${lines.join('\n')}\n';
+  }
 
   /// Media bytes sent for [station] since [since], from [origin] only when
   /// given.
@@ -293,7 +376,12 @@ class FakeRadioServer {
     storyLikes.clear();
     storySettings = const {'auto_open_gap_actions': 0};
     fireplaceVersion = 1;
+    listsFireplace = true;
+    fireplaceStreams = false;
+    holdsFireVideoDownloads = false;
     failingMediaPaths.clear();
+    coverDelay = Duration.zero;
+    catalog.songVersion = 1;
     catalog.resetPlaylists();
     catalog.resetSongs();
     for (final stream in _hls.values) {
@@ -381,7 +469,7 @@ class FakeRadioServer {
     }
   }
 
-  Future<void> _route(Uri uri, _Connection connection) {
+  Future<void> _route(Uri uri, _Connection connection) async {
     switch (connection.served.origin) {
       case Origin.api:
         return _api(uri, connection);
@@ -407,6 +495,9 @@ class FakeRadioServer {
         if (failingMediaPaths.contains(uri.path)) {
           return connection.status(HttpStatus.internalServerError);
         }
+        if (uri.path.startsWith('$fireHlsFolder/')) {
+          return _fireHls(uri.pathSegments.last, connection);
+        }
         if (uri.path.startsWith('/images/fireplace') &&
             uri.path.endsWith('.mp4')) {
           return connection.send(base64Decode(fireplaceMp4Base64), 'video/mp4');
@@ -414,6 +505,10 @@ class FakeRadioServer {
         if (uri.path == fireCracklePath) {
           return connection.send(
               base64Decode(fireCrackleM4aBase64), 'audio/mp4');
+        }
+        if (uri.path.startsWith('/images/cover-') &&
+            coverDelay > Duration.zero) {
+          await Future<void>.delayed(coverDelay);
         }
         return connection.send(
             base64Decode(thumbnailPngBase64), 'image/png');
@@ -735,6 +830,34 @@ ${form.options.map((option) => '<div class="option">$option</div>').join()}
     return {'status': 'ok', 'accepted': events.length, 'country': 'RO'};
   }
 
+  /// The streamed fire's [file]: its master, a quality's media playlist,
+  /// or a quality's MP4, whole (held while [holdsFireVideoDownloads]) or
+  /// the byte range asked.
+  Future<void> _fireHls(String file, _Connection connection) async {
+    const playlistType = 'application/vnd.apple.mpegurl';
+    if (file == 'fire-crackle.m4a') {
+      return connection.send(base64Decode(fireCrackleM4aBase64), 'audio/mp4');
+    }
+    if (file == 'master.m3u8') {
+      return connection.send(utf8.encode(_fireMaster()), playlistType);
+    }
+    final name = file.replaceFirst(RegExp(r'\.(m3u8|mp4)$'), '');
+    if (!fireQualities.any((quality) => quality.name == name)) {
+      return connection.status(HttpStatus.notFound);
+    }
+    if (file.endsWith('.m3u8')) {
+      final playlist = fireHlsPlaylist.replaceAll('fire.mp4', '$name.mp4');
+      return connection.send(utf8.encode(playlist), playlistType);
+    }
+    final bytes = base64Decode(fireHlsMp4Base64);
+    final range = connection.served.range;
+    if (range != null) return connection.sendRange(bytes, range, 'video/mp4');
+    while (holdsFireVideoDownloads && connection.isOpen) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return connection.send(bytes, 'video/mp4');
+  }
+
   Future<void> _hlsRequest(Uri uri, _Connection connection) {
     final file = uri.pathSegments.last;
     final relayed = relayedHls[connection.served.station];
@@ -930,6 +1053,30 @@ class _Connection {
     await _end();
   }
 
+  /// The part of [body] a `Range: bytes=start-[end]` header asks for (206),
+  /// as a CDN answers a byte-range request.
+  Future<void> sendRange(List<int> body, String range, String contentType) {
+    final match = RegExp(r'^bytes=(\d+)-(\d*)$').firstMatch(range.trim());
+    final start = int.tryParse(match?.group(1) ?? '');
+    final asked = int.tryParse(match?.group(2) ?? '');
+    final end = min(asked ?? body.length - 1, body.length - 1);
+    if (start == null || start > end) {
+      head(HttpStatus.requestedRangeNotSatisfiable, {
+        'Content-Range': 'bytes */${body.length}',
+        'Content-Length': '0',
+      });
+      return _end();
+    }
+    head(HttpStatus.partialContent, {
+      'Content-Type': contentType,
+      'Content-Length': '${end - start + 1}',
+      'Content-Range': 'bytes $start-$end/${body.length}',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store',
+    });
+    return write(body.sublist(start, end + 1)).then((_) => _end());
+  }
+
   /// Writes [bytes] in slices, each meeting the link as it is then: a link
   /// that goes down drops the connection mid-body, a silent one stalls it,
   /// a capped one paces it.
@@ -979,6 +1126,7 @@ class _Connection {
     400: 'Bad Request',
     404: 'Not Found',
     405: 'Method Not Allowed',
+    416: 'Range Not Satisfiable',
     503: 'Service Unavailable',
   };
 }

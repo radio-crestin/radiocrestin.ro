@@ -12,6 +12,10 @@
 - Hosting: the Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`). `astro build` writes the static site to `dist/client/` and the Worker, with the config `wrangler deploy` uses, to `dist/server/` (`.wrangler/deploy/config.json` points wrangler there). Every request is a static asset (free, no Worker invocation) except the paths in `assets.run_worker_first`, the old update links. Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/client/_redirects` so `/x` 308-redirects to `/x/`. `public/_headers` covers only the assets: a page rendered on the Worker sets its own headers. Build-time code (Node APIs, esbuild, the announcements fetch) must never run on the Worker: import it lazily from shared layouts (see `BaseLayout`'s `announcements`) and keep clocks out of module scope (a Worker's stands at 1970 there)
 - API: https://api.radiocrestin.ro/api/v1/stations
 
+## Songs on YouTube
+- Every song's YouTube button (player menu, header title, history, shared song) goes through `songYoutubeLink`
+  (`utils/songShare.ts`): the song's own video when the API sends `youtube_url`, else a search for "title artist".
+
 ## Project Structure
 - `src/pages/` — Astro pages (thin shells; SEO objects + JSON-LD in frontmatter)
 - `src/layouts/BaseLayout.astro` — global head: meta, Open Graph, canonical, Organization/WebSite JSON-LD

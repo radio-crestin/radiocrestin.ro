@@ -36,6 +36,7 @@ import { canAutoplayAudio } from "@/utils/autoplay";
 import usePlayCount from "@/store/usePlayCount";
 import { useRefreshStations } from "@/hooks/useUpdateStationsMetadata";
 import { getValidImageUrl, roPlural, stepImageFallback } from "@/utils";
+import { songYoutubeLink } from "@/utils/songShare";
 import { HlsSongTimeline, parseSongBoundaries, songFromHint } from "@/utils/hlsSongTimeline";
 import { hlsStartVariantUrl, isHlsStartVariantUrl } from "@/utils/hlsStartVariant";
 import type { ISongBoundary } from "@/utils/hlsSongTimeline";
@@ -342,10 +343,8 @@ export default function RadioPlayer() {
   const isStationUp = station.uptime?.is_up !== false;
 
   // "Now playing" menu actions
-  const youtubeSearchUrl = nowSong?.name
-    ? `https://www.youtube.com/results?search_query=${encodeURIComponent(
-        `${nowSong.name} ${nowSong.artist?.name || ""}`.trim(),
-      )}`
+  const youtube = nowSong?.name
+    ? songYoutubeLink(nowSong.name, nowSong.artist?.name || "", nowSong.youtube_url)
     : null;
 
   const openRecentSongs = () => {
@@ -1369,11 +1368,11 @@ export default function RadioPlayer() {
                 {isFavorite ? "Elimină de la favorite" : "Adaugă la favorite"}
               </span>
             </button>
-            {youtubeSearchUrl && (
+            {youtube && (
               <a
                 className={styles.menu_item}
                 role="menuitem"
-                href={youtubeSearchUrl}
+                href={youtube.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMenuOpen(false)}
@@ -1383,7 +1382,7 @@ export default function RadioPlayer() {
                 </span>
                 <span className={styles.menu_item_text}>
                   <span className={styles.menu_item_label}>
-                    Caută melodia pe YouTube
+                    {youtube.isVideo ? "Deschide melodia pe YouTube" : "Caută melodia pe YouTube"}
                   </span>
                   <span className={styles.menu_item_sublabel}>{songText}</span>
                 </span>

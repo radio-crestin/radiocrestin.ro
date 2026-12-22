@@ -32,6 +32,7 @@ import '../tv_youtube_auto_advance.dart';
 import '../widgets/tv_blurred_artwork.dart';
 import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_corner_button.dart';
+import '../widgets/tv_corner_menu.dart';
 import '../widgets/tv_menu.dart';
 import '../widgets/tv_video_surface.dart';
 import 'tv_home_focus.dart';
@@ -94,12 +95,17 @@ class TvMainScreenState extends State<TvMainScreen>
   final _rowsFocus = TvHomeFocus();
   final _list = ScrollController();
 
-  /// What plays, over the rows, and the fireplace and Settings, top right
-  /// (the sleep timer is on the station page only).
+  /// What plays, over the rows, and Settings, top right, the fireplace
+  /// and all the settings in its menu (the sleep timer is on the station
+  /// page only).
   final _nowPlayingItem = FocusNode(debugLabel: 'list-now-playing');
-
-  final _fireplaceButton = FocusNode(debugLabel: 'list-fireplace');
   final _settingsButton = FocusNode(debugLabel: 'list-settings');
+  final _fireplaceRow = FocusNode(debugLabel: 'list-menu-fireplace');
+  final _fireplaceSoundRow = FocusNode(debugLabel: 'list-menu-fire-sound');
+  final _allSettingsRow = FocusNode(debugLabel: 'list-menu-all-settings');
+
+  /// The list's Settings menu: a press on Settings opens it.
+  final _listSettingsMenu = TvCornerMenuController();
 
   /// A YouTube clip's "Sari peste", in place of the station's buttons,
   /// and "Postul următor" over its card.
@@ -168,7 +174,13 @@ class TvMainScreenState extends State<TvMainScreen>
         if (node.hasFocus) _playerFocus.lastControl = i;
       });
     }
-    for (final node in [_nowPlayingItem, _fireplaceButton, _settingsButton]) {
+    for (final node in [
+      _nowPlayingItem,
+      _settingsButton,
+      _fireplaceRow,
+      _fireplaceSoundRow,
+      _allSettingsRow,
+    ]) {
       node.addListener(() {
         if (!node.hasFocus) return;
         setState(() => _pastFirstRow = false);
@@ -181,19 +193,61 @@ class TvMainScreenState extends State<TvMainScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) => _openOnList());
   }
 
-  /// The fireplace's button comes and goes with Settings and with a video
+  /// The fireplace's rows come and go with Settings and with a video
   /// station; the fire, lit or put out, changes what the resting screen
-  /// does.
+  /// does. On the list, a row gone while in focus gives it to Settings,
+  /// and a menu left without rows closes.
   void _onFireplace() {
-    if (!TvFireplace.instance.showsButton) {
-      final corner = _playerFocus.corner[TvPlayerFocus.fireplace];
-      if (_fireplaceButton.hasFocus) _settingsButton.requestFocus();
-      if (corner.hasFocus) {
-        _playerFocus.corner[TvPlayerFocus.sleep].requestFocus();
-      }
+    final menu = _listMenu;
+    if ([_fireplaceRow, _fireplaceSoundRow, _allSettingsRow]
+        .any((row) => row.hasFocus && !menu.contains(row))) {
+      _settingsButton.requestFocus();
     }
+    if (menu.isEmpty) _listSettingsMenu.close();
+    _keepMenuFocusShown();
     if (mounted) setState(() {});
   }
+
+  /// The rows of the station page's menu on screen now, top to bottom.
+  List<TvMenuRow> get _menuRows => TvPlayerFocus.menuShown(
+        station: _player.station,
+        isVideo: _player.isVideoMode,
+        hasSubtitles: _player.hasSubtitles,
+        hasFireplace: TvFireplace.instance.showsButton,
+        fireIsLit: TvFireplaceSettings.instance.isOn,
+      );
+
+  /// A row of the station page's menu gone while in focus (the fireplace
+  /// hidden, a video's subtitles gone, the words of a station turned
+  /// video): Settings takes the focus, the menu open under it.
+  void _keepMenuFocusShown() {
+    final shown = _menuRows;
+    final lost = _playerFocus.menu.entries
+        .any((row) => row.value.hasFocus && !shown.contains(row.key));
+    if (lost) _playerFocus.settings.requestFocus();
+  }
+
+  /// A press on Settings, as Apple TV's: its menu opens, the focus on its
+  /// first row once it is in; a press while it is open closes it. Without
+  /// rows (the list's, with the fireplace hidden), all the settings open.
+  void _pressSettings(
+      TvCornerMenuController menu, List<FocusNode> rows) {
+    if (rows.isEmpty) {
+      widget.onOpenSettings();
+    } else if (menu.isOpen) {
+      menu.close();
+    } else {
+      menu.open();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && menu.isOpen) rows.first.requestFocus();
+      });
+    }
+  }
+
+  void _pressPageSettings() => _pressSettings(_playerFocus.settingsMenu,
+      [for (final row in _menuRows) _playerFocus.menu[row]!]);
+
+  void _pressListSettings() => _pressSettings(_listSettingsMenu, _listMenu);
 
   /// The fire shows behind the resting screen: it rests as a video does,
   /// the chrome sliding away over it.
@@ -234,30 +288,24 @@ class TvMainScreenState extends State<TvMainScreen>
   void _onPlayer() {
     if (_restsOncePlaying && _player.isPlaying) _restNowPlaying();
     _keepControlFocusShown();
+    _keepMenuFocusShown();
     _seatPlayIfPageChanged();
     if (mounted) setState(() {});
   }
 
-  /// A song without lyrics empties the lyrics button's place: its focus
-  /// goes to the button before it. A radio after a playlist has no
-  /// progress bar nor playlist line: their focus goes to play.
+  /// A control gone from the page takes its focus with it, to play: a
+  /// radio after a playlist has no progress bar nor playlist line, a song
+  /// without a rating no like and dislike.
   void _keepControlFocusShown() {
     final controls = _playerFocus.controls;
     final shown = _shownControls;
     final onPlaylistParts =
         _playerFocus.scrubber.hasFocus || _playerFocus.playlistLine.hasFocus;
-    final lostSubtitles = controls[TvPlayerFocus.subtitles].hasFocus &&
-        !shown.contains(TvPlayerFocus.subtitles);
-    if ((onPlaylistParts && !_player.isPlaylist) || lostSubtitles) {
+    final lostControl = controls.indexed
+        .any((control) => control.$2.hasFocus && !shown.contains(control.$1));
+    if ((onPlaylistParts && !_player.isPlaylist) || lostControl) {
       controls[TvPlayerFocus.play].requestFocus();
-      return;
     }
-    if (!controls[TvPlayerFocus.lyrics].hasFocus) return;
-    if (shown.contains(TvPlayerFocus.lyrics)) return;
-    final before = shown.contains(TvPlayerFocus.dislike)
-        ? TvPlayerFocus.dislike
-        : TvPlayerFocus.play;
-    controls[before].requestFocus();
   }
 
   void _onNightModes() {
@@ -281,8 +329,11 @@ class TvMainScreenState extends State<TvMainScreen>
     _rowsFocus.dispose();
     _list.dispose();
     _nowPlayingItem.dispose();
-    _fireplaceButton.dispose();
     _settingsButton.dispose();
+    _fireplaceRow.dispose();
+    _fireplaceSoundRow.dispose();
+    _allSettingsRow.dispose();
+    _listSettingsMenu.dispose();
     _youtubeSkip.dispose();
     _nextStationButton.dispose();
     _pageShown.dispose();
@@ -399,16 +450,28 @@ class TvMainScreenState extends State<TvMainScreen>
   void _pressNowPlaying() {
     final station = _player.station;
     if (station == null) return;
-    if (!_player.showsPause) {
-      // A paused playlist goes on with its item, where it stopped.
-      if (_player.isPlaylist && _audio.isPlaylistMode) {
-        _audio.play();
-      } else {
-        _tuneIn(station, _shelfOf(station));
-      }
-      _afterTuneIn = true;
-    }
+    _playNowPlaying(station);
     _openPage(station: station);
+  }
+
+  /// Plays [station], what shows, unless it plays already; also from the
+  /// verse's button, under the resting screen ([TvIdleLayer.onPlayLast]).
+  void _playNowPlaying(Station station) {
+    if (_player.showsPause) return;
+    // A paused playlist goes on with its item, where it stopped.
+    if (_player.isPlaylist && _audio.isPlaylistMode) {
+      _audio.play();
+    } else {
+      _tuneIn(station, _shelfOf(station));
+    }
+    _afterTuneIn = true;
+  }
+
+  /// OK on the verse's button: the station heard last plays, the screen
+  /// resting on, its playing screen in the verse's place.
+  void _playLast() {
+    final station = _player.station;
+    if (station != null) _playNowPlaying(station);
   }
 
   /// The row [station] plays in: the one it was picked in (its favorites,
@@ -826,20 +889,45 @@ class TvMainScreenState extends State<TvMainScreen>
     return KeyEventResult.handled;
   }
 
-  /// The corner's buttons (the fireplace, once Settings' "Șemineu" is on,
-  /// and Settings): Left and Right between them, Down to what plays, else
-  /// the first row.
-  KeyEventResult _cornerArrow(FocusNode node, TraversalDirection to) {
-    final buttons = [
-      if (TvFireplace.instance.showsButton) _fireplaceButton,
-      _settingsButton,
-    ];
-    final at = buttons.indexOf(node);
+  /// The list's menu under Settings, top to bottom, as Apple TV's
+  /// `HomeListHeader`: the fireplace while it can show (and while it is
+  /// lit how loud it crackles), and all the settings; without the
+  /// fireplace there is nothing to open.
+  List<FocusNode> get _listMenu => TvFireplace.instance.showsButton
+      ? [
+          _fireplaceRow,
+          if (TvFireplaceSettings.instance.isOn) _fireplaceSoundRow,
+          _allSettingsRow,
+        ]
+      : const [];
+
+  /// Settings, on the list: Down into its menu when it is open, else to
+  /// what plays (or the first row); alone on its line, nothing sideways.
+  KeyEventResult _settingsArrow(TraversalDirection to) {
+    if (to == TraversalDirection.down) {
+      final menu = _listMenu;
+      if (_listSettingsMenu.isOpen && menu.isNotEmpty) {
+        menu.first.requestFocus();
+      } else {
+        _focusUnderCorner();
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// A row of the list's menu: Up and Down along the rows one at a time,
+  /// Up from the first back to Settings (the menu stays open), Down from
+  /// the last to the list; sideways it stays.
+  KeyEventResult _listMenuArrow(FocusNode row, TraversalDirection to) {
+    final menu = _listMenu;
+    final at = menu.indexOf(row);
     switch (to) {
-      case TraversalDirection.left when at > 0:
-        buttons[at - 1].requestFocus();
-      case TraversalDirection.right when at >= 0 && at < buttons.length - 1:
-        buttons[at + 1].requestFocus();
+      case TraversalDirection.up when at > 0:
+        menu[at - 1].requestFocus();
+      case TraversalDirection.up:
+        _settingsButton.requestFocus();
+      case TraversalDirection.down when at >= 0 && at < menu.length - 1:
+        menu[at + 1].requestFocus();
       case TraversalDirection.down:
         _focusUnderCorner();
       default:
@@ -869,8 +957,6 @@ class TvMainScreenState extends State<TvMainScreen>
       TvPlayerFocus.play,
       TvPlayerFocus.next,
       if (canRate) ...[TvPlayerFocus.like, TvPlayerFocus.dislike],
-      if (canRate && _player.hasLyrics) TvPlayerFocus.lyrics,
-      if (_player.hasSubtitles) TvPlayerFocus.subtitles,
     ];
   }
 
@@ -878,12 +964,6 @@ class TvMainScreenState extends State<TvMainScreen>
   bool get _hasScrubber => _player.isPlaylist && TvPlaybackSteps.canSeek;
 
   KeyEventResult _playerArrow(TvSpot spot, int index, TraversalDirection to) {
-    final corner = _playerFocus.corner;
-    final hasStation = _player.station != null;
-    final cornerShown = TvPlayerFocus.cornerShown(
-        hasStation: hasStation,
-        hasFireplace: TvFireplace.instance.showsButton);
-    final first = cornerShown.first;
     switch (spot) {
       case TvSpot.control:
         final shown = _shownControls;
@@ -926,34 +1006,60 @@ class TvMainScreenState extends State<TvMainScreen>
           default:
             break;
         }
-      case TvSpot.back:
-        switch (to) {
-          case TraversalDirection.right:
-            corner[first].requestFocus();
-          case TraversalDirection.down when hasStation:
-            _focusUnderTopLine();
-          default:
-            break;
-        }
-      case TvSpot.corner:
-        final at = cornerShown.indexOf(index);
-        switch (to) {
-          case TraversalDirection.left when at > 0:
-            corner[cornerShown[at - 1]].requestFocus();
-          // Left from the first: "Toate posturile", before it.
-          case TraversalDirection.left:
-            _playerFocus.back.requestFocus();
-          case TraversalDirection.right
-              when at >= 0 && at < cornerShown.length - 1:
-            corner[cornerShown[at + 1]].requestFocus();
-          // Down: back to play, whichever button had the focus before.
-          case TraversalDirection.down when hasStation:
-            _focusUnderTopLine();
-          default:
-            break;
-        }
+      case TvSpot.menu:
+        _menuArrow(TvMenuRow.values[index], to);
+      case TvSpot.favorite || TvSpot.back || TvSpot.settings || TvSpot.restNow:
+        _cornerArrow(spot, to);
     }
     return KeyEventResult.handled;
+  }
+
+  /// The corner's buttons: Left and Right along them, Down back to play
+  /// whichever had the focus; from Settings, into its menu when it is open.
+  void _cornerArrow(TvSpot spot, TraversalDirection to) {
+    final hasStation = _player.station != null;
+    final shown = TvPlayerFocus.cornerShown(hasStation: hasStation);
+    final at = shown.indexOf(spot);
+    switch (to) {
+      case TraversalDirection.left when at > 0:
+        _playerFocus.cornerNode(shown[at - 1]).requestFocus();
+      case TraversalDirection.right when at >= 0 && at < shown.length - 1:
+        _playerFocus.cornerNode(shown[at + 1]).requestFocus();
+      case TraversalDirection.down
+          when spot == TvSpot.settings && _playerFocus.settingsMenu.isOpen:
+        _playerFocus.menu[_menuRows.first]!.requestFocus();
+      case TraversalDirection.down when hasStation:
+        _focusUnderTopLine();
+      default:
+        break;
+    }
+  }
+
+  /// A row of the menu under Settings, as Apple TV's `menuMoved`: Up and
+  /// Down along the rows one at a time, Up from the first back to Settings
+  /// (the menu stays open), Down from the last to play; Left to "Toate
+  /// posturile" and Right to "Ascunde butoanele", the buttons on either
+  /// side of Settings, the menu closing as the focus leaves it.
+  void _menuArrow(TvMenuRow row, TraversalDirection to) {
+    final rows = _menuRows;
+    final at = rows.indexOf(row);
+    final menu = _playerFocus.menu;
+    switch (to) {
+      case TraversalDirection.up when at > 0:
+        menu[rows[at - 1]]!.requestFocus();
+      case TraversalDirection.up:
+        _playerFocus.settings.requestFocus();
+      case TraversalDirection.down when at >= 0 && at < rows.length - 1:
+        menu[rows[at + 1]]!.requestFocus();
+      case TraversalDirection.down:
+        _focusUnderTopLine();
+      case TraversalDirection.left:
+        _playerFocus.back.requestFocus();
+      case TraversalDirection.right when _player.station != null:
+        _playerFocus.restNow.requestFocus();
+      default:
+        break;
+    }
   }
 
   // MARK: - The corner's menus
@@ -980,7 +1086,7 @@ class TvMainScreenState extends State<TvMainScreen>
     ]);
   }
 
-  /// The sleep timer's button lists its delays, the one set checked.
+  /// The sleep timer's row lists its delays, the one set checked.
   void _openSleepMenu() {
     final modes = TvNightModes.instance;
     showTvMenu(context, title: 'Somn', items: [
@@ -994,15 +1100,19 @@ class TvMainScreenState extends State<TvMainScreen>
     ]);
   }
 
-  static String _sleepTitle(TvNightModes modes) {
+  /// The sleep timer's row's value: "Oprit", or while it runs when it
+  /// ends, "până la 23:10".
+  static String _sleepDetail(TvNightModes modes) {
     final at = modes.sleepsAt;
-    if (at == null) return 'Somn';
+    if (at == null) return 'Oprit';
     final time = '${at.hour.toString().padLeft(2, '0')}:'
         '${at.minute.toString().padLeft(2, '0')}';
-    return 'Somn · până la $time';
+    return 'până la $time';
   }
 
-  /// Back, as on Apple TV: it ends a move; on the station page it goes to
+  /// Back, as on Apple TV: it ends a move; in the menu under Settings (or
+  /// on Settings with its menu open) it closes it, the focus on Settings;
+  /// on the station page it goes to
   /// the list; on the list, from a row under the first one, to the top,
   /// and at the top it leaves the app (the station keeps playing). On the
   /// resting screen the press woke it on the station page ([_woke]).
@@ -1012,6 +1122,14 @@ class TvMainScreenState extends State<TvMainScreen>
     if (TvActivity.instance.justWoke) return true;
     if (_move != null) {
       _giveUpMove();
+      return true;
+    }
+    final (settings, menu) = _onPage
+        ? (_playerFocus.settings, _playerFocus.settingsMenu)
+        : (_settingsButton, _listSettingsMenu);
+    if (menu.isOpen) {
+      settings.requestFocus();
+      menu.close();
       return true;
     }
     if (_onPage) {
@@ -1071,6 +1189,7 @@ class TvMainScreenState extends State<TvMainScreen>
           onRestChanged: (rest) => setState(() => _rest = rest),
           onFocusGone: _focusSomewhere,
           onWoke: _woke,
+          onPlayLast: _playLast,
           child: AnimatedSlide(
             // A resting video keeps only its picture: the chrome slides
             // away (a move, not a fade over the video). So does the
@@ -1153,12 +1272,35 @@ class TvMainScreenState extends State<TvMainScreen>
         _TopFade(isShown: _pastFirstRow),
         _ListHeader(
           isShown: !_pastFirstRow,
-          fireplace: TvFireplace.instance.showsButton
-              ? _fireplaceButton
-              : null,
+          menu: _listSettingsMenu,
           settings: _settingsButton,
-          onSettings: widget.onOpenSettings,
-          onArrow: _cornerArrow,
+          onSettings: _pressListSettings,
+          onSettingsArrow: _settingsArrow,
+          rowFocus: _listMenu,
+          rows: [
+            if (TvFireplace.instance.showsButton)
+              TvFireplaceMenuRow(
+                key: const ValueKey('fireplace'),
+                focusNode: _fireplaceRow,
+                onArrow: (to) => _listMenuArrow(_fireplaceRow, to),
+              ),
+            if (TvFireplace.instance.showsButton &&
+                TvFireplaceSettings.instance.isOn)
+              TvFireplaceSoundMenuRow(
+                key: const ValueKey('fireplace-sound'),
+                focusNode: _fireplaceSoundRow,
+                onArrow: (to) => _listMenuArrow(_fireplaceSoundRow, to),
+              ),
+            if (TvFireplace.instance.showsButton)
+              TvCornerMenuRow(
+                key: const ValueKey('all-settings'),
+                focusNode: _allSettingsRow,
+                icon: Icons.settings_outlined,
+                title: 'Toate setările',
+                onPressed: widget.onOpenSettings,
+                onArrow: (to) => _listMenuArrow(_allSettingsRow, to),
+              ),
+          ],
         ),
       ],
     );
@@ -1212,7 +1354,7 @@ class TvMainScreenState extends State<TvMainScreen>
             model: _player,
             focus: _playerFocus,
             sleepTimerRuns: TvNightModes.instance.sleepTimerRuns,
-            sleepName: _sleepTitle(TvNightModes.instance),
+            sleepDetail: _sleepDetail(TvNightModes.instance),
             showsBody: youtube == null,
             shown: _pageShown,
             actions: TvPlayerActions(
@@ -1226,6 +1368,7 @@ class TvMainScreenState extends State<TvMainScreen>
               onRestNow: () => _restNow.value++,
               onBack: _closePage,
               onSleep: _openSleepMenu,
+              onSettingsButton: _pressPageSettings,
               onSettings: widget.onOpenSettings,
             ),
           ),
@@ -1331,29 +1474,37 @@ class _Brand extends StatelessWidget {
   }
 }
 
-/// The fireplace (once Settings' "Șemineu" is on) and Settings, in the top
-/// right corner on the brand's line, as Apple TV's `HomeListHeader` (the
-/// user: "on homepage, don't display the sleep button.. only in the
-/// station"). Up from what plays (or the first row, with nothing playing)
-/// reaches Settings; once a row under the first holds the focus they fade
-/// out, out of the focus's reach, with the brand ([_Brand]). Small areas,
-/// faded on their own.
+/// Settings, in the top right corner on the brand's line, as Apple TV's
+/// `HomeListHeader`, with the fireplace and all the settings in the menu
+/// a press on it opens (without the fireplace, a press opens all the
+/// settings; the sleep timer is the
+/// station page's: the user: "on homepage, don't display the sleep
+/// button.. only in the station"). Up from what plays (or the first row,
+/// with nothing playing) reaches it; once a row under the first holds the
+/// focus it fades out, out of the focus's reach, with the brand
+/// ([_Brand]). Small areas, faded on their own.
 class _ListHeader extends StatelessWidget {
   const _ListHeader({
     required this.isShown,
-    required this.fireplace,
+    required this.menu,
     required this.settings,
     required this.onSettings,
-    required this.onArrow,
+    required this.onSettingsArrow,
+    required this.rowFocus,
+    required this.rows,
   });
 
   final bool isShown;
-
-  /// The fireplace's button, null while Settings' "Șemineu" is off.
-  final FocusNode? fireplace;
+  final TvCornerMenuController menu;
   final FocusNode settings;
+
+  /// A press on Settings: its menu, or all the settings.
   final VoidCallback onSettings;
-  final KeyEventResult Function(FocusNode node, TraversalDirection to) onArrow;
+  final KeyEventResult Function(TraversalDirection to) onSettingsArrow;
+
+  /// The menu's rows and their focus, top to bottom; none: no menu.
+  final List<FocusNode> rowFocus;
+  final List<Widget> rows;
 
   static const _change = Duration(milliseconds: 200);
 
@@ -1369,21 +1520,27 @@ class _ListHeader extends StatelessWidget {
             child: AnimatedOpacity(
               opacity: isShown ? 1 : 0,
               duration: _change,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: TvLook.buttonGap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: TvCornerMenu.gap,
                 children: [
-                  if (fireplace case final fireplace?)
-                    TvFireplaceButton(
-                      focusNode: fireplace,
-                      onArrow: (to) => onArrow(fireplace, to),
+                  // Its name hides while the menu hangs under it.
+                  ListenableBuilder(
+                    listenable: menu,
+                    builder: (context, _) => TvCornerButton(
+                      focusNode: settings,
+                      icon: Icons.settings_outlined,
+                      name: 'Setări',
+                      showsName: !menu.isOpen || rows.isEmpty,
+                      onPressed: onSettings,
+                      onArrow: onSettingsArrow,
                     ),
-                  TvCornerButton(
-                    focusNode: settings,
-                    icon: Icons.settings_outlined,
-                    name: 'Setări',
-                    onPressed: onSettings,
-                    onArrow: (to) => onArrow(settings, to),
+                  ),
+                  TvCornerMenu(
+                    controller: menu,
+                    settings: settings,
+                    rowFocus: rowFocus,
+                    rows: rows,
                   ),
                 ],
               ),

@@ -50,9 +50,9 @@ class FakeStation {
   /// has none.
   final bool hasSong;
 
-  /// Set for a playlist station whose one item is a video with WebVTT
-  /// subtitles ([StationCatalog.subtitledVideoMaster]): its picture, sound
-  /// and subtitles come from Apple's bipbop sample on the internet.
+  /// Set for a playlist station of two videos with WebVTT subtitles, both
+  /// [StationCatalog.subtitledVideoMaster]: their picture, sound and
+  /// subtitles come from Apple's bipbop sample on the internet.
   final bool hasVideoItem;
 
   /// A TV channel: the app plays its HLS stream in video mode, the picture
@@ -90,8 +90,8 @@ class FakeStation {
   int get secondAudioItemId => id * 10 + 3;
   int get addedAudioItemId => id * 10 + 4;
 
-  /// The ids of its videos ([hasVideoItems]), first and second; the
-  /// first is also the subtitled one's ([hasVideoItem]).
+  /// The ids of its videos ([hasVideoItems], or the subtitled ones of
+  /// [hasVideoItem]), first and second.
   int get videoItemId => id * 10 + 5;
   int get secondVideoItemId => id * 10 + 6;
   String get songTitle => 'Song of $title';
@@ -163,9 +163,9 @@ abstract final class Stations {
     playlistRefreshSeconds: 5,
   );
 
-  /// A playlist station whose one item is a video with English WebVTT
-  /// subtitles, Apple's bipbop sample as the backend's "Test: Subtitrări
-  /// HLS (Dev)" plays it. Its test needs the internet.
+  /// A playlist station of two videos with English WebVTT subtitles,
+  /// Apple's bipbop sample as the backend's "Test: Subtitrări HLS (Dev)"
+  /// plays it. Its tests need the internet.
   static const subtitlesVideo = FakeStation(
     id: 9017,
     slug: 'e2e-subtitles-video',
@@ -177,7 +177,7 @@ abstract final class Stations {
 
   /// A radio that names no song, as a station without metadata.
   static const noSong = FakeStation(
-      id: 9018, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
+      id: 9019, slug: 'e2e-no-song', title: 'E2E No Song', hasSong: false);
 
   /// Two TV channels one after the other, after the last filler: the
   /// channel keys go from one video to the next, and back to a radio.
@@ -250,6 +250,20 @@ class StationCatalog {
 
   /// Back to the playlists every station starts with.
   void resetPlaylists() => _addedItems.clear();
+
+  /// The songs' version: another one has every station play another song
+  /// (the next id), its picture at a new address (`?v=2`), not downloaded
+  /// yet. The app takes a song's picture with the song.
+  int songVersion = 1;
+
+  /// The id of the song [station] plays now.
+  int songIdNow(FakeStation station) => station.songId + songVersion - 1;
+
+  /// [station]'s song's picture now.
+  String coverUrl(FakeStation station) {
+    final url = imageUrl('cover-${station.slug}');
+    return songVersion == 1 ? url : '$url?v=$songVersion';
+  }
 
   /// The stations whose song the API leaves out, by slug.
   final Set<String> _songless = {};
@@ -376,16 +390,20 @@ $_bipbop/v2/prog_index.m3u8
             'duration_seconds': null,
           },
         if (station.hasVideoItem)
-          {
-            '__typename': 'StationPlaylistItemType',
-            'id': station.videoItemId,
-            'order': 0,
-            'type': 'video',
-            'url': subtitledVideoUrl,
-            'title': '${station.title} clip',
-            'thumbnail_url': null,
-            'duration_seconds': null,
-          },
+          for (final (n, id) in [
+            station.videoItemId,
+            station.secondVideoItemId,
+          ].indexed)
+            {
+              '__typename': 'StationPlaylistItemType',
+              'id': id,
+              'order': n,
+              'type': 'video',
+              'url': n == 0 ? subtitledVideoUrl : '$subtitledVideoUrl?item=2',
+              'title': '${station.title} clip${n == 0 ? '' : ' 2'}',
+              'thumbnail_url': null,
+              'duration_seconds': null,
+            },
         if (station.hasAudioItem)
           {
             '__typename': 'StationPlaylistItemType',
@@ -526,6 +544,15 @@ $_bipbop/v2/prog_index.m3u8
   /// a row is.
   static String historySongName(int startSeconds) => 'History $startSeconds';
 
+  /// The own YouTube video of the history song that started at
+  /// [startSeconds], or null: every other song has one, so the list shows
+  /// both kinds side by side.
+  static String? historySongVideo(int startSeconds) =>
+      (startSeconds ~/ historyStep.inSeconds).isEven
+          ? 'https://www.youtube.com/watch?v=e2e'
+              '${(startSeconds % 100000000).toString().padLeft(8, '0')}'
+          : null;
+
   /// When the song named [name] started ([historySongName]).
   static DateTime? historySongStart(String name) {
     final seconds = int.tryParse(name.split(' ').elementAtOrNull(1) ?? '');
@@ -579,6 +606,7 @@ $_bipbop/v2/prog_index.m3u8
           'id': seconds,
           'name': historySongName(seconds),
           'thumbnail_url': null,
+          'youtube_url': historySongVideo(seconds),
           'artist': {
             'id': station.id * 1000 + 1,
             'name': 'History artist',
@@ -681,9 +709,9 @@ $_bipbop/v2/prog_index.m3u8
           ? null
           : {
               ...type('SongType'),
-              'id': station.songId,
+              'id': songIdNow(station),
               'name': station.songTitle,
-              'thumbnail_url': imageUrl('cover-${station.slug}'),
+              'thumbnail_url': coverUrl(station),
               'has_lyrics': station.songHasLyrics,
               'artist': {
                 ...type('ArtistType'),

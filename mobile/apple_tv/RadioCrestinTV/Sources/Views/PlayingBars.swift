@@ -71,3 +71,45 @@ struct PausedBadge: View {
         .environment(\.colorScheme, .dark)
     }
 }
+
+/// Beside a station's name on the playing screens: a spinner while its
+/// audio or video loads (the user: "while the video or audio streaming is
+/// loading, display a loading indicator near the station title"), "În
+/// pauză" while paused, nothing while it plays. Laid out all the time at
+/// the badge's size, shown or not: the name before it and the line around
+/// it never move.
+struct PlaybackSign: View {
+    let shown: Shown
+    /// The badge's text size.
+    var size: CGFloat = 18
+
+    enum Shown: Equatable { case none, loading, paused }
+
+    var body: some View {
+        // The badge keeps the room, shown or not. Loading shows on the song's
+        // lines instead (`LoadingSkeleton`); a spinner turned here.
+        PausedBadge(size: size)
+            .opacity(shown == .paused ? 1 : 0)
+            .animation(.easeInOut(duration: 0.15), value: shown)
+            .accessibilityElement(children: .ignore)
+            .accessibilityHidden(shown != .paused)
+            .accessibilityLabel("În pauză")
+    }
+
+    /// Loading wins while it connects; a station that can't play here (a
+    /// playlist of YouTube clips) is not paused, it never played.
+    static func shown(isConnecting: Bool, wantsToPlay: Bool, canPlay: Bool) -> Shown {
+        if isConnecting { return .loading }
+        return wantsToPlay || !canPlay ? .none : .paused
+    }
+}
+
+extension PlaybackSign.Shown {
+    /// The sign of `station`, which `player` plays.
+    @MainActor
+    static func of(_ station: Station, player: AudioPlayer) -> Self {
+        PlaybackSign.shown(isConnecting: player.isConnecting,
+                           wantsToPlay: player.wantsToPlay,
+                           canPlay: !station.hasOnlyUnplayableItems)
+    }
+}
