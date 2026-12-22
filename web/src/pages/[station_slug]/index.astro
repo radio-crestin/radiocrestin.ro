@@ -6,7 +6,7 @@ import PinStations from "@/components/PinStations.astro";
 import { getStations, getStationReviews } from "@/services/getStations";
 import { cleanStationsMetadata, getValidImageUrl, stationThumbImgProps, toIslandStations } from "@/utils";
 import { sortStationsByRecommendedScore } from "@/utils/stationScore";
-import { seoStation } from "@/utils/seo";
+import { jsonLd, seoStation } from "@/utils/seo";
 import type { IReview, IStation } from "@/models/Station";
 import { ANONYMOUS_REVIEW_AUTHOR, SITE_URL } from "@/constants/constants";
 import { getRadioBuildSnapshot } from "@/services/announcementsBuild";
@@ -59,7 +59,7 @@ const sameAsLinks = [
     : null,
 ].filter((url): url is string => !!url && url.startsWith("http"));
 
-const radioStationSchema = JSON.stringify({
+const radioStationSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "RadioStation",
   "@id": `${seo.fullURL}#station`,
@@ -99,7 +99,7 @@ const radioStationSchema = JSON.stringify({
   }),
 });
 
-const breadcrumbSchema = JSON.stringify({
+const breadcrumbSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
