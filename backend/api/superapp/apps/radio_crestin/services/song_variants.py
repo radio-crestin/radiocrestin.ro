@@ -17,7 +17,8 @@
   write it ("Sunny Tranca, Cristina Chirigut" for "Sunny Tranca ,Cristina Chirigut"), and an artist no
   song names any more, that no editor touched, is deleted. Once that backlog is done, each run merges one
   batch of artists' near-duplicate titles (`merge_near_duplicates`), and once a day the artists written two
-  ways that have a song of the same title (`merge_artist_spellings`).
+  ways that have a song of the same title (`merge_artist_spellings`) and the letters stations' servers lost
+  (`restore_lost_letters`).
 
 The lyrics worker finds the rest before spending on them: a song whose YouTube upload another song
 already has is merged into it (song_recordings.py).
@@ -35,7 +36,7 @@ from typing import Optional
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
 from ..models import (
@@ -57,6 +58,16 @@ NEAR_CURSOR = 'near-duplicates-after-artist'
 ALIKE_ARTISTS, ARTIST_SPELLINGS_DONE, ARTIST_SPELLINGS_SECONDS = 0.92, 'artist-spellings-merged', 24 * 3600
 # A lead artist's song credited with others after it (merge_lead_artists), once a day.
 LEAD_ARTISTS_DONE = 'lead-artists-merged'
+# Songs with a letter a station's server lost (restore_lost_letters), once a day. In a title a "?" before a letter, or
+# after a piece of its bytes; in an artist's name, any.
+LOST_LETTERS_DONE = 'lost-letters-restored'
+LOST_IN_TITLE = '\\?[a-zA-ZăâîșțĂÂÎȘȚ?]|[ČÈÃĂÄ]\\?|[ČĂ][™›š˘®]|\ufffd'
+LOST_IN_ARTIST = LOST_IN_TITLE + '|\\?'
+# What a "?" may be in a name we have, and what a letter sent without its marks may be (_lost_letters).
+LOST_LETTER_CLASS = "[ăĂâÂîÎșȘțȚşŞţŢ'’]"
+MARKED_LETTERS = {'a': '[aăâ]', 'A': '[AĂÂ]', 'i': '[iî]', 'I': '[IÎ]', 's': '[sșş]', 'S': '[SȘŞ]', 't': '[tțţ]',
+                  'T': '[TȚŢ]'}
+MAX_LOST_NAMES = 20
 # A known artist: named by at least this many songs as their artist, and by a third as many as their title.
 KNOWN_ARTIST_SONGS = 5
 KNOWN_ARTIST_SECONDS = 24 * 3600
@@ -353,24 +364,51 @@ def _with_thumbnail(song: Songs, thumbnail_url: Optional[str]) -> Songs:
 
 
 def _lost_letters(text: str) -> str:
-    """A Postgres pattern for `text` whose "?" each stand for one letter a station's server lost."""
-    return '^' + ''.join('[^[:space:]?]' if c == '?' else re.escape(c) for c in text) + '$'
+    """A Postgres pattern for `text` whose "?" each stand for one letter a station's server lost, or an apostrophe;
+    its other letters may have lost their marks ("Madalina Doro?can" is "Mădălina Doroșcan")."""
+    return '^' + ''.join(LOST_LETTER_CLASS if c == '?' else MARKED_LETTERS.get(c) or re.escape(c) for c in text) + '$'
+
+
+def _with_lost_letters(sent: str, names) -> str:
+    """`sent` as the first of `names` (a query's, each matching _lost_letters) writes it, when they all have the same
+    letters where `sent` lost one; else `sent`: which it was is not certain."""
+    names = list(names[:MAX_LOST_NAMES])
+    found = {''.join(c for c, of in zip(name.translate(song_names.CEDILLA).replace('’', "'"), sent) if of == '?').lower()
+             for name in names}
+    return names[0] if len(found) == 1 else sent
 
 
 def _restored(title: str, artist_name: Optional[str], sent_title: str = '') -> tuple[str, Optional[str]]:
-    """The title and artist with each lost letter ("Jeanina Iva?cu") as the names we have spell it, and the title
+    """The title and artist with each letter still lost ("Jeanina Iva?cu") as the names we have spell it, and the title
     with the ă, ș and ț its station left out when `sent_title`, as the station sent it, has none ("O noapte sfânt")."""
-    if artist_name and '?' in artist_name:
-        found = (Artists.objects.filter(name__regex=_lost_letters(artist_name)).annotate(count=Count('songs'))
-                 .order_by('-count', 'id').values_list('name', flat=True).first())
-        artist_name = found or artist_name
-    if '?' in title:
-        songs = Songs.objects.filter(name__regex=_lost_letters(title))
+    if artist_name and '?' in artist_name and len(artist_name) <= MAX_LETTERED_NAME:
+        artist_name = _with_lost_letters(artist_name, (
+            Artists.objects.filter(name__regex=_lost_letters(artist_name)).annotate(count=Count('songs'))
+            .order_by('-count', 'id').values_list('name', flat=True)))
+    if '?' in title and len(title) <= MAX_LETTERED_NAME:
+        songs = Songs.objects.filter(name__regex=_lost_letters(title)).order_by('id')
         songs = songs.filter(artist__name=artist_name) if artist_name else songs.filter(artist__isnull=True)
-        title = songs.values_list('name', flat=True).first() or title
+        title = _with_lost_letters(title, songs.values_list('name', flat=True))
     if sent_title and not re.search(DROPPABLE_LETTERS, sent_title):
         title = _with_letters_from_songs(title)
     return title, artist_name
+
+
+def _right_way_round(title: str, artist_name: Optional[str]) -> tuple[str, Optional[str]]:
+    """The two swapped back when the title is an artist's name and the artist a title ("Anelise Copil" | "Nu va
+    temeți"): the title reads as a name (song_names.reads_as_swapped) that is an artist's, the artist has no other song,
+    and we have the song the right way round, or that name sings more songs than other artists' songs are called so."""
+    if not artist_name or not song_names.reads_as_swapped(title, artist_name):
+        return title, artist_name
+    sung = Songs.objects.filter(artist__key=artist_key(title))
+    if (not sung.exists() or Songs.objects.filter(artist__key=artist_key(artist_name)).exclude(name=title).exists()):
+        return title, artist_name
+    if _variant_song(key_of(artist_name, title)) or _named(artist_name, title):
+        return artist_name, title
+    # Not counted as called so: this very song, whose artist may still be named with its letters lost.
+    called_so = (Songs.objects.filter(name=title).exclude(artist__key=artist_key(artist_name))
+                 .exclude(artist__name__contains='?').count())
+    return (artist_name, title) if sung.count() > called_so else (title, artist_name)
 
 
 def named(title: Optional[str], artist: Optional[str]) -> tuple[Optional[str], Optional[str]]:
@@ -383,6 +421,12 @@ def named(title: Optional[str], artist: Optional[str]) -> tuple[Optional[str], O
     return tidy_title, tidy_artist
 
 
+def _first_sent(song_id: int) -> Optional[SongVariant]:
+    """The first spelling a station sent for the song."""
+    return (SongVariant.objects.filter(song_id=song_id, source__in=(SongVariantSource.SCRAPER, SongVariantSource.POD))
+            .order_by('created_at', 'pk').first())
+
+
 def name_again(songs) -> Counter:
     """Each of `songs` named again by today's rules from what a station first sent for it (its first spelling,
     cleaned as on arrival by song_text.clean_song_text): renamed, merged with a song already so named, flagged or
@@ -393,8 +437,7 @@ def name_again(songs) -> Counter:
     done = Counter()
     for song_id in list(songs.values_list('pk', flat=True)):
         song = Songs.objects.select_related('artist').filter(pk=song_id).first()
-        first = (SongVariant.objects.filter(song_id=song_id, source__in=(SongVariantSource.SCRAPER, SongVariantSource.POD))
-                 .order_by('created_at', 'pk').first())
+        first = _first_sent(song_id)
         title = clean_song_text(first.raw_name) if first else None
         if song is None or not title:
             continue        # merged earlier in this pass, made before variants, or nothing to name it from
@@ -408,7 +451,7 @@ def name_again(songs) -> Counter:
         if song.not_a_song not in (reason, NotASong.MARKED):
             Songs.objects.filter(pk=song.pk).update(not_a_song=reason, lyrics_not_needed=bool(reason))
             done['flagged' if reason else 'a song after all'] += 1
-        new_title, new_artist = _restored(new_title, new_artist, title)
+        new_title, new_artist = _right_way_round(*_restored(new_title, new_artist, title))
         if song.name != new_title or artist_key(_artist_name(song)) != artist_key(new_artist):
             rename(song, new_title, new_artist, Sent(source=SongVariantSource.EXISTING))
             done['renamed'] += 1
@@ -445,7 +488,7 @@ def find_or_create(title: Optional[str], artist: Optional[str], sent: Sent = Sen
     tidy_title, tidy_artist = named(title, artist)
     if not tidy_title:
         return None
-    tidy_title, tidy_artist = _restored(tidy_title, tidy_artist, title)
+    tidy_title, tidy_artist = _right_way_round(*_restored(tidy_title, tidy_artist, title))
     song = _song_for(tidy_title, tidy_artist)
     if song is None and (near := _near(tidy_title, tidy_artist)):
         song, keep = near
@@ -654,7 +697,41 @@ def upsert(limit: int = BATCH) -> int:
         return artists + len(songs)
     # The backlog done: a batch of artists' near-duplicates, and once a day artists written two ways (how many
     # were merged: 0 once nothing is left to merge).
-    return merge_near_duplicates() + merge_artist_spellings() + merge_lead_artists()
+    return merge_near_duplicates() + merge_artist_spellings() + merge_lead_artists() + restore_lost_letters()
+
+
+def restore_lost_letters() -> int:
+    """Once a day: the songs whose title or artist still holds a letter a station's server lost ("VestiČ?i azi
+    pretutindeni", "Nu va teme?i") are named again by today's rules, from what the station first sent, else from their
+    name, when that leaves fewer lost. New words and names we learn since tell more of them. Returns how many were."""
+    if not cache.add(LOST_LETTERS_DONE, True, ARTIST_SPELLINGS_SECONDS):
+        return 0
+    songs = Songs.objects.filter(Q(name__regex=LOST_IN_TITLE) | Q(artist__name__regex=LOST_IN_ARTIST)).order_by('pk')
+    restored = 0
+    for song_id in list(songs.values_list('pk', flat=True)):
+        try:
+            restored += _restore_lost_letters(song_id)
+        except Exception:  # noqa: BLE001 - one song's trouble must not stop the pass
+            logger.exception("Song %s's lost letters could not be restored", song_id)
+    return restored
+
+
+def _restore_lost_letters(song_id: int) -> bool:
+    from .song_text import clean_song_text
+    song = Songs.objects.select_related('artist').filter(pk=song_id).first()
+    if song is None:
+        return False    # merged earlier in this pass
+    now = song.name, _artist_name(song)
+    first = _first_sent(song_id)
+    for title, artist in ([(clean_song_text(first.raw_name), clean_song_text(first.raw_artist))] if first else []) + [now]:
+        new_title, new_artist = named(title, artist)
+        if not new_title:
+            continue
+        new_title, new_artist = _right_way_round(*_restored(new_title, new_artist, title))
+        if song_names.lost_letters(new_title, new_artist) < song_names.lost_letters(*now):
+            rename(song, new_title, new_artist, Sent(source=SongVariantSource.EXISTING))
+            return True
+    return False
 
 
 def merge_near_duplicates(limit: int = NEAR_ARTISTS) -> int:
