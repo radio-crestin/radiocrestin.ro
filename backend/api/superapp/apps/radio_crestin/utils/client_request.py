@@ -22,45 +22,60 @@ CLOUDFLARE_CIDRS = (
 )
 
 
+def _networks(cidrs: str):
+    return tuple(ipaddress.ip_network(cidr.strip()) for cidr in cidrs.split(',') if cidr.strip())
+
+
 @functools.cache
-def _trusted_networks():
-    cidrs = os.environ.get('TRUSTED_PROXY_CIDRS') or PRIVATE_PROXY_CIDRS
-    return tuple(ipaddress.ip_network(c.strip()) for c in f'{cidrs},{CLOUDFLARE_CIDRS}'.split(',') if c.strip())
+def _cluster_networks():
+    return _networks(os.environ.get('TRUSTED_PROXY_CIDRS') or PRIVATE_PROXY_CIDRS)
 
 
-def _is_trusted_proxy(ip: str) -> bool:
+@functools.cache
+def _cloudflare_networks():
+    return _networks(CLOUDFLARE_CIDRS)
+
+
+def _within(ip: str, networks) -> bool:
     address = ipaddress.ip_address(ip)
-    return any(address in network for network in _trusted_networks())
+    return any(address in network for network in networks)
 
 
 def client_ip(request) -> str:
     """The address of whoever sent the request, which a client cannot forge.
 
     REMOTE_ADDR is the peer. Only when it is a trusted proxy (Traefik, a
-    pod) are the forwarded hops read, right to left: each trusted proxy
-    vouches for the hop before it, and the first untrusted one is the
-    client. Traefik keeps X-Forwarded-For only from Cloudflare and replaces
-    it otherwise, so a client that skips Cloudflare is seen as itself.
+    pod, a Cloudflare edge) are the forwarded hops read, right to left: each
+    cluster proxy vouches for the hop before it, and a Cloudflare edge for
+    exactly one more, the address Cloudflare saw, even one of Cloudflare's
+    own (WARP, a Worker): what lies further left is whatever the client sent.
+    Traefik keeps X-Forwarded-For only from Cloudflare and replaces it
+    otherwise, so a client that skips Cloudflare is seen as itself.
     CF-Connecting-IP (or X-Real-IP) is read only when nothing was forwarded,
     which only a caller inside the cluster can arrange (tests do).
     """
-    remote = safe_ip(request.META.get('REMOTE_ADDR')) or ''
-    if not remote or not _is_trusted_proxy(remote):
-        return remote
+    peer = safe_ip(request.META.get('REMOTE_ADDR')) or ''
+    if not peer or not (_within(peer, _cluster_networks()) or _within(peer, _cloudflare_networks())):
+        return peer
     hops = [hop.strip() for hop in request.META.get('HTTP_X_FORWARDED_FOR', '').split(',') if hop.strip()]
-    for hop in reversed(hops):
-        ip = safe_ip(hop)
-        if ip is None:
-            return remote
-        if not _is_trusted_proxy(ip):
-            return ip
-    if hops:
-        return safe_ip(hops[0]) or remote
+    if not hops:
+        return _header_ip(request) or peer
+    address = peer
+    while hops and _within(address, _cluster_networks()):
+        address = safe_ip(hops.pop())
+        if address is None:
+            return peer
+    if hops and _within(address, _cloudflare_networks()):
+        return safe_ip(hops.pop()) or peer
+    return address
+
+
+def _header_ip(request) -> Optional[str]:
     for header in ('HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP'):
         ip = safe_ip((request.META.get(header) or '').strip())
         if ip:
             return ip
-    return remote
+    return None
 
 
 def safe_ip(value) -> Optional[str]:

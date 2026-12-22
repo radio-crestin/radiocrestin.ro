@@ -9,6 +9,7 @@ the partners' plain Romanian ones (templates/partners/emails/), as every email t
 from superapp.apps.authentication.adapters import SuperAppAccountAdapter
 from superapp.apps.email.backend import PRIVATE_HEADER
 from superapp.apps.radio_crestin.mail import capped_backend
+from superapp.apps.radio_crestin.utils.client_request import client_ip, safe_ip
 
 PARTNER_EMAILS = {
     'account/email/password_reset_key': 'partners/emails/password_reset_key',
@@ -30,6 +31,11 @@ def is_partner(user) -> bool:
 
 
 class PartnerAccountAdapter(SuperAppAccountAdapter):
+    def get_client_ip(self, request):
+        """The visitor's address, not the proxy's: allauth's rate limits (sign-in, password reset, a second factor,
+        passkeys) count per address, and behind Traefik every request's own address (REMOTE_ADDR) is Traefik's."""
+        return safe_ip(client_ip(request)) or super().get_client_ip(request)
+
     def post_login(self, request, user, *, redirect_url=None, **kwargs):
         """A partner lands on Home after signing in (middleware.landing), whatever page sent it to the sign-in."""
         if is_partner(user):

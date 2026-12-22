@@ -1,4 +1,5 @@
-"""The admin's Content Security Policy as production's settings make it: static files from the public bucket."""
+"""The admin's Content Security Policy as production's settings make it: static files from the site itself, even with
+the public bucket configured (it holds uploads; static files from it took seconds each, T-041)."""
 import json
 import os
 import subprocess
@@ -17,7 +18,7 @@ PRODUCTION_STORAGE = {
 }
 PRINT_POLICY = (
     'import django, json; django.setup(); from django.conf import settings; '
-    'print(json.dumps({"static_url": settings.STATIC_URL, '
+    'print(json.dumps({"static_url": settings.STATIC_URL, "storage": settings.STORAGES["staticfiles"]["BACKEND"], '
     '"csp": {k: [str(v) for v in vs] for k, vs in settings.SECURE_CSP.items()}}))'
 )
 
@@ -29,14 +30,14 @@ def policy_with(environment):
     return json.loads(output.strip().splitlines()[-1])
 
 
-class StaticBucketPolicyTests(SimpleTestCase):
-    def test_scripts_styles_and_fonts_load_from_the_static_bucket(self):
+class StaticFilesPolicyTests(SimpleTestCase):
+    def test_static_files_come_from_the_site_not_the_bucket(self):
         result = policy_with(PRODUCTION_STORAGE)
-        static = 'https://objects.example.test/admin-public/static/'
-        self.assertEqual(result['static_url'], static)
+        self.assertEqual(result['static_url'], '/static/')
+        self.assertEqual(result['storage'], 'superapp.apps.storage.config.StaticFilesStorage')
         for directive in ('script-src', 'style-src', 'font-src'):
-            self.assertIn(static, result['csp'][directive], directive)
-        self.assertNotIn('https:', result['csp']['script-src'])  # only the bucket's static folder
+            self.assertFalse([source for source in result['csp'][directive] if 'objects.example.test' in source],
+                             directive)
 
     def test_previews_play_from_https_hosts(self):
         # Site-wide: media from https hosts, fetches only from the site. A page that checks a stream address adds

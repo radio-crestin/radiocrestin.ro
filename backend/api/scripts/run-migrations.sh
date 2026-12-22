@@ -5,4 +5,3 @@ set -e;
 python manage.py adopt_authentication_migrations
 python manage.py migrate
 
-python manage.py collectstatic --noinput
