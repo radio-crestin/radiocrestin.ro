@@ -102,13 +102,15 @@ class TvPlayerFocus {
   /// `menuRows`: a video's subtitles when it has some; the words on the
   /// playing screen not for a TV channel or a video, which rest into
   /// themselves; the fireplace while Settings' "Șemineu în meniu" is on and
-  /// no video plays, and while it is lit how loud it crackles.
+  /// no video plays, and while it is lit, when it has a sound, how loud it
+  /// crackles.
   static List<TvMenuRow> menuShown(
           {required Station? station,
           required bool isVideo,
           required bool hasSubtitles,
           required bool hasFireplace,
-          required bool fireIsLit}) =>
+          required bool fireIsLit,
+          required bool fireHasSound}) =>
       [
         if (station != null) ...[
           TvMenuRow.list,
@@ -117,7 +119,8 @@ class TvPlayerFocus {
           if (!station.isTv && !isVideo) TvMenuRow.lyrics,
         ],
         if (hasFireplace) TvMenuRow.fireplace,
-        if (hasFireplace && fireIsLit) TvMenuRow.fireplaceSound,
+        if (hasFireplace && fireIsLit && fireHasSound)
+          TvMenuRow.fireplaceSound,
         if (station != null) TvMenuRow.sleep,
         TvMenuRow.allSettings,
       ];
@@ -379,6 +382,7 @@ class _Corner extends StatelessWidget {
       hasSubtitles: model.hasSubtitles,
       hasFireplace: TvFireplace.instance.showsButton,
       fireIsLit: TvFireplaceSettings.instance.isOn,
+      fireHasSound: TvFireplace.instance.offersSound,
     );
     KeyEventResult Function(TraversalDirection) from(TvSpot spot) =>
         (to) => actions.onArrow(spot, 0, to);

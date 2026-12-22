@@ -34,11 +34,13 @@ enum TvSettingsSection {
   legal,
 }
 
-/// "Pornit · Încet", "Oprit", "Ascuns", "Se descarcă · 40%".
+/// "Pornit" ("Pornit · Încet" with a sound), "Oprit", "Ascuns",
+/// "Se descarcă · 40%".
 String tvFireplaceLabel(TvFireplaceSettings fireplace) {
   if (tvFireplaceState(fireplace) case final state?) return state;
   final level = fireplace.soundLevel;
-  return level == TvFireplaceSoundLevel.off
+  return level == TvFireplaceSoundLevel.off ||
+          !TvFireplace.instance.offersSound
       ? 'Pornit'
       : 'Pornit · ${level.label}';
 }
@@ -134,7 +136,8 @@ class _SectionGroup extends StatelessWidget {
       };
 }
 
-/// "Șemineu", as Apple TV's: the fire on or off, and how loud it crackles.
+/// "Șemineu", as Apple TV's: the fire on or off, and how loud it crackles
+/// when it has a sound.
 class _FireplaceGroup extends StatelessWidget {
   const _FireplaceGroup();
 
@@ -152,7 +155,7 @@ class _FireplaceGroup extends StatelessWidget {
                   Icons.local_fire_department_outlined,
                   fireplace.isAvailable ? 'Afișat' : 'Ascuns',
                   autofocus: true, onPressed: () => _chooseFireplace(context)),
-              if (fireplace.isAvailable)
+              if (fireplace.isAvailable && TvFireplace.instance.offersSound)
                 TvSettingsRow('Sunet șemineu', Icons.volume_down_rounded,
                     fireplace.soundLevel.label,
                     onPressed: () => _chooseFireplaceSound(context)),

@@ -215,6 +215,7 @@ class TvMainScreenState extends State<TvMainScreen>
         hasSubtitles: _player.hasSubtitles,
         hasFireplace: TvFireplace.instance.showsButton,
         fireIsLit: TvFireplaceSettings.instance.isOn,
+        fireHasSound: TvFireplace.instance.offersSound,
       );
 
   /// A row of the station page's menu gone while in focus (the fireplace
@@ -889,14 +890,19 @@ class TvMainScreenState extends State<TvMainScreen>
     return KeyEventResult.handled;
   }
 
+  /// "Sunet șemineu" stands under the fire's row: the fire is lit and has
+  /// a sound.
+  static bool get _showsFireplaceSound =>
+      TvFireplaceSettings.instance.isOn && TvFireplace.instance.offersSound;
+
   /// The list's menu under Settings, top to bottom, as Apple TV's
-  /// `HomeListHeader`: the fireplace while it can show (and while it is
-  /// lit how loud it crackles), and all the settings; without the
+  /// `HomeListHeader`: the fireplace while it can show (and how loud it
+  /// crackles, [_showsFireplaceSound]), and all the settings; without the
   /// fireplace there is nothing to open.
   List<FocusNode> get _listMenu => TvFireplace.instance.showsButton
       ? [
           _fireplaceRow,
-          if (TvFireplaceSettings.instance.isOn) _fireplaceSoundRow,
+          if (_showsFireplaceSound) _fireplaceSoundRow,
           _allSettingsRow,
         ]
       : const [];
@@ -1284,8 +1290,7 @@ class TvMainScreenState extends State<TvMainScreen>
                 focusNode: _fireplaceRow,
                 onArrow: (to) => _listMenuArrow(_fireplaceRow, to),
               ),
-            if (TvFireplace.instance.showsButton &&
-                TvFireplaceSettings.instance.isOn)
+            if (TvFireplace.instance.showsButton && _showsFireplaceSound)
               TvFireplaceSoundMenuRow(
                 key: const ValueKey('fireplace-sound'),
                 focusNode: _fireplaceSoundRow,

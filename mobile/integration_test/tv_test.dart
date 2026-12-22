@@ -2428,6 +2428,43 @@ void main() {
     });
 
     test(
+        'a fire without a sound, as production lists it, burns silent; no '
+        'menu nor Settings offers "Sunet șemineu"', (app) async {
+      try {
+        server.fireplaceHasSound = false;
+        await fireplace.refresh();
+        await playAlpha(app);
+        await reachMenuRow(app, 'Pornește șemineul');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(() => fireplace.isShowing,
+            reason: 'the fire to show');
+        expect(menuRows(app), containsAllInOrder(
+            ['Oprește șemineul', 'Somn', 'Toate setările']));
+        expect(menuRows(app), isNot(contains('Sunet șemineu')),
+            reason: 'no level for a sound there is not');
+        expect(fireplace.soundIsPlaying, isFalse);
+
+        await openSettingsOnFireplace(app, 'Pornit');
+        await app.pressRemote(LogicalKeyboardKey.select);
+        await app.waitFor(
+            () => app.focusedLabel == 'Șemineu în meniu, Afișat',
+            reason: 'the section to open');
+        expect(find.text('Sunet șemineu'), findsNothing);
+        await app.tester.binding.handlePopRoute();
+        await app.waitFor(
+            () => app.focusedLabel?.startsWith('Șemineu, ') ?? false,
+            reason: 'Back to close the section');
+        await app.tester.binding.handlePopRoute();
+        await app.waitFor(() => find.byType(TvSettings).evaluate().isEmpty,
+            reason: 'Back to close Settings');
+      } finally {
+        restoreDefaults();
+        server.fireplaceHasSound = true;
+        await fireplace.refresh();
+      }
+    });
+
+    test(
         'Settings hide the fire\'s row, the fire with it; on the list, '
         'Settings then keeps the focus and opens them; its section shows '
         'it again', (app) async {

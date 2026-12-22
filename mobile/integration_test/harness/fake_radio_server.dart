@@ -224,6 +224,9 @@ class FakeRadioServer {
   /// and its seed.
   bool listsFireplace = true;
 
+  /// The fireplaces listed have a crackling sound. Production's have none.
+  bool fireplaceHasSound = true;
+
   /// The list offers the fire as the backend does since it streams it: an
   /// HLS master (`hls_url`) and four qualities (`qualities`), each the same
   /// small fragmented MP4 ([fireHlsMp4Base64]) under its own name, also
@@ -274,7 +277,8 @@ class FakeRadioServer {
               'kind': 'fireplace',
               'video_url': '$baseUrl$fireplaceVideoPathNow',
               'poster_url': '$baseUrl/images/fireplace.png',
-              'sound_url': '$baseUrl$fireCracklePath',
+              'sound_url':
+                  fireplaceHasSound ? '$baseUrl$fireCracklePath' : '',
               'author': 'dabatepatvideos',
               'source_url': 'https://www.pexels.com/video/11353677/',
             },
@@ -303,7 +307,7 @@ class FakeRadioServer {
           },
       ],
       'poster_url': '$baseUrl/images/fireplace.png',
-      'sound_url': '$baseUrl$fireHlsCracklePath',
+      'sound_url': fireplaceHasSound ? '$baseUrl$fireHlsCracklePath' : '',
       'author': 'IslandHopper X',
       'source_url': 'https://www.pexels.com/video/26583810/',
     };
@@ -377,6 +381,7 @@ class FakeRadioServer {
     storySettings = const {'auto_open_gap_actions': 0};
     fireplaceVersion = 1;
     listsFireplace = true;
+    fireplaceHasSound = true;
     fireplaceStreams = false;
     holdsFireVideoDownloads = false;
     failingMediaPaths.clear();
@@ -480,6 +485,17 @@ class FakeRadioServer {
       case Origin.images:
         final file = files[uri.path];
         if (file != null) return _ranged(connection, file.bytes, file.type);
+        // The TV's fire before the stories' videos: both are `.mp4`.
+        if (failingMediaPaths.contains(uri.path)) {
+          return connection.status(HttpStatus.internalServerError);
+        }
+        if (uri.path.startsWith('$fireHlsFolder/')) {
+          return _fireHls(uri.pathSegments.last, connection);
+        }
+        if (uri.path.startsWith('/images/fireplace') &&
+            uri.path.endsWith('.mp4')) {
+          return connection.send(base64Decode(fireplaceMp4Base64), 'video/mp4');
+        }
         if (uri.path.endsWith('.mp4')) {
           return _ranged(
               connection, base64Decode(storyVideoMp4Base64), 'video/mp4');
@@ -491,16 +507,6 @@ class FakeRadioServer {
         }
         if (uri.path.endsWith('.svg')) {
           return connection.send(utf8.encode(iconSvg), 'image/svg+xml');
-        }
-        if (failingMediaPaths.contains(uri.path)) {
-          return connection.status(HttpStatus.internalServerError);
-        }
-        if (uri.path.startsWith('$fireHlsFolder/')) {
-          return _fireHls(uri.pathSegments.last, connection);
-        }
-        if (uri.path.startsWith('/images/fireplace') &&
-            uri.path.endsWith('.mp4')) {
-          return connection.send(base64Decode(fireplaceMp4Base64), 'video/mp4');
         }
         if (uri.path == fireCracklePath) {
           return connection.send(

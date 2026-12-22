@@ -392,6 +392,10 @@ class TvFireplace extends ChangeNotifier {
   /// show).
   bool get showsButton => settings.isAvailable && !_radioIsVideo;
 
+  /// The fire has a sound to set how loud: the backend's fireplaces are
+  /// silent now, and "Sunet șemineu" then stands in no menu.
+  bool get offersSound => (video ?? shown)?.soundUrl != null;
+
   /// The crackle plays now (for the e2e tests).
   bool get soundIsPlaying => _soundPlayer?.state.playing ?? false;
 
