@@ -2,7 +2,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import FooterLinks from "@/components/FooterLinks";
 import { SITE_URL } from "@/constants/constants";
-import { SEO_CHURCH_HUB } from "@/utils/seo";
+import { jsonLd, SEO_CHURCH_HUB } from "@/utils/seo";
 
 const GITHUB_REPO = "https://github.com/radio-crestin/church-hub";
 const RELEASES_URL = `${GITHUB_REPO}/releases/latest`;
@@ -178,7 +178,7 @@ const faqs = [
 
 const screenshotUrls = features.map((f) => `${SITE_URL}${f.image}`);
 
-const appSchema = JSON.stringify({
+const appSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "Church Hub",
@@ -207,7 +207,7 @@ const appSchema = JSON.stringify({
   offers: { "@type": "Offer", price: "0", priceCurrency: "RON" },
 });
 
-const faqSchema = JSON.stringify({
+const faqSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "FAQPage",
   mainEntity: faqs.map((faq) => ({
@@ -220,7 +220,7 @@ const faqSchema = JSON.stringify({
   })),
 });
 
-const breadcrumbSchema = JSON.stringify({
+const breadcrumbSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [

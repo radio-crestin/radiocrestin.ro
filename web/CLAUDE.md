@@ -13,7 +13,8 @@
 - API: https://api.radiocrestin.ro/api/v1/stations
 
 ## Project Structure
-- `src/pages/` — Astro pages (thin shells; SEO objects + JSON-LD in frontmatter)
+- `src/pages/` — Astro pages (thin shells; SEO objects + JSON-LD in frontmatter). JSON-LD with text from the API
+  (reviews are public input) goes through `jsonLd()` (`utils/seo.ts`), never a bare `JSON.stringify` in `set:html`
 - `src/layouts/BaseLayout.astro` — global head: meta, Open Graph, canonical, Organization/WebSite JSON-LD
 - `src/common/components/` — React components (`RadioApp`, `StatisticiApp`, etc. are page islands)
 - `src/common/utils/seo.ts` — per-page SEO objects; canonical URLs use trailing slash

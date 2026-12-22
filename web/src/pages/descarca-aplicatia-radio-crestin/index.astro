@@ -3,6 +3,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import DescarcaApp from "@/components/DescarcaApp";
 import { SITE_URL, APP_RATING, APP_REVIEW_COUNT } from "@/constants/constants";
 import { getBuildSnapshot } from "@/services/announcementsBuild";
+import { jsonLd } from "@/utils/seo";
 
 const meta = {
   title: "Descarcă aplicația Radio Creștin | iOS și Android",
@@ -11,7 +12,7 @@ const meta = {
   fullURL: `${SITE_URL}/descarca-aplicatia-radio-crestin/`,
 };
 
-const appSchema = JSON.stringify({
+const appSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   name: "Radio Creștin",

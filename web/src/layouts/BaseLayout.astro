@@ -1,7 +1,7 @@
 ---
 import "../../public/styles/_all.scss";
 import { SITE_URL } from "@/constants/constants";
-import { DEFAULT_SHARE_IMAGE } from "@/utils/seo";
+import { DEFAULT_SHARE_IMAGE, jsonLd } from "@/utils/seo";
 
 interface Props {
   title: string;
@@ -98,7 +98,7 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
     <!-- cdn serves plain <img> loads (song artwork) — no crossorigin, else the warmed socket lands in the wrong (CORS) pool -->
     <link rel="preconnect" href="https://cdn.radiocrestin.ro" />
 
-    <script type="application/ld+json" set:html={JSON.stringify({
+    <script type="application/ld+json" set:html={jsonLd({
       "@context": "https://schema.org",
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
@@ -112,7 +112,7 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
       ],
     })} />
 
-    <script type="application/ld+json" set:html={JSON.stringify({
+    <script type="application/ld+json" set:html={jsonLd({
       "@context": "https://schema.org",
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,

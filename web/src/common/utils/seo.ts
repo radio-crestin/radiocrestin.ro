@@ -6,6 +6,12 @@ import { STATION_TITLE_SUFFIX } from "@/utils/songShare";
 
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/favicon/android-chrome-512x512.png`;
 
+/**
+ * The text of a JSON-LD <script>. JSON keeps "<" as it is, so a review or a station text with
+ * "</script>" in it would close the tag and run what follows. \u003c reads as the same character.
+ */
+export const jsonLd = (schema: object) => JSON.stringify(schema).replace(/</g, "\\u003c");
+
 const absoluteImageUrl = (path: string) => {
   if (path.startsWith("http")) return path;
   return `${SITE_URL}${path}`;

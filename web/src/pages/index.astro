@@ -6,7 +6,7 @@ import PinStations from "@/components/PinStations.astro";
 import { getStations } from "@/services/getStations";
 import { cleanStationsMetadata, toIslandStations } from "@/utils";
 import { sortStationsByRecommendedScore } from "@/utils/stationScore";
-import { SEO_DEFAULT } from "@/utils/seo";
+import { jsonLd, SEO_DEFAULT } from "@/utils/seo";
 import { SITE_URL } from "@/constants/constants";
 import type { IStation } from "@/models/Station";
 import { getRadioBuildSnapshot } from "@/services/announcementsBuild";
@@ -17,7 +17,7 @@ rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 // so the static grid (and its ItemList JSON-LD) ships in recommended order.
 const stations = cleanStationsMetadata(sortStationsByRecommendedScore(rawStations));
 
-const stationListSchema = JSON.stringify({
+const stationListSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: "Posturi de radio creștine online",
