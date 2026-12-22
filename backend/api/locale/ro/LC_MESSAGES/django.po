@@ -23210,6 +23210,11 @@ msgid "Counted on each device. A story is new on a device until it is seen; with
 msgstr "Fiecare dispozitiv ține evidența separat. O poveste este nouă pe un dispozitiv până când este văzută. Cu „Din nou după (zile)” sau „Din nou după (acțiuni)”, redevine nouă după numărul indicat de zile sau de acțiuni (deschideri ale aplicației și porniri de stații), oricare prag este atins primul. Dacă schimbați slugul, toate contoarele pornesc din nou de la zero."
 
 #: superapp/apps/radio_crestin/admin/stories.py
+msgctxt "a story"
+msgid "Who sees it"
+msgstr "Cine o vede"
+
+#: superapp/apps/radio_crestin/admin/stories.py
 msgid "Everything active is in the public list; filters only decide where it is shown, they don't keep it secret. Use the Preview status for unpublished stories."
 msgstr "Toate poveștile active apar în lista publică. Filtrele stabilesc doar unde se afișează poveștile, fără a limita accesul la ele. Pentru poveștile nepublicate, folosiți starea „Previzualizare”."
 
@@ -23641,6 +23646,13 @@ msgstr "Profilul în numele căruia a fost scris."
 #: superapp/apps/radio_crestin/models/story_comments.py
 msgid "Hidden comments are kept here but no listener sees them."
 msgstr "Comentariile ascunse rămân aici, dar niciun ascultător nu le vede."
+
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/services/story_stats.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgctxt "a story"
+msgid "Opened"
+msgstr "Deschisă"
 
 #: superapp/apps/radio_crestin/models/story_events.py
 #: superapp/apps/radio_crestin/services/story_stats.py
