@@ -11,8 +11,9 @@ final class WakeFocusUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        // A radio station, played and resting on its playing screen.
-        app.launchArguments = ["-openStation", "radio-gosen"]
+        // A radio station, played and resting on its playing screen: one the
+        // Apple TV may show (`shownOnAppleTV`), or the link opens nothing.
+        app.launchArguments = ["-openStation", "rve-bucuresti"]
         app.launch()
     }
 
