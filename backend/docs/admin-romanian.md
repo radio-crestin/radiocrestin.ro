@@ -151,6 +151,11 @@ admin's own (`superapp/urls.py`, `CSRF_FAILURE_VIEW`): Django's are English.
 | new station request | cerere de stație nouă |
 | announcement | anunț |
 | announcement category | categorie de anunțuri |
+| story, stories | poveste, povești; not „de poveste” (it reads as "fairy-tale"): „aprecieri la povești” |
+| slide | slide, slide-uri |
+| call to action (CTA) | îndemn la acțiune; in short labels îndemn |
+| CTA taps, CTA rate (taps and swipes) | accesări ale îndemnului, rata de accesare a îndemnului |
+| profile (who signs stories and comments) | profil |
 | push notification | notificare push |
 | form, question, answer | formular, întrebare, răspuns |
 | results | rezultate |
