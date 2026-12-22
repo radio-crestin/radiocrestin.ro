@@ -104,7 +104,9 @@ const hlsRetryConfig={
   playlistLoadPolicy:{default:{maxTimeToFirstByteMs:10000,maxLoadTimeMs:15000,timeoutRetry:retryPolicy,errorRetry:retryPolicy}},
 };
 
-function qs(params){const p=new URLSearchParams(params);p.set('ref','dev-player');p.set('s','dev-user');return '?'+p.toString()}
+// No `s` (a listener's session id): this page checks a station, and log_monitor.py counts only requests that
+// have one.
+function qs(params){const p=new URLSearchParams(params);p.set('ref','dev-player');return '?'+p.toString()}
 function ts10(){return Math.floor(Date.now()/10000)*10}
 
 function App(){

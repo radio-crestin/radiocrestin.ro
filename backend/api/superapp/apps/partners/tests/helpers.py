@@ -8,7 +8,7 @@ from superapp.apps.radio_crestin.models import Agreement, AgreementKind, Station
 from superapp.apps.radio_crestin.services import agreements
 
 from ..models import TermsVersion
-from ..services import accounts, station_reviews
+from ..services import accounts, station_reviews, terms
 from ..services.evidence import Evidence
 
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
@@ -89,7 +89,7 @@ class PortalTestCase(TestCase):
         return self.client.post(reverse('admin:partners_start_representative'), {**REPRESENTATIVE, **overrides})
 
     def accept_terms(self):
-        version = first_version(self.agreement.kind)
+        version = terms.current(self.agreement.kind)
         form = {f'consent_{item["key"]}': 'on' for item in version.consents}
         return self.client.post(reverse('admin:partners_start_terms'), form)
 

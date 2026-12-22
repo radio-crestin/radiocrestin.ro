@@ -2,6 +2,7 @@
 
 ## Dev Server
 - Port: **3005** (`npm run dev` runs on http://localhost:3005)
+- Started by an agent, `astro dev` goes to the background and logs to `.astro/dev.log`; `ASTRO_DEV_BACKGROUND=1` keeps it in the foreground
 
 ## Design
 - A page with a form (the contact pages): layout, parts and wording in [`docs/design.md`](docs/design.md).

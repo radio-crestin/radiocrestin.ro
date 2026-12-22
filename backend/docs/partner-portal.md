@@ -254,6 +254,11 @@ producer's home has no numbers.
   as two lines; each station's row says both. A day or hour before the recording began is a gap for HLS, never 0; a
   station whose server sends no count shows its HLS listeners alone. The design: radio_crestin
   `services/listening_days.py`'s docstring.
+- The two streams, checked apart (radio_crestin_scraping `services/stream_checks.py`, Celery `check_station_streams`
+  every 5 minutes, and "Scrape now"): the station's page says for each whether it works and since when, „Fluxul
+  dumneavoastră” (its server's stream) and „Radio Creștin (HLS)” (stations with a live-streaming pod, asked at the
+  pod's `/health`, which is never counted as a listener). The station's overall state, the outages and what the apps
+  read stay the uptime reports'.
 - Uptime (radio_crestin `services/uptime.py`): the share of time the stations' streams were up, from the stream
   checks' outages (`station_outages`: opened when a station's reports turn down, closed when they turn up, kept a
   year). A station counts from when the log began (its migration; no history before it) or when it was made, until
@@ -391,6 +396,10 @@ approval"). The rules: partners `services/content_changes.py`; the pages: `admin
   confirmations (`[{key, ro, ro_many, en, en_many}]`: the Romanian ticked, the English the App Store evidence
   prints). Written as a draft in the admin ("Terms"), then **published** ("Publish terms", a dialog naming who is
   emailed): `published_at` now, `effective_at` 30 days later. Published words never change.
+- **Publishing quietly** ("Don't notify anyone" in the dialog, `quiet` on the version) is for wording-only changes:
+  the terms promise an email 30 days before any important one (section 9). It applies at once, to new partners only.
+  Whoever accepted an earlier version stays on that one: no email, reminder, banner or tacit acceptance. A version
+  still waiting for decisions keeps waiting under it, and the next one emailed concerns everybody.
 - **`TermsDecision`** (`partner_terms_decisions`): each partner's acceptance of a version, explicit or tacit, or its
   account deleted ("Rejected", before 2026-12-11, for a partner that rejected the terms then), with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
   admin; never deleted with the login (`PROTECT`).

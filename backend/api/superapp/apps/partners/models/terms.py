@@ -21,6 +21,10 @@ class TermsVersionQuerySet(models.QuerySet):
     def published(self):
         return self.filter(published_at__isnull=False, published_at__lte=timezone.now())
 
+    def notifying(self):
+        """The published versions that partners who accepted an earlier one are told about, and decide on."""
+        return self.published().filter(quiet=False)
+
 
 class TermsVersion(models.Model):
     kind = models.CharField(_("Kind"), max_length=16, choices=TermsKind.choices, db_index=True)
@@ -47,6 +51,11 @@ class TermsVersion(models.Model):
     )
     notified_at = models.DateTimeField(_("Partners emailed"), null=True, blank=True)
     reminded_at = models.DateTimeField(_("Reminder sent"), null=True, blank=True)
+    quiet = models.BooleanField(
+        _("Published quietly"), default=False,
+        help_text=_("Nobody was notified: new partners accept this version, and the others stay on the one they "
+                    "accepted."),
+    )
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
 

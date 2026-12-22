@@ -36,3 +36,16 @@ def check_station_uptime(station_id: int = None) -> Dict[str, Any]:
 def check_all_stations_uptime() -> Dict[str, Any]:
     """Check uptime using ffmpeg for all active stations"""
     return check_station_uptime()
+
+
+@shared_task(name='radio_crestin_scraping.check_station_streams')
+def check_station_streams(station_id: int = None) -> Dict[str, Any]:
+    """Check each station's own stream and our HLS of it apart (services/stream_checks.py), of one station or all"""
+    from superapp.apps.radio_crestin.models import Stations
+
+    from ..services import stream_checks
+
+    stations = Stations.objects.filter(disabled=False)
+    if station_id is not None:
+        stations = stations.filter(pk=station_id)
+    return {"success": True, "checked": stream_checks.check(stations)}

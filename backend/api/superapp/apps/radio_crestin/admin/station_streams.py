@@ -14,7 +14,7 @@ from superapp.apps.admin_portal.templatetags.ui import icon, pill
 from superapp.apps.admin_portal.ui.pages import DetailRow, QuickFilter
 
 from ..management.commands.check_hls_streams import is_pod_hls
-from ..models import StationStreams
+from ..models import StationStreams, StreamCheckKind
 from ..services import station_order
 from . import station_display as show
 from .station_order import MovesInStationOrder
@@ -28,19 +28,22 @@ HEALTH_LABELS = {**show.UPTIME_LABELS, STREAM_OFF: '', NO_POD: 'danger'}
 
 
 def stream_health(stream):
-    """(key, words), or None (a "—") for a stream nothing checks. The uptime check checks only the station's stream URL:
-    its main stream shows that check; a disabled stream says so, and our HLS for a station without a live-streaming
-    pod (transcoding off, private) is a playlist nobody makes (check_hls_streams)."""
+    """(key, words), or None (a "—") for a stream nothing checks. Two are checked, each apart (show.stream_checks): the
+    station's stream URL and our HLS of it; a disabled stream says so, and our HLS for a station without a
+    live-streaming pod (transcoding off, private) is a playlist nobody makes (check_hls_streams)."""
     station = stream.station
     if not stream.enabled:
         return STREAM_OFF, _("Disabled")
     if is_pod_hls(stream.stream_url) and not station.has_live_pod:
         return NO_POD, _("No transcoding") if not station.transcode_enabled else _("No pod")
-    uptime = station.latest_station_uptime
-    if uptime is None or stream.stream_url != station.stream_url:
+    if is_pod_hls(stream.stream_url):
+        kind = StreamCheckKind.HLS
+    elif stream.stream_url == station.stream_url:
+        kind = StreamCheckKind.OWN
+    else:
         return None
-    uptime.station = station  # no query
-    return show.uptime_status(uptime)
+    key = show.stream_checks(station)[kind].key
+    return key, show.UPTIME_WORDS[key]
 
 
 def enabled_words(enabled):
@@ -61,7 +64,7 @@ class StationStreamsAdmin(MovesInStationOrder, show.ListOnStationPage, show.Sear
     ui_status_column = 'enabled_badge'
     list_filter = ['type', 'enabled', 'station', 'created_at']
     search_fields = ['stream_url', 'station__title']
-    list_select_related = ['station', 'station__latest_station_uptime']  # its health reads the station's check
+    list_select_related = ['station', 'station__latest_station_uptime']  # its health reads the station's checks
     readonly_fields = ['created_at', 'updated_at']
     ordering = ['station__station_order', 'station__title', *station_order.STREAMS.by]  # the apps' order
     ui_quick_filters = (
@@ -73,6 +76,9 @@ class StationStreamsAdmin(MovesInStationOrder, show.ListOnStationPage, show.Sear
     fieldsets = (
         (_("Stream"), {'fields': ('station', 'stream_url', 'type', 'station_stream_order', 'enabled')}),
     )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('station__stream_checks')
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, change=change, **kwargs)
