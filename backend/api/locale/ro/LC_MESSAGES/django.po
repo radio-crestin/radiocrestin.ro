@@ -16861,7 +16861,6 @@ msgid "Playing now on"
 msgstr "În difuzare acum pe"
 
 #: superapp/apps/radio_crestin/admin/songs.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Not checked yet"
 msgstr "Încă nu s-a verificat"
 
@@ -17522,8 +17521,21 @@ msgid "Doesn't work"
 msgstr "Nu funcționează"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Stream check"
-msgstr "Verificarea fluxului"
+#: superapp/apps/radio_crestin/models/station_stream_checks.py
+msgid "The station's stream"
+msgstr "Fluxul stației"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Your stream"
+msgstr "Fluxul dumneavoastră"
+
+#: superapp/apps/radio_crestin/models/station_stream_checks.py
+msgid "stream check"
+msgstr "verificare a fluxului"
+
+#: superapp/apps/radio_crestin/models/station_stream_checks.py
+msgid "stream checks"
+msgstr "verificări ale fluxurilor"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "From your public contacts: the station has none of its own"
