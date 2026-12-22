@@ -23,6 +23,7 @@ setup:
   linux: scripts/superfactory/linux.sh
   macos: scripts/superfactory/macos.sh
   inputs:
+    - scripts/superfactory/python-venvs.sh
     - mobile/.fvmrc
     - backend/api/requirements.txt
     - backend/api/constraints.txt
