@@ -49,7 +49,9 @@ SEARCH_SECONDS = 20              # a shift is looked for this far from the publi
 AUDIO_SECONDS = SEARCH_SECONDS + 10
 MIN_SONGS = 6
 AGREE_SECONDS = 2.0
-AGREE_SHARE = 0.5
+# Measured over two hours of 54 stations: every station above this gave the same shift (within 1.5 s)
+# in both halves; the ones that moved had half their songs or fewer agree.
+AGREE_SHARE = 0.6
 MIN_SHIFT = 1.0
 # A pass reads the whole DVR hour; the next starts before its first songs leave it.
 PASS_SECONDS = 3300
