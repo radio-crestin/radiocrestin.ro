@@ -13101,6 +13101,34 @@ msgid "Not decided yet"
 msgstr "Încă nu au decis"
 
 #: superapp/apps/partners/admin/terms.py
+msgid "Who to notify"
+msgstr "Pe cine anunțați"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "Email partners"
+msgstr "Trimite e-mail partenerilor"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "Don't notify anyone"
+msgstr "Nu anunța pe nimeni"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "For wording-only changes. New partners accept this version. Existing partners stay on the version they accepted: no email, no banner and no acceptance after 30 days."
+msgstr "Doar pentru modificări de formulare. Partenerii noi acceptă această versiune. Partenerii existenți rămân la versiunea pe care au acceptat-o: fără e-mail, fără banner și fără acceptare după 30 de zile."
+
+#: superapp/apps/partners/admin/terms.py
+msgid "None: published quietly"
+msgstr "Niciunul: publicată fără notificare"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "Terms published, nobody notified"
+msgstr "Termeni publicați, fără să fie anunțat nimeni"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "You can’t edit the text after publication."
+msgstr "După publicare, textul nu mai poate fi modificat."
+
+#: superapp/apps/partners/admin/terms.py
 msgid "Publish terms"
 msgstr "Publică termenii"
 
@@ -13140,8 +13168,8 @@ msgstr "Nu se trimite niciun e-mail, deoarece niciun partener nu a acceptat o ve
 
 #: superapp/apps/partners/admin/terms.py
 #, python-format
-msgid "The new terms take effect in %(days)d days. We’ll send a reminder 7 days before then. Partners who keep their accounts until that date are deemed to have accepted the terms. You can’t edit the text after publication."
-msgstr "Noii termeni intră în vigoare peste %(days)d de zile. Vom trimite un mesaj de reamintire cu 7 zile înainte. La acea dată, se consideră că partenerii care și-au păstrat contul au acceptat termenii. După publicare, textul nu mai poate fi modificat."
+msgid "The new terms take effect in %(days)d days. We’ll send a reminder 7 days before then. Partners who keep their accounts until that date are deemed to have accepted the terms."
+msgstr "Noii termeni intră în vigoare peste %(days)d de zile. Vom trimite un mesaj de reamintire cu 7 zile înainte. La acea dată, se consideră că partenerii care și-au păstrat contul au acceptat termenii."
 
 #: superapp/apps/partners/admin/terms.py
 #, python-format
@@ -14060,6 +14088,14 @@ msgstr "La 30 de zile după publicare: din acel moment versiunea se consideră a
 #: superapp/apps/partners/models/terms.py
 msgid "Partners emailed"
 msgstr "E-mail trimis partenerilor"
+
+#: superapp/apps/partners/models/terms.py
+msgid "Published quietly"
+msgstr "Publicată fără notificare"
+
+#: superapp/apps/partners/models/terms.py
+msgid "Nobody was notified: new partners accept this version, and the others stay on the one they accepted."
+msgstr "Nimeni nu a fost anunțat: partenerii noi acceptă această versiune, iar ceilalți rămân la cea pe care au acceptat-o."
 
 #: superapp/apps/partners/models/terms.py
 msgid "Reminder sent"

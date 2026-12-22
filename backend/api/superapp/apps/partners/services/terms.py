@@ -5,6 +5,9 @@ A partner has accepted when its latest decision accepts. A newer published versi
 decides; 30 days after publishing (`effective_at`) the daily task accepts it tacitly for every partner that hasn't
 deleted its account (or, until 2026-12-11, rejected it). Every decision is a `TermsDecision` row, never changed or
 deleted.
+
+A version published quietly (`quiet`, for wording-only changes) concerns new partners only: whoever accepted an
+earlier one isn't told, sees no banner and never accepts it tacitly, but stays on the version it accepted.
 """
 from datetime import timedelta
 
@@ -72,11 +75,12 @@ def accepted_decision(agreement: Agreement, explicit: bool = False) -> TermsDeci
 
 
 def pending(agreement: Agreement) -> TermsVersion | None:
-    """A newer version than the one the partner accepted, not decided on yet."""
+    """A newer version than the one the partner accepted, not decided on yet. Quiet versions don't count: one
+    published on top of a version still waiting leaves that one waiting."""
     latest = latest_decision(agreement)
     if latest is None or latest.decision != TermsDecisionKind.ACCEPT:
         return None
-    newest = current(agreement.kind)
+    newest = TermsVersion.objects.notifying().filter(kind=agreement.kind).order_by('-published_at', '-pk').first()
     if newest is None or newest.pk == latest.terms_version_id:
         return None
     if latest.terms_version.published_at and newest.published_at <= latest.terms_version.published_at:
@@ -132,7 +136,9 @@ def address_of(agreement: Agreement) -> str:
 
 def eligible(version: TermsVersion, at=None):
     """The agreements a version concerns: of its kind, not declined, whose latest decision accepts a version
-    published before it, and that haven't decided on it."""
+    published before it, and that haven't decided on it. None for a version published quietly."""
+    if version.quiet:
+        return Agreement.objects.none()
     at = at or version.published_at or timezone.now()
     latest = TermsDecision.objects.filter(agreement=OuterRef('pk')).order_by('-created_at', '-pk')
     return (Agreement.objects.filter(kind=version.kind).exclude(status=AgreementStatus.DECLINED)
@@ -143,19 +149,21 @@ def eligible(version: TermsVersion, at=None):
             .select_related('owner').order_by('title'))
 
 
-def publish(version: TermsVersion) -> list[int]:
-    """Publishes the version: it applies in 30 days. Returns the agreements to email (the caller queues them)."""
+def publish(version: TermsVersion, quiet: bool = False) -> list[int]:
+    """Publishes the version: it applies in 30 days. Returns the agreements to email (the caller queues them).
+    `quiet`: it applies at once, to new partners only, and there is nobody to email."""
     with transaction.atomic():
         locked = TermsVersion.objects.select_for_update().get(pk=version.pk)
         if locked.published_at is not None:
             raise AlreadyPublished
         now = timezone.now()
+        locked.quiet = quiet
         concerned = [agreement.pk for agreement in eligible(locked, at=now)]
         locked.published_at = now
-        locked.effective_at = now + timedelta(days=TACIT_DAYS)
-        locked.notified_at = now
-        locked.save(update_fields=['published_at', 'effective_at', 'notified_at', 'updated_at'])
-    for name in ('published_at', 'effective_at', 'notified_at'):
+        locked.effective_at = now if quiet else now + timedelta(days=TACIT_DAYS)
+        locked.notified_at = None if quiet else now
+        locked.save(update_fields=['published_at', 'effective_at', 'notified_at', 'quiet', 'updated_at'])
+    for name in ('published_at', 'effective_at', 'notified_at', 'quiet'):
         setattr(version, name, getattr(locked, name))
     return concerned
 
@@ -164,7 +172,7 @@ def due_reminders(now=None) -> list[tuple[TermsVersion, list[int]]]:
     """Versions whose reminder is due (7 days before they apply), marked sent, with the agreements to remind."""
     now = now or timezone.now()
     found = []
-    for version in TermsVersion.objects.published().filter(reminded_at__isnull=True, effective_at__gt=now):
+    for version in TermsVersion.objects.notifying().filter(reminded_at__isnull=True, effective_at__gt=now):
         if version.reminder_due_at > now:
             continue
         with transaction.atomic():
@@ -178,10 +186,10 @@ def due_reminders(now=None) -> list[tuple[TermsVersion, list[int]]]:
 
 
 def accept_tacitly(now=None) -> list[TermsDecision]:
-    """For every version in force, a tacit acceptance for each partner that hasn't decided on it."""
+    """For every version in force that partners were told about, a tacit acceptance for each partner that hasn't decided on it."""
     now = now or timezone.now()
     made = []
-    for version in TermsVersion.objects.published().filter(effective_at__lte=now).order_by('published_at'):
+    for version in TermsVersion.objects.notifying().filter(effective_at__lte=now).order_by('published_at'):
         for agreement_id in list(eligible(version).values_list('pk', flat=True)):
             with transaction.atomic():
                 agreement = Agreement.objects.select_for_update().get(pk=agreement_id)

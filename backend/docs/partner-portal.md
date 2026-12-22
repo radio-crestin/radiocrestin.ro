@@ -396,6 +396,10 @@ approval"). The rules: partners `services/content_changes.py`; the pages: `admin
   confirmations (`[{key, ro, ro_many, en, en_many}]`: the Romanian ticked, the English the App Store evidence
   prints). Written as a draft in the admin ("Terms"), then **published** ("Publish terms", a dialog naming who is
   emailed): `published_at` now, `effective_at` 30 days later. Published words never change.
+- **Publishing quietly** ("Don't notify anyone" in the dialog, `quiet` on the version) is for wording-only changes:
+  the terms promise an email 30 days before any important one (section 9). It applies at once, to new partners only.
+  Whoever accepted an earlier version stays on that one: no email, reminder, banner or tacit acceptance. A version
+  still waiting for decisions keeps waiting under it, and the next one emailed concerns everybody.
 - **`TermsDecision`** (`partner_terms_decisions`): each partner's acceptance of a version, explicit or tacit, or its
   account deleted ("Rejected", before 2026-12-11, for a partner that rejected the terms then), with the email, the confirmations shown, IP, browser, session and time. Append-only and read-only in the
   admin; never deleted with the login (`PROTECT`).

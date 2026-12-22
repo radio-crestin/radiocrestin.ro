@@ -19,11 +19,11 @@ EMAILS = 'superapp.apps.partners.services.answers.send_agreement_answer_emails.d
 TERMS_EMAIL = 'superapp.apps.partners.tasks.terms.send_terms_email.delay'
 
 
-def new_version(kind='station') -> TermsVersion:
+def new_version(kind='station', version='2027-03-01', **values) -> TermsVersion:
     first = first_version(kind)
     return TermsVersion.objects.create(
-        kind=kind, version='2027-03-01', title='Termenii pentru stații, martie 2027',
-        url='https://www.exemplu.test/termeni-statii/', summary='Am adăugat podcasturile.',
+        kind=kind, version=version, title='Termenii pentru stații, martie 2027',
+        url='https://www.exemplu.test/termeni-statii/', summary=values.get('summary', 'Am adăugat podcasturile.'),
         consents=[{**item, 'ro': item['ro'].replace('Termenii', 'noii Termeni')} for item in first.consents])
 
 
@@ -98,6 +98,90 @@ class PublishingTests(TermsTestCase):
                      'superapp.apps.partners.tasks.terms.send_leaving_emails'):
             task = celery_app.tasks[name]
             self.assertEqual(task.soft_time_limit, task.time_limit)
+
+
+class PublishingQuietlyTests(TermsTestCase):
+    """The user: "publish, but not notify anyone". New partners accept it; the others stay on what they accepted."""
+
+    def later(self, **delta):
+        return patch('django.utils.timezone.now', return_value=timezone.now() + timedelta(**delta))
+
+    def run_schedule(self):
+        with patch(TERMS_EMAIL) as delay:
+            result = tasks.run_terms_schedule()
+        run_sync(delay)
+        return result
+
+    def onboard_another(self):
+        del self.account  # setUp's partner hides the builder of the same name, which onboard() calls
+        agreement = station_agreement('radio-nou', email='nou@exemplu.test')
+        with patch(EMAILS):
+            self.onboard(agreement)
+        mail.outbox.clear()
+        return agreement
+
+    def test_nobody_is_told_at_publishing_or_later_and_nobody_accepts_it_tacitly(self):
+        self.assertEqual(terms.publish(self.version, quiet=True), [])
+        self.version.refresh_from_db()
+        self.assertTrue(self.version.quiet)
+        self.assertIsNone(self.version.notified_at)
+        self.assertEqual(self.version.effective_at, self.version.published_at)
+        for days in (1, 24, 31):
+            with self.later(days=days):
+                self.assertEqual(self.run_schedule(), {'reminders': 0, 'tacit': 0})
+        # Not even an email asked for by hand.
+        tasks.send_terms_email(tasks.PUBLISHED, version_id=self.version.pk, agreement_id=self.agreement.pk)
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(terms.latest_decision(self.agreement).terms_version, first_version())
+        self.assertIsNone(terms.pending(self.agreement))
+
+    def test_the_partners_pages_say_nothing_of_it(self):
+        terms.publish(self.version, quiet=True)
+        self.client.force_login(self.account.user)
+        for name in ('admin:index', 'admin:partners_partnerstation_changelist', 'admin:partners_account',
+                     'admin:partners_terms'):
+            page = self.client.get(reverse(name))
+            self.assertEqual(page.status_code, 200)
+            self.assertNotContains(page, 'Am adăugat podcasturile.')
+        self.assertNotContains(page, 'I accept the new terms')
+
+    def test_a_new_partner_accepts_it(self):
+        terms.publish(self.version, quiet=True)
+        agreement = self.onboard_another()
+        self.assertEqual(terms.latest_decision(agreement).terms_version, self.version)
+
+    def test_a_version_still_waiting_keeps_waiting_under_a_quiet_one(self):
+        self.publish()
+        quiet = new_version(version='2027-03-10', summary='Alte cuvinte.')
+        with self.later(days=5):
+            terms.publish(quiet, quiet=True)
+        with self.later(days=6):
+            self.assertEqual(terms.pending(self.agreement), self.version)  # its banner stays
+        with self.later(days=24):
+            self.assertEqual(self.run_schedule()['reminders'], 1)
+        with self.later(days=31):
+            self.assertEqual(self.run_schedule()['tacit'], 1)
+            self.assertIsNone(terms.pending(self.agreement))
+        self.assertEqual(terms.latest_decision(self.agreement).terms_version, self.version)
+
+    def test_a_version_emailed_after_a_quiet_one_concerns_everybody(self):
+        terms.publish(self.version, quiet=True)
+        first = self.agreement
+        newcomer = self.onboard_another()  # on the quiet version
+        self.version = emailed = new_version(version='2027-06-01', summary='Am adăugat predicile.')
+        self.assertCountEqual(self.publish(), [first.pk, newcomer.pk])
+        self.assertCountEqual([to for message in mail.outbox for to in message.to],
+                              ['radio@exemplu.test', 'nou@exemplu.test'])
+        for agreement in (first, newcomer):
+            self.assertEqual(terms.pending(agreement), emailed)
+
+    def test_deleting_the_account_is_recorded_on_the_version_it_accepted(self):
+        terms.publish(self.version, quiet=True)
+        self.client.force_login(self.account.user)
+        with patch(ACCOUNT_DELETED_EMAILS):
+            self.client.post(reverse('admin:partners_account_delete'), {'understood': 'on'}, **CONTAINER)
+        deleted = TermsDecision.objects.get(agreement=self.agreement, decision=TermsDecisionKind.ACCOUNT_DELETED)
+        self.assertEqual(deleted.terms_version, first_version())
 
 
 class DecidingTests(TermsTestCase):
