@@ -62,7 +62,9 @@ The release artifacts use stable filenames so the GitHub
 `/releases/latest/download/<file>` redirect works. Web, backend and app share one
 version and one release per version ([root README](../../README.md#-releases)); a
 release becomes "latest" only once the app's downloads are attached
-(`make promote` runs [`scripts/release/promote.sh`](../../scripts/release/promote.sh)).
+(`make promote` runs [`scripts/release/promote.sh`](../../scripts/release/promote.sh),
+which refuses a release without its narrated video). A release that ships no app build gets
+its video with `make release-video` at the root.
 
 | Platform | Download |
 |----------|----------|
