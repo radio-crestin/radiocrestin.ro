@@ -5,6 +5,7 @@ from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from ..models import Story, StoryEvent, StoryComment, StoryEventType, StoryStatBucket
 from .story_stat_buckets import day_start
@@ -44,7 +45,7 @@ def summary(story: Story) -> dict:
     days = StoryStatBucket.objects.filter(story=story, day__gte=since).order_by('-day')
     return {
         'totals': [
-            (_('Opened'), story.views), (_('Opened by itself'), story.auto_opens), (_('Unique viewers'), unique_viewers),
+            (pgettext_lazy('a story', 'Opened'), story.views), (_('Opened by itself'), story.auto_opens), (_('Unique viewers'), unique_viewers),
             (_('Watched to the end'), story.completions), (_('Likes'), story.like_count),
             (_('CTA taps'), story.cta_clicks), (_('Shares'), story.shares),
         ],
