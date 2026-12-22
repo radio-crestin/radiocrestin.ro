@@ -1,43 +1,43 @@
 {
   "alt-fm": {
-    "primary": "#48a0d2",
-    "secondary": "#9dcc5c"
+    "primary": "#489ecf",
+    "secondary": "#9dc95e"
   },
   "aripi-spre-cer": {
-    "primary": "#c2102f",
+    "primary": "#c1102f",
     "secondary": "#b35f0f"
   },
   "aripi-spre-cer-instrumental": {
-    "primary": "#c2102f",
+    "primary": "#c1102f",
     "secondary": "#b35f0f"
   },
   "aripi-spre-cer-popular": {
-    "primary": "#c2102f",
+    "primary": "#c1102f",
     "secondary": "#b35f0f"
   },
   "aripi-spre-cer-predici": {
-    "primary": "#c2102f",
+    "primary": "#c1102f",
     "secondary": "#b35f0f"
   },
   "aripi-spre-cer-special": {
-    "primary": "#c2102f",
+    "primary": "#c1102f",
     "secondary": "#b35f0f"
   },
   "cross-one": {
-    "primary": "#df497e",
-    "secondary": "#db6a35"
+    "primary": "#d94f80",
+    "secondary": "#d46737"
   },
   "radio-9-fm": {
-    "primary": "#d45458",
+    "primary": "#d45358",
     "secondary": "#c38d31"
   },
   "radio-armonia": {
-    "primary": "#57a8d1",
-    "secondary": "#3534bf"
+    "primary": "#58a8cf",
+    "secondary": "#3636be"
   },
   "radio-betel-alcala": {
     "primary": "#39c7ef",
-    "secondary": "#132cec"
+    "secondary": "#132ceb"
   },
   "radio-calea-spre-cer": {
     "primary": "#ef3954",
@@ -64,12 +64,12 @@
     "secondary": "#76ef39"
   },
   "radio-ekklesia": {
-    "primary": "#e0474c",
-    "secondary": "#e0a947"
+    "primary": "#db4d51",
+    "secondary": "#dba74d"
   },
   "radio-el-roi": {
-    "primary": "#1351ae",
-    "secondary": "#98793c"
+    "primary": "#1451ae",
+    "secondary": "#98793d"
   },
   "radio-elim": {
     "primary": "#7519a9",
@@ -84,52 +84,52 @@
     "secondary": "#a9197d"
   },
   "radio-emanuel": {
-    "primary": "#536fab",
+    "primary": "#5370ac",
     "secondary": "#563f83"
   },
   "radio-filadelfia": {
     "primary": "#39c8ef",
-    "secondary": "#132ceb"
+    "secondary": "#132deb"
   },
   "radio-filadelfia-christmas": {
     "primary": "#cd5051",
     "secondary": "#af8431"
   },
   "radio-filadelfia-special": {
-    "primary": "#b0c510",
+    "primary": "#afc510",
     "secondary": "#32b30f"
   },
   "radio-flacara-rusaliilor": {
-    "primary": "#a6561c",
-    "secondary": "#9aa61c"
+    "primary": "#a5561d",
+    "secondary": "#99a51d"
   },
   "radio-gosen": {
-    "primary": "#c5885d",
-    "secondary": "#a0a93c"
+    "primary": "#c3885d",
+    "secondary": "#9ca63d"
   },
   "radio-joy": {
-    "primary": "#e67042",
-    "secondary": "#e5db3b"
+    "primary": "#e77041",
+    "secondary": "#e6de3b"
   },
   "radio-levi": {
-    "primary": "#55acd2",
-    "secondary": "#3336c2"
+    "primary": "#57abd1",
+    "secondary": "#3538c0"
   },
   "radio-micul-samaritean": {
     "primary": "#5d85b1",
-    "secondary": "#52448c"
+    "secondary": "#52448d"
   },
   "radio-moody-chicago": {
     "primary": "#76a545",
     "secondary": "#398846"
   },
   "radio-o-noua-sansa": {
-    "primary": "#3d7085",
-    "secondary": "#3d4085"
+    "primary": "#3c7086",
+    "secondary": "#3c3f86"
   },
   "radio-old-christian-radio": {
-    "primary": "#3d7085",
-    "secondary": "#3d4085"
+    "primary": "#3c7086",
+    "secondary": "#3c3f86"
   },
   "radio-philadelphia-clasic": {
     "primary": "#1f34a3",
@@ -153,47 +153,47 @@
   },
   "radio-vocea-credintei": {
     "primary": "#944672",
-    "secondary": "#6461b3"
+    "secondary": "#6562b3"
   },
   "radio-vocea-crestinilor": {
     "primary": "#456c8f",
     "secondary": "#493f83"
   },
   "radio-vocea-sperantei": {
-    "primary": "#628dc6",
+    "primary": "#618dc6",
     "secondary": "#6043bb"
   },
   "rve-bacau": {
-    "primary": "#d74147",
-    "secondary": "#5656ae"
+    "primary": "#d64146",
+    "secondary": "#5354ac"
   },
   "rve-barlad": {
-    "primary": "#d74248",
-    "secondary": "#5556ad"
+    "primary": "#d64247",
+    "secondary": "#5354ac"
   },
   "rve-brasov": {
     "primary": "#ef393f",
-    "secondary": "#5754ad"
+    "secondary": "#5553ac"
   },
   "rve-bucuresti": {
-    "primary": "#6798b6",
-    "secondary": "#4d4997"
+    "primary": "#6295b4",
+    "secondary": "#4a4692"
   },
   "rve-cluj": {
     "primary": "#0f9ab3",
     "secondary": "#0f2cb3"
   },
   "rve-constanta": {
-    "primary": "#ef393e",
-    "secondary": "#5754ad"
+    "primary": "#ef393f",
+    "secondary": "#5654ad"
   },
   "rve-hunedoara": {
     "primary": "#ef393e",
-    "secondary": "#5754ad"
+    "secondary": "#5553ac"
   },
   "rve-ludus": {
-    "primary": "#d74248",
-    "secondary": "#5656ae"
+    "primary": "#d63f45",
+    "secondary": "#5354ac"
   },
   "rve-oradea": {
     "primary": "#b9a56e",
@@ -208,8 +208,8 @@
     "secondary": "#ef3978"
   },
   "rve-piatra-neamt": {
-    "primary": "#d74046",
-    "secondary": "#5555ad"
+    "primary": "#d63d44",
+    "secondary": "#5354ac"
   },
   "rve-predici": {
     "primary": "#b9a46e",
@@ -220,7 +220,7 @@
     "secondary": "#ef3978"
   },
   "rve-sibiu": {
-    "primary": "#ef393e",
+    "primary": "#ef393f",
     "secondary": "#5654ad"
   },
   "rve-soveja": {
@@ -228,8 +228,8 @@
     "secondary": "#5657ae"
   },
   "rve-suceava": {
-    "primary": "#ef393f",
-    "secondary": "#5552ab"
+    "primary": "#ef393e",
+    "secondary": "#5755ad"
   },
   "rve-targoviste": {
     "primary": "#d53e44",
@@ -248,11 +248,11 @@
     "secondary": "#a5c62f"
   },
   "rve-viena-tineri": {
-    "primary": "#d69952",
-    "secondary": "#a8c62f"
+    "primary": "#d79b51",
+    "secondary": "#abcd2f"
   },
   "rve-zalau": {
     "primary": "#ef393e",
-    "secondary": "#5654ad"
+    "secondary": "#5754ad"
   }
 }
