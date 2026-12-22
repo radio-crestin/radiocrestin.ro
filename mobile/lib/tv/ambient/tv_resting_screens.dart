@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../../types/playlist_item.dart';
 import '../home/tv_home_text.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_brand_mark.dart';
 import '../widgets/tv_marquee_text.dart';
 import '../widgets/tv_playing_bars.dart';
@@ -279,10 +279,22 @@ class _TvNowPlayingFlashState extends State<TvNowPlayingFlash>
 
 /// The verse of the day over a picture, after a while with nothing played
 /// and nothing pressed (Apple TV's `DailyVerseView`).
+///
+/// In the lower left corner, the station heard last, in focus: OK plays it
+/// and the verse gives way to its playing screen ([TvPlayLastStation]).
 class TvVerseScreen extends StatelessWidget {
-  const TvVerseScreen({super.key, required this.appear});
+  const TvVerseScreen({
+    super.key,
+    required this.appear,
+    this.lastStation,
+    this.onPlayLast,
+  });
 
   final Animation<double> appear;
+
+  /// The station heard last; none before the first one plays.
+  final Station? lastStation;
+  final VoidCallback? onPlayLast;
 
   @override
   Widget build(BuildContext context) {
@@ -351,10 +363,95 @@ class TvVerseScreen extends StatelessWidget {
             ),
           ),
         ),
+        if (lastStation case final station?)
+          Positioned(
+            left: TvRestingLayout.sideInset,
+            bottom: TvRestingLayout.bottomInset,
+            child: FadeTransition(
+              opacity: appear,
+              child: TvPlayLastStation(station: station, onPlay: onPlayLast),
+            ),
+          ),
         // Dimmed all over already: no shade of its own.
         TvBrandInCorner(opacity: appear),
         TvNightDim(appear: appear),
       ],
+    );
+  }
+}
+
+/// The station heard last, on the verse of the day: its logo, its name and
+/// a play symbol, black on a white capsule, as a control in focus. It is
+/// the screen's only control: the resting screen takes OK for it
+/// (`TvIdleLayer`), any other press wakes the screen (the user: "on the
+/// Bible verse, display in the bottom left corner a way to open the last
+/// played station and that to be focused, on tap it will start it's
+/// playback"). Apple TV's verse has the same.
+class TvPlayLastStation extends StatelessWidget {
+  const TvPlayLastStation({super.key, required this.station, this.onPlay});
+
+  final Station station;
+  final VoidCallback? onPlay;
+
+  static const _logoSide = 34.0;
+  static const _height = _logoSide + 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final String name = station.title;
+    final logo = TvArtwork.logo(station);
+    return Semantics(
+      button: true,
+      focused: true,
+      label: 'Ascultă $name',
+      onTap: onPlay,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onPlay,
+        child: Container(
+          height: _height,
+          padding: const EdgeInsets.fromLTRB(7, 7, 16, 7),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(_height / 2),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x66000000), blurRadius: 20, offset: Offset(0, 8)),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(_logoSide / 2),
+                child: SizedBox.square(
+                  dimension: _logoSide,
+                  child: logo == null
+                      ? const ColoredBox(color: TvColors.surfaceVariant)
+                      : Image(image: logo, fit: BoxFit.cover),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.play_arrow_rounded,
+                  color: Colors.black, size: 24),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -542,8 +639,8 @@ class _NowPlaying extends StatelessWidget {
   Widget build(BuildContext context) {
     final station = playing.station;
     final item = playing.playlistItem;
-    // The station's line, the song's (the station's name without one) and
-    // the artist's, always: nothing moves when a song starts or ends.
+    // The artist's line, the song's and the station's, always, the first
+    // two empty without a song: nothing moves when a song starts or ends.
     final song = TvHomeText.song(station);
     final title = item?.title ?? song.title;
     final artist = station.isPlaylist ? '' : song.artist;
@@ -584,7 +681,8 @@ class _NowPlaying extends StatelessWidget {
   }
 }
 
-/// A playlist item's picture when it has one, else the station's.
+/// The station's logo at once, then a playlist item's picture or the
+/// song's once loaded ([TvArtwork]).
 class _Artwork extends StatelessWidget {
   const _Artwork({required this.station, required this.item});
 
@@ -593,19 +691,11 @@ class _Artwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final thumb = item?.thumbnailUrl;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
-      child: thumb != null && thumb.isNotEmpty
-          ? ExtendedImage.network(thumb,
-              key: ValueKey(thumb),
-              cache: true,
-              cacheWidth: 260,
-              fit: BoxFit.cover)
-          : KeyedSubtree(
-              key: ValueKey('station-${station.id}'),
-              child: station.displayThumbnail(cacheWidth: 260),
-            ),
+    // The cards' size: the song's picture comes from memory.
+    return TvArtwork(
+      key: ValueKey(station.id),
+      station: station,
+      itemPicture: item?.thumbnailUrl,
     );
   }
 }
@@ -651,6 +741,27 @@ class _SongAndStation extends StatelessWidget {
           const TvRestingLyricsNotice(),
           const SizedBox(height: 7),
         ],
+        // Too long, a line ends in "…" and now and then slides to its end;
+        // the song's later, so the two don't move together. Laid out also
+        // when empty (blank), so the block keeps its height and the lines
+        // their place, as Apple TV's: the artist, the song, the station.
+        TvMarqueeText(TvHomeText.keepsLine(artist),
+            truncatesAtRest: true,
+            style: const TextStyle(
+              color: Color(0xD9FFFFFF),
+              fontSize: 14,
+              shadows: _textShadow,
+            )),
+        TvMarqueeText(TvHomeText.keepsLine(title),
+            truncatesAtRest: true,
+            startDelay: const Duration(seconds: 6),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              shadows: _textShadow,
+            )),
+        const SizedBox(height: 4),
         Row(
           children: [
             Text(station.toUpperCase(), style: _stationStyle),
@@ -667,27 +778,6 @@ class _SongAndStation extends StatelessWidget {
             TvPlayingBars(isPlaying: isPlaying, height: 10),
           ],
         ),
-        const SizedBox(height: 4),
-        // Too long, a line ends in "…" and now and then slides to its end;
-        // the artist's later, so the two don't move together.
-        TvMarqueeText(title,
-            truncatesAtRest: true,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              shadows: _textShadow,
-            )),
-        // Laid out even without an artist (blank), so the block keeps its
-        // height and the lines above it their place.
-        TvMarqueeText(artist.isEmpty ? ' ' : artist,
-            truncatesAtRest: true,
-            startDelay: const Duration(seconds: 6),
-            style: const TextStyle(
-              color: Color(0xD9FFFFFF),
-              fontSize: 14,
-              shadows: _textShadow,
-            )),
       ],
     );
   }

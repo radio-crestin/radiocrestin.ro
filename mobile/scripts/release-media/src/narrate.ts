@@ -27,6 +27,13 @@ function loadModel(): Promise<KokoroTTS> {
 /** Romanian words Kokoro would read the English way, respelled so they sound right. */
 const PRONUNCIATIONS: [RegExp, string][] = [
   [/\bCre[sș]tin\b/gi, "Kreshteen"],
+  // Settings and buttons named in 1.6.3's narration.
+  [/\bRecenzii\b/g, "Reh-chen-zee"],
+  [/\bVersuri\b/g, "Vehr-soo-ree"],
+  [/\bPosturi afi[sș]ate\b/gi, "Postoori afeeshahteh"],
+  [/\bAranjare\b/g, "Arahnzhahreh"],
+  [/\bCategorii\b/g, "Kahtehgoree"],
+  [/\bPentru tine\b/gi, "Pentroo teeneh"],
 ];
 
 const spoken = (text: string) =>

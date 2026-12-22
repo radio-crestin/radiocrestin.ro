@@ -533,7 +533,8 @@ final class SongClockTests: XCTestCase {
         let before = StubAPIProtocol.requestedURLs.count
         appState.selectStation(station)
         let fetched = await historyFetched(after: before)
-        let isIdle = await eventually { !appState.isLoading }
+        // The refresh's sync, not `isLoading`: that is only the first load.
+        let isIdle = await eventually { !appState.isSyncing }
         await letQueuedWorkRun()
         XCTAssertTrue(fetched && isIdle, "\(paths(after: before))")
     }
@@ -876,9 +877,11 @@ final class SongClockTests: XCTestCase {
         _ appState: AppState,
         after count: Int
     ) async -> Bool {
+        // Done once its sync is: `isLoading` is only the first load, and a
+        // refresh asked for during the sync waits for it to end.
         await eventually {
             self.paths(after: count).contains("/api/v1/stations")
-                && !appState.isLoading
+                && !appState.isSyncing
         }
     }
 

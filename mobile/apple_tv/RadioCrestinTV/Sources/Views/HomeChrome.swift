@@ -1,15 +1,14 @@
 import SwiftUI
 
-/// The station page's controls: the buttons of the station it shows (the
-/// station before it, play or pause, the station after it, the song's
-/// like and dislike, its lyrics), a playlist's line and its item's
-/// scrubber, and the corner's buttons on the brand's line ("Toate
-/// posturile", the favorite, the playing screen, Settings), the songs or
-/// the playlist, sharing, the fireplace and the sleep timer in the menu
-/// that opens under Settings.
-///
-/// The corner is reached by Up from the topmost control, or Right past
-/// the last button. Down from it comes back to play.
+/// The station page's controls, all on the band's line (the user: "move
+/// the favorite to the bottom, remove the all stations and the x button,
+/// move settings also in the bottom section"): the station before it, play
+/// or pause, the station after it; the song's like and dislike; the
+/// station's favorite and Settings, whose menu opens above it (the songs or
+/// the playlist, sharing, reviews, lyrics, the fireplace, the sleep timer,
+/// all the settings). A playlist item's scrubber stands in the artist's
+/// line; a playlist's items open by themselves when its card is pressed.
+/// Back goes to the list.
 ///
 /// It takes focus only while the station page shows (`isActive`); under
 /// it the list keeps its own (see `HomeView`).
@@ -40,54 +39,74 @@ struct HomeChrome: View {
 
     let onOpenSettings: () -> Void
     let onCommand: (HomeCommand) -> Void
-    /// "Toate posturile": back to the list, as the remote's Back.
-    let onBack: () -> Void
     /// Changed when the screensaver ends: the control here that held the
     /// focus before takes it back (see `HomeView.refocus`).
     var refocus: UUID? = nil
     /// Changed when a card tuned a station in: play takes the focus.
     var playFocus: UUID? = nil
+    /// Changed when a playlist's items should take the focus: its card was
+    /// pressed, or a playlist of YouTube clips' play.
+    var itemsFocus: UUID? = nil
+    /// One of the controls here took the focus.
+    var onTookFocus: () -> Void = {}
     /// The page's focus scope, where play holds the default focus.
     let focusScope: Namespace.ID
 
     private typealias Control = HomeControl
 
     @State private var isSharing = false
+    @State private var showsReviews = false
+    /// The station's recent songs, in a sheet.
     @State private var showsList = false
+    /// Gives the focus to the playlist's row (`PlaylistShelf.refocus`).
+    @State private var shelfFocus = 0
+    @State private var youTubeStatus: YouTubeOpenStatus?
+    /// The song whose wrong lyrics the listener reports, from the menu.
+    @State private var reportedSong: LyricsReportSong?
 
     @FocusState private var focused: Control?
     /// The last of the controls here to hold the focus.
     @State private var lastControl: Control?
     /// Until when a tune-in keeps play in focus while the page settles.
     @State private var seatsPlayUntil: Date?
+    /// The menu under Settings is open: a press on Settings opened it (the
+    /// user: "the quick settings menu should be opened on click not on
+    /// hover"). It closes as the focus leaves Settings and the menu.
+    @State private var isMenuOpen = false
+    /// Where Settings stands: its menu opens above it.
+    @State private var settingsFrame: CGRect = .zero
+    @ObservedObject private var screen = PlayerScreenModel.shared
 
     var body: some View {
         let hero = appState.homeHero(in: shelves)
         ZStack(alignment: .topLeading) {
-            if let hero, hero.station.kind == .playlist {
-                // The line under the title: the playlist's items, to play
-                // another one.
-                HeroLineButton(
-                    text: hero.station.cardSubtitle,
-                    isFocusable: takesFocus
-                ) { showsList = true }
-                .focused($focused, equals: .playlist)
-                .padding(.leading, HomeLayout.heroTextLeading)
-                .padding(.top, HomeLayout.heroSubtitleTop)
+            if let hero, hero.station.kind == .playlist, isActive {
+                shelf(for: hero.station)
+                    // Its items kept in step with the server while they show.
+                    .onAppear { player.playlistPageOpened() }
+                    .onDisappear { player.playlistPageClosed() }
+                    .padding(.leading, AmbientLayout.sideInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: HomeLayout.shelfBottom, alignment: .bottom)
             }
             if let hero, hasScrubber(hero.station) {
+                // In the artist's line, a playlist item having none: the
+                // band stands as high as a radio's (the user: "make sure
+                // that the media control height is the same like the
+                // others").
                 VodScrubber(
                     position: player.vodPosition,
                     duration: player.vodDuration,
+                    isInline: true,
                     onSeek: player.seek(to:),
                     onPress: player.togglePlayPause
                 )
                 .focused($focused, equals: .scrubber)
                 .disabled(!takesFocus)
-                // From the lines' left edge, between them and the buttons.
-                .frame(width: HomeLayout.heroLinesWidth, alignment: .leading)
+                .frame(width: HomeLayout.heroLinesWidth, height: AmbientLayout.artistHeight,
+                       alignment: .leading)
                 .padding(.leading, HomeLayout.heroTextLeading)
-                .padding(.top, HomeLayout.scrubberTop)
+                .padding(.top, HomeLayout.heroSubtitleTop)
             }
             if let hero {
                 buttons(for: hero.station)
@@ -99,21 +118,49 @@ struct HomeChrome: View {
                     .focusSection()
                     .padding(.top, HomeLayout.heroControlsTop)
             }
-            corner(hero: hero?.station)
+            if let station = hero?.station, showsMenu, takesFocus {
+                settingsMenu(station: station)
+            }
         }
+        .coordinateSpace(.named(Self.space))
+        .animation(.cornerMenu, value: showsMenu)
+        // The Banner's: they go as the screen rests, and come back at a
+        // press, as `PlayerScreenMotion` moves the screen.
+        .opacity(screen.isResting ? 0 : 1)
         .fullScreenCover(isPresented: $isSharing) {
             if let station = hero?.station {
                 StationShareSheet(station: station, onDismiss: { isSharing = false })
                     .presentationBackground(.clear)
             }
         }
+        .stationReviewsCover(isPresented: $showsReviews, station: hero?.station)
+        .fullScreenCover(item: $reportedSong) { song in
+            LyricsReportSheet(song: song, onDismiss: { reportedSong = nil })
+                .presentationBackground(.clear)
+        }
+        #if DEBUG
+        .task(id: hero?.station.songId) {
+            if DebugLaunch.reportLyrics != nil, let station = hero?.station,
+               LyricsToggle.shows(for: station) {
+                reportedSong = LyricsReportSong(station: station)
+            }
+        }
+        .task(id: isActive && !screen.isResting) {
+            guard DebugLaunch.opensSettingsMenu, isActive, !screen.isResting,
+                  let station = hero?.station else { return }
+            // Past the wake's own focus on play (`settling`).
+            try? await Task.sleep(for: .seconds(2))
+            // As a press does: Settings in focus first, its menu then.
+            focused = .settings
+            try? await Task.sleep(for: .milliseconds(300))
+            openMenu(on: menuRows(for: station).first)
+        }
+        #endif
 
         .frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
         )
-        // The brand in its place, as on the list.
-        .brandInCorner()
-        .accessibilityHidden(!isActive)
+        .accessibilityHidden(!isActive || screen.isResting)
         .onChange(of: focused) { _, control in
             focusMoved(to: control)
         }
@@ -123,8 +170,21 @@ struct HomeChrome: View {
         .onChange(of: playFocus) { _, _ in
             if hero != nil { focusPlayAfterTuneIn() }
         }
-        // The new station's buttons replace the old ones (a playlist adds
-        // its progress bar above them): play takes the focus again.
+        // Another station: the songs were the last one's.
+        .onChange(of: hero?.station.id) { _, _ in
+            showsList = false
+            youTubeStatus = nil
+        }
+        .onChange(of: itemsFocus) { _, _ in
+            Task { @MainActor in
+                // Past the tune-in's own seating of play (`settling`).
+                try? await Task.sleep(for: .milliseconds(600))
+                seatsPlayUntil = nil
+                shelfFocus += 1
+            }
+        }
+        // The new station's buttons replace the old ones (a playlist's item
+        // adds its progress): play takes the focus again.
         .onChange(of: hero.map { "\($0.station.id)/\(hasScrubber($0.station))" }) { _, _ in
             seatPlayIfSettling()
         }
@@ -138,10 +198,15 @@ struct HomeChrome: View {
     private func focusPlayAfterTuneIn() {
         guard !isLocked else { return }
         seatsPlayUntil = .now.addingTimeInterval(Self.settling)
+        // Asked in the update that shows the page, not a moment later: on
+        // an Apple TV 4K busy tuning the station in, that moment lasted
+        // 1.4 s. The card pressed keeps the focus until play takes it
+        // (`HomeView.openStationPage`), so it goes from the card straight
+        // to play.
+        focused = .play
         Task { @MainActor in
-            // Focusable first: the page has just come up.
             try? await Task.sleep(for: .milliseconds(60))
-            focused = .play
+            seatPlayIfSettling()
             // Once more after the fade, should the focus have slipped.
             try? await Task.sleep(for: .milliseconds(400))
             seatPlayIfSettling()
@@ -165,112 +230,130 @@ struct HomeChrome: View {
             lastControl,
             hasButtons: station != nil,
             hasScrubber: station.map(hasScrubber) ?? false,
-            hasPlaylist: station?.kind == .playlist,
-            hasLyrics: station.map(LyricsButton.shows(for:)) ?? false,
-            hasSubtitles: !player.subtitles.options.isEmpty,
-            hasRatings: showsSongRatings
+            hasRatings: showsSongRatings(for: station)
         )
     }
 
     private var takesFocus: Bool { isActive && !isLocked }
 
-    // MARK: - The top right corner
+    // MARK: - Settings' menu
 
-    /// "Toate posturile", the station's favorite, the screensaver now, then
-    /// Settings, on the brand's line; the rest opens under Settings
-    /// (`settings(firstRow:isFocusable:)`, `menu(rows:station:)`).
-    private func corner(hero station: Station?) -> some View {
-        // Up from the topmost control reaches the top line, on "Toate
-        // posturile" (`focusMoved`); Right from there, these.
-        let reachable = takesFocus
+    private static let space = "chrome"
+
+    /// Above Settings, its first row nearest to it, as it grows out of it.
+    /// In the layout, not drawn over the page from Settings: the focus
+    /// engine goes by the rows' laid-out places.
+    private func settingsMenu(station: Station) -> some View {
         let rows = menuRows(for: station)
-        return VStack(alignment: .trailing, spacing: CornerMenuLayout.gap) {
-            HStack(alignment: .top, spacing: CircleControl.gap) {
-                allStations(isFocusable: reachable)
-                if let station {
-                    let isFavorite = appState.isFavorite(station)
-                    cornerButton(.favorite, isFavorite ? "heart.fill" : "heart",
-                                 isFavorite ? "Favorit" : "Adaugă la favorite",
-                                 tint: isFavorite ? Theme.primary : Theme.textPrimary,
-                                 isFocusable: reachable) {
-                        appState.toggleFavorite(station)
-                    }
-                }
-                settings(firstRow: rows.first, isFocusable: reachable)
-            }
-            // In the layout under Settings, not drawn over the page from
-            // it: the focus engine went by its rows' laid-out places, and
-            // Down from one went to the page's buttons.
-            if showsMenu, reachable {
-                CornerMenuPanel { menu(rows: rows, station: station) }
-                    .focusSection()
-                    .transition(.cornerMenu)
-            }
-        }
-        .animation(.cornerMenu, value: showsMenu)
-        .padding(.trailing, HomeLayout.margin)
-        .padding(.top, HomeLayout.topBarTop)
-        .frame(maxWidth: .infinity, alignment: .topTrailing)
-        // Across the screen: Up from anywhere under it lands here.
-        .focusSection()
-        // Over the page: the menu hangs over the station's lines.
-        .zIndex(1)
+        return CornerMenuPanel { menu(rows: rows, station: station) }
+            .focusSection()
+            .transition(.menuAbove)
+            .padding(.leading, settingsFrame.minX)
+            .padding(.bottom, AmbientLayout.screenHeight - settingsFrame.minY + CornerMenuLayout.gap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .zIndex(1)
     }
 
     // MARK: - Settings and its menu
 
-    /// Whether the menu under Settings shows: while the focus is on
+    /// Whether the menu under Settings shows: opened, and the focus on
     /// Settings or in the menu.
     private var showsMenu: Bool {
-        focused == .settings || (focused?.isInMenu ?? false)
+        isMenuOpen && (focused == .settings || (focused?.isInMenu ?? false))
     }
 
-    /// Settings, its menu opening under it as the focus reaches it (the
-    /// user: "melodii recente, distribuie, semineu, somn should be moved
-    /// in an automatically opened menu when going to settings"). A press
-    /// on Settings still opens all of them.
-    private func settings(firstRow: Control?, isFocusable: Bool) -> some View {
-        CornerSlot(name: "Setări", isFocused: focused == .settings) {
-            CircleControl(
-                icon: "gearshape",
-                label: "Setări",
-                isFocusable: isFocusable,
-                size: HomeLayout.cornerButtonSide,
-                action: onOpenSettings
-            )
-            .focused($focused, equals: .settings)
-            .onMoveCommand { direction in
-                // Down: into the menu, on its first row.
-                if direction == .down, let firstRow { focused = firstRow }
-            }
+    /// Settings: a press opens its menu above it, on its first row (the
+    /// user: "melodii recente, distribuie, semineu, somn should be moved in
+    /// a menu"; "opened on click not on hover"); "Toate setările" there
+    /// opens all of them. Its name hides while the menu shows.
+    private func settings(for station: Station) -> some View {
+        let firstRow = menuRows(for: station).first
+        return CircleControl(
+            icon: "gearshape",
+            label: "Setări",
+            isFocusable: takesFocus,
+            size: HomeLayout.heroSmallSide
+        ) {
+            openMenu(on: firstRow)
+        }
+        .focused($focused, equals: .settings)
+        .focusedName("Setări", isFocused: focused == .settings && !showsMenu,
+                     side: HomeLayout.heroSmallSide)
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Self.space)) }) {
+            settingsFrame = $0
+        }
+        .onMoveCommand { direction in
+            // Up: into the open menu, on its first row.
+            if direction == .up, showsMenu, let firstRow { focused = firstRow }
+        }
+    }
+
+    /// The station's favorite.
+    private func favorite(_ station: Station) -> some View {
+        let isFavorite = appState.isFavorite(station)
+        return control(.favorite, isFavorite ? "heart.fill" : "heart",
+                       isFavorite ? "Favorit" : "Adaugă la favorite",
+                       side: HomeLayout.heroSmallSide,
+                       tint: isFavorite ? Theme.primary : Theme.textPrimary) {
+            appState.toggleFavorite(station)
+        }
+    }
+
+    /// The menu opens, the focus on its first row once it is laid out; a
+    /// press while it is open closes it.
+    private func openMenu(on firstRow: Control?) {
+        guard !showsMenu else {
+            isMenuOpen = false
+            return
+        }
+        isMenuOpen = true
+        guard let firstRow else { return }
+        Task { @MainActor in
+            if isMenuOpen { focused = firstRow }
         }
     }
 
     /// The menu's rows, top to bottom: the songs (or the playlist), sharing,
-    /// the fireplace when it can show, the sleep timer, all the settings.
+    /// the station's reviews, the words on the playing screen, the fireplace when it can show, the
+    /// sleep timer, all the settings.
     private func menuRows(for station: Station?) -> [Control] {
         var rows: [Control] = []
-        // The recent songs come from the API: none under maintenance. A
-        // playlist's items come with the catalog.
-        if let station, station.kind == .playlist || appState.maintenance == nil {
-            rows.append(.list)
+        if let station {
+            // The recent songs, the reviews and a lyrics report need the
+            // API: none under maintenance. A playlist's items stand over
+            // the band (`PlaylistShelf`).
+            let hasAPI = appState.maintenance == nil
+            if station.kind != .playlist, hasAPI { rows.append(.list) }
+            rows.append(.share)
+            if hasAPI { rows.append(.reviews) }
+            // A video's subtitles, when it has some.
+            if !player.subtitles.options.isEmpty { rows.append(.subtitles) }
+            // The words on the playing screen; a video rests into itself,
+            // and YouTube clips have none.
+            if station.kind != .tv, !station.hasOnlyUnplayableItems { rows.append(.lyrics) }
+            // Its words are wrong: a report, when the song has some.
+            if hasAPI, station.kind != .tv, LyricsToggle.shows(for: station) {
+                rows.append(.reportLyrics)
+            }
         }
-        if station != nil { rows.append(.share) }
         if fire.showsButton { rows.append(.fireplace) }
         if station != nil { rows.append(.sleep) }
         rows.append(.allSettings)
+        // Last, as tvOS's own sheets end (the user: "in the settings, the
+        // last option should be to close it").
+        rows.append(.closeMenu)
         return rows
     }
 
+    /// Bottom to top from Settings: the first row stands nearest to it.
     @ViewBuilder
     private func menu(rows: [Control], station: Station?) -> some View {
-        ForEach(rows, id: \.self) { row in
+        ForEach(rows.reversed(), id: \.self) { row in
             menuRow(row, station: station)
                 .focused($focused, equals: row)
                 .onMoveCommand { menuMoved($0, from: row, rows: rows) }
-                // Back: the menu closes, the focus on the corner's button
-                // before Settings.
-                .onExitCommand { focused = beforeSettings }
+                // Back: the menu closes, the focus on Settings.
+                .onExitCommand(perform: closeMenu)
         }
     }
 
@@ -278,86 +361,62 @@ struct HomeChrome: View {
     private func menuRow(_ row: Control, station: Station?) -> some View {
         switch row {
         case .list:
-            let isPlaylist = station?.kind == .playlist
-            CornerMenuRow(icon: isPlaylist ? "list.bullet" : "music.note.list",
-                          title: isPlaylist ? "Listă de redare" : "Melodii recente") {
+            CornerMenuRow(icon: "music.note.list", title: "Melodii recente") {
                 showsList = true
             }
         case .share:
             CornerMenuRow(icon: "square.and.arrow.up", title: "Distribuie") {
                 isSharing = true
             }
+        case .reviews:
+            if let station {
+                StationReviewsMenuRow(station: station) { showsReviews = true }
+            }
+        case .subtitles:
+            SubtitlesMenuRow(subtitles: player.subtitles)
+        case .lyrics:
+            LyricsMenuRow(settings: ambient)
+        case .reportLyrics:
+            CornerMenuRow(icon: "exclamationmark.bubble", title: "Raportează versurile") {
+                reportedSong = station.map(LyricsReportSong.init(station:))
+            }
         case .fireplace:
             FireplaceMenuRow(settings: fireplace)
         case .sleep:
             SleepMenuRow(nightModes: nightModes)
-        default:
+        case .allSettings:
             CornerMenuRow(icon: "gearshape", title: "Toate setările", action: onOpenSettings)
+        case .closeMenu:
+            CornerMenuRow(icon: "checkmark", title: "Gata", action: closeMenu)
+        default:
+            EmptyView()
         }
     }
 
-    /// Inside the menu, the remote moves along its rows, one at a time
-    /// (left to the focus engine, Down from a row hanging over the page
-    /// went to the page's buttons under it): Up from the first row stays
-    /// (Settings would only give the focus back to it), Down from the last
-    /// goes to the station's buttons, and Left leaves it for the corner's
-    /// button before Settings.
+    /// The menu closes, the focus back on Settings.
+    private func closeMenu() {
+        isMenuOpen = false
+        focused = .settings
+    }
+
+    /// Inside the menu, the remote moves along its rows, one at a time (left
+    /// to the focus engine, a row over the page's lines went to them): Down
+    /// from the first row goes back to Settings and closes it (the user:
+    /// "when going out of it, close it automatically"), Up goes on to the
+    /// next row, Left leaves it for the favorite.
     private func menuMoved(_ direction: MoveCommandDirection, from row: Control, rows: [Control]) {
         guard let index = rows.firstIndex(of: row) else { return }
         switch direction {
-        case .up:
-            focused = index > 0 ? rows[index - 1] : row
-        case .down where index < rows.count - 1:
-            focused = rows[index + 1]
+        case .down where index > 0:
+            focused = rows[index - 1]
         case .down:
-            downToPlay(.down)
+            closeMenu()
+        case .up where index < rows.count - 1:
+            focused = rows[index + 1]
         case .left:
-            focused = beforeSettings
-        case .right:
+            focused = .favorite
+        default:
             focused = row
-        @unknown default:
-            break
-        }
-    }
-
-    /// "Toate posturile", first of the corner's buttons, a round icon as
-    /// the others, its name under it only while in focus (the user: "remove
-    /// toate posturile label, make it just an icon there"): back to the
-    /// list, as the remote's Back. Up from the page's topmost control lands
-    /// on it (`focusMoved`).
-    private func allStations(isFocusable: Bool) -> some View {
-        cornerButton(.back, "square.grid.2x2", "Toate posturile",
-                     isFocusable: isFocusable, action: onBack)
-    }
-
-    /// Down from the menu's last row: play.
-    private func downToPlay(_ direction: MoveCommandDirection) {
-        if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
-    }
-
-    private func cornerButton(
-        _ control: Control,
-        _ symbol: String,
-        _ name: String,
-        tint: Color = Theme.textPrimary,
-        isFocusable: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        CornerSlot(name: name, isFocused: focused == control) {
-            CircleControl(
-                icon: symbol,
-                tint: tint,
-                isSelected: tint == Theme.primary,
-                label: name,
-                isFocusable: isFocusable,
-                size: HomeLayout.cornerButtonSide,
-                action: action
-            )
-            .focused($focused, equals: control)
-            .onMoveCommand { direction in
-                // Down: back to playback.
-                if direction == .down, appState.homeHero(in: shelves) != nil { focused = .play }
-            }
         }
     }
 
@@ -370,9 +429,9 @@ struct HomeChrome: View {
             isCurrent: appState.currentStation?.id == station.id,
             isPaused: appState.isPlaybackPaused
         )
-        let play = HomeHeroText.playButton(
-            kind: station.kind, playback: playback
-        )
+        let picksClip = station.hasOnlyUnplayableItems
+        let play = picksClip
+            ? "Alege un clip" : HomeHeroText.playButton(kind: station.kind, playback: playback)
         // Centred on one line: the play button is the larger one.
         return HStack(alignment: .center, spacing: CircleControl.gap) {
             slot(width: HomeLayout.heroButtonSide) {
@@ -384,7 +443,7 @@ struct HomeChrome: View {
                 CircleControl(
                     icon: "play.fill",
                     isPrimary: true,
-                    systemPause: HomeHeroText.playButtonPauses(
+                    systemPause: !picksClip && HomeHeroText.playButtonPauses(
                         kind: station.kind, playback: playback
                     ),
                     label: play,
@@ -405,7 +464,7 @@ struct HomeChrome: View {
             }
             // The song's, set apart from playback. Not under maintenance:
             // the API takes no review then.
-            if showsSongRatings {
+            if showsSongRatings(for: station) {
                 let rating = songRatings.rating(of: station)
                 control(.like, rating == .liked ? "hand.thumbsup.fill" : "hand.thumbsup",
                         "Îmi place", side: HomeLayout.heroSmallSide,
@@ -419,37 +478,10 @@ struct HomeChrome: View {
                     songRatings.press(.disliked, for: station)
                 }
             }
-            // The playing screen at once, after the song's buttons (the
-            // user: "move ascunde butoanele after the dislike button"); it
-            // also comes by itself after `RestDelay.onPlayer`.
-            control(.rest, "sparkles.tv", "Ascunde butoanele",
-                    side: HomeLayout.heroSmallSide) {
-                onCommand(.restNow)
-            }
-            // Set apart from playback by itself when the song's are gone.
-            .padding(.leading, showsSongRatings ? 0 : HomeLayout.heroGroupGap - CircleControl.gap)
-            // The words on the playing screen, on or off. Its place stays
-            // when the song has none: nothing moves.
-            LyricsButton(
-                station: station,
-                settings: ambient,
-                size: HomeLayout.heroSmallSide
-            )
-            .disabled(!takesFocus)
-            .focused($focused, equals: .lyrics)
-            .focusedName(LyricsButton.name(isOn: ambient.showsRestingLyrics),
-                         isFocused: focused == .lyrics, side: HomeLayout.heroSmallSide)
-            // A video's subtitles, when its stream has some (the user: "the
-            // subtitles doesn't work"): the station page had lost the
-            // button the full-screen player has.
-            SubtitlesButton(
-                subtitles: player.subtitles,
-                size: HomeLayout.heroSmallSide,
-                isFocusable: takesFocus
-            )
-            .focused($focused, equals: .subtitles)
-            .focusedName("Subtitrări", isFocused: focused == .subtitles,
-                         side: HomeLayout.heroSmallSide)
+            // The station's, set apart from the song's.
+            favorite(station)
+                .padding(.leading, HomeLayout.heroGroupGap - CircleControl.gap)
+            settings(for: station)
         }
         .sheet(isPresented: $showsList) { listSheet(for: station) }
         // The history of the station shown at launch, not tuned in yet:
@@ -457,44 +489,79 @@ struct HomeChrome: View {
         .task(id: station.slug) {
             await appState.loadSongHistoryIfNeeded(for: station.slug)
         }
+        // The words of the song heard, ready for the playing screen.
+        .task(id: station.songId) {
+            await LyricsToggle.preload(for: station)
+        }
     }
 
     // MARK: - Recent songs, a playlist's items
 
-    /// The station's last songs, or a playlist's items, in a sheet: the
-    /// page stays the station that plays. The list fills the sheet, with
-    /// no "Gata" under it: Back closes it.
-    @ViewBuilder
+    /// The station's last songs, in a sheet: the page stays the station
+    /// that plays. The list fills the sheet, with no "Gata" under it: Back
+    /// closes it.
     private func listSheet(for station: Station) -> some View {
-        if station.kind == .playlist {
-            let isCurrent = appState.currentStation?.id == station.id
-            PlaylistItemsList(
-                stationId: station.id,
-                items: isCurrent ? player.playlistItems : (station.playlistItems ?? []),
+        RecentSongsSheet(
+            station: station,
+            songHistory: appState.songHistory,
+            heardNow: appState.heardClock.heardNow(at:),
+            onAppear: {
+                Task { await appState.loadSongHistoryIfNeeded(for: station.slug) }
+            },
+            onNearEnd: {
+                Task { await appState.loadOlderSongHistory(for: station.slug) }
+            }
+        )
+    }
+
+    /// A playlist's items over the band: its own, played here, or a
+    /// playlist of YouTube clips, opened in the YouTube app.
+    @ViewBuilder
+    private func shelf(for station: Station) -> some View {
+        let isCurrent = appState.currentStation?.id == station.id
+        if station.hasOnlyUnplayableItems {
+            let clips = (station.playlistItems ?? []).filter(\.isYouTube)
+            PlaylistShelf(
+                heading: "Clipuri",
+                items: clips,
+                currentIndex: -1,
+                isPlaying: false,
+                isFocusable: takesFocus,
+                status: youTubeStatus,
+                refocus: shelfFocus,
+                onHoldsFocus: shelfHoldsFocus
+            ) { openInYouTube(clips[$0]) }
+        } else {
+            PlaylistShelf(
+                heading: "Playlist",
+                items: isCurrent ? player.playlistItems : station.playableItems,
                 currentIndex: isCurrent ? player.playlistIndex : -1,
                 isPlaying: isCurrent && player.wantsToPlay,
-                visibleRows: 8.5,
-                onPlay: { index in
-                    if isCurrent { player.playItem(at: index) } else { onCommand(.playPause(station)) }
-                    showsList = false
-                },
-                onPrevStation: {},
-                onNextStation: {}
-            )
-            .frame(width: 900)
-            .padding(Theme.Spacing.xxl)
-        } else {
-            RecentSongsSheet(
-                station: station,
-                songHistory: appState.songHistory,
-                heardNow: appState.heardClock.heardNow(at:),
-                onAppear: {
-                    Task { await appState.loadSongHistoryIfNeeded(for: station.slug) }
-                },
-                onNearEnd: {
-                    Task { await appState.loadOlderSongHistory(for: station.slug) }
-                }
-            )
+                isFocusable: takesFocus,
+                refocus: shelfFocus,
+                onHoldsFocus: shelfHoldsFocus
+            ) { index in
+                if isCurrent { player.playItem(at: index) } else { onCommand(.playPause(station)) }
+            }
+        }
+    }
+
+    /// The row holds the focus: the page does, and the screen rests after
+    /// the listener's own delay there, not `RestDelay.soon`, while they
+    /// pick.
+    private func shelfHoldsFocus(_ holds: Bool) {
+        guard holds else { return }
+        isMenuOpen = false
+        onTookFocus()
+        PlayerFocus.shared.set(false)
+        focus.controlsTookFocus()
+    }
+
+    private func openInYouTube(_ item: PlaylistItem) {
+        youTubeStatus = .opening
+        Task {
+            let opened = await YouTubeLink.open(item)
+            youTubeStatus = opened ? nil : .failed
         }
     }
 
@@ -539,73 +606,37 @@ struct HomeChrome: View {
     // MARK: - Focus
 
     private func focusMoved(to control: Control?) {
-        switch control {
-        case let control? where HomeControl.upLandsOnAllStations(from: lastControl, to: control):
-            // Up from the page: "Toate posturile" first, whichever corner
-            // button tvOS found above (the user: "when going up, focus on
-            // toate posturile button").
-            focused = .back
-        case .settings:
-            lastControl = .settings
-            PlayerFocus.shared.set(false)
-            focus.controlsTookFocus()
-            openMenuOnFirstRow()
-        case .some(let control):
-            lastControl = control
-            PlayerFocus.shared.set(!control.isInCorner)
-            focus.controlsTookFocus()
-        case nil:
-            break
-        }
-    }
-
-    /// The focus that reaches Settings goes on to the menu's first row
-    /// (the user: "when hovering over settings, go directly to the first
-    /// item"); the menu is laid out a moment after Settings takes the
-    /// focus, so the row takes it on the next turn of the run loop.
-    private func openMenuOnFirstRow() {
-        let station = appState.homeHero(in: shelves)?.station
-        guard let first = menuRows(for: station).first else { return }
-        Task { @MainActor in
-            if focused == .settings { focused = first }
-        }
+        // Out of Settings and its menu, the menu closes.
+        if control != .settings, !(control?.isInMenu ?? false) { isMenuOpen = false }
+        guard let control else { return }
+        onTookFocus()
+        lastControl = control
+        // In Settings' menu the listener reads: the screen rests after
+        // their own delay there.
+        PlayerFocus.shared.set(!control.isInMenu)
+        focus.controlsTookFocus()
     }
 
     /// The song's like and dislike: not while the API is under
-    /// maintenance.
-    private var showsSongRatings: Bool { appState.maintenance == nil }
-
-    /// The corner's button before Settings, where the focus goes leaving
-    /// the menu sideways or with Back.
-    private var beforeSettings: Control {
-        appState.homeHero(in: shelves) != nil ? .favorite : .back
+    /// maintenance, nor for YouTube clips, which have no song.
+    private func showsSongRatings(for station: Station?) -> Bool {
+        appState.maintenance == nil && station?.hasOnlyUnplayableItems != true
     }
 }
 
 /// What takes focus at the top of the home screen (`HomeChrome`).
 enum HomeControl: Hashable {
-    case back, favorite, rest, settings
+    case favorite, settings
     /// The rows of the menu under Settings (`isInMenu`).
-    case list, share, fireplace, sleep, allSettings
-    case previous, play, next, like, dislike, lyrics, subtitles
-    /// A playlist item's progress, over the buttons.
+    case list, share, reviews, subtitles, lyrics, reportLyrics, fireplace, sleep, allSettings, closeMenu
+    case previous, play, next, like, dislike
+    /// A playlist item's progress, in the artist's line.
     case scrubber
-    /// A playlist's line under the title: its items.
-    case playlist
-    var isInCorner: Bool {
-        [.back, .favorite, .settings].contains(self) || isInMenu
-    }
-
-    /// A row of the menu that opens under Settings.
+    /// A row of the menu that opens above Settings.
     var isInMenu: Bool {
-        [.list, .share, .fireplace, .sleep, .allSettings].contains(self)
-    }
-
-    /// Whether a move from `last` to `next` came up from the page to the
-    /// top line, which lands on "Toate posturile".
-    static func upLandsOnAllStations(from last: HomeControl?, to next: HomeControl) -> Bool {
-        guard let last, !last.isInCorner else { return false }
-        return next.isInCorner && next != .back
+        [.list, .share, .reviews, .subtitles, .lyrics, .reportLyrics, .fireplace,
+         .sleep, .allSettings, .closeMenu]
+            .contains(self)
     }
 
     /// The control that takes the focus back once the screensaver ends:
@@ -617,9 +648,6 @@ enum HomeControl: Hashable {
         _ last: HomeControl?,
         hasButtons: Bool,
         hasScrubber: Bool,
-        hasPlaylist: Bool = false,
-        hasLyrics: Bool,
-        hasSubtitles: Bool = false,
         hasRatings: Bool = true
     ) -> HomeControl {
         guard hasButtons else { return .settings }
@@ -627,9 +655,6 @@ enum HomeControl: Hashable {
         case nil: return .play
         case .like? where !hasRatings, .dislike? where !hasRatings: return .play
         case .scrubber? where !hasScrubber: return .play
-        case .playlist? where !hasPlaylist: return .play
-        case .lyrics? where !hasLyrics: return .play
-        case .subtitles? where !hasSubtitles: return .play
         case let last? where last.isInMenu: return .settings
         case let last?: return last
         }
@@ -672,7 +697,7 @@ extension View {
 }
 
 /// The station's last songs in a sheet, older ones coming in as the
-/// listener moves down. A song's YouTube search opens in a sheet over it,
+/// listener moves down. A song's YouTube code opens in a sheet over it,
 /// and closing that one comes back to the list.
 private struct RecentSongsSheet: View {
     let station: Station
@@ -722,7 +747,7 @@ private struct RecentSongsSheet: View {
         .onChange(of: songHistory.hasOlder(for: station.slug)) { loadOlderWhileEmpty() }
         .padding(Theme.Spacing.xxl)
         .sheet(item: $songOnYouTube) { song in
-            YouTubeSearchSheet(song: song, onDismiss: { songOnYouTube = nil },
+            SongOnYouTubeSheet(song: song, onDismiss: { songOnYouTube = nil },
                                fillsScreen: false)
         }
     }
@@ -748,52 +773,3 @@ private struct RecentSongsSheet: View {
         if entries.isEmpty { onNearEnd() }
     }
 }
-
-/// A line of the hero that opens something, a playlist's items: at rest
-/// the line itself, with a chevron that says it opens; in focus it stands
-/// on a white capsule, as tvOS shows a focused text button.
-private struct HeroLineButton: View {
-    let text: String
-    let isFocusable: Bool
-    let action: () -> Void
-
-    @FocusState private var isFocused: Bool
-
-    /// Around the text in the capsule: the text stays in line with the
-    /// hero's other lines.
-    private static let inset: CGFloat = 18
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Text(text).lineLimit(1)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: HomeHero.songSize * 0.7, weight: .semibold))
-            }
-            .font(.system(size: HomeHero.songSize))
-            .foregroundStyle(isFocused ? Color.black : Theme.textSecondary)
-            .padding(.horizontal, Self.inset)
-            .frame(height: HomeHero.songHeight + 14)
-            .background(Capsule().fill(Color.white).opacity(isFocused ? 1 : 0))
-            .shadow(color: .black.opacity(isFocused ? 0.35 : 0.6),
-                    radius: isFocused ? 16 : 10, y: isFocused ? 8 : 2)
-            .scaleEffect(isFocused ? 1.06 : 1, anchor: .leading)
-        }
-        .buttonStyle(PressesIn())
-        .focused($isFocused)
-        .disabled(!isFocusable)
-        .padding(.leading, -Self.inset)
-        .padding(.top, -7)
-        .animation(.easeInOut(duration: 0.2), value: isFocused)
-        .accessibilityHint("Deschide lista de redare")
-    }
-
-    /// No lift of the system's: the capsule says the focus.
-    private struct PressesIn: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .scaleEffect(configuration.isPressed ? 0.97 : 1, anchor: .leading)
-        }
-    }
-}
-

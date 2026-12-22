@@ -161,13 +161,4 @@ final class RemoteScrubTests: XCTestCase {
         // The thumb lifted afterwards seeks nothing more.
         XCTAssertNil(scrub.apply(.slideEnded, position: 100, duration: song))
     }
-
-    // MARK: - The jump shown
-
-    func test_long_jumps_show_minutes() {
-        XCTAssertEqual(SeekJump.text(30), "+30 s")
-        XCTAssertEqual(SeekJump.text(-20), "−20 s")
-        XCTAssertEqual(SeekJump.text(80), "+1:20")
-        XCTAssertEqual(SeekJump.text(-600), "−10:00")
-    }
 }

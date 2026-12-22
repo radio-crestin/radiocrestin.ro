@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:radio_crestin/services/default_settings.dart';
 import 'package:radio_crestin/tv/tv_platform.dart';
 import 'package:radio_crestin/types/Station.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,12 +50,28 @@ class StationSortResult {
 class StationSortService {
   static const _storageKey = 'station_sort_preference';
 
-  /// The order until the listener picks one: on a computer (the macOS
-  /// app), the stations most listened to right now first; on a phone, a
-  /// TV or in a car, "Pentru tine".
-  static StationSortOption get defaultSort => TvPlatform.isDesktop
-      ? StationSortOption.listeners
-      : StationSortOption.recommended;
+  /// The order until the listener picks one: PostHog's
+  /// `default-station-sort`, else on a computer (the macOS app) the
+  /// stations most listened to right now first, and on a phone, a TV or in
+  /// a car "Pentru tine". Read once [TvPlatform] knows the device.
+  static final orderDefault = FlagDefault(
+    flagKey: 'default-station-sort',
+    builtInDefault: TvPlatform.isDesktop
+        ? StationSortOption.listeners
+        : StationSortOption.recommended,
+    fromVariant: FlagVariants.named(StationSortOption.values),
+  );
+
+  static StationSortOption get defaultSort => orderDefault.value;
+
+  /// Whether the listener picked an order: else [defaultSort] applies.
+  static bool get hasSavedSort {
+    try {
+      return GetIt.instance<SharedPreferences>().containsKey(_storageKey);
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// The order the listener picked last, or [defaultSort].
   static StationSortOption loadSavedSort() {

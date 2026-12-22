@@ -52,6 +52,30 @@ final class BackgroundGalleryTests: XCTestCase {
             "https://images.unsplash.com/photo-9?w=1920&q=75&fm=jpg&fit=crop"
         )
     }
+
+    /// A picture copied to our CDN: the app sets its width, the API's
+    /// format and quality stay.
+    func test_a_cdn_picture_url_gets_its_width_and_keeps_its_format() {
+        func cdn(_ address: String) -> BackgroundGallery.Picture {
+            .init(id: 9, url: address, description: "", photographer: "", timeOfDay: "any")
+        }
+        let copied = cdn("https://cdn.radiocrestin.ro/background-images/ab12.jpg?w=1920&f=webp&q=80")
+
+        XCTAssertEqual(
+            BackgroundGallery.url(of: copied, pixels: 1280)?.absoluteString,
+            "https://cdn.radiocrestin.ro/background-images/ab12.jpg?w=1280&f=webp&q=80"
+        )
+        XCTAssertEqual(
+            BackgroundGallery.url(of: copied, pixels: 5120)?.absoluteString,
+            "https://cdn.radiocrestin.ro/background-images/ab12.jpg?w=3840&f=webp&q=80",
+            "never wider than the CDN makes"
+        )
+        XCTAssertEqual(
+            BackgroundGallery.url(of: cdn("https://cdn.radiocrestin.ro/background-images/ab12.jpg"),
+                                  pixels: 1920)?.absoluteString,
+            "https://cdn.radiocrestin.ro/background-images/ab12.jpg?w=1920"
+        )
+    }
 }
 
 /// The pictures of the song heard's moods come up more often; every

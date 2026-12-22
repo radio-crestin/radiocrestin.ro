@@ -78,11 +78,32 @@ function renderBlocks(blocks: Block[]): string {
   }).join("\n");
 }
 
+/** Phone screenshots stand as tilted phones; TV screenshots (landscape) are stacked, straight. */
 function renderShots(images: Image[]): string {
-  const figures = images.slice(0, 3)
+  const shown = images.slice(0, 3);
+  const wide = shown.some((image) => isLandscape(image.src));
+  const figures = shown
     .map((image) => `<figure><img src="${dataUri(image.src)}" alt="${escapeHtml(image.alt)}"></figure>`)
     .join("");
-  return `<div class="shots">${figures}</div>`;
+  return `<div class="shots${wide ? " wide" : ""}">${figures}</div>`;
+}
+
+function isLandscape(path: string): boolean {
+  const size = imageSize(readFileSync(path));
+  return size !== undefined && size.width > size.height;
+}
+
+/** Width and height from a PNG's IHDR or a JPEG's first SOF marker. */
+function imageSize(bytes: Buffer): { width: number; height: number } | undefined {
+  if (bytes.readUInt32BE(0) === 0x89504e47) return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  let offset = 2;
+  while (offset + 9 < bytes.length && bytes[offset] === 0xff) {
+    const marker = bytes[offset + 1];
+    const isFrame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
+    if (isFrame) return { height: bytes.readUInt16BE(offset + 5), width: bytes.readUInt16BE(offset + 7) };
+    offset += 2 + bytes.readUInt16BE(offset + 2);
+  }
+  return undefined;
 }
 
 /** Source line breaks are spaces, as on GitHub; a line ending in `\\` keeps its break. */
@@ -156,6 +177,11 @@ h2 { font-size: 76px; line-height: 1.06; font-weight: 800; letter-spacing: -.015
 .shots-3 .shots figure:nth-child(1) { transform: rotate(-7deg) translate(70px, 30px); z-index: 1; }
 .shots-3 .shots figure:nth-child(2) { transform: translateY(-20px); z-index: 3; }
 .shots-3 .shots figure:nth-child(3) { transform: rotate(7deg) translate(-70px, 30px); z-index: 2; }
+.shots.wide { flex-direction: column; gap: 34px; }
+.shots.wide figure { height: auto !important; width: 780px; border-radius: 28px; border-width: 8px; transform: none !important; }
+.shots.wide img { width: 100%; height: auto; }
+.shots-2 .shots.wide figure { width: 680px; }
+.shots-3 .shots.wide figure { width: 440px; }
 
 .title .brand { display: flex; align-items: center; gap: 28px; font-size: 52px; font-weight: 700; margin-bottom: 18px; }
 .title .brand img { width: 104px; height: 104px; border-radius: 26px; box-shadow: 0 16px 40px rgba(233,30,99,.45); }

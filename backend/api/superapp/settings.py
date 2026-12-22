@@ -35,14 +35,21 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
 ALLOWED_HOSTS = environ.get("ALLOWED_HOSTS", "").split(",") + ['localhost', '127.0.0.1']
-ALLOWED_HOSTS = [host for host in ALLOWED_HOSTS if host.strip()]
+ALLOWED_HOSTS = [host.strip() for host in ALLOWED_HOSTS if host.strip()]
 if DEBUG:
     ALLOWED_HOSTS = ['*']
 
 CSRF_TRUSTED_ORIGINS = environ.get(
     "CSRF_TRUSTED_ORIGINS", ""
 ).split(",") + ['http://localhost:8080', 'http://localhost:3000']
-CSRF_TRUSTED_ORIGINS = [host for host in CSRF_TRUSTED_ORIGINS if host.strip()]
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in CSRF_TRUSTED_ORIGINS if origin.strip()]
+
+# Behind the proxy (Cloudflare, then Traefik, which keeps the scheme only from Cloudflare and sets it otherwise):
+# HTTPS is what the visitor used, so request.is_secure() and absolute links say https. Without DEBUG (production)
+# the session and CSRF cookies are sent over HTTPS only: the admin is public, and a typed http:// link would
+# otherwise carry the session in clear before the redirect.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 # A refused form gets the admin's page, in its language (handlers 400-500: superapp/urls.py).
 CSRF_FAILURE_VIEW = "superapp.apps.admin_portal.errors.csrf_failure"
 
@@ -453,6 +460,10 @@ cap_daily_mail(globals())
 # mail (mail/capped_backend.py). allauth keeps its defaults for the other actions.
 ACCOUNT_RATE_LIMITS = {"reset_password": "10/h/ip,3/h/key"}
 
+# The visitor's address behind Cloudflare and Traefik, for the audit trail and admin_portal's body limit as for
+# allauth's rate limits (PartnerAccountAdapter.get_client_ip): radio_crestin/utils/client_request.py says whom it believes.
+SUPERAPP_AUDIT_CLIENT_ADDRESS = "superapp.apps.radio_crestin.utils.client_request.client_ip"
+
 # The admin's time zone only for requests with a session (radio_crestin/middleware.py says why).
 MIDDLEWARE = [
     "superapp.apps.radio_crestin.middleware.SignedInTimeZoneMiddleware"
@@ -464,8 +475,8 @@ MIDDLEWARE = [
 # song artwork from the CDN, presigned private-bucket links and some remote thumbnails. Scripts stay this site's own
 # (or its static bucket's) and nonce'd.
 SECURE_CSP["img-src"] = [*SECURE_CSP["img-src"], "https:"]
-# In production the storage app serves static files from the public bucket (STATIC_URL is its address there): the
-# admin's scripts, styles and fonts come from it. Audio and video previews (background videos from the CDN, song
+# Static files are served by the app itself (the storage app's StaticFilesStorage, /static/); a STATIC_URL on another
+# host (a CDN) would add itself to the scripts', styles' and fonts' sources here. Audio and video previews (background videos from the CDN, song
 # recordings through presigned private-bucket links) play from any https host, as images show.
 if STATIC_URL.startswith(("https://", "http://")):
     for _directive in ("script-src", "style-src", "font-src"):
