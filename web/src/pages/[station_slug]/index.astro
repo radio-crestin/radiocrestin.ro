@@ -6,6 +6,7 @@ import PinStations from "@/components/PinStations.astro";
 import { getStations, getStationReviews } from "@/services/getStations";
 import { cleanStationsMetadata, getValidImageUrl, stationThumbImgProps, toIslandStations } from "@/utils";
 import { sortStationsByRecommendedScore } from "@/utils/stationScore";
+import { initialReviewsOf } from "@/components/Reviews/reviewPages";
 import { jsonLd, seoStation } from "@/utils/seo";
 import type { IReview, IStation } from "@/models/Station";
 import { ANONYMOUS_REVIEW_AUTHOR, SITE_URL } from "@/constants/constants";
@@ -29,13 +30,15 @@ export async function getStaticPaths() {
   const orderedStations = sortStationsByRecommendedScore(stations);
   return orderedStations.map((station: IStation) => ({
     params: { station_slug: station.slug },
-    props: { stations: orderedStations, initialReviews: reviewsByStation.get(station.id) ?? [], maintenance },
+    props: { stations: orderedStations, reviews: reviewsByStation.get(station.id) ?? [], maintenance },
   }));
 }
 
 const { station_slug } = Astro.params;
 const rawStations = Astro.props.stations as IStation[];
-const initialReviews = Astro.props.initialReviews as IReview[];
+// The HTML, the island's props and the JSON-LD carry only the reviews the page
+// shows at first; the island gets the rest from the API.
+const initialReviews = initialReviewsOf(Astro.props.reviews as IReview[]);
 const { maintenance } = Astro.props;
 rawStations.forEach((station: IStation) => { station.is_favorite = false; });
 const stations = cleanStationsMetadata(rawStations);
@@ -83,8 +86,9 @@ const radioStationSchema = jsonLd({
       worstRating: 1,
     },
   }),
-  ...(initialReviews.length > 0 && {
-    review: initialReviews.map((review) => ({
+  // Only the ones in the HTML: Google requires marked-up reviews to be visible on the page.
+  ...(initialReviews.reviews.length > 0 && {
+    review: initialReviews.reviews.map((review) => ({
       "@type": "Review",
       author: { "@type": "Person", name: ANONYMOUS_REVIEW_AUTHOR },
       datePublished: review.created_at.split("T")[0],

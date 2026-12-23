@@ -87,6 +87,7 @@ export default function DownloadAppBanner() {
       </div>
       <QRCodeSVG
         className={styles.qr_code}
+        aria-label="Cod QR care deschide Radio Creștin pe telefon"
         value={shareUrl}
         size={90}
         level="M"

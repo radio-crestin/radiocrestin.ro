@@ -20,14 +20,7 @@ function Heart({
       viewBox="0 0 22 22"
       fill="none"
     >
-      <g clipPath="url(#clip0_329_398)">
-        <path d={pathData} fill={isRed ? "#CF1919" : "currentColor"} />
-      </g>
-      <defs>
-        <clipPath id="clip0_329_398">
-          <rect width="22" height="22" fill={isRed ? "none" : "white"} />
-        </clipPath>
-      </defs>
+      <path d={pathData} fill={isRed ? "#CF1919" : "currentColor"} />
     </svg>
   );
 }

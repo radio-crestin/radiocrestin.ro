@@ -80,7 +80,7 @@ export const stationReviewsTitle = (title?: string | null) =>
 
 // /{slug}/reviews/ is a modal deep-link over the station page. It is noindexed
 // (not just canonicalized) so it never competes with the station root in
-// search: the root already ships every review in its static HTML + JSON-LD.
+// search: the root already ships the newest reviews in its static HTML + JSON-LD.
 // Its own title/description still matter for the browser tab and link shares.
 export const seoStationReviews = (station: IStation) => {
   const count = station?.reviews_stats?.number_of_reviews ?? 0;

@@ -165,18 +165,23 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
     <!-- Announcements: hide the ones this visitor shouldn't see before first paint (no layout shift) -->
     {announcementsPrepaint && <script is:inline set:html={announcementsPrepaint} />}
 
-    <!-- Google Analytics — deferred until after page is interactive -->
+    <!-- Google Analytics — deferred until after page is interactive. Its script holds the page for ~170 ms at 6× CPU
+         when it runs; the page view, ~100 ms more, waits for an idle moment, so a tap in between comes first -->
     {analytics && <script is:inline>
       window.addEventListener('load', function() {
         setTimeout(function() {
+          window.dataLayer = window.dataLayer || [];
+          function gtag() { dataLayer.push(arguments); }
+          function config() { gtag('config', 'G-CKRHS296W2'); }
+          gtag('js', new Date());
           var gs = document.createElement('script');
           gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-CKRHS296W2';
           gs.async = true;
+          gs.onload = function() {
+            if ('requestIdleCallback' in window) requestIdleCallback(config, { timeout: 1000 });
+            else setTimeout(config, 0); // Safari
+          };
           document.head.appendChild(gs);
-          window.dataLayer = window.dataLayer || [];
-          function gtag() { dataLayer.push(arguments); }
-          gtag('js', new Date());
-          gtag('config', 'G-CKRHS296W2');
         }, 2500);
       });
     </script>}

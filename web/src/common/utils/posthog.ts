@@ -1,4 +1,5 @@
 import type { PostHog } from "posthog-js";
+import { recordOnlySampledSessions } from "@/utils/replaySampling";
 import { classifyTrafficSource, type TrafficSource } from "@/utils/trafficSource";
 import type { AnnouncementEventType, ClickTarget, Placement } from "@/models/Announcement";
 
@@ -31,6 +32,8 @@ export const initPostHog = () => {
 
   const load = () => {
     import("posthog-js")
+      // Set up in a task of its own: running the library already takes ~80ms at 6× CPU
+      .then((module) => new Promise<typeof module>((resolve) => setTimeout(resolve, 0, module)))
       .then(({ default: posthog }) => {
         posthog.init(POSTHOG_KEY, {
           api_host: "https://k.radiocrestin.ro",
@@ -43,13 +46,13 @@ export const initPostHog = () => {
           persistence: "localStorage+cookie",
           session_idle_timeout_seconds: 14400, // 4 hours — keeps session alive during passive listening
           disable_surveys: true, // surveys unused — stops the 32KB surveys.js bundle from loading
+          disable_session_recording: true, // recordOnlySampledSessions decides, below
           // Overrides the project's canvas capture. The only canvas is the
           // decorative hero wash (Header StationWash, 1400×680): rrweb
           // WebP-encodes it with a synchronous toDataURL whenever it's
           // inserted — inside the station-click task, ~650ms of an ~860ms
-          // click at 4× CPU — and again on every 5-min full snapshot. rrweb
-          // runs for every visitor, not only sampled sessions (sampling just
-          // gates the upload), so every visitor paid it.
+          // click at 4× CPU — and again on every 5-min full snapshot, for
+          // every recorded visitor.
           session_recording: {
             captureCanvas: { recordCanvas: false },
           },
@@ -66,6 +69,7 @@ export const initPostHog = () => {
             }
           },
         });
+        recordOnlySampledSessions(posthog);
 
         // Identify with the app's persistent user ID
         posthog.identify(getUserId());

@@ -14,8 +14,9 @@ import RadioPlayer from "@/components/RadioPlayer";
 import { AnnouncementsProvider } from "@/components/Announcements";
 import type { IAnnouncementsSnapshot } from "@/models/Announcement";
 import StationReviewsSection from "@/components/Reviews/StationReviewsSection";
+import type { InitialReviews } from "@/components/Reviews/reviewPages";
 import { Context } from "@/context/ContextProvider";
-import type { IReview, IStation } from "@/models/Station";
+import type { IStation } from "@/models/Station";
 import { initPostHog } from "@/utils/posthog";
 import { getPrepaintFavouriteStations } from "@/utils/prepaintFavourites";
 import { stationTitle } from "@/utils/seo";
@@ -27,7 +28,7 @@ interface RadioAppProps {
   stations: IStation[];
   selectedStation?: IStation | null;
   showReviews?: boolean;
-  initialReviews?: IReview[];
+  initialReviews?: InitialReviews;
   /** Build-time announcements snapshot (every station's), rendered into the HTML. */
   announcements?: IAnnouncementsSnapshot;
   /** Set when the API was in maintenance at build time (the page renders in maintenance mode). */
@@ -37,7 +38,7 @@ interface RadioAppProps {
 interface RadioContentProps {
   showReviews: boolean;
   initialStationId?: number;
-  initialReviews?: IReview[];
+  initialReviews?: InitialReviews;
 }
 
 function RadioContent({ showReviews, initialStationId, initialReviews }: RadioContentProps) {

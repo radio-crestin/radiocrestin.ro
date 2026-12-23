@@ -1,9 +1,30 @@
-import React, { useMemo } from "react";
+import React, { memo, useMemo, useRef, useState } from "react";
 import styles from "./styles.module.scss";
 import Star from "@/icons/Star";
 import type { IReview, IReviewsStats } from "@/models/Station";
 import { formatReviewDate, roPlural } from "@/utils";
+import Rating from "@/components/Rating";
+import MoreReviews from "@/components/Reviews/MoreReviews";
 import StationReply from "@/components/Reviews/StationReply";
+import { REVIEWS_PAGE_SIZE } from "@/components/Reviews/reviewPages";
+
+// Memoized: a click on "more" only has the new ones to render.
+const Review = memo(function Review({ review }: { review: IReview }) {
+  return (
+    <div className={styles.review_item}>
+      <div className={styles.review_header}>
+        <Rating stars={review.stars} className={styles.review_stars} />
+        <time className={styles.review_date} dateTime={review.created_at}>
+          {formatReviewDate(review.created_at)}
+        </time>
+      </div>
+      {review.message && (
+        <p className={styles.review_message}>{review.message}</p>
+      )}
+      <StationReply review={review} />
+    </div>
+  );
+});
 
 // Panel content only — the portal, backdrop, scroll lock and Escape/backdrop
 // closing live in ReviewsModalShell, which keeps one persistent overlay
@@ -25,6 +46,9 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
   isLoading = false,
   onWriteReview,
 }) => {
+  const [wanted, setWanted] = useState(REVIEWS_PAGE_SIZE);
+  const listRef = useRef<HTMLDivElement>(null);
+
   // Per-star counts for the distribution bars; scaled against the most
   // common rating (app-store style) so bars stay readable at low volumes
   const distribution = useMemo(() => {
@@ -86,7 +110,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
           </div>
         </div>
 
-        <div className={styles.reviews_list}>
+        <div ref={listRef} className={styles.reviews_list}>
           {isLoading ? (
             <div className={styles.skeleton_list}>
               {Array.from({ length: 4 }).map((_, i) => (
@@ -114,26 +138,16 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
               <p className={styles.no_reviews_hint}>Scrie prima recenzie pentru acest post.</p>
             </div>
           ) : (
-            reviews.map((review) => (
-              <div key={review.id} className={styles.review_item}>
-                <div className={styles.review_header}>
-                  <div className={styles.review_stars}>
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <Star key={i} fillWidth={i <= review.stars ? 1 : 0} height={15} />
-                    ))}
-                  </div>
-                  <time className={styles.review_date} dateTime={review.created_at}>
-                    {formatReviewDate(review.created_at)}
-                  </time>
-                </div>
-                {review.message && (
-                  <p className={styles.review_message}>{review.message}</p>
-                )}
-                <StationReply review={review} />
-              </div>
-            ))
+            reviews.slice(0, wanted).map((review) => <Review key={review.id} review={review} />)
           )}
         </div>
+        {!isLoading && reviews.length > wanted && (
+          <MoreReviews
+            listRef={listRef}
+            shown={wanted}
+            onClick={() => setWanted((count) => count + REVIEWS_PAGE_SIZE)}
+          />
+        )}
       </div>
 
       <div className={styles.modal_footer}>
