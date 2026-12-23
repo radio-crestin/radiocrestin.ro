@@ -3,6 +3,7 @@
     <linearGradient id="snow" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="38" y2="96"><stop offset="0" stop-color="#f3f8fd"/><stop offset="1" stop-color="#d2dfec"/></linearGradient>
     <radialGradient id="glow"><stop offset="0" stop-color="#ffc25e" stop-opacity="0.4"/><stop offset="1" stop-color="#ffc25e" stop-opacity="0"/></radialGradient>
   </defs>
+  <g transform="matrix(-1 0 0 1 460 0)">
   <path d="M60 96C104 80 150 69 204 67.5C262 66 300 77 350 84C390 89.5 424 93 460 96Z" fill="#c9d8e6"/>
   <path d="M142.3 73h1.4v2.6h-1.4z" fill="#7c5a44"/>
   <path d="M143 56.4L153.8 72.6H132.2ZM143 49.8L151.6 64.2H134.4ZM143 45L149 56.4H137Z" fill="#5b917d"/>
@@ -25,4 +26,5 @@
   </g>
   </g>
   <path d="M0 40C26 42 48 52 78 60C112 69 140 73.5 178 76C216 78.5 250 77 288 83C322 88.4 350 93 384 96H0Z" fill="url(#snow)"/>
+  </g>
 </svg>
