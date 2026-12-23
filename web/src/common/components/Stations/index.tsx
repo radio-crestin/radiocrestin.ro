@@ -416,7 +416,7 @@ const Stations = () => {
             aria-label={`Sortează posturile: ${SORT_LABELS[sortBy]}`}
           >
             {SortIcons[sortBy]({ size: 15 })}
-            <span>{SORT_LABELS[sortBy]}</span>
+            <span className={styles.sort_label}>{SORT_LABELS[sortBy]}</span>
             <span className={`${styles.chevron} ${showSortDropdown ? styles.chevron_open : ""}`}>
               <ChevronDown size={12} />
             </span>

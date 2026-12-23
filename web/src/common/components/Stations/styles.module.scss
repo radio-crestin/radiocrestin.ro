@@ -50,11 +50,10 @@
     max-width: calc(100% - 30px);
   }
 
-  // Phones: the search field gets its own line. Beside the sort pill, whose
-  // label can be long, it has no room left for its text
+  // Phones: the pill and the search field fill the row. The pill gives way to
+  // the field: a long label ends with "…", and while the field is in use only
+  // the pill's icon stays
   @include mixinHelper.dynamicBreakpoint(600px) {
-    flex-wrap: wrap;
-    justify-content: flex-start;
     width: 100%;
   }
 
@@ -91,6 +90,23 @@
 
       &.sort_button_open {
         border-color: var(--subtext-metadata-color);
+      }
+    }
+
+    @include mixinHelper.dynamicBreakpoint(600px) {
+      // Ends where the chevron starts, so nothing of it shows beside the icon
+      min-width: 42px;
+
+      .sort_button {
+        max-width: 100%;
+        padding: 0 12px;
+        overflow: hidden;
+      }
+
+      .sort_label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
 
@@ -309,9 +325,14 @@
     }
 
     @include mixinHelper.dynamicBreakpoint(600px) {
-      flex: 1 0 100%;
       box-sizing: border-box;
-      margin-top: 0;
+      flex: 1 0 auto;
+      width: 164px;
+
+      &:focus-within {
+        // The pill's icon (42px) and the gap stay beside it
+        width: calc(100% - 52px);
+      }
     }
 
     input, button {
