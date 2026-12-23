@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { getStationSongHistory } from "@/services/getStations";
+import { getStationSongHistoryWithRetry } from "@/services/getStations";
 import type { ISongHistoryItem } from "@/services/getStations";
 import styles from "./styles.module.scss";
 import { getValidImageUrl, stepImageFallback } from "@/utils";
@@ -304,6 +304,8 @@ const SongHistory: React.FC<SongHistoryProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  // The last load failed (after its own retries); a button asks again
+  const [hasFailed, setHasFailed] = useState(false);
   // Bumped after a fully-empty scan round: nothing was appended, so without it
   // the observer effect would never re-arm and the back-scan would stall
   const [scanTick, setScanTick] = useState(0);
@@ -330,6 +332,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
   const hasMoreRef = useRef(true);
   const emptyHoursRef = useRef(0);
   const generationRef = useRef(0);
+  const targetTsRef = useRef<number | undefined>(undefined);
 
   const updateUrlTimestamp = useCallback((timestamp: string) => {
     const url = new URL(window.location.href);
@@ -340,6 +343,8 @@ const SongHistory: React.FC<SongHistoryProps> = ({
   const loadInitial = useCallback(
     async (targetTs?: number) => {
       const gen = ++generationRef.current;
+      const isCurrent = () => gen === generationRef.current;
+      targetTsRef.current = targetTs;
       busyRef.current = true;
       hasMoreRef.current = true;
       emptyHoursRef.current = 0;
@@ -348,6 +353,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
       setIsLoadingMore(false);
       setHistory([]);
       setHasMore(true);
+      setHasFailed(false);
 
       const nowUnix = Math.floor(Date.now() / 1000);
       // Align to the hour ceiling for cache efficiency, capped at current time
@@ -356,30 +362,31 @@ const SongHistory: React.FC<SongHistoryProps> = ({
       // back to from=now and returns an empty head whose from_timestamp points
       // at today — every filtered load would then walk back from now instead
       // of the requested date.
-      const head = await getStationSongHistory(stationSlug, aligned - HOUR, aligned);
-      if (gen !== generationRef.current) return;
+      const head = await getStationSongHistoryWithRetry(stationSlug, aligned - HOUR, aligned, isCurrent);
+      if (!isCurrent()) return;
 
-      let items = head?.history ?? [];
-      let cursor: number | null = head?.from_timestamp ?? null;
-
-      if (cursor !== null) {
-        // Preload a few more hours so the first screen is comfortably filled
-        const base = cursor;
-        const pages = await Promise.all(
-          Array.from({ length: 3 }, (_, i) =>
-            getStationSongHistory(stationSlug, base - (i + 1) * HOUR, base - i * HOUR)
-          )
-        );
-        if (gen !== generationRef.current) return;
-        items = [...items, ...pages.flatMap((p) => p?.history ?? [])];
-        cursor = base - 3 * HOUR;
+      if (!head) {
+        busyRef.current = false;
+        setHasFailed(true);
+        setIsLoading(false);
+        return;
       }
 
-      cursorRef.current = cursor;
-      hasMoreRef.current = cursor !== null;
+      // Preload a few more hours so the first screen is comfortably filled
+      const base = head.from_timestamp;
+      const pages = await Promise.all(
+        Array.from({ length: 3 }, (_, i) =>
+          getStationSongHistoryWithRetry(stationSlug, base - (i + 1) * HOUR, base - i * HOUR, isCurrent)
+        )
+      );
+      if (!isCurrent()) return;
+      // Only up to the first hour that failed: scrolling asks for it again
+      const failedAt = pages.indexOf(null);
+      const loaded = failedAt === -1 ? pages : pages.slice(0, failedAt);
+
+      cursorRef.current = base - loaded.length * HOUR;
       busyRef.current = false;
-      setHistory(dedupeByTimestamp(items));
-      setHasMore(cursor !== null);
+      setHistory(dedupeByTimestamp([...head.history, ...loaded.flatMap((p) => p?.history ?? [])]));
       setIsLoading(false);
     },
     [stationSlug]
@@ -388,12 +395,15 @@ const SongHistory: React.FC<SongHistoryProps> = ({
   const loadMore = useCallback(async () => {
     if (busyRef.current || !hasMoreRef.current || cursorRef.current === null) return;
     const gen = generationRef.current;
+    const isCurrent = () => gen === generationRef.current;
     busyRef.current = true;
     setIsLoadingMore(true);
+    setHasFailed(false);
 
     let cursor = cursorRef.current;
     let collected: ISongHistoryItem[] = [];
     let batches = 0;
+    let failed = false;
 
     // Keep scanning past silent hours (talk blocks, overnight gaps) instead of
     // ending the list on the first empty hour.
@@ -401,10 +411,16 @@ const SongHistory: React.FC<SongHistoryProps> = ({
       const base = cursor;
       const pages = await Promise.all(
         Array.from({ length: HOURS_PER_BATCH }, (_, i) =>
-          getStationSongHistory(stationSlug, base - (i + 1) * HOUR, base - i * HOUR)
+          getStationSongHistoryWithRetry(stationSlug, base - (i + 1) * HOUR, base - i * HOUR, isCurrent)
         )
       );
-      if (gen !== generationRef.current) return;
+      if (!isCurrent()) return;
+
+      // Hours that failed are not silent hours: the retry starts from here
+      if (pages.includes(null)) {
+        failed = true;
+        break;
+      }
 
       collected = pages.flatMap((p) => p?.history ?? []);
       cursor -= HOURS_PER_BATCH * HOUR;
@@ -417,6 +433,8 @@ const SongHistory: React.FC<SongHistoryProps> = ({
     if (collected.length > 0) {
       emptyHoursRef.current = 0;
       setHistory((prev) => dedupeByTimestamp([...prev, ...collected]));
+    } else if (failed) {
+      setHasFailed(true);
     } else if (emptyHoursRef.current >= MAX_EMPTY_HOURS) {
       hasMoreRef.current = false;
       setHasMore(false);
@@ -441,6 +459,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
       scrollTargetRef.current = null;
       setHistory([]);
       setHasMore(true);
+      setHasFailed(false);
       setIsLoading(false);
       setIsLoadingMore(false);
       setFilterDate("");
@@ -537,7 +556,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
   // fresh observe() immediately re-probes intersection, so a short page that
   // leaves the sentinel inside the viewport can't stall the list.
   useEffect(() => {
-    if (!isOpen || isLoading || !hasMore) return;
+    if (!isOpen || isLoading || !hasMore || hasFailed) return;
     const sentinel = sentinelRef.current;
     const root = listRef.current;
     if (!sentinel || !root) return;
@@ -551,7 +570,7 @@ const SongHistory: React.FC<SongHistoryProps> = ({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [isOpen, isLoading, hasMore, history.length, scanTick, loadMore]);
+  }, [isOpen, isLoading, hasMore, hasFailed, history.length, scanTick, loadMore]);
 
   const handleFilterApply = (date: string, time: string) => {
     if (!date) return;
@@ -678,7 +697,19 @@ const SongHistory: React.FC<SongHistoryProps> = ({
 
   const isEmpty = !isLoading && !hasMore && history.length === 0;
   // Initial hours were silent and the back-scan is still running
-  const isScanning = !isLoading && hasMore && grouped.length === 0;
+  const isScanning = !isLoading && hasMore && !hasFailed && grouped.length === 0;
+
+  // Without a cursor not even the first hour came
+  const handleRetry = () =>
+    cursorRef.current === null ? loadInitial(targetTsRef.current) : loadMore();
+  const failure = (
+    <div className={styles.load_failed} role="alert">
+      <p>Nu am putut încărca istoricul melodiilor.</p>
+      <button type="button" className={styles.retry_button} onClick={handleRetry}>
+        Încearcă din nou
+      </button>
+    </div>
+  );
 
   return createPortal(
     <>
@@ -760,7 +791,8 @@ const SongHistory: React.FC<SongHistoryProps> = ({
               <>
                 <HistoryGroups grouped={grouped} stationThumbnailUrl={stationThumbnailUrl} />
 
-                {hasMore && (
+                {hasFailed && failure}
+                {hasMore && !hasFailed && (
                   <div ref={sentinelRef} className={styles.load_more_trigger}>
                     {(isLoadingMore || isScanning) && (
                       <div className={styles.loading_more}>

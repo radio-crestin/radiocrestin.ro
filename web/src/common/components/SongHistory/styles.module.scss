@@ -622,6 +622,39 @@
   min-height: 200px;
 }
 
+.load_failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-color);
+  font-size: 0.9rem;
+
+  p {
+    margin: 0;
+    opacity: 0.7;
+  }
+}
+
+.retry_button {
+  background: rgba(237, 138, 25, 0.12);
+  border: 1px solid rgba(237, 138, 25, 0.3);
+  border-radius: 20px;
+  color: var(--text-color);
+  cursor: pointer;
+  padding: 8px 18px;
+  font-size: 0.88rem;
+  font-family: globalVariables.$dm-sans;
+  transition: all 0.2s;
+
+  &:hover {
+    background: rgba(237, 138, 25, 0.2);
+    border-color: rgba(237, 138, 25, 0.5);
+  }
+}
+
 // --- Scroll to top ---
 .scroll_top_button {
   position: absolute;

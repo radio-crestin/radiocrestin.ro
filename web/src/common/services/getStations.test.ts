@@ -13,6 +13,7 @@ import {
   getStationsMetadata,
   getStationReviews,
   getStationSongHistory,
+  getStationSongHistoryWithRetry,
   isShownOnWeb,
   isTransientHttpStatus,
 } from "@/services/getStations";
@@ -88,22 +89,31 @@ describe("getStations", () => {
   });
 });
 
+describe("getStations in the browser", () => {
+  it("brings no bundled stations on a failure: the page keeps its own", async () => {
+    vi.stubGlobal("window", {});
+    setFetch(async () => makeResponse(503, "down"));
+    expect(await getStations()).toMatchObject({ stations: [], fromApi: false, maintenance: null });
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("getStationsMetadata", () => {
-  it("returns [] without reporting on 503", async () => {
+  it("returns null (failed, not \"nothing changed\") without reporting on 503", async () => {
     setFetch(async () => makeResponse(503, "<html>503</html>"));
-    expect(await getStationsMetadata()).toEqual([]);
+    expect(await getStationsMetadata()).toBeNull();
     expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 
-  it("returns [] without reporting on a non-JSON 200 body", async () => {
+  it("returns null without reporting on a non-JSON 200 body", async () => {
     setFetch(async () => makeResponse(200, "<html>not json</html>"));
-    expect(await getStationsMetadata()).toEqual([]);
+    expect(await getStationsMetadata()).toBeNull();
     expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 
-  it("returns [] without reporting on 400 (clock skew)", async () => {
+  it("returns null without reporting on 400 (clock skew)", async () => {
     setFetch(async () => makeResponse(400, "bad request"));
-    expect(await getStationsMetadata()).toEqual([]);
+    expect(await getStationsMetadata()).toBeNull();
     expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 
@@ -113,6 +123,13 @@ describe("getStationsMetadata", () => {
     );
     expect(await getStationsMetadata()).toEqual([{ id: 1 }]);
   });
+
+  it("returns [] when nothing changed, null when the answer has no data", async () => {
+    setFetch(async () => makeResponse(200, JSON.stringify({ data: { stations_metadata: [] } })));
+    expect(await getStationsMetadata()).toEqual([]);
+    setFetch(async () => makeResponse(200, JSON.stringify({ data: null, errors: [{ message: "x" }] })));
+    expect(await getStationsMetadata()).toBeNull();
+  });
 });
 
 describe("getStationSongHistory", () => {
@@ -120,6 +137,37 @@ describe("getStationSongHistory", () => {
     setFetch(async () => makeResponse(502, "<html>502</html>"));
     expect(await getStationSongHistory("radio-a")).toBeNull();
     expect(captureExceptionMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("getStationSongHistoryWithRetry", () => {
+  const PAGE = { station_id: 1, history: [] };
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("asks again until it gets an answer", async () => {
+    let asked = 0;
+    const fetchMock = setFetch(async () =>
+      ++asked < 3
+        ? makeResponse(503, "down")
+        : makeResponse(200, JSON.stringify({ data: { stations_metadata_history: PAGE } })),
+    );
+    const result = getStationSongHistoryWithRetry("radio-a", 1, 2);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await result).toEqual(PAGE);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives up after three requests, or when nobody waits anymore", async () => {
+    let fetchMock = setFetch(async () => makeResponse(503, "down"));
+    const result = getStationSongHistoryWithRetry("radio-a", 1, 2);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await result).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    fetchMock = setFetch(async () => makeResponse(503, "down"));
+    expect(await getStationSongHistoryWithRetry("radio-a", 1, 2, () => false)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -215,7 +263,7 @@ describe("an API in maintenance (Cloudflare's 404 JSON)", () => {
 
   it("metadata, song history and reviews: empty, reported, nothing sent to PostHog", async () => {
     setFetch(async () => makeResponse(404, MAINTENANCE_BODY));
-    expect(await getStationsMetadata()).toEqual([]);
+    expect(await getStationsMetadata()).toBeNull();
     expect(await getStationSongHistory("radio-a")).toBeNull();
     expect(await getStationReviews(61)).toEqual([]);
     expect(reported).toHaveBeenCalledTimes(3);
