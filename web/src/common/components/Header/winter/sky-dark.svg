@@ -41,7 +41,7 @@
     <g class="moon">
       <circle r="150" fill="url(#halo)"/>
       <circle r="34" fill="url(#moon)"/>
-      <g fill="#b4c2d8" opacity=".3"><circle cx="-10" cy="-9" r="7"/><circle cx="10" cy="9" r="9"/><circle cx="8" cy="-13" r="4"/></g>
+      <g fill="#b4c2d8" opacity=".34"><circle cx="19" cy="-15" r="4.6"/><circle cx="24" cy="-4" r="2.4"/><circle cx="14" cy="17" r="7"/><circle cx="2" cy="25" r="3"/><circle cx="-23" cy="9" r="3.4"/><circle cx="5" cy="-24" r="2"/></g>
     </g>
   </svg>
   <svg x="100%" y="100%">
