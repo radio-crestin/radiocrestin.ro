@@ -225,7 +225,7 @@ export const getStationReviews = async (
       headers: {
         accept: "*/*",
       },
-      signal: timeoutSignal(3000),
+      signal: timeoutSignal(10000), // the only way to the reviews after the page's first 24: slow links too
     });
 
     if (!response.ok) {

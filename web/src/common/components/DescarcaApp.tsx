@@ -62,6 +62,7 @@ function DescarcaContent() {
 
         <div className={styles.qr_wrapper} onClick={handleQRCodeClick}>
           <QRCodeSVG
+            aria-label="Cod QR care deschide Radio Creștin pe telefon"
             value={qrCodeUrl}
             size={200}
             level="M"

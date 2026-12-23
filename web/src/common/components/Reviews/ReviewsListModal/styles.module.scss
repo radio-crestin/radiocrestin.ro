@@ -203,8 +203,8 @@
 }
 
 .review_stars {
-  display: flex;
-  gap: 2px;
+  --star-size: 15px;
+  --star-gap: 2px;
 }
 
 .review_date {

@@ -515,6 +515,7 @@ const ContentRight = () => {
   const togglePlay = () => {
     setPlaybackState(isActive ? PLAYBACK_STATE.STOPPED : PLAYBACK_STATE.STARTED);
   };
+  const playLabel = isConnecting ? "Se conectează…" : isActive ? "Pauză" : "Ascultă acum";
 
   const isUp = station.uptime?.is_up !== false;
   const listeners = station.total_listeners || 0;
@@ -701,7 +702,7 @@ const ContentRight = () => {
           <button
             className={styles.play_cta}
             onClick={togglePlay}
-            aria-label={isActive ? `Pune pe pauză ${station.title}` : `Ascultă ${station.title}`}
+            aria-label={`${playLabel} ${station.title}`}
           >
             {/* Fixed icon slot: every state renders in the same 18px stage so
                 label/icon swaps never nudge the layout */}
@@ -725,7 +726,7 @@ const ContentRight = () => {
                 <PlayIcon />
               )}
             </span>
-            {isConnecting ? "Se conectează…" : isActive ? "Pauză" : "Ascultă acum"}
+            {playLabel}
           </button>
         </div>
       </div>

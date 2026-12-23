@@ -265,7 +265,7 @@
     .review_count {
       font-size: 0.7rem;
       margin-left: 1px;
-      color: #B0B0B0;
+      color: var(--subtext-metadata-color);
     }
 
     @include mixinHelper.onTablet {

@@ -1494,7 +1494,7 @@ export default function RadioPlayer() {
             tabIndex={0}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            aria-label={`Opțiuni pentru ${station.title}`}
+            // Named by the station and song it shows; the title describes it
             title="Opțiunile postului"
             data-player-info
             onKeyDown={(e) => {
@@ -1532,7 +1532,7 @@ export default function RadioPlayer() {
                         <>
                           {shownSongText}
                           <span className={styles.ticker_sep} aria-hidden="true">·</span>
-                          {shownSongText}
+                          <span className={styles.ticker_copy} aria-hidden="true">{shownSongText}</span>
                           <span className={styles.ticker_sep} aria-hidden="true">·</span>
                         </>
                       ) : (

@@ -413,7 +413,7 @@ const Stations = () => {
           <button
             className={`${styles.sort_button} ${showSortDropdown ? styles.sort_button_open : ""}`}
             onClick={() => setShowSortDropdown(!showSortDropdown)}
-            aria-label="Sortează posturile"
+            aria-label={`Sortează posturile: ${SORT_LABELS[sortBy]}`}
           >
             {SortIcons[sortBy]({ size: 15 })}
             <span>{SORT_LABELS[sortBy]}</span>
