@@ -77,6 +77,22 @@
   connection or the tab comes back. A service that fails returns null, never an empty list, which means
   "nothing changed". The song history asks twice more, then shows a button.
 
+## Statistics page
+- `/statistici/` (`StatisticiApp`, `components/Statistics/`) needs nothing of its own from the API. The listeners, songs
+  and reviews are the stations' live metadata. The hours of yesterday and today are `/stations-metadata?timestamp=<hour>`
+  (`days.ts`): the API keeps about 4 days, answers with what plays now for an older moment, and past answers hold only
+  the listeners the stations' servers report, never ours; so the dial's "now" stands at those too, not at the big number.
+  Yesterday's songs are the histories of the 20 most listened stations (`songs.ts`), loaded when the visitor comes near.
+- The header's map (`CrowdMap.tsx`) has one dot for every listener, in rings around their station's logo. `gathering.ts` is
+  its geometry: the largest dots with which everyone fits (packed from the middle, then grown to the edges), small
+  stations gathered in one group ("+21"). The stations keep
+  their places while the numbers change; only a new size of the map, or a station that outgrows its rings, arranges it
+  again. `drawCrowds.ts` paints the dots on a canvas, which reads its colours from the CSS variables below; logos and names
+  are HTML. The map is `aria-hidden`: the table below has the same as text.
+- Colour, everywhere on the page: amber (`--ours`) listens through Radio Creștin, grey (`--direct`) directly from the
+  station. The hours of the day hold only the second kind, so the dial (`HoursDial.tsx`, a `role="slider"` read with the
+  mouse, a finger or the arrow keys) uses neither.
+
 ## Server maintenance
 - During a planned maintenance Cloudflare answers every GET to the API and the HLS hosts with a 404 whose JSON has
   `error: "maintenance"` (or `errors[].extensions.maintenance`); POST and OPTIONS get a bare 405, so only a plain GET
@@ -110,7 +126,7 @@
   of the warm glows (end of `HeaderHomepage/styles.module.scss`, stars in `HeaderHomepage/winter/`).
 
 ## Announcements
-- Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.
+- Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ and Descarcă content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.
 - No layout shift: pages fetch the list at build (`services/announcementsBuild.ts`, 2 s timeout) and server-render every item; the inline script from `utils/announcementsPrepaintScript.ts` (BaseLayout `<head>`) hides what this visitor must not see before first paint; `AnnouncementsProvider` adopts the same result after hydration. Eligibility lives in one place: `utils/announcementsPrepaint.ts`.
 - Order: the API's (admin drag and drop, `position`); never re-sort. Each visit shows that order rotated to the rotation's start item (`rotateFrom`), paging stops at both ends. `settings.autoplay_seconds` > 0 turns on auto-advance (`useAutoplay.ts`) and the `.ann-stack` layout: every slide in one grid cell, so the card has the tallest slide's height from first paint.
 - Clicks: `target` is `card`, `button` or `link` (a link in the description, e.g. "Donează"; PostHog also gets `link_url`).

@@ -1,0 +1,919 @@
+@use "public/styles/mixinHelper";
+
+// One rule for colour on the whole page: amber is who listens through Radio Creștin, grey who listens straight from
+// the stations. The dial, all of the latter, has none.
+.panel,
+.content {
+  --ours: #fdae1c;
+  --direct: #8d8d8d;
+  --yesterday: var(--subtext-metadata-color);
+  --quiet: var(--subtext-metadata-color);
+  --line: color-mix(in srgb, var(--text-color) 13%, transparent);
+
+  :global([data-theme="light"]) & {
+    --ours: #c47500;
+    --direct: #969288;
+  }
+
+  // The global reset paints every element black; text here follows the theme.
+  & * {
+    color: inherit;
+  }
+}
+
+// ---- The panel: the homepage's (HeaderHomepage/.container), with everyone who listens now ----
+
+.panel {
+  max-width: 1350px;
+  margin: 15px auto 0;
+  padding: 28px 35px 34px;
+  box-sizing: border-box;
+  border-radius: 50px;
+  background: var(--bg-header-container);
+  color: var(--text-color);
+
+  > * {
+    max-width: 1230px;
+    margin-inline: auto;
+  }
+
+  @include mixinHelper.onTablet {
+    margin-top: 0;
+    padding: 22px 20px 26px;
+    border-radius: 0;
+  }
+}
+
+.nav {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+
+  @include mixinHelper.onTablet {
+    img {
+      display: none;
+    }
+  }
+}
+
+.live {
+  display: grid;
+  grid-template-columns: minmax(0, 370px) minmax(0, 1fr);
+  align-items: center;
+  gap: 0 20px;
+
+  @media screen and (max-width: 1000px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    margin-top: 34px;
+  }
+}
+
+.live_text,
+.live_away {
+  h1 {
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.3;
+
+    @include mixinHelper.onTablet {
+      font-size: 1.2rem;
+    }
+  }
+}
+
+.live_total {
+  display: flex;
+  align-items: center;
+  height: 0.86em;
+  margin: 18px 0 32px -0.05em;
+  font-size: clamp(6rem, 11vw, 8.875rem);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.055em;
+
+  @include mixinHelper.onTablet {
+    margin-block: 14px 24px;
+  }
+}
+
+// Holds the number's place until the first listeners arrive.
+.live_wait {
+  width: 2.3em;
+  height: 0.7em;
+  border-radius: 0.12em;
+  background: var(--line);
+}
+
+.live_away {
+  margin-block: 44px 20px;
+
+  p {
+    margin-top: 14px;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+}
+
+.key_ours,
+.key_direct {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  color: var(--header-subtext-color) !important;
+
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: var(--ours);
+  }
+
+  strong {
+    font-weight: 700;
+    color: var(--text-color) !important;
+  }
+}
+
+.key_direct::before {
+  background: var(--direct);
+}
+
+.live_note {
+  margin-top: 22px;
+  color: var(--quiet) !important;
+}
+
+// The space the stations are arranged in (gathering.ts): its size is set here, never by them.
+.map {
+  position: relative;
+  height: 590px;
+  user-select: none;
+
+  canvas {
+    position: absolute;
+    inset: 0;
+  }
+
+  @media screen and (max-width: 1000px) {
+    height: 540px;
+  }
+
+  @media screen and (max-width: 600px) {
+    height: 480px;
+  }
+}
+
+.crowd {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.crowd_aside {
+  opacity: 0.35;
+}
+
+.crowd_logo,
+.crowd_more {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #fff;
+  transition: opacity 0.4s ease;
+
+  img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+  }
+
+  // An edge for the logos as dark, or as light, as the panel
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-color) 16%, transparent);
+  }
+}
+
+.crowd_more {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--text-color) 11%, var(--bg-header-container));
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.crowd_label {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  > span {
+    display: block;
+  }
+
+  span span {
+    margin-left: 0.1em;
+    font-weight: 500;
+    color: var(--quiet) !important;
+  }
+}
+
+.crowd_card {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  max-width: min(300px, 90%);
+  padding: 11px 14px 12px;
+  border-radius: 12px;
+  background: var(--text-color);
+  color: var(--bg-body) !important;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  pointer-events: none;
+
+  strong {
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  em {
+    margin-top: 3px;
+    opacity: 0.7;
+  }
+}
+
+.day {
+  margin-top: 24px;
+}
+
+.day_keys {
+  display: flex;
+  justify-content: flex-end;
+  gap: 20px;
+  // Room for the scale's highest number, over its line
+  margin-bottom: 26px;
+  font-size: 0.9375rem;
+}
+
+.key_today,
+.key_yesterday {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  &::before {
+    content: "";
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--text-color);
+  }
+}
+
+.key_yesterday::before {
+  height: 2px;
+  background: var(--yesterday);
+}
+
+.dial {
+  border-radius: 14px;
+  outline-offset: 10px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.dial_plot {
+  position: relative;
+  height: 230px;
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  @include mixinHelper.onTablet {
+    height: 180px;
+  }
+}
+
+.dial_failed {
+  position: absolute;
+  inset: auto 0 45%;
+  text-align: center;
+  color: var(--quiet) !important;
+}
+
+.yesterday_area {
+  fill: var(--yesterday);
+  opacity: 0.12;
+}
+
+.yesterday,
+.today {
+  fill: none;
+  stroke: var(--yesterday);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.today {
+  stroke: var(--text-color);
+  stroke-width: 3;
+}
+
+.step {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid var(--line);
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    bottom: 6px;
+    left: 0;
+    font-size: 0.75rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--quiet) !important;
+  }
+}
+
+// The tuning scale of a radio: a mark every quarter of an hour, longer each hour and each three hours.
+.dial_scale {
+  position: relative;
+  height: 46px;
+  border-top: 1px solid var(--quiet);
+  background:
+    repeating-linear-gradient(90deg, var(--quiet) 0 1px, transparent 1px calc((100% - 1px) / 8)) 0 0 / 100% 18px,
+    repeating-linear-gradient(90deg, var(--quiet) 0 1px, transparent 1px calc((100% - 1px) / 24)) 0 0 / 100% 11px,
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc((100% - 1px) / 96)) 0 0 / 100% 6px;
+  background-repeat: no-repeat;
+
+  span {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+
+    &:first-child {
+      transform: none;
+    }
+
+    &:last-child {
+      transform: translateX(-100%);
+    }
+  }
+}
+
+.needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  pointer-events: none;
+
+  // The line runs on through the scale's marks, as on a dial
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -20px;
+    background: var(--text-color);
+  }
+}
+
+.needle_dot,
+.reading_today,
+.reading_yesterday {
+  position: absolute;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, 50%);
+  background: var(--text-color);
+  box-shadow: 0 0 0 3px var(--bg-body);
+}
+
+.needle_label {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--text-color);
+  color: var(--bg-body) !important;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+
+  .on_left & {
+    right: 12px;
+    left: auto;
+  }
+}
+
+.reading {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--text-color);
+  pointer-events: none;
+}
+
+.reading_today,
+.reading_yesterday {
+  width: 10px;
+  height: 10px;
+}
+
+.reading_yesterday {
+  background: var(--yesterday);
+}
+
+.readout {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  // From its left end at the chart's start to its right end at the chart's end
+  transform: translateX(var(--shift));
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--text-color);
+  color: var(--bg-body) !important;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  strong {
+    font-weight: 700;
+  }
+}
+
+// ---- Under the panel ----
+
+.content {
+  max-width: 1230px;
+  margin: 0 auto;
+  padding: 0 35px;
+  color: var(--text-color);
+
+  > section {
+    margin-top: 84px;
+  }
+
+  > section h2 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  @include mixinHelper.onTablet {
+    padding: 0 20px;
+
+    > section {
+      margin-top: 56px;
+    }
+
+    > section h2 {
+      font-size: 1.5rem;
+    }
+  }
+}
+
+.intro {
+  margin-top: 8px;
+  line-height: 1.5;
+  color: var(--quiet) !important;
+}
+
+.now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 40px 90px;
+
+  @include mixinHelper.onSmallDesktop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.categories {
+  margin-top: 26px;
+
+  li {
+    display: grid;
+    grid-template-columns: 8em minmax(0, 1fr) 3.5em;
+    align-items: center;
+    height: 36px;
+  }
+
+  strong {
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.totals {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 34px;
+
+  div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  dt {
+    margin-top: 4px;
+    line-height: 1.35;
+    color: var(--quiet) !important;
+  }
+
+  dd {
+    font-size: 2.125rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  @include mixinHelper.onSmallDesktop {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+
+    div {
+      justify-content: flex-end;
+    }
+  }
+}
+
+.rank {
+  flex: 0 0 1.5em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet) !important;
+}
+
+.songs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  gap: 18px 64px;
+  margin-top: 30px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  img {
+    flex-shrink: 0;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+
+  // A place kept for a song still loading
+  .song_wait {
+    height: 56px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text-color) 5%, transparent);
+  }
+
+  @include mixinHelper.onSmallDesktop {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+
+  // A phone keeps the names whole: the plays go under them
+  @include mixinHelper.onTablet {
+    li {
+      display: grid;
+      grid-template-columns: 1.5em auto minmax(0, 1fr);
+      gap: 0 14px;
+    }
+
+    .rank,
+    img {
+      grid-row: span 2;
+    }
+
+    .song {
+      align-self: end;
+    }
+
+    .song_wait {
+      height: 63px;
+    }
+  }
+}
+
+.song {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.song_name,
+.song_artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song_name {
+  font-weight: 600;
+}
+
+.song_artist {
+  color: var(--quiet) !important;
+}
+
+.song_plays {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.875rem;
+  line-height: 1.45;
+
+  strong {
+    display: block;
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--quiet) !important;
+  }
+
+  @include mixinHelper.onTablet {
+    align-self: start;
+    text-align: left;
+
+    strong {
+      display: inline;
+    }
+  }
+}
+
+.stations {
+  width: 100%;
+  margin-top: 18px;
+  // Fixed columns: a long song is cut, and new numbers never move the table
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 9px 0;
+    text-align: right;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  thead th {
+    padding-block: 12px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--quiet) !important;
+  }
+
+  thead button {
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text-color);
+    }
+  }
+
+  // The column that gives the order
+  thead th[aria-sort] button {
+    color: var(--text-color);
+    font-weight: 700;
+
+    &::after {
+      content: " ↓";
+    }
+  }
+
+  tbody tr {
+    border-top: 1px solid var(--line);
+  }
+
+  .col_rank {
+    width: 32px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--quiet) !important;
+  }
+
+  .col_station {
+    text-align: left;
+
+    a {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-decoration: none;
+
+      > span {
+        min-width: 0;
+      }
+
+      &:hover .station_name {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+    }
+
+    img {
+      flex-shrink: 0;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+  }
+
+  .col_bar {
+    width: 26%;
+    padding-left: 32px;
+  }
+
+  .col_now {
+    width: 76px;
+  }
+
+  td.col_now {
+    font-weight: 700;
+  }
+
+  .col_ours {
+    width: 160px;
+  }
+
+  .col_reviews {
+    width: 130px;
+  }
+
+  @include mixinHelper.onSmallDesktop {
+    .col_bar {
+      display: none;
+    }
+  }
+
+  @include mixinHelper.onTablet {
+    .col_ours {
+      display: none;
+    }
+
+    .col_now {
+      width: 62px;
+    }
+
+    .col_reviews {
+      width: 74px;
+    }
+  }
+}
+
+.station_name,
+.station_song {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+.station_name {
+  font-weight: 600;
+}
+
+.station_song {
+  // Empty until the song arrives, or for a station that names none
+  height: 1.4em;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--quiet) !important;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+
+  span:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+}
+
+.bar_ours {
+  background: var(--ours);
+}
+
+.bar_direct {
+  background: var(--direct);
+}
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  span {
+    color: var(--quiet) !important;
+
+    @include mixinHelper.onTablet {
+      display: none;
+    }
+  }
+}
+
+.more {
+  display: block;
+  margin: 26px auto 0;
+  padding: 13px 24px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--quiet);
+  }
+}
+
+.content > .method {
+  max-width: 44em;
+
+  h2 {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+
+  p {
+    margin-top: 10px;
+    line-height: 1.6;
+    color: var(--quiet) !important;
+  }
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
