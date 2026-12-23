@@ -7,6 +7,9 @@ import Rating from "@/components/Rating";
 import StationReply from "@/components/Reviews/StationReply";
 import { REVIEWS_PAGE_SIZE } from "@/components/Reviews/reviewPages";
 
+/** Placeholder rows, at most: enough to fill the panel at its tallest (88vh of a tall tablet). */
+const MAX_PLACEHOLDERS = 12;
+
 // Memoized: as the list grows, only the new ones have to render.
 const Review = memo(function Review({ review }: { review: IReview }) {
   return (
@@ -129,9 +132,11 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
         </div>
 
         <div className={styles.reviews_list}>
-          {isLoading ? (
+          {isLoading && totalReviews > 0 ? (
+            // The panel is centered and as tall as its content: with fewer rows than
+            // reviews it would grow both ways, title and button moving, when they arrive.
             <div className={styles.skeleton_list}>
-              {Array.from({ length: 4 }).map((_, i) => (
+              {Array.from({ length: Math.min(totalReviews, MAX_PLACEHOLDERS) }).map((_, i) => (
                 <div key={i} className={styles.skeleton_review}>
                   <div className={styles.skeleton_review_header}>
                     <div className={styles.skeleton_stars}>
