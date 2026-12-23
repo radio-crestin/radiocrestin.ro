@@ -946,19 +946,3 @@
   font-size: 0.75rem;
   font-weight: 400;
 }
-
-/* ── Winter (December to February, html[data-season="winter"]) ──
-   A snow bank with a lit cottage in the card's bottom right corner, behind the
-   controls. Still drawings, as the card's background: its corners cut them, they
-   stay at the bottom when the card opens, and they load only in winter. Each is
-   as tall as the closed card and leaves the controls and the song line clear. */
-:global(html[data-season="winter"]) .radio_player {
-  background-image: url("./winter/snow-phone.svg?no-inline");
-  background-position: right bottom;
-  background-repeat: no-repeat;
-  background-origin: border-box;
-
-  @media (min-width: 768px) {
-    background-image: url("./winter/snow.svg?no-inline");
-  }
-}
