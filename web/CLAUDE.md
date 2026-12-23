@@ -19,7 +19,7 @@
 - `src/common/components/` — React components (`RadioApp`, `StatisticiApp`, etc. are page islands)
 - `src/common/utils/seo.ts` — per-page SEO objects; canonical URLs use trailing slash
 - `src/common/models/` — TypeScript interfaces
-- `src/common/services/` — API calls (fallback to `src/common/data/fallback-stations.json`)
+- `src/common/services/` — API calls (a build without the API uses `src/common/data/fallback-stations.json`)
 - `src/common/store/` — Zustand stores
 - `public/icons/` — SVG icon components
 - `scripts/` — build-time generators (sitemap, llms.txt, station thumbnails)
@@ -57,6 +57,15 @@
   JSON-LD `telephone`. `utils/stationContacts.ts` makes the `tel:` and `wa.me` links (a Romanian number written from home,
   "07…", gets 40); `toIslandStations` passes them only when filled.
 - Stations carry `platforms`; the site shows only those with `"web"` (`isShownOnWeb` in `services/getStations.ts`).
+
+## Live metadata
+- `startStationsPolling` (`hooks/useUpdateStationsMetadata.ts`) asks for the whole list at load and every 5 minutes, and every
+  10 s for the metadata that changed since the last answer. The API looks back only 60 s from that moment, so it moves only
+  on an answer, to the time of the request.
+- A failed request changes nothing on the page (never swap in the bundled list) and is asked again: the list after 2, 5, 10, 30
+  and 60 s, then only with the 5-minute refresh; the changes with the next poll, which never stops; both at once when the
+  connection or the tab comes back. A service that fails returns null, never an empty list, which means
+  "nothing changed". The song history asks twice more, then shows a button.
 
 ## Server maintenance
 - During a planned maintenance Cloudflare answers every GET to the API and the HLS hosts with a 404 whose JSON has

@@ -26,11 +26,15 @@ export type IStationMetadata = Partial<IStation> & { id: number };
 export const isShownOnWeb = (station: Pick<IStation, "platforms">) =>
   !Array.isArray(station.platforms) || station.platforms.includes("web");
 
-// Imported on demand so the ~120KB backup dataset stays out of the eager client
-// bundle — it's only needed when the API is unreachable. If the chunk itself
-// can't load either (fully offline), degrade to empty data instead of throwing,
-// so the catch-block call sites can't reject.
+const isClient = () => typeof window !== "undefined";
+
+// The backup dataset is for builds while the API is unreachable. A page always
+// ships with its stations, newer than the backup, so in the browser a failed
+// request brings none: the page keeps what it shows and asks again, instead
+// of first downloading ~120KB on a connection that just failed. Imported on
+// demand to stay out of the client bundle.
 const getFallbackStations = async () => {
+  if (isClient()) return { stations: [] as IStation[], station_groups: [] as IStationGroup[] };
   try {
     const { default: fallbackData } = await import(
       "@/data/fallback-stations.json"
@@ -58,9 +62,9 @@ const bodyMaintenance = (data: unknown) => reported(maintenanceFromBody(data));
 export interface IStationsResult {
   stations: IStation[];
   station_groups: IStationGroup[];
-  /** True when the API answered with its stations; false for the bundled fallback. */
+  /** True when the API answered with its stations; false for the bundled fallback (a build) or none (the browser). */
   fromApi: boolean;
-  /** Set when the API is in maintenance; the stations are then the fallback. */
+  /** Set when the API is in maintenance; the stations are then as for a failure. */
   maintenance: IMaintenance | null;
 }
 
@@ -70,16 +74,19 @@ const fallbackResult = async (maintenance: IMaintenance | null = null): Promise<
   maintenance,
 });
 
+// Below the 10 s poll, so a hung request never holds up the next one, yet
+// enough for a slow connection.
+const CLIENT_TIMEOUT_MS = 9000;
+
 export const getStations = async (): Promise<IStationsResult> => {
   const endpoint = `${CONSTANTS.API_ENDPOINT}?timestamp=${getTimestamp()}`;
-  const isClient = typeof window !== "undefined";
   try {
     const response = await fetch(endpoint, {
       method: "GET",
       headers: {
         accept: "*/*",
       },
-      signal: timeoutSignal(isClient ? 5000 : 2000),
+      signal: timeoutSignal(isClient() ? CLIENT_TIMEOUT_MS : 2000),
     });
 
     if (!response.ok) {
@@ -114,10 +121,15 @@ export const getStations = async (): Promise<IStationsResult> => {
   }
 };
 
+/**
+ * The stations' live metadata; with `changesFromTimestamp`, only of those that
+ * changed since. Null when the request failed: unlike [] (nothing changed),
+ * the caller has to ask again for the same changes.
+ */
 export const getStationsMetadata = async (
   changesFromTimestamp?: number,
   explicitTimestamp?: number,
-): Promise<IStationMetadata[]> => {
+): Promise<IStationMetadata[] | null> => {
   const ts = explicitTimestamp ?? getTimestamp();
   let endpoint = `${API_BASE}/stations-metadata?timestamp=${ts}`;
   if (changesFromTimestamp) {
@@ -129,25 +141,26 @@ export const getStationsMetadata = async (
       headers: {
         accept: "*/*",
       },
+      signal: timeoutSignal(CLIENT_TIMEOUT_MS),
     });
 
     if (!response.ok) {
-      if (await responseMaintenance(response)) return [];
+      if (await responseMaintenance(response)) return null;
       // 400 usually means client clock is skewed — skip silently
-      if (response.status === 400) return [];
-      if (isTransientHttpStatus(response.status)) return [];
+      if (response.status === 400) return null;
+      if (isTransientHttpStatus(response.status)) return null;
       const body = await response.text().catch(() => "(unreadable)");
       throw new Error(`HTTP ${response.status} from ${endpoint}: ${body}`);
     }
 
     const data = await parseJsonOrThrowTransient(response);
-    if (bodyMaintenance(data)) return [];
-    return data?.data?.stations_metadata || [];
+    if (bodyMaintenance(data)) return null;
+    return data?.data?.stations_metadata ?? null;
   } catch (error) {
     if (!isTransient(error)) {
       captureException(error, `getStationsMetadata failed [${endpoint}]`);
     }
-    return [];
+    return null;
   }
 };
 
@@ -176,6 +189,7 @@ export interface ISongHistoryResponse {
   history: ISongHistoryItem[];
 }
 
+/** A window of a station's song history; null when the request failed. */
 export const getStationSongHistory = async (
   stationSlug: string,
   fromTimestamp?: number,
@@ -192,6 +206,7 @@ export const getStationSongHistory = async (
     const response = await fetch(endpoint, {
       method: "GET",
       headers: { accept: "*/*" },
+      signal: timeoutSignal(CLIENT_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -210,6 +225,28 @@ export const getStationSongHistory = async (
     }
     return null;
   }
+};
+
+const HISTORY_RETRY_DELAYS_MS = [1000, 3000];
+
+/**
+ * getStationSongHistory for a visitor waiting to see it: a failed request is
+ * asked again twice before the null. `isCurrent` ends that early when nobody
+ * waits for the answer anymore.
+ */
+export const getStationSongHistoryWithRetry = async (
+  stationSlug: string,
+  fromTimestamp?: number,
+  toTimestamp?: number,
+  isCurrent: () => boolean = () => true,
+): Promise<ISongHistoryResponse | null> => {
+  for (const delay of HISTORY_RETRY_DELAYS_MS) {
+    const page = await getStationSongHistory(stationSlug, fromTimestamp, toTimestamp);
+    if (page || !isCurrent()) return page;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    if (!isCurrent()) return null;
+  }
+  return getStationSongHistory(stationSlug, fromTimestamp, toTimestamp);
 };
 
 export const getStationReviews = async (

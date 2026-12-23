@@ -30,7 +30,7 @@ import { withShareUtm } from "@/utils/trafficSource";
 import type { IStationStreams } from "@/models/Station";
 import OfflineStatus from "@/components/OfflineStatus";
 import HeadphoneIcon from "@/icons/Headphone";
-import { getStationSongHistory } from "@/services/getStations";
+import { getStationSongHistoryWithRetry } from "@/services/getStations";
 import type { ISongHistoryItem } from "@/services/getStations";
 import { canAutoplayAudio } from "@/utils/autoplay";
 import usePlayCount from "@/store/usePlayCount";
@@ -153,6 +153,8 @@ export default function RadioPlayer() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [history, setHistory] = useState<ISongHistoryItem[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  // Bumped by the button that asks again after a failed load
+  const [historyAttempt, setHistoryAttempt] = useState(0);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   // Mobile song ticker: scrolls only when the text overflows its container.
   const tickerRef = useRef<HTMLDivElement>(null);
@@ -437,10 +439,11 @@ export default function RadioPlayer() {
     let cancelled = false;
     setHistoryLoading(true);
     setHistory(null);
-    getStationSongHistory(station.slug)
+    getStationSongHistoryWithRetry(station.slug, undefined, undefined, () => !cancelled)
       .then((response) => {
-        if (cancelled) return;
-        const items = (response?.history || [])
+        // Null (failed) leaves the button that asks again
+        if (cancelled || !response) return;
+        const items = response.history
           .filter((item) => item.song?.name)
           .sort(
             (a, b) =>
@@ -449,16 +452,13 @@ export default function RadioPlayer() {
           .slice(0, 12);
         setHistory(items);
       })
-      .catch(() => {
-        if (!cancelled) setHistory([]);
-      })
       .finally(() => {
         if (!cancelled) setHistoryLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [expanded, station.slug, inMaintenance]);
+  }, [expanded, station.slug, inMaintenance, historyAttempt]);
 
   // While the menu/panel is open, a transparent backdrop shields the page:
   // an outside tap lands on it and only dismisses — it never activates the
@@ -1465,9 +1465,20 @@ export default function RadioPlayer() {
                       </div>
                     ))}
                   </div>
-                ) : (
+                ) : history ? (
                   <p className={styles.expanded_empty}>
                     Istoricul nu este disponibil pentru acest post.
+                  </p>
+                ) : expanded && (
+                  <p className={styles.expanded_empty} role="alert">
+                    Nu am putut încărca istoricul.{" "}
+                    <button
+                      type="button"
+                      className={styles.expanded_retry}
+                      onClick={() => setHistoryAttempt((n) => n + 1)}
+                    >
+                      Încearcă din nou
+                    </button>
                   </p>
                 )}
               </div>

@@ -12,6 +12,10 @@ import { forgetClosedNotice } from "@/utils/maintenanceNotice";
 
 const FULL_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
 const POLL_INTERVAL = 10 * 1000;
+// Waits before a failed station list is asked again, at most this many times:
+// then only the 5-minute refresh asks for it. The metadata poll goes on
+// meanwhile, so the songs come back within 10 s of the API either way.
+const LIST_RETRY_DELAYS_MS = [2000, 5000, 10_000, 30_000, 60_000];
 // While the API is in maintenance it is asked again (one GET of the station
 // list) once a minute, on every sixth poll; its first normal answer ends
 // maintenance mode. Half a poll short of 60 s, so timer jitter never pushes
@@ -247,17 +251,14 @@ const updateSelectedStation = (
 
 /**
  * What a station-list answer means for the page: "maintenance" (the API says
- * so), "keep" (no answer while in maintenance: stay as is, never swap in the
- * older bundled list) or "apply" (the stations to show; `fromApi` ends
- * maintenance mode).
+ * so), "keep" (no answer: the page stays as it is) or "apply" (the stations
+ * to show, which also end maintenance mode).
  */
 export const stationsAnswer = (
   data: { fromApi: boolean; maintenance: IMaintenance | null },
-  inMaintenance: boolean,
 ): "maintenance" | "keep" | "apply" => {
   if (data.maintenance) return "maintenance";
-  if (inMaintenance && !data.fromApi) return "keep";
-  return "apply";
+  return data.fromApi ? "apply" : "keep";
 };
 
 export const useRefreshStations = () => {
@@ -269,8 +270,8 @@ export const useRefreshStations = () => {
     try {
       const data = await getStations();
       // A maintenance answer reaches the station poller (onMaintenance)
-      if (stationsAnswer(data, inMaintenance) !== "apply") return;
-      if (data.fromApi && inMaintenance) {
+      if (stationsAnswer(data) !== "apply") return;
+      if (inMaintenance) {
         forgetClosedNotice();
         setCtx({ maintenance: null });
       }
@@ -297,16 +298,168 @@ export const useRefreshStations = () => {
   return { refreshStations };
 };
 
+/** What the poller reads from the page and does to it. */
+export interface IStationsPage {
+  stationsRef: { current: IStation[] };
+  maintenanceRef: { current: IMaintenance | null };
+  /** When the API was last asked whether its maintenance ended. */
+  lastMaintenanceCheck: { current: number };
+  /** Puts the stations on the page; `isFullList` when they are the API's whole list. */
+  show: (stations: IStation[], isFullList: boolean) => void;
+  enterMaintenance: (info: IMaintenance) => void;
+  leaveMaintenance: () => void;
+}
+
+/**
+ * Keeps the page's stations live: the whole list at load and every 5 minutes,
+ * and every 10 s the metadata that changed since the last answer. A failed
+ * request never changes the page nor counts as done: the list is asked again
+ * after each of LIST_RETRY_DELAYS_MS, the changes with the next poll, and both
+ * at once when the connection or the tab comes back. Returns the stop function.
+ */
+export const startStationsPolling = (page: IStationsPage): (() => void) => {
+  const { stationsRef, maintenanceRef, lastMaintenanceCheck } = page;
+  /** The moment the page's metadata is known to be complete up to (API time, seconds). */
+  let syncedTo = 0;
+  let nextFullRefresh = 0;
+  let lastAnswer = 0;
+  /** Failed requests for the list since its last answer. */
+  let listFailures = 0;
+  let listRetry: ReturnType<typeof setTimeout> | undefined;
+  let listInFlight = false;
+  let polling = false;
+  let stopped = false;
+
+  /** Asks for the whole list; false when there was no answer. */
+  const refreshList = async (): Promise<boolean> => {
+    if (listInFlight) return false;
+    listInFlight = true;
+    clearTimeout(listRetry);
+    listRetry = undefined;
+    // The moment asked about, not the answer's: what changes meanwhile
+    // belongs to the next poll.
+    const askedAt = getTimestamp();
+    try {
+      const data = await getStations();
+      if (stopped) return false;
+      const answer = stationsAnswer(data);
+      if (answer === "maintenance") {
+        lastMaintenanceCheck.current = Date.now();
+        page.enterMaintenance(data.maintenance!);
+        return true;
+      }
+      if (answer === "keep") {
+        // In maintenance the once-a-minute check is the retry
+        if (!maintenanceRef.current) {
+          const delay = LIST_RETRY_DELAYS_MS[listFailures];
+          listFailures++;
+          if (delay) listRetry = setTimeout(refreshList, delay);
+          else nextFullRefresh = Date.now() + FULL_REFRESH_INTERVAL;
+        }
+        return false;
+      }
+      listFailures = 0;
+      // Maintenance is over: the stations below bring the metadata back
+      if (maintenanceRef.current) page.leaveMaintenance();
+      syncedTo = askedAt;
+      lastAnswer = Date.now();
+      nextFullRefresh = lastAnswer + FULL_REFRESH_INTERVAL;
+      // A full refresh carries the LIVE now_playing, ahead of the HLS audio.
+      page.show(
+        pinHlsNowPlaying(
+          preserveLocalThumbnails(stationsRef.current ?? [], data.stations),
+          usePlaybackState.getState().hlsNowPlaying,
+        ),
+        true,
+      );
+      return true;
+    } finally {
+      listInFlight = false;
+    }
+  };
+
+  const pollMetadata = async () => {
+    const { hlsActive, hlsPlaybackTimestamp } = usePlaybackState.getState();
+    const playbackTs = hlsActive ? hlsPlaybackTimestamp : null;
+    const askedAt = getTimestamp();
+    // Nothing yet, or too long ago for a list of changes: everything
+    const since = askedAt - syncedTo > FULL_REFRESH_INTERVAL / 1000 ? undefined : syncedTo;
+
+    // Dual-fetch over HLS: live (differential) + HLS playback timestamp for HLS stations.
+    // The playback timestamp comes directly from the segment's EXT-X-PROGRAM-DATE-TIME,
+    // so it precisely matches the audio the user is hearing.
+    const [liveMetadata, offsetMetadata] = await Promise.all([
+      getStationsMetadata(since),
+      playbackTs ? getStationsMetadata(undefined, playbackTs) : null,
+    ]);
+    // A maintenance the answer announced has cleared the page's metadata
+    if (stopped || maintenanceRef.current) return;
+    if (liveMetadata) {
+      syncedTo = askedAt;
+      lastAnswer = Date.now();
+    }
+    if (!liveMetadata?.length && !offsetMetadata?.length) return;
+
+    const stations = playbackTs
+      ? applyDualMetadata(stationsRef.current, liveMetadata ?? [], offsetMetadata ?? [])
+      : applyMetadataToStations(stationsRef.current, liveMetadata ?? []);
+    page.show(pinHlsNowPlaying(stations, usePlaybackState.getState().hlsNowPlaying), false);
+  };
+
+  const poll = async () => {
+    if (polling) return;
+    polling = true;
+    try {
+      // In maintenance no metadata exists: only ask, once a minute, whether it ended
+      if (maintenanceRef.current) {
+        if (Date.now() - lastMaintenanceCheck.current < MAINTENANCE_CHECK_INTERVAL) return;
+        lastMaintenanceCheck.current = Date.now();
+        await refreshList();
+        return;
+      }
+      // Full refresh every 5 minutes to pick up new streams. While it fails,
+      // its own retries ask for it and the metadata still comes from here.
+      const due = Date.now() >= nextFullRefresh;
+      if (due && !listRetry && !listInFlight && (await refreshList())) return;
+      if (stationsRef.current?.length) await pollMetadata();
+    } catch (error) {
+      captureException(error, "Failed to update the stations' metadata");
+    } finally {
+      polling = false;
+    }
+  };
+
+  /** The connection or the tab is back: don't wait for the next retry or poll. */
+  const catchUp = () => {
+    if (document.visibilityState === "hidden" || maintenanceRef.current) return;
+    if (listFailures) {
+      listFailures = 0;
+      refreshList();
+    } else if (Date.now() - lastAnswer >= POLL_INTERVAL) {
+      poll();
+    }
+  };
+
+  refreshList();
+  const intervalId = setInterval(poll, POLL_INTERVAL);
+  window.addEventListener("online", catchUp);
+  document.addEventListener("visibilitychange", catchUp);
+
+  return () => {
+    stopped = true;
+    clearInterval(intervalId);
+    clearTimeout(listRetry);
+    window.removeEventListener("online", catchUp);
+    document.removeEventListener("visibilitychange", catchUp);
+  };
+};
+
 const useUpdateStationsMetadata = () => {
   const { ctx, setCtx } = useContext(Context);
-  const lastFetchTimestamp = useRef<number>(0);
-  const lastFullRefreshTimestamp = useRef<number>(0);
-  const initialFetchDone = useRef(false);
-  // hlsActive / hlsPlaybackTimestamp are only ever read inside the poll
-  // callbacks, so they are pulled with getState() at call time — subscribing
-  // reactively re-rendered this hook's host (the island root) on every ~6s
-  // FRAG_CHANGED tick just to fill a ref. hlsNowPlaying only changes once
-  // per song.
+  // hlsActive / hlsPlaybackTimestamp are only ever read inside the poller, so
+  // they are pulled with getState() at call time — subscribing reactively
+  // re-rendered this hook's host (the island root) on every ~6s FRAG_CHANGED
+  // tick just to fill a ref. hlsNowPlaying only changes once per song.
   const hlsNowPlaying = usePlaybackState(s => s.hlsNowPlaying);
   /** The last song heard over HLS, per station: a history row of it dated
    *  after the next boundary is that song still running, not the change. */
@@ -375,121 +528,27 @@ const useUpdateStationsMetadata = () => {
     }).catch(() => { /* the 10s offset poll covers it */ });
   }, [hlsNowPlaying]);
 
-  useEffect(() => {
-    const doFullRefresh = async () => {
-      try {
-        const data = await getStations();
-        const answer = stationsAnswer(data, !!maintenanceRef.current);
-        if (answer === "maintenance") {
-          lastMaintenanceCheck.current = Date.now();
-          enterMaintenance(data.maintenance!);
-          return;
-        }
-        if (answer === "keep") return;
-        if (data.fromApi && maintenanceRef.current) {
-          // Maintenance is over: the stations below bring the metadata back
-          maintenanceRef.current = null;
-          // The next maintenance shows its notification again
-          forgetClosedNotice();
-          setCtx({ maintenance: null });
-        }
-        if (data?.stations?.length > 0) {
-          lastFetchTimestamp.current = getTimestamp();
-          lastFullRefreshTimestamp.current = Date.now();
-          initialFetchDone.current = true;
-          // A full refresh carries the LIVE now_playing, ahead of the HLS audio.
-          const stations = pinHlsNowPlaying(
-            preserveLocalThumbnails(stationsRef.current ?? [], data.stations),
-            usePlaybackState.getState().hlsNowPlaying,
-          );
-          setCtx({ stations });
-          // Use selected station slug, or fall back to URL path for new stations not in build
-          const slug = selectedStationSlugRef.current
-            || window.location.pathname.replace(/^\//, "").split("/")[0];
-          if (slug) {
-            const updatedStation = stations.find(
-              (s: IStation) => s.slug === slug
-            );
-            if (updatedStation) {
-              setCtx({ selectedStation: updatedStation });
-            }
-          }
-        }
-      } catch {
-        // Transient failures are silenced in getStations — only unexpected errors bubble here
-      }
-    };
-
-    const fetchMetadataUpdate = async () => {
-      // In maintenance no metadata exists: only ask, once a minute, whether it ended
-      if (maintenanceRef.current) {
-        if (Date.now() - lastMaintenanceCheck.current < MAINTENANCE_CHECK_INTERVAL) return;
-        lastMaintenanceCheck.current = Date.now();
-        await doFullRefresh();
-        return;
-      }
-      try {
-        const currentStations = stationsRef.current;
-        if (!initialFetchDone.current || !currentStations?.length) return;
-
-        // Full refresh every 5 minutes to pick up new streams
-        if (Date.now() - lastFullRefreshTimestamp.current >= FULL_REFRESH_INTERVAL) {
-          await doFullRefresh();
-          return;
-        }
-
-        const { hlsActive, hlsPlaybackTimestamp } = usePlaybackState.getState();
-        const playbackTs = hlsActive ? hlsPlaybackTimestamp : null;
-
-        let updatedStations: IStation[];
-
-        if (playbackTs) {
-          // Dual-fetch: live (differential) + HLS playback timestamp for HLS stations.
-          // The playback timestamp comes directly from the segment's EXT-X-PROGRAM-DATE-TIME,
-          // so it precisely matches the audio the user is hearing.
-          const [liveMetadata, offsetMetadata] = await Promise.all([
-            getStationsMetadata(lastFetchTimestamp.current),
-            getStationsMetadata(undefined, playbackTs),
-          ]);
-          lastFetchTimestamp.current = getTimestamp();
-
-          if (!liveMetadata.length && !offsetMetadata.length) return;
-
-          updatedStations = applyDualMetadata(stationsRef.current, liveMetadata, offsetMetadata);
-        } else {
-          // No HLS playing — single fetch with live timestamp
-          const metadata = await getStationsMetadata(lastFetchTimestamp.current);
-          lastFetchTimestamp.current = getTimestamp();
-
-          if (!metadata.length) return;
-
-          updatedStations = applyMetadataToStations(stationsRef.current, metadata);
-        }
-
-        updatedStations = pinHlsNowPlaying(updatedStations, usePlaybackState.getState().hlsNowPlaying);
-        setCtx({ stations: updatedStations });
-
-        const slug = selectedStationSlugRef.current;
-        if (slug) {
-          const updatedStation = updatedStations.find(
-            (s: IStation) => s.slug === slug
-          );
-          if (updatedStation) {
-            setCtx({ selectedStation: updatedStation });
-          }
-        }
-      } catch {
-        // On metadata fetch failure, do a full refresh to recover
-        await doFullRefresh();
-      }
-    };
-
-    doFullRefresh();
-    const intervalId = setInterval(fetchMetadataUpdate, POLL_INTERVAL);
-
-    return () => clearInterval(intervalId);
-  }, [setCtx]);
-
+  useEffect(() => startStationsPolling({
+    stationsRef,
+    maintenanceRef,
+    lastMaintenanceCheck,
+    show: (stations, isFullList) => {
+      // Before the render that sets it: another answer may come first
+      stationsRef.current = stations;
+      setCtx({ stations });
+      // From the full list also the URL's station: a new one is not in the build
+      const slug = selectedStationSlugRef.current
+        || (isFullList ? window.location.pathname.replace(/^\//, "").split("/")[0] : undefined);
+      updateSelectedStation(stations, slug, setCtx);
+    },
+    enterMaintenance,
+    leaveMaintenance: () => {
+      maintenanceRef.current = null;
+      // The next maintenance shows its notification again
+      forgetClosedNotice();
+      setCtx({ maintenance: null });
+    },
+  }), [setCtx, enterMaintenance]);
 };
 
 export default useUpdateStationsMetadata;
