@@ -34,8 +34,8 @@
 
 ## Page weight
 - The browser lays out the whole page again after a tap, so its size decides how fast every tap feels (INP).
-- Reviews only ever grow: the page's HTML, its JSON-LD and the reviews modal show the newest 24, and a button adds 24 more
-  (`Reviews/reviewPages.ts`). Never render the whole list.
+- Reviews only ever grow: the page's HTML, its JSON-LD and the reviews modal show the newest 24; 24 more come with a button on
+  the page, and with scrolling in the modal (`Reviews/reviewPages.ts`). Never render the whole list.
 - PostHog's recorder serializes the whole page. `utils/replaySampling.ts` decides who is recorded before it loads, with
   posthog-js's own sampling, so the sample rate set in PostHog still applies. Its tests run the installed posthog-js: when
   they fail after an upgrade, its sampling or its use of the flag changed.

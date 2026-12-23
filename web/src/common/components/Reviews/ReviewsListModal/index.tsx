@@ -1,14 +1,13 @@
-import React, { memo, useMemo, useRef, useState } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./styles.module.scss";
 import Star from "@/icons/Star";
 import type { IReview, IReviewsStats } from "@/models/Station";
 import { formatReviewDate, roPlural } from "@/utils";
 import Rating from "@/components/Rating";
-import MoreReviews from "@/components/Reviews/MoreReviews";
 import StationReply from "@/components/Reviews/StationReply";
 import { REVIEWS_PAGE_SIZE } from "@/components/Reviews/reviewPages";
 
-// Memoized: a click on "more" only has the new ones to render.
+// Memoized: as the list grows, only the new ones have to render.
 const Review = memo(function Review({ review }: { review: IReview }) {
   return (
     <div className={styles.review_item}>
@@ -47,7 +46,26 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
   onWriteReview,
 }) => {
   const [wanted, setWanted] = useState(REVIEWS_PAGE_SIZE);
-  const listRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const hasMore = !isLoading && reviews.length > wanted;
+
+  // Scrolling near the end of the list shows the next reviews; all of them are
+  // here already. Observed again after each page, so an end still in reach
+  // (short reviews, a tall window) brings the next one too.
+  useEffect(() => {
+    if (!hasMore || !bodyRef.current || !endRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setWanted((count) => count + REVIEWS_PAGE_SIZE);
+        }
+      },
+      { root: bodyRef.current, rootMargin: "0px 0px 600px 0px" },
+    );
+    observer.observe(endRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, wanted]);
 
   // Per-star counts for the distribution bars; scaled against the most
   // common rating (app-store style) so bars stay readable at low volumes
@@ -78,7 +96,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
         </button>
       </div>
 
-      <div className={styles.modal_body}>
+      <div ref={bodyRef} className={styles.modal_body}>
         <div className={styles.summary}>
           <div className={styles.average_block}>
             <span className={styles.rating_number}>{averageRating.toFixed(1).replace(".", ",")}</span>
@@ -110,7 +128,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
           </div>
         </div>
 
-        <div ref={listRef} className={styles.reviews_list}>
+        <div className={styles.reviews_list}>
           {isLoading ? (
             <div className={styles.skeleton_list}>
               {Array.from({ length: 4 }).map((_, i) => (
@@ -141,13 +159,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
             reviews.slice(0, wanted).map((review) => <Review key={review.id} review={review} />)
           )}
         </div>
-        {!isLoading && reviews.length > wanted && (
-          <MoreReviews
-            listRef={listRef}
-            shown={wanted}
-            onClick={() => setWanted((count) => count + REVIEWS_PAGE_SIZE)}
-          />
-        )}
+        {hasMore && <div ref={endRef} aria-hidden="true" />}
       </div>
 
       <div className={styles.modal_footer}>

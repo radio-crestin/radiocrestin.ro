@@ -1,7 +1,7 @@
 @use "public/styles/mixinHelper";
 
 .more {
-  position: relative; // .status stays inside, also in the modal's scroller
+  position: relative; // .status stays inside
   margin-top: 16px;
 }
 
