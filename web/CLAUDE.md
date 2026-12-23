@@ -27,7 +27,7 @@
 ## SEO conventions
 - All internal URLs use the trailing-slash form (`/radio-gosen/`) to match host redirects
 - The sitemap (`scripts/generate-sitemap.cjs`, into `dist/client/` after `astro build`) lists the built pages that are
-  indexable and canonical to themselves, so a new page needs no entry; the dated old versions of the terms are left out
+  indexable and canonical to themselves, so a new page gets in by itself (its priority: `PAGE_HINTS`); the dated old versions of the terms are left out
 - `public/station-thumbnails/` is a gitignored build artifact. The Cloudflare build command must be `npm run build`,
   not `astro build`, which writes neither the thumbnails nor the sitemap
 - Station subpages (`/recent-songs`, `/reviews`, `/adauga-recenzie`) are modal deep-links
