@@ -399,5 +399,84 @@ class ScrapedTitleHygieneTests(unittest.TestCase):
             self.assertEqual(se._run_scrapers(cfg)["raw_title"], "A - B")
 
 
+class ListenersWithoutATitleTests(PodFilesFixture):
+    """RVE Oradea's server counts its listeners and names no song; its count
+    stood still for a month (found on 2026-12-23)."""
+
+    SHOUTCAST = {"category_slug": "shoutcast", "url": "http://x/stats?json=1", "priority": 1}
+
+    def setUp(self):
+        super().setUp()
+        se._config["scrapers"] = [self.SHOUTCAST]
+        self.clock = se.ReportClock()
+
+    def scrape(self, listeners, title, now, watch=None):
+        body = json.dumps({"currentlisteners": listeners, "peaklisteners": 241,
+                           "servertitle": "RVE Oradea", "songtitle": title})
+        with mock.patch.object(se, "_http_get", return_value=body):
+            if watch:
+                watch(now)
+            else:
+                se._scrape_and_report(self.clock, "scraper", now)
+
+    def reported(self):
+        return [(r["song_title"], r["listeners"]) for r in self.django.reports()]
+
+    def test_the_count_is_reported_without_a_song(self):
+        self.scrape(22, "", NOW)
+        self.scrape(50, "", NOW + 30)
+        self.scrape(48, "-", NOW + 60)
+        self.assertEqual(self.reported(), [(None, 22), (None, 50), (None, 48)])
+        self.assertFalse(se.NOW_PLAYING_PATH.exists())
+
+    def test_a_missing_title_keeps_the_song_and_its_start(self):
+        self.scrape(22, "Artist A - Song A", NOW)
+        self.scrape(25, "", NOW + 30)
+        self.scrape(27, "Artist B - Song B", NOW + 60)
+        self.assertEqual(self.reported(), [("Song A", 22), ("Song A", 25), ("Song B", 27)])
+        starts = [datetime.fromisoformat(r["scraper_timestamp"]).timestamp() for r in self.django.reports()]
+        self.assertEqual(starts, [NOW, NOW, NOW + 60])
+
+    def test_the_stream_names_the_song_and_the_server_counts(self):
+        self.write_icy(ICY_B)
+        self.scrape(31, "", NOW)
+        self.assertEqual(self.reported(), [("Song B", 31)])
+
+    def test_a_count_joins_the_title_of_another_source(self):
+        icecast = {"category_slug": "icecast", "url": "http://y", "priority": 0}
+        with mock.patch.dict(se.SCRAPERS, {
+                "shoutcast": lambda url: {"raw_title": "", "listeners": 50},
+                "icecast": lambda url: {"raw_title": "A - B", "listeners": 3}}):
+            result = se._run_scrapers([icecast, self.SHOUTCAST])
+        self.assertEqual((result["raw_title"], result["listeners"]), ("A - B", 50))
+
+    def test_a_server_that_does_not_answer_reports_nothing(self):
+        with mock.patch.object(se, "_http_get", return_value=""):
+            self.assertIsNone(se._scrape_and_report(self.clock, "scraper", NOW))
+        self.assertEqual(self.django.reports(), [])
+
+    def test_id3_mode_watches_a_stream_without_titles_by_its_server(self):
+        schedule, reporter = se.ScrapeSchedule(30), se.Id3Reporter()
+        schedule.scraped(None, NOW)
+
+        def watch(now):
+            se._watch("id3_metadata", self.clock, schedule, reporter, now)
+
+        self.scrape(22, "", NOW + 10, watch)
+        self.assertEqual(self.reported(), [])  # the stream may still name a song
+        self.scrape(50, "", NOW + 30, watch)
+        self.scrape(48, "", NOW + 32, watch)
+        self.scrape(47, "", NOW + 60, watch)
+        self.assertEqual(self.reported(), [(None, 50), (None, 47)])
+        # Once the stream names a song, only its changes are reported, as before
+        song = se.IcySong("Artist D - Song D", NOW + 85)
+        self.write_icy(song)
+        self.scrape(46, "", NOW + 90, watch)
+        self.scrape(45, "", NOW + 130, watch)
+        self.assertEqual([r["timestamp_source"] for r in self.django.reports()],
+                         ["scraper", "scraper", "id3_metadata"])
+        self.assertEqual(self.reported()[-1][0], "Song D")
+
+
 if __name__ == "__main__":
     unittest.main()
