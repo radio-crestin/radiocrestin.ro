@@ -158,6 +158,30 @@ describe("the reviews modal", () => {
     expect(html).not.toContain("Vezi mai multe recenzii"); // scrolling brings the rest
     expect(html.match(/width:[\d.]+%/g)).toEqual(["width:100%", "width:0%", "width:0%", "width:0%", "width:25%"]);
   });
+
+  const loading = (total: number) =>
+    renderToStaticMarkup(
+      createElement(ReviewsListModal, {
+        onClose: () => {},
+        onWriteReview: () => {},
+        stationTitle: "Radio Gosen",
+        reviews: [],
+        reviewsStats: { number_of_reviews: total, average_rating: total && 4.8 },
+        isLoading: true,
+      }),
+    );
+  const placeholders = (html: string) => html.match(/class="[^"]*skeleton_date/g)?.length ?? 0;
+
+  it("holds the place of the reviews on their way, so it doesn't grow when they arrive", () => {
+    expect(placeholders(loading(653))).toBe(12);
+    expect(placeholders(loading(2))).toBe(2);
+  });
+
+  it("says at once that a station has no reviews", () => {
+    const html = loading(0);
+    expect(placeholders(html)).toBe(0);
+    expect(html).toContain("Încă nu sunt recenzii");
+  });
 });
 
 describe("stars", () => {

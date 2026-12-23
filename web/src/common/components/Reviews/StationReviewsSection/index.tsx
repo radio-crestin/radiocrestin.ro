@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import styles from "./styles.module.scss";
-import { getStationReviews } from "@/services/getStations";
+import { loadReviews } from "@/components/Reviews/loadedReviews";
 import type { IReview } from "@/models/Station";
 import { formatReviewDate } from "@/utils";
 import Rating from "@/components/Rating";
@@ -74,7 +74,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
   const requestRef = useRef<Promise<IReview[]> | null>(null);
 
   const fetchReviews = async () => {
-    const request = getStationReviews(stationId);
+    const request = loadReviews(stationId);
     requestRef.current = request;
     const reviews = await request;
     if (requestRef.current !== request) return;
@@ -83,7 +83,7 @@ const StationReviewsSection: React.FC<StationReviewsSectionProps> = ({
       const answer = firstPage(station, { reviews, total: reviews.length });
       setPages((current) => withAnswer(current, answer));
     } else {
-      // getStationReviews returns [] for "no reviews" and "fetch failed" alike —
+      // loadReviews returns [] for "no reviews" and "fetch failed" alike —
       // fall back to the build-time list rather than blanking visible content.
       // After a switch, a click on the last station's button is not this one's.
       if (pagesRef.current.stationId === stationId && isWaiting(pagesRef.current)) {

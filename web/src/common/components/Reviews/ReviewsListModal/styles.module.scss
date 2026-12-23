@@ -85,6 +85,9 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  // Always reserved, so the content keeps its width when a classic
+  // (non-overlay) scrollbar appears
+  scrollbar-gutter: stable;
   padding: 18px 24px 20px;
   scrollbar-width: thin;
   scrollbar-color: rgba(128, 128, 128, 0.35) transparent;
