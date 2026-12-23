@@ -32,11 +32,11 @@ OUTPUT = MOBILE / "assets" / "fallback-stations.json"
 SITE = "https://www.radiocrestin.ro"
 
 # The fields of `lib/queries/getStations.graphql` that don't go stale; the
-# app's parser needs the others too, so `fallback_station` adds them empty.
+# app's parser needs the others too, so `fallback_station` adds them empty
+# (but for `hls_dvr_stream_url`, optional and not played yet).
 STATION_FIELDS = (
     "id", "slug", "order", "title", "website", "email", "thumbnail_url",
-    "station_type", "hls_dvr_stream_url", "platforms", "audio_gain_db",
-    "playlist_refresh_seconds",
+    "station_type", "platforms", "audio_gain_db", "playlist_refresh_seconds",
 )
 STREAM_FIELDS = ("order", "type", "stream_url")
 GROUP_FIELDS = ("id", "name", "order", "slug")
