@@ -304,29 +304,34 @@
     border: 1px solid #393939;
     border-radius: 20px;
     // Wide enough for the whole placeholder ("Caută un post sau o melodie…")
-    width: 300px;
+    width: 280px;
     // Let the box compress below the input's intrinsic width on narrow
     // screens instead of overflowing the row's 15px insets
     min-width: 0;
     margin-top: 25px;
     background: var(--bg-search-a-radio);
+    // Closes a moment late: leaving the field with a click on the sort pill
+    // must not move the pill away from under the pointer mid-click
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.15s;
+
+    // A little wider while in use, to show where the focus is
+    &:focus-within {
+      width: 300px;
+      transition-delay: 0s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0s;
+    }
 
     @include mixinHelper.dynamicBreakpoint(600px) {
       box-sizing: border-box;
       flex: 1 0 auto;
       width: 164px;
-      // Closes a moment late: leaving the field with a tap on the sort pill
-      // must not change the pill under the finger mid-tap
-      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.15s;
 
       &:focus-within {
         // The pill's icon (42px) and the gap stay beside it
         width: calc(100% - 52px);
-        transition-delay: 0s;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        transition-duration: 0s;
       }
     }
 
@@ -358,8 +363,11 @@
     }
 
     .icon {
+      // Keeps its size while the field's width changes
+      flex-shrink: 0;
+      width: 18px;
       height: 40px;
-      padding-left: 10px;
+      padding-left: 4px;
       padding-right: 15px;
       cursor: pointer;
       color: var(--text-color);
