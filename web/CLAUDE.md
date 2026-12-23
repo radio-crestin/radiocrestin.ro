@@ -40,6 +40,14 @@
   posthog-js's own sampling, so the sample rate set in PostHog still applies. Its tests run the installed posthog-js: when
   they fail after an upgrade, its sampling or its use of the flag changed.
 
+## Analytics
+- The site, the stream servers and the API share one PostHog project with 1,000,000 events a month; past that PostHog
+  drops every event until the month ends. Before adding an event, weigh how often it fires.
+- Autocapture is off (`utils/posthog.ts`): most of it repeated our own events. An action worth knowing gets its own
+  event there.
+- Nothing goes out twice (`utils/analyticsHistory.ts`): `station_opened` once per station per visit, person
+  properties only when one changed. Listening under 10 s is not reported (`utils/listeningSession.ts`), as in the app.
+
 ## Partner links and station platforms
 - Station owners and music producers update their details in the partner portal, on the admin's address
   (`https://admin.radiocrestin.ro/parteneri/`, backend app `partners`; [`backend/docs/partner-portal.md`](../backend/docs/partner-portal.md)).
