@@ -83,10 +83,10 @@
 - Try it against a mock: build or run with `PUBLIC_API_BASE=http://localhost:<port>/api/v1`.
 
 ## Winter
-- From December to February (the visitor's clock, `data-season="winter"` set in `BaseLayout`'s `<head>`) the station header has
-  a snow bank with a lit cottage in its bottom right corner: the end of `Header/styles.module.scss`, drawings in
-  `Header/winter/` (one per theme). Keep it small, still and off the player: on the player it was in the
-  listener's eyes all the time, and falling snow on a full-screen canvas doubled the GPU's work while the page was open.
+- From December to February (the visitor's clock, `data-season="winter"` set in `BaseLayout`'s `<head>`) the station header is
+  a winter sky with a moon, stars and a lit cottage in the snow: the end of `Header/styles.module.scss`, one drawing per
+  theme in `Header/winter/`, which places its parts by the frame's width itself. Keep it still and off the player: on the
+  player it was in the listener's eyes all the time, and falling snow on a full-screen canvas doubled the GPU's work.
 
 ## Announcements
 - Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.

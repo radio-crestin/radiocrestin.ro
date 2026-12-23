@@ -188,3 +188,46 @@
     transform: translateY(6px) scale(0.96);
   }
 }
+
+// Beside Site and Facebook on phones: looks like them. The menu still opens
+// upward (below, the player covers its last rows) and is centered on the line
+// of links, which is its positioned ancestor, so it never leaves the screen.
+.in_links {
+  position: static;
+
+  .trigger {
+    height: auto;
+    // A taller target without a taller line
+    padding: 8px 0;
+    margin: -8px 0;
+    font-size: 14px;
+    line-height: 1;
+
+    svg {
+      flex-shrink: 0;
+      opacity: 0.75;
+    }
+
+    &:hover,
+    &.trigger_open {
+      background: transparent;
+    }
+  }
+
+  .dropdown {
+    left: 0;
+    right: 0;
+    width: 236px;
+    box-sizing: border-box;
+    margin: 0 auto;
+    transform-origin: bottom center;
+    // It opens over the station's name: solid, so the name can't show through
+    background: var(--station-card-color);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .menu_item {
+    padding: 5px 10px;
+  }
+}

@@ -89,7 +89,8 @@ const CheckIcon = () => (
 // "Distribuie" pill in the hero's bottom-right corner opening an upward glass
 // menu — same open/close choreography and card recipe as the nav settings
 // menu, so the two header dropdowns read as one family.
-export default function ShareOnSocial() {
+// `inLinks`: on phones, the last of the station's links (Site, Facebook, Share).
+export default function ShareOnSocial({ inLinks = false }: { inLinks?: boolean }) {
   const { ctx } = useContext(Context);
   const station = ctx?.selectedStation as IStation;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -198,7 +199,7 @@ export default function ShareOnSocial() {
   const isOpen = menuOpen && !isClosing;
 
   return (
-    <div className={styles.share_root} ref={rootRef}>
+    <div className={`${styles.share_root} ${inLinks ? styles.in_links : ""}`} ref={rootRef}>
       <button
         className={`${styles.trigger} ${isOpen ? styles.trigger_open : ""}`}
         onClick={toggleMenu}
@@ -207,7 +208,7 @@ export default function ShareOnSocial() {
         aria-expanded={isOpen}
         title={`Distribuie ${station.title}`}
       >
-        <ShareNodesIcon />
+        <ShareNodesIcon size={inLinks ? 16 : 14} />
         Share
       </button>
       {menuOpen && (

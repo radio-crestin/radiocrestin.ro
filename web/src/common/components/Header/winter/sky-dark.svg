@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <!-- Drawn at the frame's own size: each group hangs from a corner, and these
+       widths are the frame's -->
+  <style>
+    svg { overflow: visible }
+    .phone, .between { display: none }
+    .moon { transform: translate(-200px, 215px) }
+    @media (max-width: 1349px) {
+      .wide { display: none }
+      .moon { transform: translate(-90px, 118px) scale(.85) }
+    }
+    @media (max-width: 999px) {
+      .moon { transform: translate(-60px, 98px) scale(.55) }
+    }
+    @media (max-width: 768px) {
+      .desktop { display: none }
+      .phone { display: inline }
+      .moon { transform: translate(-58px, 168px) scale(.62) }
+      .cottage { transform: scale(.63) }
+    }
+    @media (min-width: 500px) and (max-width: 768px) {
+      .between { display: inline }
+    }
+  </style>
+  <defs>
+    <linearGradient id="snow" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="38" y2="96"><stop offset="0" stop-color="#b4c5dd"/><stop offset="1" stop-color="#667a9a"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffc25e" stop-opacity="0.58"/><stop offset="1" stop-color="#ffc25e" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo"><stop offset="0.2" stop-color="#dfe9ff" stop-opacity="0.3"/><stop offset="0.35" stop-color="#dfe9ff" stop-opacity="0.15"/><stop offset="0.55" stop-color="#dfe9ff" stop-opacity="0.06"/><stop offset="0.78" stop-color="#dfe9ff" stop-opacity="0.015"/><stop offset="1" stop-color="#dfe9ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="moon" cx=".38" cy=".34"><stop offset="0" stop-color="#fbfaf2"/><stop offset="1" stop-color="#cdd8ea"/></radialGradient>
+  </defs>
+  <g fill="none" stroke="#dfe8ff" stroke-linecap="round">
+    <g class="desktop"><path d="M433 38h0M454 42h0M539 80h0" stroke-width="1.5" opacity="0.35"/><path d="M505 24h0M308 105h0M503 73h0M553 56h0M372 95h0M520 67h0M332 61h0M285 21h0M548 88h0M525 85h0" stroke-width="2" opacity="0.6"/><path d="M553 55h0" stroke-width="2.9" opacity="0.9"/></g>
+    <g class="phone"><path d="M15 176h0M52 170h0M9 158h0M43 111h0M69 187h0M8 149h0M13 214h0" stroke-width="1.2000000000000002" opacity="0.35"/><path d="M60 114h0M14 82h0M35 196h0M39 127h0M54 220h0M51 197h0" stroke-width="1.6" opacity="0.6"/></g>
+    <svg x="50%"><g class="between"><path d="M115 87h0M-214 106h0M154 81h0M213 204h0M-127 198h0" stroke-width="1.2000000000000002" opacity="0.35"/><path d="M199 203h0M153 197h0M210 180h0M218 180h0M-161 225h0M136 220h0" stroke-width="1.6" opacity="0.6"/><path d="M159 123h0M147 207h0M-209 148h0M138 142h0M142 97h0" stroke-width="2.32" opacity="0.9"/></g></svg>
+    <svg x="100%">
+      <g class="wide"><path d="M-333 107h0M-512 120h0M-303 101h0M-641 109h0M-194 47h0M-260 56h0M-197 50h0" stroke-width="1.5" opacity="0.35"/><path d="M-363 30h0M-544 107h0M-346 22h0M-525 34h0M-550 117h0M-246 77h0M-351 36h0M-384 55h0" stroke-width="2" opacity="0.6"/><path d="M-319 71h0" stroke-width="2.9" opacity="0.9"/><path d="M-219 300h0M-105 394h0M-120 372h0M-184 120h0M-49 216h0M-118 322h0M-234 396h0M-26 216h0M-95 170h0M-67 374h0M-285 302h0" stroke-width="1.5" opacity="0.35"/><path d="M-106 168h0M-253 129h0M-162 354h0M-141 324h0M-92 129h0M-235 397h0M-99 143h0M-223 124h0M-259 226h0M-111 303h0M-283 343h0" stroke-width="2" opacity="0.6"/><path d="M-229 400h0M-36 316h0M-276 386h0M-120 111h0" stroke-width="2.9" opacity="0.9"/></g>
+      <g class="phone"><path d="M-9 100h0M-19 236h0M-52 219h0M-43 114h0M-45 85h0M-52 128h0M-49 115h0M-22 103h0" stroke-width="1.2000000000000002" opacity="0.35"/><path d="M-53 88h0M-25 178h0M-22 180h0" stroke-width="1.6" opacity="0.6"/><path d="M-23 81h0" stroke-width="2.32" opacity="0.9"/></g>
+    </svg>
+  </g>
+  <svg x="100%">
+    <g class="moon">
+      <circle r="150" fill="url(#halo)"/>
+      <circle r="34" fill="url(#moon)"/>
+      <g fill="#b4c2d8" opacity=".3"><circle cx="-10" cy="-9" r="7"/><circle cx="10" cy="9" r="9"/><circle cx="8" cy="-13" r="4"/></g>
+    </g>
+  </svg>
+  <svg x="100%" y="100%">
+    <g class="cottage"><g transform="translate(-460 -96)">
+    <g transform="matrix(-1 0 0 1 460 0)">
+    <path d="M60 96C104 80 150 69 204 67.5C262 66 300 77 350 84C390 89.5 424 93 460 96Z" fill="#4a5b76"/>
+    <path d="M142.3 73h1.4v2.6h-1.4z" fill="#83624e"/>
+    <path d="M143 56.4L153.8 72.6H132.2ZM143 49.8L151.6 64.2H134.4ZM143 45L149 56.4H137Z" fill="#4f9079"/>
+    <path d="M143 45L146.2 51Q143 53.4 139.8 51ZM134.6 63.9Q139.8 60.9 141.9 63.6L139.3 57ZM153.8 72.3Q147.9 69 144.1 72L148 64.2Z" fill="#e2ebf7"/>
+    <path d="M163.3 70.5h1.4v2.6h-1.4z" fill="#83624e"/>
+    <path d="M164 46.5L179.1 69.1H148.9ZM164 37.2L176.1 57.4H151.9ZM164 30.5L172.5 46.5H155.5Z" fill="#4f9079"/>
+    <path d="M164 30.5L168.5 38.9Q164 42.3 159.5 38.9ZM152.2 57Q159.5 52.8 162.5 56.5L158.9 47.3ZM179.1 68.7Q170.8 64.1 165.5 68.3L171 57.4Z" fill="#e2ebf7"/>
+    <path d="M263.3 71h1.4v2.6h-1.4z" fill="#83624e"/>
+    <path d="M264 56.3L273.7 70.8H254.3ZM264 50.3L271.8 63.3H256.2ZM264 46L269.4 56.3H258.6Z" fill="#4f9079"/>
+    <path d="M264 46L266.9 51.4Q264 53.6 261.1 51.4ZM256.4 63Q261.1 60.3 263 62.7L260.7 56.8ZM273.7 70.6Q268.4 67.6 265 70.3L268.5 63.3Z" fill="#e2ebf7"/>
+    <g transform="translate(190 71.5) scale(2)">
+    <g transform="translate(0 0)">
+    <rect x="11.6" y="-16.6" width="2.6" height="6" fill="#95705c"/>
+    <rect x="11" y="-17.6" width="3.8" height="1.7" rx=".8" fill="#e2ebf7"/>
+    <rect x="1" y="-8" width="15" height="9" fill="#9a6c57"/>
+    <rect x="3.4" y="-5.9" width="3.6" height="3.8" rx=".4" fill="#ffdc85"/>
+    <circle cx="5.2" cy="-4" r="5.5" fill="url(#glow)"/>
+    <rect x="10" y="-5.6" width="3.4" height="6.6" rx=".5" fill="#4b3228"/>
+    <path d="M-1.6 -6.6C1.6 -9.6 5 -13.4 8.5 -15.6C12 -13.4 15.4 -9.6 18.6 -6.6C17 -5.8 15.6 -6.4 14.2 -7.2C12.4 -8 11 -6.8 9.4 -7C7.6 -7.2 6.4 -8 4.6 -7.2C2.8 -6.2 .6 -5.6 -1.6 -6.6Z" fill="#e2ebf7"/>
+    </g>
+    </g>
+    <path d="M0 40C26 42 48 52 78 60C112 69 140 73.5 178 76C216 78.5 250 77 288 83C322 88.4 350 93 384 96H0Z" fill="url(#snow)"/>
+    </g>
+    </g></g>
+  </svg>
+</svg>
