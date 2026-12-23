@@ -331,10 +331,7 @@ const ContentLeft = () => {
   return (
     <div className={styles.left_content}>
       <div className={styles.np_card}>
-        <div className={styles.np_header}>
-          <span className={styles.live_dot} />
-          <span>În difuzare acum</span>
-        </div>
+        <div className={styles.np_header}>În difuzare acum</div>
         {songThumb ? (
           <div className={styles.container_img_plus_thumb}>
             {/* Desktop LCP candidate. Stays lazy so the CSS-hidden mobile
