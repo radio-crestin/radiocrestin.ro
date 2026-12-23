@@ -948,16 +948,17 @@
 }
 
 /* ── Winter (December to February, html[data-season="winter"]) ──
-   A little snow on the play button and nothing else: the player keeps its
-   colours. A still drawing in the CSS, so no request and no work per frame. */
-:global(html[data-season="winter"]) .play_button::before {
-  content: "";
-  position: absolute;
-  // The drawing's circle is the button's: a sixth of its height rises above it
-  top: -16.667%;
-  left: 0;
-  width: 100%;
-  aspect-ratio: 2;
-  pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 24'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='.3' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23cfdcec'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M3.2 20C3.2 20 4.8 15.9 6.1 14.1C7.4 12.4 9.2 10.8 11 9.4C12.8 8.1 14.9 6.9 17.1 6.1C19.2 5.3 21.7 4.7 24 4.7C26.3 4.6 28.8 4.9 31.1 5.7C33.3 6.4 35.5 7.6 37.3 9C39.1 10.5 40.6 12.3 41.9 14.1C43.1 15.9 44.8 20 44.8 20C44.8 20 42.2 17.6 40.8 16.9C39.4 16.2 37.6 16.1 36.3 15.7C34.9 15.3 33.9 15.4 32.8 14.7C31.7 14.1 31 12.5 29.8 11.8C28.6 11.1 26.9 10.5 25.5 10.7C24.1 10.8 22.5 12 21.3 12.6C20.1 13.2 19.4 14 18.3 14.3C17.1 14.6 15.4 13.9 14.1 14.2C12.8 14.4 11.5 15 10.2 15.6C9 16.2 8 16.9 6.8 17.6C5.7 18.3 3.2 20 3.2 20z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+   A snow bank with a lit cottage in the card's bottom right corner, behind the
+   controls. Still drawings, as the card's background: its corners cut them, they
+   stay at the bottom when the card opens, and they load only in winter. Each is
+   as tall as the closed card and leaves the controls and the song line clear. */
+:global(html[data-season="winter"]) .radio_player {
+  background-image: url("./winter/snow-phone.svg?no-inline");
+  background-position: right bottom;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+
+  @media (min-width: 768px) {
+    background-image: url("./winter/snow.svg?no-inline");
+  }
 }

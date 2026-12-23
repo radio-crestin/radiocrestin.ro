@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="70" viewBox="230 0 330 70">
+  <defs>
+    <linearGradient id="snow" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="48" y2="71"><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#c3d3e7"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffc25e" stop-opacity=".42"/><stop offset="1" stop-color="#ffc25e" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path d="M232 71C262 69.6 284 63.6 312 62.6C346 61.4 372 63 402 64.6C440 66.6 480 64 562 60V72H232Z" fill="#9fb4cf"/>
+  <path d="M300.3 63h1.4v2.6h-1.4z" fill="#6b4a33"/>
+  <path d="M301 56.32L306.04 63.88H295.96ZM301 53.24L305.03 59.96H296.97ZM301 51L303.82 56.32H298.18Z" fill="#4c8570"/>
+  <path d="M301 51L302.51 53.8Q301 54.92 299.49 53.8ZM297.07 59.82Q299.49 58.42 300.5 59.68L299.29 56.6ZM306.04 63.74Q303.27 62.2 301.5 63.6L303.32 59.96Z" fill="#f4f9ff"/>
+  <g transform="translate(310 64.6)">
+  <circle cx="6" cy="-4" r="19" fill="url(#glow)"/>
+  <rect x="11.6" y="-16.6" width="2.6" height="6" fill="#7c5a48"/>
+  <rect x="11" y="-17.6" width="3.8" height="1.7" rx=".8" fill="#fff"/>
+  <rect x="1" y="-8" width="15" height="9" fill="#8a5f47"/>
+  <rect x="3.4" y="-5.9" width="3.6" height="3.8" rx=".4" fill="#ffd36b"/>
+  <rect x="10" y="-5.6" width="3.4" height="6.6" rx=".5" fill="#4d3226"/>
+  <path d="M-1.6 -6.6C1.6 -9.6 5 -13.4 8.5 -15.6C12 -13.4 15.4 -9.6 18.6 -6.6C17 -5.8 15.6 -6.4 14.2 -7.2C12.4 -8 11 -6.8 9.4 -7C7.6 -7.2 6.4 -8 4.6 -7.2C2.8 -6.2 .6 -5.6 -1.6 -6.6Z" fill="#f4f9ff"/>
+  </g>
+  <path d="M300 71C334 70.4 352 65.6 380 65C412 64.4 440 65.4 474 63.4C496 62 506 60.6 522 57.4C538 54 548 50.4 562 49V72H300Z" fill="url(#snow)"/>
+</svg>
