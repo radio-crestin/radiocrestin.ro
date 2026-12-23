@@ -87,6 +87,8 @@
   a winter sky with a moon, stars and a lit cottage in the snow: the end of `Header/styles.module.scss`, one drawing per
   theme in `Header/winter/`, which places its parts by the frame's width itself. Keep it still and off the player: on the
   player it was in the listener's eyes all the time, and falling snow on a full-screen canvas doubled the GPU's work.
+- The home header stays lighter and different on purpose: only cold light and a few stars in the top right corner, in place
+  of the warm glows (end of `HeaderHomepage/styles.module.scss`, stars in `HeaderHomepage/winter/`).
 
 ## Announcements
 - Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.

@@ -162,7 +162,7 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
       })();
     </script>
 
-    <!-- Pre-paint season flag: the station header's winter sky, December to February -->
+    <!-- Pre-paint season flag: the winter look of the home and station headers, December to February -->
     <script is:inline>
       if ([11, 0, 1].includes(new Date().getMonth())) document.documentElement.setAttribute('data-season', 'winter');
     </script>
