@@ -25,7 +25,8 @@ import { PLAYBACK_STATE } from "@/models/enum";
 import { toast } from "react-toastify";
 import Heart from "@/icons/Heart";
 import useFavourite from "@/store/useFavourite";
-import { captureException, getUserId, trackListeningStarted, trackListeningStopped, trackListeningStoppedBeacon, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/posthog";
+import { captureException, getUserId, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/posthog";
+import { startListeningSession, type ListeningSession } from "@/utils/listeningSession";
 import { withShareUtm } from "@/utils/trafficSource";
 import type { IStationStreams } from "@/models/Station";
 import OfflineStatus from "@/components/OfflineStatus";
@@ -181,7 +182,7 @@ export default function RadioPlayer() {
   const noStartVariantSlugsRef = useRef<Set<string>>(new Set());
   const [loadKey, setLoadKey] = useState(0);
   const prevLoadKeyRef = useRef(0);
-  const listeningStartRef = useRef<{ time: number; slug: string; title: string; id: number } | null>(null);
+  const listeningRef = useRef<ListeningSession | null>(null);
   // true = playback was interrupted by a network loss and should auto-resume
   // as soon as the connection is back. Cleared on user stop / successful play.
   const waitingForNetworkRef = useRef(false);
@@ -284,10 +285,9 @@ export default function RadioPlayer() {
     trackStationOpened(station.slug, station.title, station.id);
 
     // End previous listening session if station changed while playing
-    if (listeningStartRef.current && listeningStartRef.current.slug !== station.slug) {
-      const durationSeconds = (Date.now() - listeningStartRef.current.time) / 1000;
-      trackListeningStopped(listeningStartRef.current.slug, listeningStartRef.current.title, durationSeconds, "station_switch", listeningStartRef.current.id);
-      listeningStartRef.current = null;
+    if (listeningRef.current && listeningRef.current.station.slug !== station.slug) {
+      listeningRef.current.end("station_switch");
+      listeningRef.current = null;
     }
 
     const audio = document.getElementById("audioPlayer") as HTMLAudioElement;
@@ -850,8 +850,8 @@ export default function RadioPlayer() {
         // destroys the existing HLS before creating a new one.
         isPausedRef.current = false;
         incrementPlayCount(station.slug);
-        trackListeningStarted(station.slug, station.title, station.id);
-        listeningStartRef.current = { time: Date.now(), slug: station.slug, title: station.title, id: station.id };
+        listeningRef.current?.abandon();
+        listeningRef.current = startListeningSession({ slug: station.slug, title: station.title, id: station.id });
         // Maintenance began or ended since the stream was picked: start from
         // the best stream for now (no HLS during it, HLS again after it)
         if (streamState && streamState.slug === station.slug && streamState.maintenance !== isInMaintenance()) {
@@ -863,11 +863,8 @@ export default function RadioPlayer() {
         // A stop (user or exhausted retries) cancels any pending network auto-resume
         waitingForNetworkRef.current = false;
         playbackReportedRef.current = null; // playing again is a new playback
-        if (listeningStartRef.current) {
-          const durationSeconds = (Date.now() - listeningStartRef.current.time) / 1000;
-          trackListeningStopped(listeningStartRef.current.slug, listeningStartRef.current.title, durationSeconds, "stop", listeningStartRef.current.id);
-          listeningStartRef.current = null;
-        }
+        listeningRef.current?.end("stop");
+        listeningRef.current = null;
         // If HLS is active, pause without destroying — keeps MediaSession focus
         if (hlsInstanceRef.current) {
           isPausedRef.current = true;
@@ -888,17 +885,8 @@ export default function RadioPlayer() {
   // Send listening_stopped on tab close/navigate away
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (listeningStartRef.current) {
-        const durationSeconds = (Date.now() - listeningStartRef.current.time) / 1000;
-        trackListeningStoppedBeacon(
-          listeningStartRef.current.slug,
-          listeningStartRef.current.title,
-          durationSeconds,
-          "tab_closed",
-          listeningStartRef.current.id,
-        );
-        listeningStartRef.current = null;
-      }
+      listeningRef.current?.end("tab_closed");
+      listeningRef.current = null;
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);

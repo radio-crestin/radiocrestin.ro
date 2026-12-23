@@ -1,4 +1,10 @@
 import type { PostHog } from "posthog-js";
+import {
+  changedPersonProperties,
+  isFirstOpenThisVisit,
+  rememberSentPersonProperties,
+  sentPersonProperties,
+} from "@/utils/analyticsHistory";
 import { recordOnlySampledSessions } from "@/utils/replaySampling";
 import { classifyTrafficSource, type TrafficSource } from "@/utils/trafficSource";
 import type { AnnouncementEventType, ClickTarget, Placement } from "@/models/Announcement";
@@ -40,7 +46,10 @@ export const initPostHog = () => {
           ui_host: "https://eu.posthog.com",
           defaults: "2026-01-30",
           person_profiles: "identified_only",
-          autocapture: true,
+          // Off: 85% of its events repeated ours (play, a station opened, previous / next), a seventh of the
+          // project's monthly events, and it runs in every click (6–12 ms at 4× CPU). An action worth knowing
+          // gets its own event below. Rage clicks go with it.
+          autocapture: false,
           capture_pageview: true,
           capture_pageleave: true,
           persistence: "localStorage+cookie",
@@ -141,7 +150,6 @@ export const getUserId = (): string => {
 
 const SORT_PREFERENCE_KEY = "station-sort-preference";
 const FAVOURITES_STORE_KEY = "favourites-store"; // zustand persist key (useFavourite)
-const SNAPSHOT_SYNCED_KEY = "ph_person_snapshot_synced";
 
 const readFavoriteSlugs = (): string[] => {
   try {
@@ -154,31 +162,34 @@ const readFavoriteSlugs = (): string[] => {
   }
 };
 
-// Once per session, snapshot long-lived preferences onto the person profile so
-// "what favourites / sort do users have" is answerable even for users who
-// never touch those controls again. Later changes keep the properties fresh
-// via $set piggybacked on favorite_toggled / sort_changed.
+// Snapshot long-lived preferences onto the person profile so "what favourites
+// / sort do users have" is answerable even for users who never touch those
+// controls again. Later changes keep the properties fresh via $set
+// piggybacked on favorite_toggled / sort_changed.
+//
+// Only what changed since this browser last sent it goes out: the same
+// values used to go out again on every visit, a `$set` event each time.
 const syncPersonSnapshot = (ph: PostHog, traffic: TrafficSource) => {
-  try {
-    if (sessionStorage.getItem(SNAPSHOT_SYNCED_KEY) === "1") return;
-    sessionStorage.setItem(SNAPSHOT_SYNCED_KEY, "1");
-  } catch {
-    // sessionStorage unavailable — sync anyway (worst case: once per pageview)
-  }
   const favorites = readFavoriteSlugs();
   const isEntry = traffic.source !== "internal";
-  ph.setPersonProperties(
-    {
-      favorite_stations: favorites,
-      favorite_count: favorites.length,
-      station_sort: localStorage.getItem(SORT_PREFERENCE_KEY) || "recommended",
-      // Last-touch channel, GA-style "last non-direct": a plain direct visit
-      // never overwrites a known acquisition source
-      ...(isEntry && traffic.source !== "direct" && { last_traffic_source: traffic.source }),
-    },
-    // First-touch — $set_once writes only if the person doesn't have it yet
-    isEntry ? { initial_traffic_source: traffic.source } : undefined,
-  );
+  const sent = sentPersonProperties();
+  const changed = changedPersonProperties(sent, {
+    favorite_stations: favorites,
+    favorite_count: favorites.length,
+    station_sort: localStorage.getItem(SORT_PREFERENCE_KEY) || "recommended",
+    // Last-touch channel, GA-style "last non-direct": a plain direct visit
+    // never overwrites a known acquisition source
+    ...(isEntry && traffic.source !== "direct" && { last_traffic_source: traffic.source }),
+  });
+  // First-touch — $set_once writes only if the person doesn't have it yet,
+  // so once from this browser is enough
+  const firstTouch =
+    isEntry && sent?.initial_traffic_source === undefined
+      ? { initial_traffic_source: traffic.source }
+      : undefined;
+  if (!changed && !firstTouch) return;
+  ph.setPersonProperties(changed ?? undefined, firstTouch);
+  rememberSentPersonProperties({ ...changed, ...firstTouch });
 };
 
 const serializeError = (error: unknown): string => {
@@ -204,12 +215,21 @@ export const captureException = (error: unknown, context?: string) => {
   withPostHog((ph) => ph.captureException(err));
 };
 
+/**
+ * A station shown in the player: picked, stepped to with previous / next, or its page loaded.
+ *
+ * Reported once per station per visit: 40% of these events were a station the same visit had opened before
+ * (a reload, another page, back and forth between two stations).
+ */
 export const trackStationOpened = (stationSlug: string, stationName: string, stationId?: number) => {
-  withPostHog((ph) => ph.capture("station_opened", {
-    station_slug: stationSlug,
-    station_name: stationName,
-    ...(stationId != null && { station_id: stationId }),
-  }));
+  withPostHog((ph) => {
+    if (!isFirstOpenThisVisit(ph.get_session_id(), stationSlug)) return;
+    ph.capture("station_opened", {
+      station_slug: stationSlug,
+      station_name: stationName,
+      ...(stationId != null && { station_id: stationId }),
+    });
+  });
 };
 
 export const trackFavoriteToggled = (
@@ -218,16 +238,21 @@ export const trackFavoriteToggled = (
   stationId?: number,
   allFavorites?: string[],
 ) => {
-  withPostHog((ph) => ph.capture("favorite_toggled", {
-    station_slug: stationSlug,
-    is_favorite: isFavorite,
-    ...(stationId != null && { station_id: stationId }),
-    // Keep the person profile's favourites list current so "which stations
-    // do users favourite most" can be answered from person properties
-    ...(allFavorites && {
-      $set: { favorite_stations: allFavorites, favorite_count: allFavorites.length },
-    }),
-  }));
+  // Keep the person profile's favourites list current so "which stations
+  // do users favourite most" can be answered from person properties
+  const favorites = allFavorites && {
+    favorite_stations: allFavorites,
+    favorite_count: allFavorites.length,
+  };
+  withPostHog((ph) => {
+    ph.capture("favorite_toggled", {
+      station_slug: stationSlug,
+      is_favorite: isFavorite,
+      ...(stationId != null && { station_id: stationId }),
+      ...(favorites && { $set: favorites }),
+    });
+    if (favorites) rememberSentPersonProperties(favorites);
+  });
 };
 
 /** @deprecated Use trackFavoriteToggled */
@@ -327,11 +352,14 @@ export const trackStationUnreachable = (
 };
 
 export const trackSortChanged = (sortBy: string) => {
-  withPostHog((ph) => ph.capture("sort_changed", {
-    sort_by: sortBy,
-    // Mirror onto the person profile — answers "what sort do users have"
-    $set: { station_sort: sortBy },
-  }));
+  withPostHog((ph) => {
+    ph.capture("sort_changed", {
+      sort_by: sortBy,
+      // Mirror onto the person profile — answers "what sort do users have"
+      $set: { station_sort: sortBy },
+    });
+    rememberSentPersonProperties({ station_sort: sortBy });
+  });
 };
 
 export const trackReviewSubmitted = (
