@@ -85,7 +85,7 @@
 ## Winter
 - From December to February (the visitor's clock, `data-season="winter"` set in `BaseLayout`'s `<head>`) the station header has
   a snow bank with a lit cottage in its bottom right corner: the end of `Header/styles.module.scss`, drawings in
-  `Header/winter/` (a dimmer one for the dark theme). Keep it small, still and off the player: on the player it was in the
+  `Header/winter/` (one per theme). Keep it small, still and off the player: on the player it was in the
   listener's eyes all the time, and falling snow on a full-screen canvas doubled the GPU's work while the page was open.
 
 ## Announcements

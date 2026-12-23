@@ -963,9 +963,10 @@
 }
 
 /* ── Winter (December to February, html[data-season="winter"]) ──
-   A snow bank with a lit cottage in the frame's bottom right corner, under Share. A still
-   drawing, as the frame's background: no layer of its own, and it loads only in
-   winter. The dark theme has its own, dimmer one: white snow there is a glare. */
+   A snow bank with a lit cottage in the frame's bottom right corner, under
+   Share. A still drawing, as the frame's background: no layer of its own, and
+   it loads only in winter. The dark theme has its own, in moonlit blues: white
+   snow there is a glare. */
 :global(html[data-season="winter"]) .container {
   background-image: url("./winter/cottage-dark.svg?no-inline");
   background-position: right bottom;
