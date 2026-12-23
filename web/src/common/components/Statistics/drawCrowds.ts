@@ -7,8 +7,6 @@ export interface IScene {
   before: Map<CrowdId, ICrowd> | null;
   /** 0-1: how far the move from `before`, or the gathering, has come. */
   progress: number;
-  /** The station being read: the others step back. */
-  read: CrowdId | null;
   colours: { ours: string; direct: string };
 }
 
@@ -17,16 +15,15 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 /** Draws everyone as a dot; the first rings, clockwise from the top, are ours. */
 export const drawCrowds = (context: CanvasRenderingContext2D, scene: IScene) => {
-  const { gathering, people, before, progress, read, colours } = scene;
+  const { gathering, people, before, progress, colours } = scene;
   const dot = gathering.pitch * 0.345;
-  const dots: Record<"ours" | "direct", Path2D[]> = { ours: [new Path2D(), new Path2D()], direct: [new Path2D(), new Path2D()] };
+  const dots = { ours: new Path2D(), direct: new Path2D() };
 
   for (const { id, x, y, rings } of gathering.places) {
     const now = people.get(id);
     const listeners = now?.listeners ?? 0;
     const seated = seatsIn(rings, listeners);
     const seatedBefore = before ? seatsIn(rings, before.get(id)?.listeners ?? 0) : seated;
-    const aside = read !== null && read !== id ? 1 : 0;
     let place = 0;
     rings.forEach(({ radius }, ring) => {
       const to = seated[ring];
@@ -55,7 +52,7 @@ export const drawCrowds = (context: CanvasRenderingContext2D, scene: IScene) => 
         }
         if (size > 0.02) {
           const isOurs = seat < to && place + seat < (now?.ours ?? 0);
-          const path = dots[isOurs ? "ours" : "direct"][aside];
+          const path = dots[isOurs ? "ours" : "direct"];
           const dotX = x + Math.cos(at) * distance;
           const dotY = y + Math.sin(at) * distance;
           path.moveTo(dotX + dot * size, dotY);
@@ -67,12 +64,8 @@ export const drawCrowds = (context: CanvasRenderingContext2D, scene: IScene) => 
   }
 
   context.clearRect(0, 0, gathering.width, gathering.height);
-  for (const aside of [1, 0]) {
-    context.globalAlpha = aside ? 0.35 : 1;
-    context.fillStyle = colours.direct;
-    context.fill(dots.direct[aside]);
-    context.fillStyle = colours.ours;
-    context.fill(dots.ours[aside]);
-  }
-  context.globalAlpha = 1;
+  context.fillStyle = colours.direct;
+  context.fill(dots.direct);
+  context.fillStyle = colours.ours;
+  context.fill(dots.ours);
 };
