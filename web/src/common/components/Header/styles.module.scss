@@ -329,22 +329,12 @@
 }
 
 
-.share_on_social {
-  position: absolute;
-  bottom: 60px;
-  right: max(35px, calc(50% - 615px));
-  width: fit-content;
-  z-index: 1;
+// Phones: Share stands beside Site and Facebook instead (share_in_links)
+.share_in_nav {
+  display: contents;
 
   @include mixinHelper.onTablet {
-    // relative (not static) keeps the row above the wash without moving it
-    position: relative;
-    bottom: auto;
-    right: auto;
-    width: auto;
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 22px;
+    display: none;
   }
 }
 
@@ -882,6 +872,16 @@
         justify-content: center;
         align-items: center;
         gap: 8px 16px;
+        // Share's menu centers on this line
+        position: relative;
+      }
+    }
+
+    .share_in_links {
+      display: none;
+
+      @include mixinHelper.onTablet {
+        display: contents;
       }
     }
 
@@ -960,4 +960,33 @@
     opacity: 0;
     transform: translateY(5px);
   }
+}
+
+/* ── Winter (December to February, html[data-season="winter"]) ──
+   A winter sky with a full moon and stars, and a snow bank with a lit cottage
+   in the bottom right corner. The sky's colours are CSS, so they are there at
+   first paint; the drawing is one still SVG per theme, as the frame's
+   background: no layer of its own, loaded only in winter. It is drawn at the
+   frame's size and moves the moon and the stars clear of the text by itself
+   (media queries inside the SVG). */
+:global(html[data-season="winter"]) .container {
+  background:
+    url("./winter/sky-dark.svg?no-inline") 0 0 / 100% 100% no-repeat,
+    linear-gradient(#121a2c, #1a263c 60%, #26354f);
+
+  @include mixinHelper.onTablet {
+    // Room for the cottage under the play button
+    padding-bottom: 64px;
+  }
+}
+
+:global(html[data-season="winter"][data-theme="light"]) .container {
+  background:
+    url("./winter/sky-light.svg?no-inline") 0 0 / 100% 100% no-repeat,
+    linear-gradient(#dcebf8, #f1f6f8 65%, #fffaf0);
+}
+
+// Over a blue sky the station's colours turn muddy: only a hint of them stays
+:global(html[data-season="winter"]) .wash {
+  opacity: 0.3;
 }

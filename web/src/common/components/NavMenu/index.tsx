@@ -147,8 +147,15 @@ const ThemeSwitcher = () => {
   );
 };
 
-// Header actions shared by every page: a Contact icon button and the theme switcher.
-const NavMenu = ({ contactActive = false }: { contactActive?: boolean }) => (
+// Header actions shared by every page: a Contact icon button and the theme switcher,
+// then the page's own (`children`: Share on a station's page).
+const NavMenu = ({
+  contactActive = false,
+  children,
+}: {
+  contactActive?: boolean;
+  children?: React.ReactNode;
+}) => (
   <div className={styles.actions}>
     <a
       href="/contact/"
@@ -160,6 +167,7 @@ const NavMenu = ({ contactActive = false }: { contactActive?: boolean }) => (
       <MailIcon />
     </a>
     <ThemeSwitcher />
+    {children}
   </div>
 );
 

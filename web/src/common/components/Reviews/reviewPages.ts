@@ -1,7 +1,7 @@
 import type { IReview } from "@/models/Station";
 
 /**
- * Reviews a list shows at first, and adds with each click: full rows of 3, 2 or 1.
+ * Reviews a list shows at first, and adds with each click (in the modal, as it scrolls): full rows of 3, 2 or 1.
  * Never all at once: they keep growing, and Radio Gosen's 500 were 17,000 of its
  * page's 20,000 elements, which slowed down every tap on it.
  */

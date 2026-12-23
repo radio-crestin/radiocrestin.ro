@@ -1,5 +1,5 @@
 // The reviews a page shows at first and the ones behind "Vezi mai multe recenzii": the server's
-// markup, and the button's states. Scrolling and focus are checked in the browser.
+// markup, and the button's states. Scrolling (which brings the modal's) and focus are checked in the browser.
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -155,7 +155,7 @@ describe("the reviews modal", () => {
       }),
     );
     expect(html.match(/<time/g)).toHaveLength(REVIEWS_PAGE_SIZE);
-    expect(html).toContain("Vezi mai multe recenzii");
+    expect(html).not.toContain("Vezi mai multe recenzii"); // scrolling brings the rest
     expect(html.match(/width:[\d.]+%/g)).toEqual(["width:100%", "width:0%", "width:0%", "width:0%", "width:25%"]);
   });
 });

@@ -34,8 +34,8 @@
 
 ## Page weight
 - The browser lays out the whole page again after a tap, so its size decides how fast every tap feels (INP).
-- Reviews only ever grow: the page's HTML, its JSON-LD and the reviews modal show the newest 24, and a button adds 24 more
-  (`Reviews/reviewPages.ts`). Never render the whole list.
+- Reviews only ever grow: the page's HTML, its JSON-LD and the reviews modal show the newest 24; 24 more come with a button on
+  the page, and with scrolling in the modal (`Reviews/reviewPages.ts`). Never render the whole list.
 - PostHog's recorder serializes the whole page. `utils/replaySampling.ts` decides who is recorded before it loads, with
   posthog-js's own sampling, so the sample rate set in PostHog still applies. Its tests run the installed posthog-js: when
   they fail after an upgrade, its sampling or its use of the flag changed.
@@ -81,6 +81,14 @@
   `getStations` hands every page with the player the maintenance, so they render in it (notice from first paint,
   bundled stations, no reviews); the client clears it at the API's first normal answer.
 - Try it against a mock: build or run with `PUBLIC_API_BASE=http://localhost:<port>/api/v1`.
+
+## Winter
+- From December to February (the visitor's clock, `data-season="winter"` set in `BaseLayout`'s `<head>`) the station header is
+  a winter sky with a moon, stars and a lit cottage in the snow: the end of `Header/styles.module.scss`, one drawing per
+  theme in `Header/winter/`, which places its parts by the frame's width itself. Keep it still and off the player: on the
+  player it was in the listener's eyes all the time, and falling snow on a full-screen canvas doubled the GPU's work.
+- The home header stays lighter and different on purpose: only cold light and a few stars in the top right corner, in place
+  of the warm glows (end of `HeaderHomepage/styles.module.scss`, stars in `HeaderHomepage/winter/`).
 
 ## Announcements
 - Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.
