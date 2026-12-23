@@ -25,9 +25,10 @@ struct StationArtwork: View {
     /// (the home hero, a card's) asks at that view's width and gets it
     /// from memory, instead of a second download at its own size.
     var requestWidth: CGFloat? = nil
-    /// Another station's picture in memory shows in the frame the station
-    /// changes, with no fade (see `ArtworkImage.changesAtOnce`).
-    var changesAtOnce = false
+    /// The station's logo, not its song's picture: the band leading with
+    /// the station (`StationAnnouncement`), the logo's badge on the song's
+    /// picture.
+    var showsLogo = false
 
     @Environment(\.displayScale) private var displayScale
 
@@ -46,13 +47,16 @@ struct StationArtwork: View {
                 // The slot's laid-out width picks the size asked of the CDN.
                 GeometryReader { geometry in
                     ArtworkImage(
-                        urls: Self.urls(
-                            for: station,
-                            width: (requestWidth ?? geometry.size.width)
-                                * focusScale,
-                            scale: displayScale
-                        ),
-                        changesAtOnce: changesAtOnce
+                        urls: showsLogo
+                            ? Self.standIns(for: station, scale: displayScale)
+                            : Self.urls(
+                                for: station,
+                                width: (requestWidth ?? geometry.size.width)
+                                    * focusScale,
+                                scale: displayScale
+                            ),
+                        standIns: Self.standIns(for: station, scale: displayScale),
+                        station: station.id
                     )
                 }
             }
@@ -85,6 +89,19 @@ struct StationArtwork: View {
             points: width,
             scale: scale
         )
+    }
+
+    /// The station's logo at the size the hero and the cards ask for it,
+    /// which every station's is kept in memory at (`StationLogos`): it
+    /// shows in any slot of the station until the slot's own picture loads.
+    static func logoURL(for station: Station, scale: CGFloat) -> URL? {
+        guard let logo = station.thumbnailUrl.flatMap(URL.init(string:)) else { return nil }
+        return ArtworkURL.sized(logo, pixels: HomeLayout.tilePictureWidth * scale)
+    }
+
+    /// `logoURL` as the stand-ins of an `ArtworkImage`.
+    static func standIns(for station: Station, scale: CGFloat) -> [URL] {
+        logoURL(for: station, scale: scale).map { [$0] } ?? []
     }
 
     private var placeholder: some View {

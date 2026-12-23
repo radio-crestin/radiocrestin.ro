@@ -195,6 +195,31 @@ targets:
           CODE_SIGN_IDENTITY: "-"
           PROVISIONING_PROFILE_SPECIFIER: ""
 
+  # UI tests: the remote's presses on the running app (XCUIRemote), on the
+  # tvOS simulator only, through the test scheme below.
+  RadioCrestinTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: RadioCrestinTVUITests
+    dependencies:
+      - target: RadioCrestinTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.radiocrestinsoftware.radioApp.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: RadioCrestinTV
+      configs:
+        Debug:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "-"
+          PROVISIONING_PROFILE_SPECIFIER: ""
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "-"
+          PROVISIONING_PROFILE_SPECIFIER: ""
+
 schemes:
   RadioCrestinTV:
     build:
@@ -229,3 +254,16 @@ schemes:
       config: Debug
       targets:
         - RadioCrestinTVTests
+
+  # The remote on the running app (XCUIRemote), apart from the unit tests:
+  # each launches the app and waits for it to rest, minutes in all. Run with:
+  #   xcodebuild -project RadioCrestinTV.xcodeproj -scheme RadioCrestinTVUITests
+  #     -destination 'platform=tvOS Simulator,name=<simulator>' test
+  RadioCrestinTVUITests:
+    build:
+      targets:
+        RadioCrestinTVUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - RadioCrestinTVUITests

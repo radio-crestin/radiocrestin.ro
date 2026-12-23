@@ -56,17 +56,31 @@ class TvPicture {
         _ => true,
       };
 
-  /// The picture at [pixels] wide: Unsplash crops and sizes it.
+  /// The picture at [pixels] wide: Unsplash crops and sizes it; so does
+  /// our CDN, where the backend copies it, up to [cdnMaxPixels], keeping
+  /// the format and quality the backend asked for (`f`, `q`).
   String sized(int pixels) {
     final uri = Uri.tryParse(url);
-    if (uri == null || uri.host != 'images.unsplash.com') return url;
-    return uri.replace(queryParameters: {
-      'w': '$pixels',
-      'q': '75',
-      'fm': 'jpg',
-      'fit': 'crop',
-    }).toString();
+    return switch (uri?.host) {
+      'images.unsplash.com' => uri!.replace(queryParameters: {
+          'w': '$pixels',
+          'q': '75',
+          'fm': 'jpg',
+          'fit': 'crop',
+        }).toString(),
+      cdnHost => uri!.replace(queryParameters: {
+          ...uri.queryParameters,
+          'w': '${math.min(pixels, cdnMaxPixels)}',
+        }).toString(),
+      _ => url,
+    };
   }
+
+  /// Our CDN, which sizes a picture by its `w`.
+  static const cdnHost = 'cdn.radiocrestin.ro';
+
+  /// The widest picture the CDN makes.
+  static const cdnMaxPixels = 3840;
 
   @override
   bool operator ==(Object other) => other is TvPicture && other.id == id;

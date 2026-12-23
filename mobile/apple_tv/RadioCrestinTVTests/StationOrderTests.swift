@@ -129,6 +129,20 @@ final class StationOrderTests: XCTestCase {
         )
     }
 
+    /// The fallback rebuilds the home screen's rows: previous / next
+    /// works it out only when the row it was opened from has no neighbour.
+    func test_the_fallback_is_worked_out_only_when_needed() {
+        var workedOut = 0
+        func fallback() -> [Int] {
+            workedOut += 1
+            return posturi
+        }
+        XCTAssertEqual(StationOrder.neighbor(of: 30, step: 1, in: [30, 10], orElseIn: fallback()), 10)
+        XCTAssertEqual(workedOut, 0)
+        XCTAssertEqual(StationOrder.neighbor(of: 30, step: 1, in: [30], orElseIn: fallback()), 40)
+        XCTAssertEqual(workedOut, 1)
+    }
+
     /// Review: opened from a one-card Favorite grid, previous
     /// and next did nothing. They walk "Posturi" instead.
     func test_a_station_alone_in_its_grid_steps_through_posturi() {

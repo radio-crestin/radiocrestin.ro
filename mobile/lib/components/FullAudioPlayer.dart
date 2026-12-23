@@ -20,6 +20,7 @@ import '../services/api_maintenance.dart';
 import '../services/playlist_controller.dart';
 import '../services/song_lyrics_service.dart';
 import '../utils.dart';
+import '../utils/song_youtube_link.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:get_it/get_it.dart';
@@ -221,6 +222,14 @@ String songClipboardText({required String title, required String artist}) =>
 /// The YouTube search for the song: "artist - title".
 String songSearchQuery({required String title, required String artist}) =>
     _joinSongParts([artist, title]);
+
+/// Where a tap on the song [station] plays leads on YouTube: the song's own
+/// video, else the search for it ([songSearchQuery]).
+SongYoutubeLink songYoutubeLink(Station station) => SongYoutubeLink(
+      youtubeUrl: station.songYoutubeUrl,
+      searchQuery: songSearchQuery(
+          title: station.songTitle, artist: station.songArtist),
+    );
 
 /// Joins only the parts the station named, so a song without an artist
 /// isn't "title - ".
@@ -882,14 +891,16 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
   }
 
   /// The song title and artist, with the like / dislike buttons on their
-  /// right. A tap on the song searches YouTube for it and a long press
-  /// opens a menu to copy it or search for it; with no song named (the
-  /// station's name in its place) the text is not a button.
+  /// right. A tap on the song opens it on YouTube (its own video, else a
+  /// search) and a long press opens a menu to copy it or open it there;
+  /// with no song named (the station's name in its place) the text is not
+  /// a button.
   Widget _buildSongInfo(
     BuildContext context, {
     ({double title, double artist}) textSizes = _portraitSongTextSizes,
   }) {
-    final songId = currentStation?.songId ?? -1;
+    final station = currentStation;
+    final songId = station?.songId ?? -1;
     return Row(
       children: [
         Expanded(
@@ -900,7 +911,9 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
               controller: widget.slidingUpPanelController,
               travel: widget.panelTravel,
               child: SongActionsButton(
-                onSearch: _hasSong ? _searchSongOnYoutube : null,
+                onSearch: _hasSong ? _openSongOnYoutube : null,
+                opensVideo:
+                    station != null && songYoutubeLink(station).isVideo,
                 onCopy: _hasSong ? _copySong : null,
                 onMenuOpened: _trackSongMenuOpened,
                 child: Column(
@@ -1450,22 +1463,17 @@ class _FullAudioPlayerState extends State<FullAudioPlayer> {
     );
   }
 
-  /// Searches YouTube for the playing song, in the YouTube app when it is
-  /// installed.
-  Future<void> _searchSongOnYoutube() async {
+  /// Opens the playing song on YouTube, in the YouTube app when it is
+  /// installed: its own video when it has one, else a search for it.
+  Future<void> _openSongOnYoutube() async {
     final station = currentStation;
     if (station == null) return;
-    // Using the search is the lesson the tip teaches.
+    // Using it is the lesson the tip teaches.
     _dismissSongSearchTip();
-    AnalyticsService.instance.capture('button_clicked', {'button_name': 'youtube_search', 'station_id': station.id, 'station_slug': station.slug, 'song_id': station.songId, 'song_title': station.songTitle});
-    final query = Uri.encodeQueryComponent(
-      songSearchQuery(title: station.songTitle, artist: station.songArtist),
-    );
+    final link = songYoutubeLink(station);
+    AnalyticsService.instance.capture('button_clicked', {'button_name': 'youtube_search', 'station_id': station.id, 'station_slug': station.slug, 'song_id': station.songId, 'song_title': station.songTitle, 'youtube_link': link.analyticsKind});
     try {
-      await launchUrl(
-        Uri.parse('https://www.youtube.com/results?q=$query'),
-        mode: LaunchMode.externalApplication,
-      );
+      await launchUrl(link.uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       // Neither the YouTube app nor a browser could take the link; nothing
       // else to offer from here.

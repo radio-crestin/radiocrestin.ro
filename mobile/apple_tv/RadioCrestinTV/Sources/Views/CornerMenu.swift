@@ -28,6 +28,15 @@ enum CornerMenuLayout {
 }
 
 extension AnyTransition {
+    /// Out of the button under it: grows from its bottom left corner and
+    /// fades in; shrinks back into it.
+    static var menuAbove: AnyTransition {
+        .asymmetric(
+            insertion: .scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity),
+            removal: .scale(scale: 0.85, anchor: .bottomLeading).combined(with: .opacity)
+        )
+    }
+
     /// Out of the button above it: grows from its top right corner and
     /// fades in; shrinks back into it.
     static var cornerMenu: AnyTransition {
@@ -175,7 +184,7 @@ struct FireplaceMenuRow: View {
             title: Self.title(isOn: isOn, files: files),
             detail: Self.detail(isOn: isOn, files: files),
             isLoading: isOn && files.isDownloading,
-            isOn: isOn && files == .ready,
+            isOn: isOn && files.showsFire,
             action: press
         )
     }
@@ -194,14 +203,64 @@ struct FireplaceMenuRow: View {
         return files == .failed ? "Reîncearcă șemineul" : "Oprește șemineul"
     }
 
-    /// How the fire's files are, while it burns: downloading, failed.
+    /// How the fire's files are, while it burns: downloading, failed. Its
+    /// stream shows the fire meanwhile: the row is lit, as once they are
+    /// here; Settings says how far its copy is.
     static func detail(isOn: Bool, files: BackgroundVideoStore.FilesState) -> String? {
         guard isOn else { return nil }
         switch files {
         case let .downloading(fraction): return "Se descarcă · \(Int((fraction * 100).rounded()))%"
         case .failed: return "Nu s-a descărcat"
-        case .idle, .ready: return nil
+        case .idle, .streaming, .ready: return nil
         }
+    }
+}
+
+/// "Subtitrări", when the video has some (the user: "move the subtitles in
+/// the quick settings"): its languages and "Dezactivate" in the system's
+/// own menu, the one shown checked; on the right, the language shown. The
+/// choice stays for the next videos (`SubtitleSelection`).
+struct SubtitlesMenuRow: View {
+    @ObservedObject var subtitles: SubtitleSelection
+
+    var body: some View {
+        Menu {
+            choice(Self.offName, isChosen: subtitles.selected == nil) {
+                subtitles.choose(nil)
+            }
+            ForEach(subtitles.options) { option in
+                choice(option.name, isChosen: subtitles.selected == option) {
+                    subtitles.choose(option)
+                }
+            }
+        } label: {
+            CornerMenuRowLabel(
+                icon: subtitles.selected == nil ? "captions.bubble" : "captions.bubble.fill",
+                title: "Subtitrări",
+                detail: Self.detail(subtitles.selected?.name),
+                isOn: subtitles.selected != nil
+            )
+        }
+        .menuStyle(.button)
+        .buttonStyle(CornerMenuRowStyle())
+        .accessibilityLabel("Subtitrări, \(Self.detail(subtitles.selected?.name))")
+    }
+
+    private func choice(_ name: String, isChosen: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if isChosen {
+                Label(name, systemImage: "checkmark")
+            } else {
+                Text(name)
+            }
+        }
+    }
+
+    static let offName = "Dezactivate"
+
+    /// The language shown, or "Dezactivate".
+    static func detail(_ shownName: String?) -> String {
+        shownName ?? offName
     }
 }
 

@@ -75,20 +75,23 @@ abstract final class TvHomeText {
   }
 
   /// What a radio plays, as every Android TV screen shows it: the song and
-  /// its artist. Without them (a station with no metadata) the station's
-  /// name stands on the song's line and the artist's line stays empty, in
-  /// its room, so nothing moves when a song starts or ends (the user: "when
-  /// a station doesn't have metadata, keep displaying the same station
-  /// title, and as song name display again the station name", "we want
-  /// predictable UI everywhere").
+  /// its artist, the artist over the song. Without a song (a station with
+  /// no metadata) both lines stay empty, in their room, so nothing moves
+  /// when a song starts or ends; the station's name is on its own line
+  /// already (the user: "display the author above the song.. as that might
+  /// miss sometimes so that it's not creating layout shift", and on Apple
+  /// TV "when it's not displayed, display nothing").
   static ({String title, String artist}) song(Station station) {
     final title = station.songTitle.trim();
-    if (title.isEmpty) return (title: station.title as String, artist: '');
+    if (title.isEmpty) return (title: '', artist: '');
     return (title: title, artist: station.songArtist.trim());
   }
 
-  /// The line under a card's name: the song (the station's name without
-  /// one, [song]), or what a TV or a playlist is.
+  /// [text], or a space that keeps an empty line's height.
+  static String keepsLine(String text) => text.isEmpty ? ' ' : text;
+
+  /// The line under a card's name: the song (empty without one, [song]),
+  /// or what a TV or a playlist is.
   static String cardSubtitle(Station station) {
     if (station.isTv) return 'Transmisiune live';
     if (station.isPlaylist) {

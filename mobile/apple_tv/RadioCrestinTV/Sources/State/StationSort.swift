@@ -12,6 +12,11 @@ enum StationSort: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The order until the listener picks one: PostHog's
+    /// `default-station-sort`, the phone's flag, else "Pentru tine". Its
+    /// `rating` variant, an order the Apple TV lacks, leaves "Pentru tine".
+    static let flagDefault = SettingDefault(flagKey: "default-station-sort", builtIn: StationSort.recommended)
+
     var label: String {
         switch self {
         case .recommended: return "Pentru tine"
@@ -358,18 +363,19 @@ struct StationOrder: Equatable {
     /// station was opened from) when it holds the station and another one
     /// to go to, otherwise the neighbour in `fallback` ("Pentru tine" as
     /// shown). A station opened from a one-card "Favorite" thus still
-    /// steps somewhere instead of leaving the buttons dead.
+    /// steps somewhere instead of leaving the buttons dead. The fallback is
+    /// worked out only then: it rebuilds the home screen's rows.
     static func neighbor(
         of currentId: Int,
         step: Int,
         in browsing: [Int],
-        orElseIn fallback: [Int]
+        orElseIn fallback: @autoclosure () -> [Int]
     ) -> Int? {
         if browsing.contains(currentId),
            let id = neighbor(of: currentId, step: step, in: browsing) {
             return id
         }
-        return neighbor(of: currentId, step: step, in: fallback)
+        return neighbor(of: currentId, step: step, in: fallback())
     }
 
     /// The card that takes focus back when Now Playing closes: the one
