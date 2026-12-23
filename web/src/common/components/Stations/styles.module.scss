@@ -50,6 +50,14 @@
     max-width: calc(100% - 30px);
   }
 
+  // Phones: the search field gets its own line. Beside the sort pill, whose
+  // label can be long, it has no room left for its text
+  @include mixinHelper.dynamicBreakpoint(600px) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 100%;
+  }
+
   .sort_container {
     position: relative;
     margin-top: 25px;
@@ -279,17 +287,22 @@
     display: flex;
     border: 1px solid #393939;
     border-radius: 20px;
-    max-width: 250px;
-    width: 100%;
+    // Wide enough for the whole placeholder ("Caută un post sau o melodie…")
+    width: 300px;
     // Let the box compress below the input's intrinsic width on narrow
     // screens instead of overflowing the row's 15px insets
     min-width: 0;
     margin-top: 25px;
     background: var(--bg-search-a-radio);
-    color: #a0a0a0;
 
     &:hover, &:focus-within {
-      max-width: 260px;
+      width: 310px;
+    }
+
+    @include mixinHelper.dynamicBreakpoint(600px) {
+      flex: 1 0 100%;
+      box-sizing: border-box;
+      margin-top: 0;
     }
 
     input, button {
@@ -298,10 +311,11 @@
       height: 40px;
       padding: 0 15px;
       background: transparent;
-      color: #a0a0a0;
+      color: var(--text-color);
 
       &::placeholder {
-        color: #a0a0a0;
+        color: var(--subtext-metadata-color);
+        opacity: 1;
       }
 
       &:focus {
@@ -312,7 +326,10 @@
     input {
       width: 100%;
       min-width: 0;
+      padding-right: 0;
       font-size: 16px;
+      // Where the placeholder doesn't fit, end it with "…", not mid-letter
+      text-overflow: ellipsis;
     }
 
     .icon {
