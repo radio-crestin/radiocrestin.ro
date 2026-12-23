@@ -142,21 +142,22 @@
   }
 
   // Radar ping: a ring swelling off the dot's edge that dissolves as it
-  // grows — a coral disc scaling out from under the dot, which draws the old
-  // box-shadow spread's ring (not the smudgy scale(2.6) clone of the base
-  // red). Transform/opacity only, so it runs on the compositor: animating
+  // grows — a light green disc scaling out from under the dot, which draws the old
+  // box-shadow spread's ring (not the smudgy scale(2.6) clone of the dot
+  // itself). Transform/opacity only, so it runs on the compositor: animating
   // box-shadow repainted the hero every frame and kept ~400 MB of GPU memory
   // resident in Chrome for as long as the page stayed open. The gradient's
   // soft rim stands in for the box-shadow blur.
   &::before {
-    background: radial-gradient(closest-side, rgb(248, 113, 113) 80%, rgba(248, 113, 113, 0));
+    background: radial-gradient(closest-side, rgb(74, 222, 128) 80%, rgba(74, 222, 128, 0));
     opacity: 0;
     animation: livePing 1.8s ease-out infinite;
   }
 
-  // The dot itself, stacked above the ping
+  // The dot itself, stacked above the ping. Green: a red one beside a status
+  // reads as "the station is down"
   &::after {
-    background: #f43f3f;
+    background: #34c77b;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -167,8 +168,8 @@
 }
 
 @keyframes livePing {
-  // Brighter than the dot itself: a translucent ring of the base red goes
-  // muddy-maroon over dark surfaces, while the lifted coral stays a glow
+  // Brighter than the dot itself: a translucent ring of the dot's own green
+  // goes muddy over dark surfaces, while the lighter one stays a glow
   0% {
     opacity: 0.55;
     transform: scale(1);
@@ -208,21 +209,10 @@
   }
 
   .np_header {
-    display: flex;
-    align-items: center;
-    gap: 9px;
     padding: 2px 4px 14px;
     font-size: 14px;
     font-weight: 700;
-
-    span {
-      color: var(--text-color);
-    }
-
-    .live_dot {
-      width: 8px;
-      height: 8px;
-    }
+    color: var(--text-color);
   }
 
   .container_img_plus_thumb {
