@@ -10,23 +10,23 @@
   min-width: 0;
   height: fit-content;
   border-radius: 18px;
-  box-shadow: 1px 1px 5px 0 rgba(0, 0, 0, 0.20);
+  // Both states list the same two shadows (soft outer, inset border): CSS can't
+  // transition an outer shadow into an inset one, the border would snap
+  box-shadow: 1px 1px 5px 0 rgba(0, 0, 0, 0.20), inset 0 0 0 1px transparent;
   background: var(--station-card-color);
-  transition: width 0.25s ease-out, margin 0.25s ease-out, transform 0.2s ease-out, scale 0.2s ease-out;
+  // No scale on hover or press: it blurs the text while it runs, then snaps it
+  // sharp, on both cards when going from one favourite to another (a flicker)
+  transition: width 0.25s ease-out, margin 0.25s ease-out, background-color 0.2s ease, box-shadow 0.2s ease;
 
   &[data-active="true"] {
     background-color: var(--bg-active-station);
-    box-shadow: inset 0 0 0 1px var(--bg-active-station-border);
+    box-shadow: 1px 1px 5px 0 transparent, inset 0 0 0 1px var(--bg-active-station-border);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      scale: 1.01;
+    &:hover .image_container .station_name_text {
+      color: var(--text-hover-color);
     }
-  }
-
-  &:active {
-    scale: 1.005;
   }
 
   @include mixinHelper.onDesktop {
