@@ -17,7 +17,7 @@
 Radio Crestin is a production Flutter app for streaming Romanian Christian radio stations. It supports background audio, CarPlay (iOS), Android Auto, deep linking (also from NFC tags), and push notifications. The app is live on both app stores.
 
 **Version:** 1.3.2+56
-**Min Android SDK:** 21 | **Min iOS:** (CocoaPods managed)
+**Min Android SDK:** 26 for releases (`flutter.minSdkVersion` in `local.properties`; without it, Flutter's default: `android/app/build.gradle`) | **Min iOS:** (CocoaPods managed)
 **API:** GraphQL at `https://api.radiocrestin.ro/v1/graphql` (public token auth)
 
 ---
