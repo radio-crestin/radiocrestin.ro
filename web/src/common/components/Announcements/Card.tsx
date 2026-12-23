@@ -130,7 +130,12 @@ export default function Card({ onSlot }: { onSlot: (state: SlotState) => void })
   const actions = useAnnouncementActions({ positionOf, remove });
 
   const empty = visible !== null && shown.length === 0;
-  useEffect(() => onSlot({ empty, faded: false }), [empty, onSlot]);
+  // Only once decided: the first render matches the server markup (visible = null, "not empty"),
+  // and reporting that would open an empty slot for a frame at every station change
+  const decided = visible !== null;
+  useEffect(() => {
+    if (decided) onSlot({ empty, faded: false });
+  }, [decided, empty, onSlot]);
   const onExpire = useCallback(() => onSlot({ empty: false, faded: true }), [onSlot]);
 
   // Taken over: the server-only pre-paint rules step aside, and taps made while loading run now.
