@@ -947,115 +947,17 @@
   font-weight: 400;
 }
 
-/* ── Winter look (December to February, html[data-season="winter"]) ──
-   Snow and a robin on the card, snow on the play button, a snowball on the
-   volume. Still pictures only: nothing here moves, so the page does no extra
-   work while the radio plays. The pictures load only when the season is on. */
-@mixin winter {
-  :global(html[data-season="winter"]) & {
-    @content;
-  }
-}
-
-.radio_player {
-  @include winter {
-    // The card's colour behind the song line: its edge fades and the bell's
-    // ring are painted in it
-    --radio-player-container-bg: #151f31;
-    // Measured from the bottom, so the row keeps its colours when the card opens
-    background-image: linear-gradient(0deg, #101725 0, #151f31 24px, #22304a 72px);
-    border-color: rgba(190, 214, 255, 0.2);
-
-    // The snow is drawn for the closed card: 42px of the picture stand above
-    // the card's edge, the rest hangs over it
-    &::before {
-      content: "";
-      position: absolute;
-      top: -43px;
-      left: -1px;
-      right: -1px;
-      height: 60px;
-      pointer-events: none;
-      transition: opacity 0.16s ease;
-
-      // Phones: the card's width varies, so only the middle of the snow
-      // stretches; the corners and the robin (right slice) keep their shape
-      border-style: solid;
-      border-width: 0 90px 0 40px;
-      border-image: url("./winter/snow-phone.webp?no-inline") 0 270 0 120 fill;
-
-      @media (min-width: 768px) {
-        border: none;
-        background: url("./winter/snow.webp?no-inline") 0 0 / 560px 60px no-repeat;
-      }
-    }
-
-    // A notice above the card takes the snow's place
-    &:not(:first-child)::before {
-      display: none;
-    }
-  }
-}
-
-// Open, the card has other corners and content at its top
-.radio_player_open {
-  @include winter {
-    // Darker, so the menu's grey text stands out
-    background-image: linear-gradient(0deg, #101725 0, #151f31 24px, #182236 72px);
-
-    &::before {
-      opacity: 0;
-    }
-  }
-}
-
-.play_button {
-  @include winter {
-    &::before {
-      content: "";
-      position: absolute;
-      top: -16.667%;
-      left: 0;
-      width: 100%;
-      aspect-ratio: 2;
-      pointer-events: none;
-      background: url("./winter/snow-button.webp?no-inline") 0 0 / 100% 100% no-repeat;
-    }
-  }
-}
-
-.skip_button {
-  @include winter {
-    background: rgba(176, 205, 255, 0.12);
-    color: #dbe8fb;
-
-    &:hover {
-      background: rgba(176, 205, 255, 0.2);
-      color: #ffffff;
-    }
-  }
-}
-
-.song_ticker {
-  @include winter {
-    color: #b9c8df;
-  }
-}
-
-.slider {
-  @include winter {
-    background: linear-gradient(to right, #dcebff 0%, #dcebff var(--fill-percent), #33435f var(--fill-percent), #33435f 100%);
-
-    &::-webkit-slider-thumb {
-      width: 16px;
-      height: 16px;
-      background: radial-gradient(circle at 36% 28%, #ffffff 38%, #d3e3f7 72%, #a3bbdb);
-    }
-
-    &::-moz-range-thumb {
-      width: 16px;
-      height: 16px;
-      background: radial-gradient(circle at 36% 28%, #ffffff 38%, #d3e3f7 72%, #a3bbdb);
-    }
-  }
+/* ── Winter (December to February, html[data-season="winter"]) ──
+   A little snow on the play button and nothing else: the player keeps its
+   colours. A still drawing in the CSS, so no request and no work per frame. */
+:global(html[data-season="winter"]) .play_button::before {
+  content: "";
+  position: absolute;
+  // The drawing's circle is the button's: a sixth of its height rises above it
+  top: -16.667%;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 2;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 24'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='.3' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23cfdcec'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M3.2 20C3.2 20 4.8 15.9 6.1 14.1C7.4 12.4 9.2 10.8 11 9.4C12.8 8.1 14.9 6.9 17.1 6.1C19.2 5.3 21.7 4.7 24 4.7C26.3 4.6 28.8 4.9 31.1 5.7C33.3 6.4 35.5 7.6 37.3 9C39.1 10.5 40.6 12.3 41.9 14.1C43.1 15.9 44.8 20 44.8 20C44.8 20 42.2 17.6 40.8 16.9C39.4 16.2 37.6 16.1 36.3 15.7C34.9 15.3 33.9 15.4 32.8 14.7C31.7 14.1 31 12.5 29.8 11.8C28.6 11.1 26.9 10.5 25.5 10.7C24.1 10.8 22.5 12 21.3 12.6C20.1 13.2 19.4 14 18.3 14.3C17.1 14.6 15.4 13.9 14.1 14.2C12.8 14.4 11.5 15 10.2 15.6C9 16.2 8 16.9 6.8 17.6C5.7 18.3 3.2 20 3.2 20z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }

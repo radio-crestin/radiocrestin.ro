@@ -162,7 +162,7 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
       })();
     </script>
 
-    <!-- Pre-paint season flag: the player's winter look, December to February -->
+    <!-- Pre-paint season flag: snow on the play button, December to February -->
     <script is:inline>
       if ([11, 0, 1].includes(new Date().getMonth())) document.documentElement.setAttribute('data-season', 'winter');
     </script>
