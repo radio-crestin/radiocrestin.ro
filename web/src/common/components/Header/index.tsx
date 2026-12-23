@@ -257,7 +257,12 @@ const Navigation = () => (
         <span>Radio Creștin</span>
       </a>
     </div>
-    <NavMenu />
+    <NavMenu>
+      {/* Phones have Share beside Site and Facebook (share_in_links) */}
+      <span className={styles.share_in_nav}>
+        <ShareOnSocial placement="nav" />
+      </span>
+    </NavMenu>
   </nav>
 );
 
@@ -675,10 +680,10 @@ const ContentRight = () => {
                 WhatsApp
               </a>
             )}
-            {/* Phones: Share ends this line; wider screens keep it in the
-                frame's corner (share_on_social) and CSS hides this one */}
+            {/* Phones: Share ends this line; wider screens have it among the
+                round buttons at the top (share_in_nav) and CSS hides this one */}
             <span className={styles.share_in_links}>
-              <ShareOnSocial inLinks />
+              <ShareOnSocial placement="links" />
             </span>
           </span>
         </div>
@@ -756,9 +761,6 @@ const Header = () => {
       <div className={styles.content_section}>
         <ContentLeft />
         <ContentRight />
-      </div>
-      <div className={styles.share_on_social}>
-        <ShareOnSocial />
       </div>
     </header>
   );

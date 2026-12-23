@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 
 import styles from "./styles.module.scss";
+import navStyles from "@/components/NavMenu/styles.module.scss";
 import type { IStation } from "@/models/Station";
 import { Context } from "@/context/ContextProvider";
 import { SHARE_URL } from "@/constants/constants";
@@ -86,11 +87,12 @@ const CheckIcon = () => (
   </svg>
 );
 
-// "Distribuie" pill in the hero's bottom-right corner opening an upward glass
-// menu — same open/close choreography and card recipe as the nav settings
-// menu, so the two header dropdowns read as one family.
-// `inLinks`: on phones, the last of the station's links (Site, Facebook, Share).
-export default function ShareOnSocial({ inLinks = false }: { inLinks?: boolean }) {
+// Share and its menu — same open/close choreography as the theme popover, so
+// the two header dropdowns read as one family.
+// `nav`: a round button among the header's actions, the menu opens downward.
+// `links`: on phones, the last of the station's links (Site, Facebook, Share).
+export default function ShareOnSocial({ placement }: { placement: "nav" | "links" }) {
+  const inNav = placement === "nav";
   const { ctx } = useContext(Context);
   const station = ctx?.selectedStation as IStation;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -199,17 +201,23 @@ export default function ShareOnSocial({ inLinks = false }: { inLinks?: boolean }
   const isOpen = menuOpen && !isClosing;
 
   return (
-    <div className={`${styles.share_root} ${inLinks ? styles.in_links : ""}`} ref={rootRef}>
+    <div className={`${styles.share_root} ${inNav ? styles.in_nav : styles.in_links}`} ref={rootRef}>
       <button
-        className={`${styles.trigger} ${isOpen ? styles.trigger_open : ""}`}
+        className={
+          inNav
+            ? `${navStyles.round_button} ${isOpen ? navStyles.round_button_open : ""}`
+            : `${styles.trigger} ${isOpen ? styles.trigger_open : ""}`
+        }
         onClick={toggleMenu}
         aria-label={`Share: distribuie ${station.title}`}
         aria-haspopup="true"
         aria-expanded={isOpen}
-        title={`Distribuie ${station.title}`}
+        // The round buttons have their own hover label
+        title={inNav ? undefined : `Distribuie ${station.title}`}
+        data-tooltip={inNav ? "Distribuie" : undefined}
       >
-        <ShareNodesIcon size={inLinks ? 16 : 14} />
-        Share
+        <ShareNodesIcon size={16} />
+        {!inNav && "Share"}
       </button>
       {menuOpen && (
         <div className={`${styles.dropdown} ${isClosing ? styles.dropdown_closing : ""}`}>

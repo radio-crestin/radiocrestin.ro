@@ -329,14 +329,10 @@
 }
 
 
-.share_on_social {
-  position: absolute;
-  bottom: 60px;
-  right: max(35px, calc(50% - 615px));
-  width: fit-content;
-  z-index: 1;
+// Phones: Share stands beside Site and Facebook instead (share_in_links)
+.share_in_nav {
+  display: contents;
 
-  // Phones: Share stands beside Site and Facebook instead (share_in_links)
   @include mixinHelper.onTablet {
     display: none;
   }
