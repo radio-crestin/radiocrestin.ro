@@ -162,6 +162,11 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
       })();
     </script>
 
+    <!-- Pre-paint season flag: the player's winter look, December to February -->
+    <script is:inline>
+      if ([11, 0, 1].includes(new Date().getMonth())) document.documentElement.setAttribute('data-season', 'winter');
+    </script>
+
     <!-- Announcements: hide the ones this visitor shouldn't see before first paint (no layout shift) -->
     {announcementsPrepaint && <script is:inline set:html={announcementsPrepaint} />}
 

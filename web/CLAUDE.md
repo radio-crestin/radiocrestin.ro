@@ -82,6 +82,11 @@
   bundled stations, no reviews); the client clears it at the API's first normal answer.
 - Try it against a mock: build or run with `PUBLIC_API_BASE=http://localhost:<port>/api/v1`.
 
+## Winter player
+- From December to February (the visitor's clock, `data-season="winter"` set in `BaseLayout`'s `<head>`) the player has snow,
+  a robin and winter colours: the end of `RadioPlayer/styles.module.scss`, pictures in `RadioPlayer/winter/`. Still pictures
+  only, no falling snow: a full-screen canvas doubled the GPU's work for as long as the page was open.
+
 ## Announcements
 - Home card (above "Stații favorite:" on the home and station pages, in the favourites column; top of the FAQ, Descarcă and Statistici content) + `#anunt/<slug>` page dialog + station bells/sheet (header and player): `src/common/components/Announcements/`; contract in the backend repo's announcements SPEC. The card's code is a lazy chunk (`lazy.tsx`, loaded by `gate.ts`) that hydrates the server markup. On a station's pages its own announcements lead the card, in a fixed order, instead of sitting behind its bell (`stationFirst` in `utils/announcements.ts`). Picking a station, the player's previous / next and Back change the station without a page load, so the radio pages (`RadioApp`) carry every station's announcements (`getRadioBuildSnapshot`) and the card follows the selected station, deciding again (and rotating on) as a new load would.
 - No layout shift: pages fetch the list at build (`services/announcementsBuild.ts`, 2 s timeout) and server-render every item; the inline script from `utils/announcementsPrepaintScript.ts` (BaseLayout `<head>`) hides what this visitor must not see before first paint; `AnnouncementsProvider` adopts the same result after hydration. Eligibility lives in one place: `utils/announcementsPrepaint.ts`.
