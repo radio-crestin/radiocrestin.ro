@@ -6,15 +6,20 @@
         "slug": "aripi-spre-cer",
         "order": 0,
         "title": "Aripi Spre Cer",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/aripisprecer_61Mv959.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://aripisprecer.ro",
+        "email": "contact@aripisprecer.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/aripi-spre-cer/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -6.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -22,6 +27,12 @@
             "stream_url": "https://mobile.stream.aripisprecer.ro/radio.mp3;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -36,15 +47,20 @@
         "slug": "aripi-spre-cer-instrumental",
         "order": 0,
         "title": "Aripi Spre Cer Instrumental",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/aripisprecer_61Mv959.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.aripisprecer.ro/instrumental/",
+        "email": "contact@aripisprecer.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-instrumental.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/aripi-spre-cer-instrumental/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -5.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -52,6 +68,12 @@
             "stream_url": "https://instrumental.stream.aripisprecer.ro/radio.mp3;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -66,15 +88,20 @@
         "slug": "aripi-spre-cer-popular",
         "order": 0,
         "title": "Aripi Spre Cer Popular",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/aripisprecer_61Mv959.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.aripisprecer.ro/popular/",
+        "email": "contact@aripisprecer.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-popular.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": null,
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -6.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -82,6 +109,12 @@
             "stream_url": "https://popular.stream.aripisprecer.ro/radio.mp3;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -96,15 +129,20 @@
         "slug": "aripi-spre-cer-predici",
         "order": 0,
         "title": "Aripi Spre Cer Predici",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/aripisprecer_61Mv959.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.aripisprecer.ro/predici/",
+        "email": "contact@aripisprecer.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-predici.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": null,
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -10.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -112,6 +150,12 @@
             "stream_url": "https://predici.stream.aripisprecer.ro/radio.mp3;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -126,15 +170,20 @@
         "slug": "aripi-spre-cer-special",
         "order": 0,
         "title": "Aripi Spre Cer Special",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/aripisprecer_61Mv959.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.aripisprecer.ro/",
+        "email": "contact@aripisprecer.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-special.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": null,
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -6.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -142,6 +191,12 @@
             "stream_url": "https://special.stream.aripisprecer.ro/radio.mp3;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -156,15 +211,20 @@
         "slug": "radio-calea-spre-cer-biblia",
         "order": 0,
         "title": "Calea Spre Cer Biblia",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-calea-spre-cer-biblia.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiocaleasprecer.com/",
+        "email": "contact@radiocaleasprecer.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer-biblia.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer-biblia/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -1.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -177,6 +237,12 @@
             "stream_url": "https://panel.radiocaleasprecer.com/radio/8010/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -191,15 +257,20 @@
         "slug": "radio-calea-spre-cer-copii",
         "order": 0,
         "title": "Calea Spre Cer Copii",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-calea-spre-cer-copii.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiocaleasprecer.com/",
+        "email": "contact@radiocaleasprecer.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer-copii.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer-copii/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -212,6 +283,12 @@
             "stream_url": "https://panel.radiocaleasprecer.com/radio/8040/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -226,15 +303,20 @@
         "slug": "radio-calea-spre-cer-popular",
         "order": 0,
         "title": "Calea Spre Cer Popular",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-calea-spre-cer-popular.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiocaleasprecer.com/",
+        "email": "contact@radiocaleasprecer.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer-popular.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer-popular/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -247,6 +329,12 @@
             "stream_url": "https://panel.radiocaleasprecer.com/radio/8020/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -261,15 +349,20 @@
         "slug": "cross-one",
         "order": 0,
         "title": "Cross One",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/cross-one.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.crossone.ro/",
+        "email": "danpirvu@crossone.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/cross-one.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/cross-one/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -282,6 +375,106 @@
             "stream_url": "https://lb01.bpstream.com:8630/;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
+        "posts": [],
+        "uptime": {
+          "is_up": true,
+          "latency_ms": 0,
+          "timestamp": ""
+        },
+        "now_playing": null,
+        "reviews": []
+      },
+      {
+        "id": 97,
+        "slug": "rve-bacau",
+        "order": 0,
+        "title": "RVE Bacau",
+        "website": "https://radiovoceaevangheliei.ro/",
+        "email": "contact@rve.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-bacau.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-bacau/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
+        "station_streams": [
+          {
+            "order": 0,
+            "type": "HLS",
+            "stream_url": "https://hls.radiocrestin.ro/hls/rve-bacau/index.m3u8"
+          },
+          {
+            "order": 1,
+            "type": "direct_stream",
+            "stream_url": "https://bacau.rve.ro/bacau"
+          }
+        ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
+        "posts": [],
+        "uptime": {
+          "is_up": true,
+          "latency_ms": 0,
+          "timestamp": ""
+        },
+        "now_playing": null,
+        "reviews": []
+      },
+      {
+        "id": 98,
+        "slug": "rve-barlad",
+        "order": 0,
+        "title": "RVE Barlad",
+        "website": "https://radiovoceaevangheliei.ro/",
+        "email": "contact@rve.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-barlad.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-barlad/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
+        "station_streams": [
+          {
+            "order": 0,
+            "type": "HLS",
+            "stream_url": "https://hls.radiocrestin.ro/hls/rve-barlad/index.m3u8"
+          },
+          {
+            "order": 1,
+            "type": "direct_stream",
+            "stream_url": "https://barlad.rve.ro/barlad"
+          }
+        ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -296,15 +489,21 @@
         "slug": "rve-brasov",
         "order": 0,
         "title": "RVE Brasov",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-brasov.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rve-brasov.ro/",
+        "email": "contact@rve-brasov.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-brasov.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-brasov/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -317,6 +516,12 @@
             "stream_url": "https://stream.rve-brasov.ro/rvebv.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -331,15 +536,21 @@
         "slug": "rve-bucuresti",
         "order": 0,
         "title": "RVE Bucuresti",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-bucuresti.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rvebucuresti.ro/",
+        "email": "contact@rvebucuresti.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-bucuresti.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-bucuresti/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -352,6 +563,12 @@
             "stream_url": "https://lb01.bpstream.com:8618/stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -366,15 +583,21 @@
         "slug": "rve-cluj",
         "order": 0,
         "title": "RVE Cluj",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/RVECluj.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rvecj.ro/",
+        "email": "contact@rvecluj.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-cluj.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-cluj/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -387,6 +610,12 @@
             "stream_url": "https://cj.rve.ro/rvecj.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -401,15 +630,21 @@
         "slug": "rve-constanta",
         "order": 0,
         "title": "RVE Constanta",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-constanta.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rvect.ro/",
+        "email": "contact@rvect.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-constanta.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-constanta/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -7.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -422,6 +657,12 @@
             "stream_url": "https://stream.rvect.ro/rvect.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -436,15 +677,21 @@
         "slug": "rve-hunedoara",
         "order": 0,
         "title": "RVE Hunedoara",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-hunedoara.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rvehunedoara.ro/",
+        "email": "redactie@rvehunedoara.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-hunedoara.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-hunedoara/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -5.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -457,6 +704,59 @@
             "stream_url": "https://stream.rvehunedoara.ro/rvehd.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
+        "posts": [],
+        "uptime": {
+          "is_up": true,
+          "latency_ms": 0,
+          "timestamp": ""
+        },
+        "now_playing": null,
+        "reviews": []
+      },
+      {
+        "id": 101,
+        "slug": "rve-ludus",
+        "order": 0,
+        "title": "RVE Ludus",
+        "website": "https://radiovoceaevangheliei.ro/",
+        "email": "contact@rve.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-ludus.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-ludus/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
+        "station_streams": [
+          {
+            "order": 0,
+            "type": "HLS",
+            "stream_url": "https://hls.radiocrestin.ro/hls/rve-ludus/index.m3u8"
+          },
+          {
+            "order": 1,
+            "type": "direct_stream",
+            "stream_url": "https://ludus.rve.ro/ludus"
+          }
+        ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -471,15 +771,21 @@
         "slug": "rve-oradea",
         "order": 0,
         "title": "RVE Oradea",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-oradea.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rve-oradea.ro/",
+        "email": "comenzi@rve-oradea.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-oradea.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-oradea/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -1.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -492,6 +798,12 @@
             "stream_url": "http://162.244.80.32:6700/;stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -506,15 +818,21 @@
         "slug": "rve-oradea-international",
         "order": 0,
         "title": "RVE Oradea International",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-oradea-international.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rve-oradea.ro/",
+        "email": "comenzi@rve-oradea.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-oradea-international.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-oradea-international/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": 2.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -527,6 +845,12 @@
             "stream_url": "http://162.244.80.34:9648/;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -541,15 +865,21 @@
         "slug": "rve-oradea-muzica",
         "order": 0,
         "title": "RVE Oradea Muzica",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-oradea-muzica.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rve-oradea.ro/",
+        "email": "comenzi@rve-oradea.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-oradea-muzica.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-oradea-muzica/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -1.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -562,6 +892,59 @@
             "stream_url": "http://162.244.80.32:9470/;stream.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
+        "posts": [],
+        "uptime": {
+          "is_up": true,
+          "latency_ms": 0,
+          "timestamp": ""
+        },
+        "now_playing": null,
+        "reviews": []
+      },
+      {
+        "id": 102,
+        "slug": "rve-piatra-neamt",
+        "order": 0,
+        "title": "RVE Piatra Neamt",
+        "website": "https://radiovoceaevangheliei.ro/",
+        "email": "contact@rve.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-piatra-neamt.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-piatra-neamt/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
+        "station_streams": [
+          {
+            "order": 0,
+            "type": "HLS",
+            "stream_url": "https://hls.radiocrestin.ro/hls/rve-piatra-neamt/index.m3u8"
+          },
+          {
+            "order": 1,
+            "type": "direct_stream",
+            "stream_url": "https://piatra-neamt.rve.ro/piatra-neamt"
+          }
+        ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -576,15 +959,21 @@
         "slug": "rve-predici",
         "order": 0,
         "title": "RVE Predici",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-predici.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rve-oradea.ro/",
+        "email": "comenzi@rve-oradea.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-predici.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-predici/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": 2.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -597,6 +986,12 @@
             "stream_url": "http://162.244.80.32:9468/;stream.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -611,15 +1006,21 @@
         "slug": "rve-satu-mare",
         "order": 0,
         "title": "RVE Satu Mare",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-satu-mare.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rve-oradea.ro",
+        "email": "comenzi@rve-oradea.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-satu-mare.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-satu-mare/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": 2.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -632,6 +1033,12 @@
             "stream_url": "http://162.244.80.37:7560/;stream.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -646,15 +1053,21 @@
         "slug": "rve-sibiu",
         "order": 0,
         "title": "RVE Sibiu",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-sibiu.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rvesibiu.ro/",
+        "email": "contact@rvesibiu.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-sibiu.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": null,
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 1,
@@ -662,6 +1075,12 @@
             "stream_url": "https://stream.rvesibiu.ro/rvesibiu.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -676,15 +1095,21 @@
         "slug": "rve-soveja",
         "order": 0,
         "title": "RVE Soveja",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve_soveja.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rve.ro/",
+        "email": "contact@rve.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-soveja.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-soveja/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -697,6 +1122,12 @@
             "stream_url": "https://so.rve.ro/rveso.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -711,15 +1142,21 @@
         "slug": "rve-suceava",
         "order": 0,
         "title": "RVE Suceava",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-suceava.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rvesv.ro/",
+        "email": "redactie@rvesv.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-suceava.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-suceava/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -732,6 +1169,12 @@
             "stream_url": "https://stream.rvesv.ro/rvesv.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -746,15 +1189,21 @@
         "slug": "rve-targoviste",
         "order": 0,
         "title": "RVE Targoviste",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve_targoviste.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rve.ro/",
+        "email": "contact@rve.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-targoviste.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-targoviste/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -767,6 +1216,12 @@
             "stream_url": "https://hls.radiocrestin.ro/hls/rve-targoviste/index.m3u8"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -781,15 +1236,21 @@
         "slug": "rve-timisoara",
         "order": 0,
         "title": "RVE Timisoara",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-timisoara.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rve-timisoara.ro/",
+        "email": "contact@rve-timisoara.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-timisoara.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-timisoara/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -9.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -802,6 +1263,12 @@
             "stream_url": "https://tm.rve.ro/rvetm.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -816,15 +1283,21 @@
         "slug": "rve-viena",
         "order": 0,
         "title": "RVE Viena",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-viena.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rveviena.at/",
+        "email": "office@rveviena.at",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-viena.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-viena/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -837,6 +1310,12 @@
             "stream_url": "https://s3.free-shoutcast.com/stream/18202/;stream.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -851,15 +1330,21 @@
         "slug": "rve-viena-muzica",
         "order": 0,
         "title": "RVE Viena Muzica",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-viena-muzica.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rveviena.at/",
+        "email": "office@rveviena.at",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-viena-muzica.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-viena-muzica/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -6.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -872,6 +1357,12 @@
             "stream_url": "https://s2.free-shoutcast.com/stream/18028/;stream.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -886,15 +1377,21 @@
         "slug": "rve-viena-tineri",
         "order": 0,
         "title": "RVE Viena Tineri [DE]",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-viena-tineri.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.rveviena.at/",
+        "email": "office@rveviena.at",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-viena-tineri.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-viena-tineri/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -907,6 +1404,12 @@
             "stream_url": "https://s3.free-shoutcast.com/stream/18202/;stream.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -921,15 +1424,21 @@
         "slug": "rve-zalau",
         "order": 0,
         "title": "RVE Zalau",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/rve-zalau.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rve-zalau.ro/",
+        "email": "contact@rve-zalau.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-zalau.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-zalau/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "apple_tv",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -942,6 +1451,12 @@
             "stream_url": "https://stream.rve-zalau.ro/rvezalau.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -956,15 +1471,20 @@
         "slug": "radio-9-fm",
         "order": 0,
         "title": "Radio 9 FM - Moldova Noua",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-9-fm.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radio9fm.ro/",
+        "email": "contact@rve-timisoara.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-9-fm.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-9-fm/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -977,6 +1497,12 @@
             "stream_url": "https://mn.rve.ro/rvemn.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -991,15 +1517,20 @@
         "slug": "alt-fm",
         "order": 0,
         "title": "Radio ALT FM Arad",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/alt-fm.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.altfm.ro",
+        "email": "office@altfm.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/alt-fm.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/alt-fm/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": 6.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1012,6 +1543,12 @@
             "stream_url": "https://altfm.faur.cc/alt_fm_128"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1026,15 +1563,20 @@
         "slug": "radio-allelon",
         "order": 0,
         "title": "Radio Allelon",
-        "website": "",
+        "website": "https://www.allelon.ro/",
         "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-allelon.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-allelon.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-allelon/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1047,6 +1589,12 @@
             "stream_url": "https://lb01.bpstream.com:8636/;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1061,15 +1609,20 @@
         "slug": "radio-antiohia",
         "order": 0,
         "title": "Radio Antiohia",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-antiohia.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radiofiladelfia.ro/",
+        "email": "redactie@radiofiladelfia.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-antiohia.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-antiohia/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -6.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1082,6 +1635,12 @@
             "stream_url": "https://asculta.radiofiladelfia.ro:7000/antiohia_128.aac"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1096,15 +1655,20 @@
         "slug": "radio-armonia",
         "order": 0,
         "title": "Radio Armonia",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-armonia.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radioarmonia.ro/",
+        "email": "office@radioarmonia.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-armonia.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-armonia/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -7.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1117,6 +1681,12 @@
             "stream_url": "http://video.bluespot.ro:8001/listen.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1131,15 +1701,20 @@
         "slug": "radio-betel-alcala",
         "order": 0,
         "title": "Radio Betel Alcala",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-betel-alcala.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://betelalcala.com/",
+        "email": "beteladeh@gmail.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-betel-alcala.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-betel-alcala/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -1.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1152,41 +1727,12 @@
             "stream_url": "https://betelalcala.radioca.st/stream"
           }
         ],
-        "posts": [],
-        "uptime": {
-          "is_up": true,
-          "latency_ms": 0,
-          "timestamp": ""
-        },
-        "now_playing": null,
-        "reviews": []
-      },
-      {
-        "id": 72,
-        "slug": "radio-biserica-penticostala-nadlac",
-        "order": 0,
-        "title": "Radio Biserica Penticostala Nadlac",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-biserica-penticostala-nadlac.png",
         "total_listeners": null,
         "description": null,
         "description_action_title": null,
         "description_link": null,
         "feature_latest_post": false,
         "facebook_page_id": null,
-        "station_streams": [
-          {
-            "order": 0,
-            "type": "HLS",
-            "stream_url": "https://hls.radiocrestin.ro/hls/radio-biserica-penticostala-nadlac/index.m3u8"
-          },
-          {
-            "order": 2,
-            "type": "direct_stream",
-            "stream_url": "https://radio.ascultatare.ro/8012/stream"
-          }
-        ],
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1201,15 +1747,20 @@
         "slug": "radio-calea-spre-cer",
         "order": 0,
         "title": "Radio Calea Spre Cer",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-calea-spre-cer.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiocaleasprecer.com/",
+        "email": "contact@radiocaleasprecer.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1222,6 +1773,12 @@
             "stream_url": "https://panel.radiocaleasprecer.com/radio/8000/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1236,15 +1793,20 @@
         "slug": "radio-crestin-autentic",
         "order": 0,
         "title": "Radio Crestin Autentic",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-crestin-autentic.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "http://crestin-autentic.ro/",
+        "email": "radio.crestin.autentic@gmail.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-crestin-autentic.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-crestin-autentic/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1257,6 +1819,12 @@
             "stream_url": "http://78.47.64.186:8082/radio/8000/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1271,15 +1839,20 @@
         "slug": "radio-ekklesia",
         "order": 0,
         "title": "Radio Ekklesia",
-        "website": "",
+        "website": "https://radioekklesia.com/",
         "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-ekklesia.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-ekklesia.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": null,
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1287,6 +1860,58 @@
             "stream_url": "https://radio.sonicpanel.ro/8056/stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
+        "posts": [],
+        "uptime": {
+          "is_up": true,
+          "latency_ms": 0,
+          "timestamp": ""
+        },
+        "now_playing": null,
+        "reviews": []
+      },
+      {
+        "id": 105,
+        "slug": "radio-el-roi",
+        "order": 0,
+        "title": "Radio El Roi",
+        "website": "https://web.radioelroi.com",
+        "email": "radio_el_roi@yahoo.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-el-roi.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-el-roi/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.0,
+        "playlist_refresh_seconds": null,
+        "station_streams": [
+          {
+            "order": 0,
+            "type": "HLS",
+            "stream_url": "https://hls.radiocrestin.ro/hls/radio-el-roi/index.m3u8"
+          },
+          {
+            "order": 1,
+            "type": "direct_stream",
+            "stream_url": "https://radio.radioelroi.com/listen/radio_elroi/radio.mp3"
+          }
+        ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1301,15 +1926,20 @@
         "slug": "radio-eldad",
         "order": 0,
         "title": "Radio Eldad",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio_eldad.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radio.eldad.ro",
+        "email": "radioeldad@gmail.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-eldad.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-eldad/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -5.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1322,6 +1952,12 @@
             "stream_url": "https://c40.radioboss.fm/stream/170"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1336,15 +1972,20 @@
         "slug": "radio-elim",
         "order": 0,
         "title": "Radio Elim Air",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-elim-air.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radioelim.ro/",
+        "email": "contact@radioelim.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-elim.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-elim/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1357,6 +1998,12 @@
             "stream_url": "https://hls.radiocrestin.ro/hls/radio-elim/index.m3u8"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1371,15 +2018,20 @@
         "slug": "radio-elim-kids",
         "order": 0,
         "title": "Radio Elim Kids",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-elim-kids.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radioelim.ro/",
+        "email": "contact@radioelim.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-elim-kids.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-elim-kids/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -5.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1392,6 +2044,12 @@
             "stream_url": "http://91.213.11.102:8007/stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1406,15 +2064,20 @@
         "slug": "radio-elim-plus",
         "order": 0,
         "title": "Radio Elim Plus",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-elim-plus.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radioelim.ro/",
+        "email": "contact@radioelim.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-elim-plus.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-elim-plus/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -7.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1427,6 +2090,12 @@
             "stream_url": "http://91.213.11.102:8003/stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1441,15 +2110,20 @@
         "slug": "radio-emanuel",
         "order": 0,
         "title": "Radio Emanuel",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-emanuel.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radioemanuelcrestin.ro/",
+        "email": "radioemanuelcrestin@yahoo.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-emanuel.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-emanuel/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1457,6 +2131,12 @@
             "stream_url": "https://hls.radiocrestin.ro/hls/radio-emanuel/index.m3u8"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1471,15 +2151,20 @@
         "slug": "radio-filadelfia",
         "order": 0,
         "title": "Radio Filadelfia",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-filadelfia.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radiofiladelfia.ro/",
+        "email": "redactie@radiofiladelfia.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-filadelfia.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-filadelfia/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1492,6 +2177,12 @@
             "stream_url": "https://b3.radiofiladelfia.ro:7000/filadelfia_128.aac"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1506,15 +2197,20 @@
         "slug": "radio-filadelfia-christmas",
         "order": 0,
         "title": "Radio Filadelfia Christmas",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-filadelfia-christmas.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radiofiladelfia.ro/",
+        "email": "redactie@radiofiladelfia.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-filadelfia-christmas.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-filadelfia-christmas/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -8.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1527,6 +2223,12 @@
             "stream_url": "https://asculta.radiofiladelfia.ro:7000/christmas_128.aac"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1541,15 +2243,20 @@
         "slug": "radio-filadelfia-special",
         "order": 0,
         "title": "Radio Filadelfia Special",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-filadelfia-special.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radiofiladelfia.ro/",
+        "email": "redactie@radiofiladelfia.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-filadelfia-special.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-filadelfia-special/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -6.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1562,6 +2269,12 @@
             "stream_url": "https://asculta.radiofiladelfia.ro:7000/special_128.aac"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1576,15 +2289,20 @@
         "slug": "radio-flacara-rusaliilor",
         "order": 0,
         "title": "Radio Flacăra Rusaliilor",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio_flacara_rusalilor.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radio-flacararusaliilor.ro/",
+        "email": "droncateodor@yahoo.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-flacara-rusaliilor.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": null,
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1597,6 +2315,12 @@
             "stream_url": "https://hls.radiocrestin.ro/hls/radio-flacara-rusaliilor/index.m3u8"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1611,15 +2335,20 @@
         "slug": "radio-gosen",
         "order": 0,
         "title": "Radio Gosen",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-gosen.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radiogosen.com/",
+        "email": "radiogosen@yahoo.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-gosen.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-gosen/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -5.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1632,41 +2361,12 @@
             "stream_url": "https://sp.totalstreaming.net/8125/stream"
           }
         ],
-        "posts": [],
-        "uptime": {
-          "is_up": true,
-          "latency_ms": 0,
-          "timestamp": ""
-        },
-        "now_playing": null,
-        "reviews": []
-      },
-      {
-        "id": 19,
-        "slug": "radio-iubire-fara-margini",
-        "order": 0,
-        "title": "Radio Iubire Fara Margini",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-iubire-fara-margini.jpg",
         "total_listeners": null,
         "description": null,
         "description_action_title": null,
         "description_link": null,
         "feature_latest_post": false,
         "facebook_page_id": null,
-        "station_streams": [
-          {
-            "order": 0,
-            "type": "HLS",
-            "stream_url": "https://hls.radiocrestin.ro/hls/radio-iubire-fara-margini/index.m3u8"
-          },
-          {
-            "order": 2,
-            "type": "direct_stream",
-            "stream_url": "http://ssl.omegahost.ro:7043/stream"
-          }
-        ],
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1681,15 +2381,20 @@
         "slug": "radio-joy",
         "order": 0,
         "title": "Radio Joy",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-joy.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.radiojoy.us/",
+        "email": "oy@studiojoy.org",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-joy.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-joy/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1702,6 +2407,12 @@
             "stream_url": "https://c13.radioboss.fm:18349/stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1716,15 +2427,20 @@
         "slug": "radio-levi",
         "order": 0,
         "title": "Radio Levi",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-levi.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiolevi.ro/",
+        "email": "radiolevionline@gmail.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-levi.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-levi/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1737,6 +2453,12 @@
             "stream_url": "https://audio-radioleviro.bisericilive.com/radioleviro.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1751,15 +2473,20 @@
         "slug": "radio-micul-samaritean",
         "order": 0,
         "title": "Radio Micul Samaritean",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-micul-samaritean.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.miculsamaritean.com/",
+        "email": "miculsamariteanmd@yahoo.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-micul-samaritean.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-micul-samaritean/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": 1.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1769,9 +2496,15 @@
           {
             "order": 2,
             "type": "direct_stream",
-            "stream_url": "https://s5.radio.co/sfff7b7e97/listen"
+            "stream_url": "https://online.miculsamaritean.com:8000/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1786,15 +2519,20 @@
         "slug": "radio-moody-chicago",
         "order": 0,
         "title": "Radio Moody Chicago",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-moody-chicago.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.moodyradio.org/stations/chicago/",
+        "email": "wmbi@moody.edu",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-moody-chicago.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-moody-chicago/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -0.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1807,6 +2545,12 @@
             "stream_url": "https://14123.live.streamtheworld.com/MB2.mp3?tdsdk=js-2.9&swm=false&pname=TDSdk&pversion=2.9&banners=none&burst-time=15&sbmid=6797dcac-8e11-4b2d-f0ab-e7fac250eb7f"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1821,15 +2565,20 @@
         "slug": "radio-o-noua-sansa",
         "order": 0,
         "title": "Radio O Noua Sansa",
-        "website": "",
+        "website": "https://radioonouasansa.ro/radio/",
         "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-o-noua-sansa.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-o-noua-sansa.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-o-noua-sansa/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -1.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1842,6 +2591,12 @@
             "stream_url": "http://radioonouasansa.sytes.net:8700/;"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1856,15 +2611,20 @@
         "slug": "radio-old-christian-radio",
         "order": 0,
         "title": "Radio Old Christian Radio",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-old-christian-radio.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.oldchristianradio.com/",
+        "email": "mcfaddenm99@yahoo.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-old-christian-radio.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-old-christian-radio/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 2,
@@ -1872,6 +2632,58 @@
             "stream_url": "https://stream.radio.co/sf2c714555/listen"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
+        "posts": [],
+        "uptime": {
+          "is_up": true,
+          "latency_ms": 0,
+          "timestamp": ""
+        },
+        "now_playing": null,
+        "reviews": []
+      },
+      {
+        "id": 72,
+        "slug": "radio-biserica-penticostala-nadlac",
+        "order": 0,
+        "title": "Radio Pentinădlac",
+        "website": "https://radio.pentinadlac.ro/",
+        "email": "info@pentinadlac.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-biserica-penticostala-nadlac.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-biserica-penticostala-nadlac/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": 1.0,
+        "playlist_refresh_seconds": null,
+        "station_streams": [
+          {
+            "order": 0,
+            "type": "HLS",
+            "stream_url": "https://hls.radiocrestin.ro/hls/radio-biserica-penticostala-nadlac/index.m3u8"
+          },
+          {
+            "order": 2,
+            "type": "direct_stream",
+            "stream_url": "https://radio.pentinadlac.ro/listen/pentinadlac/radio.mp3"
+          }
+        ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1886,15 +2698,20 @@
         "slug": "radio-philadelphia-clasic",
         "order": 0,
         "title": "Radio Philadelphia Clasic",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-philadelphia-clasic.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiophiladelphia.it/",
+        "email": "marian.nasaudeanu@yahoo.it",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia-clasic.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia-clasic/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1907,6 +2724,12 @@
             "stream_url": "http://94.130.106.91:8020/clasic.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1921,15 +2744,20 @@
         "slug": "radio-philadelphia-copii",
         "order": 0,
         "title": "Radio Philadelphia Copii",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-philadelphia-copii.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiophiladelphia.it/",
+        "email": "marian.nasaudeanu@yahoo.it",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia-copii.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia-copii/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1942,6 +2770,12 @@
             "stream_url": "http://94.130.106.91:8030/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1956,15 +2790,20 @@
         "slug": "radio-philadelphia",
         "order": 0,
         "title": "Radio Philadelphia Mansuè",
-        "website": "",
+        "website": "http://www.philadelphiamansue.it/radio-philadelphia/",
         "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio_philadelphia_mansue_ga3zRjs.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -5.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -1977,6 +2816,12 @@
             "stream_url": "http://94.130.106.91/radio/8000/radio.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -1991,15 +2836,20 @@
         "slug": "radio-philadelphia-melbourne",
         "order": 0,
         "title": "Radio Philadelphia Melbourne",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-philadelphia-melbourne.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://www.philadelphiachurch.com.au/radio-philadelphia",
+        "email": "pastor@philadelphia.org.au",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia-melbourne.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia-melbourne/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -2012,6 +2862,12 @@
             "stream_url": "https://s4.radio.co/sa99b786e4/listen"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2026,15 +2882,20 @@
         "slug": "radio-predic",
         "order": 0,
         "title": "Radio Predic",
-        "website": "",
+        "website": "https://www.predic.ro/livepredicradio.php",
         "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-predic.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-predic.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-predic/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -7.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -2047,6 +2908,12 @@
             "stream_url": "https://s16.myradiostream.com/:15576/listen.mp3"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2061,27 +2928,33 @@
         "slug": "sos-ploiesti",
         "order": 0,
         "title": "Radio SOS",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/sos-ploiesti.png",
+        "website": "https://radiosos.info",
+        "email": "radiososploiesti@gmail.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/sos-ploiesti.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/sos-ploiesti/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": 12.0,
+        "playlist_refresh_seconds": null,
+        "station_streams": [
+          {
+            "order": 0,
+            "type": "HLS",
+            "stream_url": "https://hls.radiocrestin.ro/hls/sos-ploiesti/index.m3u8"
+          }
+        ],
         "total_listeners": null,
         "description": null,
         "description_action_title": null,
         "description_link": null,
         "feature_latest_post": false,
         "facebook_page_id": null,
-        "station_streams": [
-          {
-            "order": 0,
-            "type": "HLS",
-            "stream_url": "https://hls.radiocrestin.ro/hls/sos-ploiesti/index.m3u8"
-          },
-          {
-            "order": 2,
-            "type": "direct_stream",
-            "stream_url": "https://radiosos.eu:8001/stream?type=.aac"
-          }
-        ],
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2096,15 +2969,20 @@
         "slug": "radio-vestea-buna",
         "order": 0,
         "title": "Radio Vestea Buna",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-vestea-buna.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiovesteabuna.ro/",
+        "email": "radiovesteabuna@gmail.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vestea-buna.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vestea-buna/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -6.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -2117,6 +2995,12 @@
             "stream_url": "https://c34.radioboss.fm:18175/stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2131,15 +3015,20 @@
         "slug": "radio-vocea-credintei",
         "order": 0,
         "title": "Radio Vocea Credintei",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-vocea-credintei.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://voceacredintei.ro/",
+        "email": "contact@voceacredintei.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vocea-credintei.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vocea-credintei/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -3.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -2152,6 +3041,12 @@
             "stream_url": "https://c26.radioboss.fm:18191/stream"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2166,15 +3061,20 @@
         "slug": "radio-vocea-crestinilor",
         "order": 0,
         "title": "Radio Vocea Creștinilor",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-vocea-crestinilor.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radio.voceacrestinilor.com/",
+        "email": "radio@voceacrestinilor.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vocea-crestinilor.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vocea-crestinilor/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -4.0,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -2187,6 +3087,12 @@
             "stream_url": "https://listen.radioking.com/radio/494884/stream/551902"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2201,15 +3107,20 @@
         "slug": "radio-vocea-sperantei",
         "order": 0,
         "title": "Radio Vocea Sperantei",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-vocea-sperantei.png",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://rvs.ro/",
+        "email": "rvs@rvs.ro",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vocea-sperantei.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vocea-sperantei/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -2222,6 +3133,12 @@
             "stream_url": "https://live.rvs.ro/play"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2236,15 +3153,20 @@
         "slug": "radio-de-cuvant",
         "order": 0,
         "title": "Radio de Cuvant",
-        "website": "",
-        "email": "",
-        "thumbnail_url": "https://fsn1.your-objectstorage.com/prod-rke2-radiocrestin-admin-storage/public/stations/radio-de-cuvant.jpg",
-        "total_listeners": null,
-        "description": null,
-        "description_action_title": null,
-        "description_link": null,
-        "feature_latest_post": false,
-        "facebook_page_id": null,
+        "website": "https://radiodecuvant.ro/",
+        "email": "radiodecuvant@gmail.com",
+        "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-de-cuvant.webp",
+        "station_type": "radio",
+        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-de-cuvant/dvr.m3u8",
+        "platforms": [
+          "web",
+          "ios",
+          "android",
+          "android_tv",
+          "desktop"
+        ],
+        "audio_gain_db": -2.5,
+        "playlist_refresh_seconds": null,
         "station_streams": [
           {
             "order": 0,
@@ -2257,6 +3179,12 @@
             "stream_url": "https://streamer.radio.co/sb94ce6fe2/listen"
           }
         ],
+        "total_listeners": null,
+        "description": null,
+        "description_action_title": null,
+        "description_link": null,
+        "feature_latest_post": false,
+        "facebook_page_id": null,
         "posts": [],
         "uptime": {
           "is_up": true,
@@ -2275,223 +3203,7 @@
         "slug": "radio",
         "station_to_station_groups": [
           {
-            "station_id": 48,
-            "order": 31
-          },
-          {
-            "station_id": 47,
-            "order": 30
-          },
-          {
-            "station_id": 40,
-            "order": 0
-          },
-          {
-            "station_id": 92,
-            "order": 0
-          },
-          {
-            "station_id": 41,
-            "order": 0
-          },
-          {
-            "station_id": 84,
-            "order": 0
-          },
-          {
-            "station_id": 46,
-            "order": 0
-          },
-          {
-            "station_id": 42,
-            "order": 0
-          },
-          {
-            "station_id": 83,
-            "order": 0
-          },
-          {
-            "station_id": 45,
-            "order": 29
-          },
-          {
-            "station_id": 43,
-            "order": 0
-          },
-          {
-            "station_id": 6,
-            "order": 0
-          },
-          {
-            "station_id": 44,
-            "order": 0
-          },
-          {
-            "station_id": 0,
-            "order": 0
-          },
-          {
-            "station_id": 82,
-            "order": 0
-          },
-          {
-            "station_id": 81,
-            "order": 0
-          },
-          {
-            "station_id": 7,
-            "order": 0
-          },
-          {
-            "station_id": 80,
-            "order": 99
-          },
-          {
-            "station_id": 8,
-            "order": 0
-          },
-          {
-            "station_id": 79,
-            "order": 0
-          },
-          {
-            "station_id": 9,
-            "order": 0
-          },
-          {
-            "station_id": 91,
-            "order": 0
-          },
-          {
-            "station_id": 78,
-            "order": 0
-          },
-          {
-            "station_id": 77,
-            "order": 0
-          },
-          {
-            "station_id": 11,
-            "order": 0
-          },
-          {
-            "station_id": 76,
-            "order": 0
-          },
-          {
-            "station_id": 12,
-            "order": 0
-          },
-          {
-            "station_id": 75,
-            "order": 0
-          },
-          {
-            "station_id": 74,
-            "order": 0
-          },
-          {
-            "station_id": 13,
-            "order": 0
-          },
-          {
-            "station_id": 73,
-            "order": 0
-          },
-          {
-            "station_id": 15,
-            "order": 0
-          },
-          {
-            "station_id": 72,
-            "order": 0
-          },
-          {
-            "station_id": 16,
-            "order": 0
-          },
-          {
-            "station_id": 71,
-            "order": 0
-          },
-          {
-            "station_id": 70,
-            "order": 0
-          },
-          {
-            "station_id": 17,
-            "order": 0
-          },
-          {
-            "station_id": 69,
-            "order": 0
-          },
-          {
-            "station_id": 68,
-            "order": 0
-          },
-          {
-            "station_id": 18,
-            "order": 0
-          },
-          {
-            "station_id": 67,
-            "order": 0
-          },
-          {
-            "station_id": 66,
-            "order": 0
-          },
-          {
-            "station_id": 19,
-            "order": 0
-          },
-          {
-            "station_id": 65,
-            "order": 0
-          },
-          {
-            "station_id": 64,
-            "order": 0
-          },
-          {
-            "station_id": 20,
-            "order": 0
-          },
-          {
-            "station_id": 1,
-            "order": 0
-          },
-          {
-            "station_id": 63,
-            "order": 0
-          },
-          {
-            "station_id": 62,
-            "order": 0
-          },
-          {
-            "station_id": 61,
-            "order": 0
-          },
-          {
-            "station_id": 21,
-            "order": 0
-          },
-          {
-            "station_id": 60,
-            "order": 0
-          },
-          {
-            "station_id": 22,
-            "order": 0
-          },
-          {
-            "station_id": 59,
-            "order": 0
-          },
-          {
-            "station_id": 58,
+            "station_id": 55,
             "order": 0
           },
           {
@@ -2499,35 +3211,7 @@
             "order": 0
           },
           {
-            "station_id": 57,
-            "order": 0
-          },
-          {
-            "station_id": 56,
-            "order": 0
-          },
-          {
-            "station_id": 24,
-            "order": 0
-          },
-          {
-            "station_id": 90,
-            "order": 0
-          },
-          {
-            "station_id": 55,
-            "order": 0
-          },
-          {
             "station_id": 54,
-            "order": 0
-          },
-          {
-            "station_id": 25,
-            "order": 0
-          },
-          {
-            "station_id": 2,
             "order": 0
           },
           {
@@ -2539,19 +3223,15 @@
             "order": 17
           },
           {
-            "station_id": 26,
-            "order": 0
-          },
-          {
-            "station_id": 89,
-            "order": 0
-          },
-          {
             "station_id": 51,
             "order": 17
           },
           {
-            "station_id": 27,
+            "station_id": 24,
+            "order": 0
+          },
+          {
+            "station_id": 2,
             "order": 0
           },
           {
@@ -2559,15 +3239,247 @@
             "order": 33
           },
           {
+            "station_id": 25,
+            "order": 0
+          },
+          {
+            "station_id": 92,
+            "order": 0
+          },
+          {
+            "station_id": 89,
+            "order": 0
+          },
+          {
+            "station_id": 102,
+            "order": 0
+          },
+          {
+            "station_id": 27,
+            "order": 0
+          },
+          {
+            "station_id": 90,
+            "order": 0
+          },
+          {
+            "station_id": 97,
+            "order": 0
+          },
+          {
+            "station_id": 26,
+            "order": 0
+          },
+          {
+            "station_id": 98,
+            "order": 0
+          },
+          {
+            "station_id": 105,
+            "order": 0
+          },
+          {
+            "station_id": 48,
+            "order": 31
+          },
+          {
+            "station_id": 101,
+            "order": 0
+          },
+          {
+            "station_id": 91,
+            "order": 0
+          },
+          {
+            "station_id": 81,
+            "order": 0
+          },
+          {
             "station_id": 49,
             "order": 32
+          },
+          {
+            "station_id": 47,
+            "order": 30
+          },
+          {
+            "station_id": 5,
+            "order": 0
+          },
+          {
+            "station_id": 46,
+            "order": 0
+          },
+          {
+            "station_id": 80,
+            "order": 99
+          },
+          {
+            "station_id": 45,
+            "order": 29
+          },
+          {
+            "station_id": 42,
+            "order": 0
           },
           {
             "station_id": 39,
             "order": 0
           },
           {
-            "station_id": 5,
+            "station_id": 44,
+            "order": 0
+          },
+          {
+            "station_id": 43,
+            "order": 0
+          },
+          {
+            "station_id": 84,
+            "order": 0
+          },
+          {
+            "station_id": 6,
+            "order": 0
+          },
+          {
+            "station_id": 77,
+            "order": 0
+          },
+          {
+            "station_id": 0,
+            "order": 0
+          },
+          {
+            "station_id": 76,
+            "order": 0
+          },
+          {
+            "station_id": 7,
+            "order": 0
+          },
+          {
+            "station_id": 73,
+            "order": 0
+          },
+          {
+            "station_id": 1,
+            "order": 0
+          },
+          {
+            "station_id": 72,
+            "order": 0
+          },
+          {
+            "station_id": 11,
+            "order": 0
+          },
+          {
+            "station_id": 71,
+            "order": 0
+          },
+          {
+            "station_id": 83,
+            "order": 0
+          },
+          {
+            "station_id": 41,
+            "order": 0
+          },
+          {
+            "station_id": 70,
+            "order": 0
+          },
+          {
+            "station_id": 12,
+            "order": 0
+          },
+          {
+            "station_id": 69,
+            "order": 0
+          },
+          {
+            "station_id": 13,
+            "order": 0
+          },
+          {
+            "station_id": 68,
+            "order": 0
+          },
+          {
+            "station_id": 15,
+            "order": 0
+          },
+          {
+            "station_id": 16,
+            "order": 0
+          },
+          {
+            "station_id": 67,
+            "order": 0
+          },
+          {
+            "station_id": 66,
+            "order": 0
+          },
+          {
+            "station_id": 17,
+            "order": 0
+          },
+          {
+            "station_id": 64,
+            "order": 0
+          },
+          {
+            "station_id": 63,
+            "order": 0
+          },
+          {
+            "station_id": 18,
+            "order": 0
+          },
+          {
+            "station_id": 62,
+            "order": 0
+          },
+          {
+            "station_id": 61,
+            "order": 0
+          },
+          {
+            "station_id": 60,
+            "order": 0
+          },
+          {
+            "station_id": 20,
+            "order": 0
+          },
+          {
+            "station_id": 59,
+            "order": 0
+          },
+          {
+            "station_id": 82,
+            "order": 0
+          },
+          {
+            "station_id": 58,
+            "order": 0
+          },
+          {
+            "station_id": 57,
+            "order": 0
+          },
+          {
+            "station_id": 56,
+            "order": 0
+          },
+          {
+            "station_id": 21,
+            "order": 0
+          },
+          {
+            "station_id": 22,
             "order": 0
           }
         ]
@@ -2578,6 +3490,34 @@
         "order": 1,
         "slug": "general",
         "station_to_station_groups": [
+          {
+            "station_id": 42,
+            "order": 0
+          },
+          {
+            "station_id": 89,
+            "order": 0
+          },
+          {
+            "station_id": 27,
+            "order": 0
+          },
+          {
+            "station_id": 97,
+            "order": 0
+          },
+          {
+            "station_id": 90,
+            "order": 0
+          },
+          {
+            "station_id": 98,
+            "order": 0
+          },
+          {
+            "station_id": 101,
+            "order": 0
+          },
           {
             "station_id": 0,
             "order": 0
@@ -2595,6 +3535,10 @@
             "order": 0
           },
           {
+            "station_id": 41,
+            "order": 0
+          },
+          {
             "station_id": 21,
             "order": 0
           },
@@ -2604,22 +3548,6 @@
           },
           {
             "station_id": 26,
-            "order": 0
-          },
-          {
-            "station_id": 27,
-            "order": 0
-          },
-          {
-            "station_id": 40,
-            "order": 0
-          },
-          {
-            "station_id": 41,
-            "order": 0
-          },
-          {
-            "station_id": 42,
             "order": 0
           },
           {
@@ -2667,15 +3595,15 @@
             "order": 0
           },
           {
-            "station_id": 89,
-            "order": 0
-          },
-          {
-            "station_id": 90,
-            "order": 0
-          },
-          {
             "station_id": 91,
+            "order": 0
+          },
+          {
+            "station_id": 102,
+            "order": 0
+          },
+          {
+            "station_id": 105,
             "order": 0
           }
         ]
@@ -2687,39 +3615,7 @@
         "slug": "muzica",
         "station_to_station_groups": [
           {
-            "station_id": 49,
-            "order": 32
-          },
-          {
-            "station_id": 52,
-            "order": 17
-          },
-          {
-            "station_id": 26,
-            "order": 0
-          },
-          {
-            "station_id": 55,
-            "order": 0
-          },
-          {
-            "station_id": 25,
-            "order": 0
-          },
-          {
             "station_id": 56,
-            "order": 0
-          },
-          {
-            "station_id": 24,
-            "order": 0
-          },
-          {
-            "station_id": 59,
-            "order": 0
-          },
-          {
-            "station_id": 62,
             "order": 0
           },
           {
@@ -2727,11 +3623,7 @@
             "order": 0
           },
           {
-            "station_id": 64,
-            "order": 0
-          },
-          {
-            "station_id": 65,
+            "station_id": 59,
             "order": 0
           },
           {
@@ -2739,87 +3631,11 @@
             "order": 0
           },
           {
-            "station_id": 66,
+            "station_id": 89,
             "order": 0
           },
           {
-            "station_id": 19,
-            "order": 0
-          },
-          {
-            "station_id": 18,
-            "order": 0
-          },
-          {
-            "station_id": 17,
-            "order": 0
-          },
-          {
-            "station_id": 74,
-            "order": 0
-          },
-          {
-            "station_id": 13,
-            "order": 0
-          },
-          {
-            "station_id": 92,
-            "order": 0
-          },
-          {
-            "station_id": 76,
-            "order": 0
-          },
-          {
-            "station_id": 12,
-            "order": 0
-          },
-          {
-            "station_id": 77,
-            "order": 0
-          },
-          {
-            "station_id": 78,
-            "order": 0
-          },
-          {
-            "station_id": 11,
-            "order": 0
-          },
-          {
-            "station_id": 79,
-            "order": 0
-          },
-          {
-            "station_id": 9,
-            "order": 0
-          },
-          {
-            "station_id": 80,
-            "order": 99
-          },
-          {
-            "station_id": 90,
-            "order": 0
-          },
-          {
-            "station_id": 81,
-            "order": 0
-          },
-          {
-            "station_id": 82,
-            "order": 0
-          },
-          {
-            "station_id": 7,
-            "order": 0
-          },
-          {
-            "station_id": 0,
-            "order": 0
-          },
-          {
-            "station_id": 83,
+            "station_id": 27,
             "order": 0
           },
           {
@@ -2827,11 +3643,71 @@
             "order": 0
           },
           {
+            "station_id": 102,
+            "order": 0
+          },
+          {
+            "station_id": 97,
+            "order": 0
+          },
+          {
+            "station_id": 90,
+            "order": 0
+          },
+          {
+            "station_id": 98,
+            "order": 0
+          },
+          {
+            "station_id": 101,
+            "order": 0
+          },
+          {
+            "station_id": 62,
+            "order": 0
+          },
+          {
+            "station_id": 18,
+            "order": 0
+          },
+          {
+            "station_id": 64,
+            "order": 0
+          },
+          {
+            "station_id": 17,
+            "order": 0
+          },
+          {
+            "station_id": 66,
+            "order": 0
+          },
+          {
+            "station_id": 13,
+            "order": 0
+          },
+          {
+            "station_id": 12,
+            "order": 0
+          },
+          {
+            "station_id": 11,
+            "order": 0
+          },
+          {
+            "station_id": 7,
+            "order": 0
+          },
+          {
             "station_id": 84,
             "order": 0
           },
           {
-            "station_id": 44,
+            "station_id": 76,
+            "order": 0
+          },
+          {
+            "station_id": 77,
             "order": 0
           },
           {
@@ -2839,15 +3715,23 @@
             "order": 0
           },
           {
-            "station_id": 45,
-            "order": 29
+            "station_id": 80,
+            "order": 99
           },
           {
-            "station_id": 43,
+            "station_id": 83,
             "order": 0
           },
           {
-            "station_id": 46,
+            "station_id": 81,
+            "order": 0
+          },
+          {
+            "station_id": 44,
+            "order": 0
+          },
+          {
+            "station_id": 43,
             "order": 0
           },
           {
@@ -2855,7 +3739,39 @@
             "order": 0
           },
           {
-            "station_id": 89,
+            "station_id": 45,
+            "order": 29
+          },
+          {
+            "station_id": 105,
+            "order": 0
+          },
+          {
+            "station_id": 46,
+            "order": 0
+          },
+          {
+            "station_id": 0,
+            "order": 0
+          },
+          {
+            "station_id": 26,
+            "order": 0
+          },
+          {
+            "station_id": 82,
+            "order": 0
+          },
+          {
+            "station_id": 49,
+            "order": 32
+          },
+          {
+            "station_id": 92,
+            "order": 0
+          },
+          {
+            "station_id": 25,
             "order": 0
           },
           {
@@ -2863,7 +3779,15 @@
             "order": 17
           },
           {
-            "station_id": 27,
+            "station_id": 24,
+            "order": 0
+          },
+          {
+            "station_id": 52,
+            "order": 17
+          },
+          {
+            "station_id": 55,
             "order": 0
           }
         ]
@@ -2875,19 +3799,11 @@
         "slug": "emisiuni",
         "station_to_station_groups": [
           {
+            "station_id": 11,
+            "order": 0
+          },
+          {
             "station_id": 39,
-            "order": 0
-          },
-          {
-            "station_id": 21,
-            "order": 0
-          },
-          {
-            "station_id": 40,
-            "order": 0
-          },
-          {
-            "station_id": 7,
             "order": 0
           },
           {
@@ -2895,15 +3811,15 @@
             "order": 0
           },
           {
+            "station_id": 21,
+            "order": 0
+          },
+          {
             "station_id": 6,
             "order": 0
           },
           {
-            "station_id": 11,
-            "order": 0
-          },
-          {
-            "station_id": 78,
+            "station_id": 7,
             "order": 0
           }
         ]
@@ -2915,7 +3831,15 @@
         "slug": "popular",
         "station_to_station_groups": [
           {
-            "station_id": 62,
+            "station_id": 18,
+            "order": 0
+          },
+          {
+            "station_id": 2,
+            "order": 0
+          },
+          {
+            "station_id": 24,
             "order": 0
           },
           {
@@ -2927,27 +3851,7 @@
             "order": 0
           },
           {
-            "station_id": 40,
-            "order": 0
-          },
-          {
-            "station_id": 2,
-            "order": 0
-          },
-          {
-            "station_id": 18,
-            "order": 0
-          },
-          {
-            "station_id": 75,
-            "order": 0
-          },
-          {
-            "station_id": 24,
-            "order": 0
-          },
-          {
-            "station_id": 19,
+            "station_id": 62,
             "order": 0
           }
         ]
@@ -2963,7 +3867,7 @@
             "order": 17
           },
           {
-            "station_id": 1,
+            "station_id": 77,
             "order": 0
           },
           {
@@ -2975,7 +3879,7 @@
             "order": 0
           },
           {
-            "station_id": 77,
+            "station_id": 1,
             "order": 0
           }
         ]
@@ -2987,7 +3891,7 @@
         "slug": "worship",
         "station_to_station_groups": [
           {
-            "station_id": 20,
+            "station_id": 17,
             "order": 0
           },
           {
@@ -2995,19 +3899,11 @@
             "order": 0
           },
           {
-            "station_id": 17,
+            "station_id": 20,
             "order": 0
           },
           {
             "station_id": 39,
-            "order": 0
-          },
-          {
-            "station_id": 78,
-            "order": 0
-          },
-          {
-            "station_id": 65,
             "order": 0
           }
         ]
@@ -3019,7 +3915,7 @@
         "slug": "international",
         "station_to_station_groups": [
           {
-            "station_id": 22,
+            "station_id": 23,
             "order": 0
           },
           {
@@ -3027,7 +3923,7 @@
             "order": 0
           },
           {
-            "station_id": 23,
+            "station_id": 22,
             "order": 0
           }
         ]
@@ -3051,11 +3947,11 @@
         "slug": "instrumental",
         "station_to_station_groups": [
           {
-            "station_id": 13,
+            "station_id": 5,
             "order": 0
           },
           {
-            "station_id": 5,
+            "station_id": 13,
             "order": 0
           }
         ]
@@ -3067,7 +3963,7 @@
         "slug": "copii",
         "station_to_station_groups": [
           {
-            "station_id": 63,
+            "station_id": 59,
             "order": 0
           },
           {
@@ -3075,11 +3971,11 @@
             "order": 0
           },
           {
-            "station_id": 59,
+            "station_id": 15,
             "order": 0
           },
           {
-            "station_id": 15,
+            "station_id": 63,
             "order": 0
           }
         ]
@@ -3093,10 +3989,6 @@
           {
             "station_id": 61,
             "order": 0
-          },
-          {
-            "station_id": 8,
-            "order": 0
           }
         ]
       },
@@ -3107,12 +3999,12 @@
         "slug": "colinde",
         "station_to_station_groups": [
           {
-            "station_id": 46,
-            "order": 0
-          },
-          {
             "station_id": 51,
             "order": 2
+          },
+          {
+            "station_id": 46,
+            "order": 0
           }
         ]
       }
