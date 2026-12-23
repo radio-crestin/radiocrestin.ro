@@ -295,8 +295,17 @@
     margin-top: 25px;
     background: var(--bg-search-a-radio);
 
-    &:hover, &:focus-within {
-      width: 310px;
+    // Closes a moment late: leaving the field with a click on the sort pill
+    // must not move the pill away from under the pointer mid-click
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.15s;
+
+    &:focus-within {
+      width: 360px;
+      transition-delay: 0s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0s;
     }
 
     @include mixinHelper.dynamicBreakpoint(600px) {
