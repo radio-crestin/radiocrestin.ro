@@ -124,7 +124,7 @@ export const seoInternalErrorPage = {
 export const SEO_STATISTICI = {
   title: "Statistici de audiență | Radio Creștin",
   description:
-    "Vezi în timp real câți oameni ascultă fiecare post de radio creștin de pe RadioCrestin.ro și câți ascultă în total.",
+    "Vezi câți oameni ascultă acum posturile de radio creștine, cum s-a ascultat azi și ieri, oră cu oră, și care sunt cele mai difuzate melodii.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/statistici/`,
 };
