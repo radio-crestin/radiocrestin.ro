@@ -10,7 +10,6 @@
         "email": "contact@aripisprecer.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/aripi-spre-cer/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -51,7 +50,6 @@
         "email": "contact@aripisprecer.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-instrumental.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/aripi-spre-cer-instrumental/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -92,7 +90,6 @@
         "email": "contact@aripisprecer.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-popular.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": null,
         "platforms": [
           "web",
           "ios",
@@ -133,7 +130,6 @@
         "email": "contact@aripisprecer.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-predici.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": null,
         "platforms": [
           "web",
           "ios",
@@ -174,7 +170,6 @@
         "email": "contact@aripisprecer.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/aripi-spre-cer-special.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": null,
         "platforms": [
           "web",
           "ios",
@@ -215,7 +210,6 @@
         "email": "contact@radiocaleasprecer.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer-biblia.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer-biblia/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -261,7 +255,6 @@
         "email": "contact@radiocaleasprecer.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer-copii.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer-copii/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -307,7 +300,6 @@
         "email": "contact@radiocaleasprecer.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer-popular.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer-popular/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -353,7 +345,6 @@
         "email": "danpirvu@crossone.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/cross-one.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/cross-one/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -399,7 +390,6 @@
         "email": "contact@rve.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-bacau.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-bacau/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -446,7 +436,6 @@
         "email": "contact@rve.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-barlad.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-barlad/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -493,7 +482,6 @@
         "email": "contact@rve-brasov.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-brasov.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-brasov/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -540,7 +528,6 @@
         "email": "contact@rvebucuresti.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-bucuresti.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-bucuresti/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -587,7 +574,6 @@
         "email": "contact@rvecluj.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-cluj.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-cluj/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -634,7 +620,6 @@
         "email": "contact@rvect.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-constanta.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-constanta/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -681,7 +666,6 @@
         "email": "redactie@rvehunedoara.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-hunedoara.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-hunedoara/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -728,7 +712,6 @@
         "email": "contact@rve.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-ludus.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-ludus/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -775,7 +758,6 @@
         "email": "comenzi@rve-oradea.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-oradea.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-oradea/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -822,7 +804,6 @@
         "email": "comenzi@rve-oradea.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-oradea-international.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-oradea-international/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -869,7 +850,6 @@
         "email": "comenzi@rve-oradea.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-oradea-muzica.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-oradea-muzica/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -916,7 +896,6 @@
         "email": "contact@rve.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-piatra-neamt.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-piatra-neamt/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -963,7 +942,6 @@
         "email": "comenzi@rve-oradea.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-predici.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-predici/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1010,7 +988,6 @@
         "email": "comenzi@rve-oradea.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-satu-mare.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-satu-mare/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1057,7 +1034,6 @@
         "email": "contact@rvesibiu.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-sibiu.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": null,
         "platforms": [
           "web",
           "ios",
@@ -1099,7 +1075,6 @@
         "email": "contact@rve.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-soveja.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-soveja/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1146,7 +1121,6 @@
         "email": "redactie@rvesv.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-suceava.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-suceava/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1193,7 +1167,6 @@
         "email": "contact@rve.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-targoviste.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-targoviste/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1240,7 +1213,6 @@
         "email": "contact@rve-timisoara.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-timisoara.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-timisoara/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1287,7 +1259,6 @@
         "email": "office@rveviena.at",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-viena.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-viena/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1334,7 +1305,6 @@
         "email": "office@rveviena.at",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-viena-muzica.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-viena-muzica/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1381,7 +1351,6 @@
         "email": "office@rveviena.at",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-viena-tineri.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-viena-tineri/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1428,7 +1397,6 @@
         "email": "contact@rve-zalau.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/rve-zalau.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/rve-zalau/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1475,7 +1443,6 @@
         "email": "contact@rve-timisoara.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-9-fm.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-9-fm/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1521,7 +1488,6 @@
         "email": "office@altfm.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/alt-fm.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/alt-fm/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1567,7 +1533,6 @@
         "email": "",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-allelon.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-allelon/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1613,7 +1578,6 @@
         "email": "redactie@radiofiladelfia.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-antiohia.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-antiohia/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1659,7 +1623,6 @@
         "email": "office@radioarmonia.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-armonia.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-armonia/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1705,7 +1668,6 @@
         "email": "beteladeh@gmail.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-betel-alcala.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-betel-alcala/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1751,7 +1713,6 @@
         "email": "contact@radiocaleasprecer.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-calea-spre-cer.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-calea-spre-cer/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1797,7 +1758,6 @@
         "email": "radio.crestin.autentic@gmail.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-crestin-autentic.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-crestin-autentic/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1843,7 +1803,6 @@
         "email": "",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-ekklesia.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": null,
         "platforms": [
           "web",
           "ios",
@@ -1884,7 +1843,6 @@
         "email": "radio_el_roi@yahoo.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-el-roi.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-el-roi/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1930,7 +1888,6 @@
         "email": "radioeldad@gmail.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-eldad.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-eldad/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -1976,7 +1933,6 @@
         "email": "contact@radioelim.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-elim.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-elim/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2022,7 +1978,6 @@
         "email": "contact@radioelim.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-elim-kids.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-elim-kids/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2068,7 +2023,6 @@
         "email": "contact@radioelim.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-elim-plus.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-elim-plus/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2114,7 +2068,6 @@
         "email": "radioemanuelcrestin@yahoo.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-emanuel.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-emanuel/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2155,7 +2108,6 @@
         "email": "redactie@radiofiladelfia.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-filadelfia.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-filadelfia/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2201,7 +2153,6 @@
         "email": "redactie@radiofiladelfia.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-filadelfia-christmas.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-filadelfia-christmas/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2247,7 +2198,6 @@
         "email": "redactie@radiofiladelfia.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-filadelfia-special.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-filadelfia-special/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2293,7 +2243,6 @@
         "email": "droncateodor@yahoo.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-flacara-rusaliilor.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": null,
         "platforms": [
           "web",
           "ios",
@@ -2339,7 +2288,6 @@
         "email": "radiogosen@yahoo.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-gosen.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-gosen/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2385,7 +2333,6 @@
         "email": "oy@studiojoy.org",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-joy.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-joy/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2431,7 +2378,6 @@
         "email": "radiolevionline@gmail.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-levi.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-levi/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2477,7 +2423,6 @@
         "email": "miculsamariteanmd@yahoo.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-micul-samaritean.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-micul-samaritean/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2523,7 +2468,6 @@
         "email": "wmbi@moody.edu",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-moody-chicago.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-moody-chicago/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2569,7 +2513,6 @@
         "email": "",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-o-noua-sansa.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-o-noua-sansa/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2615,7 +2558,6 @@
         "email": "mcfaddenm99@yahoo.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-old-christian-radio.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-old-christian-radio/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2656,7 +2598,6 @@
         "email": "info@pentinadlac.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-biserica-penticostala-nadlac.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-biserica-penticostala-nadlac/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2702,7 +2643,6 @@
         "email": "marian.nasaudeanu@yahoo.it",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia-clasic.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia-clasic/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2748,7 +2688,6 @@
         "email": "marian.nasaudeanu@yahoo.it",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia-copii.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia-copii/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2794,7 +2733,6 @@
         "email": "",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2840,7 +2778,6 @@
         "email": "pastor@philadelphia.org.au",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-philadelphia-melbourne.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-philadelphia-melbourne/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2886,7 +2823,6 @@
         "email": "",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-predic.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-predic/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2932,7 +2868,6 @@
         "email": "radiososploiesti@gmail.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/sos-ploiesti.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/sos-ploiesti/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -2973,7 +2908,6 @@
         "email": "radiovesteabuna@gmail.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vestea-buna.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vestea-buna/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -3019,7 +2953,6 @@
         "email": "contact@voceacredintei.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vocea-credintei.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vocea-credintei/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -3065,7 +2998,6 @@
         "email": "radio@voceacrestinilor.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vocea-crestinilor.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vocea-crestinilor/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -3111,7 +3043,6 @@
         "email": "rvs@rvs.ro",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-vocea-sperantei.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-vocea-sperantei/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
@@ -3157,7 +3088,6 @@
         "email": "radiodecuvant@gmail.com",
         "thumbnail_url": "https://www.radiocrestin.ro/station-thumbnails/radio-de-cuvant.webp",
         "station_type": "radio",
-        "hls_dvr_stream_url": "https://live.radiocrestin.ro/hls/radio-de-cuvant/dvr.m3u8",
         "platforms": [
           "web",
           "ios",
