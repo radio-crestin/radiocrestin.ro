@@ -50,6 +50,13 @@
     max-width: calc(100% - 30px);
   }
 
+  // Phones: the pill and the search field fill the row. The pill gives way to
+  // the field: a long label ends with "…", and while the field is in use only
+  // the pill's icon stays
+  @include mixinHelper.dynamicBreakpoint(600px) {
+    width: 100%;
+  }
+
   .sort_container {
     position: relative;
     margin-top: 25px;
@@ -83,6 +90,23 @@
 
       &.sort_button_open {
         border-color: var(--subtext-metadata-color);
+      }
+    }
+
+    @include mixinHelper.dynamicBreakpoint(600px) {
+      // Ends where the chevron starts, so nothing of it shows beside the icon
+      min-width: 42px;
+
+      .sort_button {
+        max-width: 100%;
+        padding: 0 12px;
+        overflow: hidden;
+      }
+
+      .sort_label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
 
@@ -279,17 +303,36 @@
     display: flex;
     border: 1px solid #393939;
     border-radius: 20px;
-    max-width: 250px;
-    width: 100%;
+    // Wide enough for the whole placeholder ("Caută un post sau o melodie…")
+    width: 280px;
     // Let the box compress below the input's intrinsic width on narrow
     // screens instead of overflowing the row's 15px insets
     min-width: 0;
     margin-top: 25px;
     background: var(--bg-search-a-radio);
-    color: #a0a0a0;
+    // Closes a moment late: leaving the field with a click on the sort pill
+    // must not move the pill away from under the pointer mid-click
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.15s;
 
-    &:hover, &:focus-within {
-      max-width: 260px;
+    // A little wider while in use, to show where the focus is
+    &:focus-within {
+      width: 300px;
+      transition-delay: 0s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0s;
+    }
+
+    @include mixinHelper.dynamicBreakpoint(600px) {
+      box-sizing: border-box;
+      flex: 1 0 auto;
+      width: 164px;
+
+      &:focus-within {
+        // The pill's icon (42px) and the gap stay beside it
+        width: calc(100% - 52px);
+      }
     }
 
     input, button {
@@ -298,10 +341,11 @@
       height: 40px;
       padding: 0 15px;
       background: transparent;
-      color: #a0a0a0;
+      color: var(--text-color);
 
       &::placeholder {
-        color: #a0a0a0;
+        color: var(--subtext-metadata-color);
+        opacity: 1;
       }
 
       &:focus {
@@ -312,12 +356,18 @@
     input {
       width: 100%;
       min-width: 0;
+      padding-right: 0;
       font-size: 16px;
+      // Where the placeholder doesn't fit, end it with "…", not mid-letter
+      text-overflow: ellipsis;
     }
 
     .icon {
+      // Keeps its size while the field's width changes
+      flex-shrink: 0;
+      width: 18px;
       height: 40px;
-      padding-left: 10px;
+      padding-left: 4px;
       padding-right: 15px;
       cursor: pointer;
       color: var(--text-color);
