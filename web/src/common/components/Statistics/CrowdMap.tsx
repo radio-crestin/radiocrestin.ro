@@ -109,12 +109,12 @@ export default function CrowdMap({ stations }: { stations: IStation[] }) {
     let frame = 0;
     const draw = (now: number) => {
       const progress = isStill ? 1 : Math.min(1, Math.max(0, now - start) / (before ? CHANGE_MS : GATHER_MS));
-      drawCrowds(context, { gathering, people, before, progress, read, colours });
+      drawCrowds(context, { gathering, people, before, progress, colours });
       if (progress < 1) frame = requestAnimationFrame(draw);
     };
     draw(start);
     return () => cancelAnimationFrame(frame);
-  }, [gathering, people, read, theme]);
+  }, [gathering, people, theme]);
 
   // A finger's station stays read until it touches elsewhere
   useEffect(() => {
@@ -151,7 +151,7 @@ export default function CrowdMap({ stations }: { stations: IStation[] }) {
                 href={station ? `/${station.slug}/` : "#posturi"}
                 tabIndex={-1}
                 draggable={false}
-                className={`${styles.crowd} ${read !== null && read !== place.id ? styles.crowd_aside : ""}`}
+                className={styles.crowd}
                 style={{
                   left: place.x - place.radius,
                   top: place.y - place.radius,
@@ -247,7 +247,6 @@ function Card({
   isTouch: boolean;
 }) {
   if (!crowd) return null;
-  const song = station?.now_playing?.song;
   const isBelow = place.y - place.radius < 130;
   return (
     <div
@@ -266,7 +265,6 @@ function Card({
         {crowd.listeners === 1 ? "Un om ascultă" : `${roPlural(crowd.listeners, "om", "oameni")} ascultă`}
         {crowd.ours > 0 && `, ${formatNumber(crowd.ours)} prin Radio Creștin`}
       </span>
-      {song?.name && <span>{[song.name, song.artist?.name].filter(Boolean).join(", ")}</span>}
       {isTouch && <em>{station ? "Atinge din nou ca să deschizi postul" : "Atinge din nou ca să le vezi pe toate"}</em>}
     </div>
   );
