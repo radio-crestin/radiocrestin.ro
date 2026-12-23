@@ -16,11 +16,11 @@
   <path d="M264 46L266.9 51.4Q264 53.6 261.1 51.4ZM256.4 63Q261.1 60.3 263 62.7L260.7 56.8ZM273.7 70.6Q268.4 67.6 265 70.3L268.5 63.3Z" fill="#cbdbea"/>
   <g transform="translate(190 71.5) scale(2)">
   <g transform="translate(0 0)">
-  <circle cx="6" cy="-4" r="19" fill="url(#glow)"/>
   <rect x="11.6" y="-16.6" width="2.6" height="6" fill="#8a6857"/>
   <rect x="11" y="-17.6" width="3.8" height="1.7" rx=".8" fill="#cbdbea"/>
   <rect x="1" y="-8" width="15" height="9" fill="#9a6f57"/>
   <rect x="3.4" y="-5.9" width="3.6" height="3.8" rx=".4" fill="#ffc84f"/>
+  <circle cx="5.2" cy="-4" r="5.5" fill="url(#glow)"/>
   <rect x="10" y="-5.6" width="3.4" height="6.6" rx=".5" fill="#5b3f30"/>
   <path d="M-1.6 -6.6C1.6 -9.6 5 -13.4 8.5 -15.6C12 -13.4 15.4 -9.6 18.6 -6.6C17 -5.8 15.6 -6.4 14.2 -7.2C12.4 -8 11 -6.8 9.4 -7C7.6 -7.2 6.4 -8 4.6 -7.2C2.8 -6.2 .6 -5.6 -1.6 -6.6Z" fill="#cbdbea"/>
   </g>
