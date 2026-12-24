@@ -41,6 +41,12 @@
     gap: 15px;
   }
 
+  // The same sizes as StationItem's
+  @include mixinHelper.onNarrowMobile {
+    gap: var(--station-card-gap);
+    padding: var(--station-card-pad-y) var(--station-card-pad-x);
+  }
+
   .image_container {
     @include mixinHelper.center-content;
     gap: 10px;
@@ -48,6 +54,10 @@
 
     @include mixinHelper.onTablet {
       gap: 15px;
+    }
+
+    @include mixinHelper.onNarrowMobile {
+      gap: var(--station-card-gap);
     }
 
     .station_details {
@@ -60,6 +70,10 @@
 
       @include mixinHelper.onTablet {
         height: 72px;
+      }
+
+      @include mixinHelper.onNarrowMobile {
+        height: var(--station-card-body);
       }
     }
 
@@ -78,6 +92,15 @@
         font-size: 1.1rem;
         // Fit the 72px station_details: title 2×17.6 + 4 + slot 32 = 71.2px
         margin-bottom: 4px;
+      }
+
+      @include mixinHelper.onNarrowMobile {
+        font-size: 1rem;
+        line-height: 1.2;
+      }
+
+      @include mixinHelper.dynamicBreakpoint(310px) {
+        font-size: 0.9375rem;
       }
     }
 
@@ -118,6 +141,10 @@
       // song line / offline badge sit exactly where they rendered before.
       p {
         margin-top: 0;
+
+        @include mixinHelper.onNarrowMobile {
+          line-height: 1.4;
+        }
       }
 
       &.song_slot_empty {
@@ -143,6 +170,12 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
       overflow-wrap: anywhere;
+
+      @include mixinHelper.onNarrowMobile {
+        display: block;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
     }
 
     // Two-phase song swap (same keyframes as the player bar ticker): out on
@@ -176,11 +209,10 @@
         width: 70px;
         border-radius: 10px;
       }
-    }
 
-    > div {
-      @include mixinHelper.onTablet {
-        margin-right: 45px;
+      @include mixinHelper.onNarrowMobile {
+        height: var(--station-card-media);
+        width: var(--station-card-media);
       }
     }
   }
@@ -221,6 +253,17 @@
 
     svg {
       color: var(--subtext-metadata-color);
+    }
+
+    // 44px to tap, 22px in the layout
+    @include mixinHelper.onNarrowMobile {
+      flex-shrink: 0;
+      padding: 11px;
+      margin: -11px;
+
+      svg {
+        display: block;
+      }
     }
 
     @media (hover: hover) and (pointer: fine) {

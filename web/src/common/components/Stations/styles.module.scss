@@ -397,5 +397,9 @@
   max-width: 1230px;
   margin: 30px auto 0;
   width: 100%;
+
+  @include mixinHelper.onNarrowMobile {
+    gap: 12px;
+  }
 }
 
