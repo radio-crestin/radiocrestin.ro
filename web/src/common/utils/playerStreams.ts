@@ -65,6 +65,20 @@ export const streamTypeToPlay = (
     ? picked.type
     : firstStreamType(available, maintenance);
 
+/** Times the player tries a station before it gives up. */
+export const MAX_TRIES = 20;
+
+/** The shortest time between the starts of two tries (ms): all of them fit in 5 s when the servers refuse at once. */
+export const TRY_INTERVAL_MS = 240;
+
+/**
+ * How long to wait before the next try (ms), given how long ago the failed one
+ * started. A server that refuses at once is asked again a little later; after
+ * a try that took longer, or a stream that played, the next one starts at once.
+ */
+export const waitBeforeNextTry = (sinceTryStarted: number): number =>
+  Math.max(0, TRY_INTERVAL_MS - sinceTryStarted);
+
 /**
  * Seconds of sound after which a stream counts as working again and the
  * player gets all its retries back. Sound alone is not enough: a stream that

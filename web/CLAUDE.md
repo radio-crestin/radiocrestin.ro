@@ -111,9 +111,11 @@
   starts or ends picks the stream again. Any HLS answer with the maintenance body, and any failure to load the
   playlist before one was parsed, goes to the next stream type at once (only the start variant's plain 404 still
   falls back to `index.m3u8`).
-- The player tries 20 times, then stops with a message. It gets the tries back when Play is pressed, when the station
-  changes, when the connection returns and after 15 s of sound (`createSoundMeter`), never just because sound started: a
-  stream that keeps dropping would be retried forever. One failed load spends one try, however many events report it.
+- The player tries 20 times, at least 240 ms apart (under 5 s in all when the servers refuse at once), then stops with a
+  message. It gets the tries back when Play is pressed, when the station changes, when the connection returns and after
+  15 s of sound (`createSoundMeter`), never just because sound started: a stream that keeps dropping would be retried
+  forever. One failed load spends one try, however many events report it. Chrome pauses the audio element itself when a
+  stream fails or ends: that is not the listener's pause (`onPause`).
 - A plain-http stream plays in its own window on the https site, which browsers open only inside a click
   (`utils/httpStreamPopup.ts`): the play and station-pick handlers open it themselves; when it can't open (reached
   after an HLS failure, or no click), the player shows a button that opens it.

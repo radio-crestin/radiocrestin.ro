@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import Hls from "hls.js";
 import {
   HLS_ERROR,
+  MAX_TRIES,
   STREAM_TYPE,
+  TRY_INTERVAL_MS,
   createSoundMeter,
   firstStreamType,
   hlsAnswerIsMaintenance,
   hlsErrorAction,
   nextStreamType,
   streamTypeToPlay,
+  waitBeforeNextTry,
   type HlsErrorFacts,
 } from "@/utils/playerStreams";
 
@@ -96,6 +99,19 @@ describe("streamTypeToPlay", () => {
   it("starts from the best stream when none was picked", () => {
     expect(streamTypeToPlay(ALL, null, false)).toBe(HLS);
     expect(streamTypeToPlay([], null, false)).toBeNull();
+  });
+});
+
+describe("waitBeforeNextTry", () => {
+  it("spreads the tries when the servers refuse at once, all of them within 5 s", () => {
+    expect(waitBeforeNextTry(0)).toBe(TRY_INTERVAL_MS);
+    expect(waitBeforeNextTry(100)).toBe(TRY_INTERVAL_MS - 100);
+    expect((MAX_TRIES - 1) * TRY_INTERVAL_MS).toBeLessThan(5000);
+  });
+
+  it("does not wait after a slow try or a stream that played", () => {
+    expect(waitBeforeNextTry(3000)).toBe(0);
+    expect(waitBeforeNextTry(3_600_000)).toBe(0);
   });
 });
 
