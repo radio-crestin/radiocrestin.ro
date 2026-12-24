@@ -8,6 +8,7 @@ import Heart from "@/icons/Heart";
 import useFavourite from "@/store/useFavourite";
 import usePlayer from "@/store/usePlayer";
 import { openStationWindowInGesture } from "@/utils/httpStreamPopup";
+import { playIfPickedAgain, pushStationUrl } from "@/utils/repickStation";
 import { memo, useCallback, useContext, useMemo, useRef } from "react";
 import { Context } from "@/context/ContextProvider";
 import useSwapTransition, { songSwapEqual } from "@/hooks/useSwapTransition";
@@ -61,9 +62,8 @@ const StationItem = ({ station, badgeType }: StationItemProps) => {
         // Inside the click: a plain-http stream's window may only open now
         openStationWindowInGesture(found, !!current.maintenance);
         setCtx({ selectedStation: found });
-        if (!current.inPagePlayback) {
-          window.history.pushState(null, "", `/${slug}/`);
-        }
+        playIfPickedAgain(slug, current.selectedStation?.slug);
+        if (!current.inPagePlayback) pushStationUrl(slug);
       }
     },
     [setCtx],
