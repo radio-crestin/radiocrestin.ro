@@ -242,7 +242,7 @@ export default function RadioPlayer() {
     // before isDestroyingRef resets (macrotask), and swallowing the rejection
     // would strand the spinner on BUFFERING with no event left to clear it.
     if (error.name === 'NotAllowedError') {
-      setPlaybackState(PLAYBACK_STATE.STOPPED);
+      setPlaybackState(PLAYBACK_STATE.STOPPED, "browser");
       return;
     }
     // Ignore errors from intentional cancellation (station switch or user pause)
@@ -521,7 +521,7 @@ export default function RadioPlayer() {
   const openHttpStream = (streamUrl: string) => {
     const opened = openedJustNow(station.slug) || openStreamWindow(station.slug, streamUrl);
     setBlockedStream(opened ? null : { slug: station.slug, url: streamUrl });
-    setPlaybackState(PLAYBACK_STATE.STOPPED);
+    setPlaybackState(PLAYBACK_STATE.STOPPED, "own_window");
   };
 
   const getStreamUrl = (type: STREAM_TYPE | null) => {
@@ -696,7 +696,7 @@ export default function RadioPlayer() {
         onCanPlayThrough = null;
         if (isPausedRef.current) return;
         audio.play().catch(() => {
-          setPlaybackState(PLAYBACK_STATE.STOPPED);
+          setPlaybackState(PLAYBACK_STATE.STOPPED, "browser");
         });
       };
       audio.addEventListener("canplaythrough", onCanPlayThrough, { once: true });
@@ -874,7 +874,7 @@ export default function RadioPlayer() {
         // A stop (user or exhausted retries) cancels any pending network auto-resume
         waitingForNetworkRef.current = false;
         playbackReportedRef.current = null; // playing again is a new playback
-        listeningRef.current?.end("stop");
+        listeningRef.current?.end("stop", usePlaybackState.getState().stoppedBy);
         listeningRef.current = null;
         // If HLS is active, pause without destroying — keeps MediaSession focus
         if (hlsInstanceRef.current) {
@@ -1073,7 +1073,7 @@ export default function RadioPlayer() {
       else tryNext();
     } else {
       setStreamState((picked) => picked && { ...picked, gaveUp: true });
-      setPlaybackState(PLAYBACK_STATE.STOPPED);
+      setPlaybackState(PLAYBACK_STATE.STOPPED, "error");
       trackStationUnreachable(station.slug, station.title, streamType, station.id);
       if (!nothingLeft) {
         reportPlaybackError(
@@ -1132,7 +1132,7 @@ export default function RadioPlayer() {
 
       navigator.mediaSession.setActionHandler("pause", () => {
 
-        setPlaybackState(PLAYBACK_STATE.STOPPED);
+        setPlaybackState(PLAYBACK_STATE.STOPPED, "media_controls");
       });
 
       // Hardware media keys mirror the on-screen prev/next buttons: same
@@ -1711,7 +1711,7 @@ export default function RadioPlayer() {
               retryMechanism();
               return;
             }
-            setPlaybackState(PLAYBACK_STATE.STOPPED);
+            setPlaybackState(PLAYBACK_STATE.STOPPED, "browser");
           }}
           onWaiting={(e) => {
             if (isDestroyingRef.current) return;

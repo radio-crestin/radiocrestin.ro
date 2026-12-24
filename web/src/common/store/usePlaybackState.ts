@@ -21,8 +21,23 @@ export interface IHlsNowPlaying {
   song: ISong | null;
 }
 
+/** What stopped the playback; `stopped_by` in PostHog's `listening_stopped`. */
+export type StoppedBy =
+  /** The listener, on the page: a pause button or the space bar. */
+  | "listener"
+  /** The lock screen, headphones or media keys. */
+  | "media_controls"
+  /** The browser or the phone: a call, another app's sound, headphones pulled out, a play it refused. */
+  | "browser"
+  /** The player gave up on the station. */
+  | "error"
+  /** The stream moved to a window of its own (plain http). */
+  | "own_window";
+
 interface IPlaybackStateStore {
   playbackState: PLAYBACK_STATE;
+  /** What stopped the playback last. */
+  stoppedBy: StoppedBy;
   hasError: boolean;
   /** Whether HLS is the active stream type (enables offset-based metadata). */
   hlsActive: boolean;
@@ -34,7 +49,8 @@ interface IPlaybackStateStore {
   hlsPlaybackTimestamp: number | null;
   /** Null when not playing through hls.js or the playlist has no song tags. */
   hlsNowPlaying: IHlsNowPlaying | null;
-  setPlaybackState: (state: PLAYBACK_STATE) => void;
+  /** `stoppedBy` matters only for STOPPED. */
+  setPlaybackState: (state: PLAYBACK_STATE, stoppedBy?: StoppedBy) => void;
   setHasError: (hasError: boolean) => void;
   setHlsActive: (active: boolean) => void;
   setHlsPlaybackTimestamp: (ts: number | null) => void;
@@ -43,11 +59,18 @@ interface IPlaybackStateStore {
 
 const usePlaybackState = create<IPlaybackStateStore>((set) => ({
   playbackState: PLAYBACK_STATE.STOPPED,
+  stoppedBy: "listener",
   hasError: false,
   hlsActive: false,
   hlsPlaybackTimestamp: null,
   hlsNowPlaying: null,
-  setPlaybackState: (playbackState) => set({ playbackState }),
+  setPlaybackState: (playbackState, stoppedBy = "listener") =>
+    set((current) => {
+      if (playbackState !== PLAYBACK_STATE.STOPPED) return { playbackState };
+      // One stop can arrive twice (the audio element's own pause event
+      // follows the listener's): the first says what stopped it
+      return current.playbackState === PLAYBACK_STATE.STOPPED ? current : { playbackState, stoppedBy };
+    }),
   setHasError: (hasError) => set({ hasError }),
   setHlsActive: (hlsActive) => set({ hlsActive }),
   setHlsPlaybackTimestamp: (hlsPlaybackTimestamp) => set({ hlsPlaybackTimestamp }),

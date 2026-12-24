@@ -51,6 +51,8 @@
   properties only when one changed. Listening under 10 s is not reported (`utils/listeningSession.ts`), as in the app.
 - A playback error goes out once per page load (`utils/playbackErrors.ts`); each time the player gives up is a
   `station_unreachable`.
+- `listening_stopped` with reason `stop` says what stopped it in `stopped_by` (`StoppedBy` in `store/usePlaybackState.ts`):
+  a new place that stops the player for any other reason than the listener's own tap passes it to `setPlaybackState`.
 
 ## Partner links and station platforms
 - Station owners and music producers update their details in the partner portal, on the admin's address
