@@ -65,6 +65,42 @@ export const streamTypeToPlay = (
     ? picked.type
     : firstStreamType(available, maintenance);
 
+/**
+ * Seconds of sound after which a stream counts as working again and the
+ * player gets all its retries back. Sound alone is not enough: a stream that
+ * drops after a second or two would then be retried forever.
+ */
+export const RETRY_REFILL_SOUND_S = 15;
+
+/** How much sound was heard since the last failure. */
+export interface SoundMeter {
+  /** The playhead is at `position` (s) at `now` (ms); returns the seconds of sound so far. */
+  move(position: number, now: number): number;
+  /** The stream failed: count from zero. */
+  restart(): void;
+}
+
+/**
+ * Counts from the playhead's moves, never more than the time that passed:
+ * a jump (hls.js seeking to its start position or the live edge) is not sound,
+ * and neither is a stalled stream, whose playhead stands still.
+ */
+export const createSoundMeter = (): SoundMeter => {
+  let last: { position: number; now: number } | null = null;
+  let heard = 0;
+  return {
+    move(position, now) {
+      if (last) heard += Math.max(0, Math.min(position - last.position, (now - last.now) / 1000));
+      last = { position, now };
+      return heard;
+    },
+    restart() {
+      last = null;
+      heard = 0;
+    },
+  };
+};
+
 // hls.js's ErrorTypes / ErrorDetails values (hls.js itself loads on demand,
 // so it is not imported here; the tests check these against it).
 export const HLS_ERROR = {

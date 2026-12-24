@@ -3,6 +3,7 @@ import Hls from "hls.js";
 import {
   HLS_ERROR,
   STREAM_TYPE,
+  createSoundMeter,
   firstStreamType,
   hlsAnswerIsMaintenance,
   hlsErrorAction,
@@ -95,6 +96,32 @@ describe("streamTypeToPlay", () => {
   it("starts from the best stream when none was picked", () => {
     expect(streamTypeToPlay(ALL, null, false)).toBe(HLS);
     expect(streamTypeToPlay([], null, false)).toBeNull();
+  });
+});
+
+describe("createSoundMeter", () => {
+  it("counts the seconds the playhead moves", () => {
+    const meter = createSoundMeter();
+    expect(meter.move(0, 1000)).toBe(0);
+    expect(meter.move(0.25, 1250)).toBeCloseTo(0.25);
+    expect(meter.move(10, 11_000)).toBeCloseTo(10);
+  });
+
+  it("does not take a jump or a stall for sound", () => {
+    const meter = createSoundMeter();
+    meter.move(0, 0);
+    expect(meter.move(1700, 250)).toBeCloseTo(0.25); // hls.js seeks to its start position
+    expect(meter.move(1700, 20_250)).toBeCloseTo(0.25); // stalled for 20 s
+    expect(meter.move(0, 20_500)).toBeCloseTo(0.25); // another stream loads
+  });
+
+  it("starts again after a failure, so short bursts of sound never add up", () => {
+    const meter = createSoundMeter();
+    for (let failure = 0; failure < 10; failure++) {
+      meter.move(0, 0);
+      expect(meter.move(5, 5000)).toBe(5);
+      meter.restart();
+    }
   });
 });
 

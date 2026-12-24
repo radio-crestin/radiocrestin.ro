@@ -25,8 +25,9 @@ import { PLAYBACK_STATE } from "@/models/enum";
 import { toast } from "react-toastify";
 import Heart from "@/icons/Heart";
 import useFavourite from "@/store/useFavourite";
-import { captureException, getUserId, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/posthog";
+import { getUserId, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/posthog";
 import { startListeningSession, type ListeningSession } from "@/utils/listeningSession";
+import { reportPlaybackError } from "@/utils/playbackErrors";
 import { withShareUtm } from "@/utils/trafficSource";
 import type { IStationStreams } from "@/models/Station";
 import OfflineStatus from "@/components/OfflineStatus";
@@ -43,7 +44,9 @@ import type { ISongBoundary } from "@/utils/hlsSongTimeline";
 import { getAdjacentStation } from "@/utils/stationQueue";
 import {
   HLS_FREE_RECOVERY_BUFFER_S,
+  RETRY_REFILL_SOUND_S,
   STREAM_TYPE,
+  createSoundMeter,
   firstStreamType,
   hlsAnswerIsMaintenance,
   hlsErrorAction,
@@ -96,6 +99,12 @@ export default function RadioPlayer() {
   const inMaintenance = !!ctx.maintenance;
   const isInMaintenance = () => !!ctxRef.current.maintenance;
   const retriesRef = useRef(MAX_MEDIA_RETRIES);
+  // Sound since the last failure: enough of it gives the retries back
+  const [soundMeter] = useState(createSoundMeter);
+  // The current load failed and the next one is on its way. One failure can
+  // arrive as several events (a direct stream's error event and its rejected
+  // play()); only the first may report it and spend a retry.
+  const loadFailedRef = useRef(false);
   const [streamState, setStreamState] = useState<(PickedStream & { slug: string }) | null>(null);
   const selectStream = (type: STREAM_TYPE | null) => {
     setStreamState(type ? { type, slug: station.slug, maintenance: isInMaintenance() } : null);
@@ -230,8 +239,8 @@ export default function RadioPlayer() {
       return;
     }
     // Ignore errors from intentional cancellation (station switch or user pause)
-    if (error.name === 'AbortError' || isDestroyingRef.current) return;
-    captureException(error, `${context} - station: ${station.title}`);
+    if (error.name === 'AbortError' || isDestroyingRef.current || loadFailedRef.current) return;
+    reportPlaybackError(error, `${context} - station: ${station.title}`);
     retryMechanism();
   };
 
@@ -619,7 +628,7 @@ export default function RadioPlayer() {
         return;
       }
       console.warn("[HLS] Stuck — no fragment loaded for", HLS_STUCK_TIMEOUT_MS, "ms, switching stream");
-      captureException(new Error(`HLS stuck timeout - station: ${station.title}`));
+      reportPlaybackError(new Error(`HLS stuck timeout - station: ${station.title}`));
       retryMechanismRef.current();
     };
 
@@ -781,6 +790,7 @@ export default function RadioPlayer() {
           return;
         case "recover-media":
           hlsRecoveryRef.current++;
+          soundMeter.restart();
           isRecovering = true;
           console.warn(`[HLS] Recovering media error (attempt ${hlsRecoveryRef.current}):`, data.details);
           hls.recoverMediaError();
@@ -789,6 +799,7 @@ export default function RadioPlayer() {
         case "recover-network": {
           const freeRecovery = bufferedAhead > HLS_FREE_RECOVERY_BUFFER_S;
           if (!freeRecovery) hlsRecoveryRef.current++;
+          soundMeter.restart();
           isRecovering = true;
           const attempt = freeRecovery
             ? `${Math.round(bufferedAhead)}s buffered`
@@ -806,7 +817,7 @@ export default function RadioPlayer() {
             console.warn(`[HLS] Origin in maintenance (HTTP ${httpStatus}, ${data.details}), switching stream`);
           } else {
             console.warn(`[HLS] ${data.details} (HTTP ${httpStatus}), switching stream`);
-            captureException(new Error(errorInfo));
+            reportPlaybackError(new Error(errorInfo));
           }
           retryMechanismRef.current();
       }
@@ -961,6 +972,8 @@ export default function RadioPlayer() {
       return;
     }
 
+    loadFailedRef.current = false;
+
     const streamUrl = getStreamUrl(streamType);
     if (!streamUrl) {
       retryMechanism();
@@ -987,6 +1000,14 @@ export default function RadioPlayer() {
           // stuck-detection never runs — use the element-level stall watchdog.
           stopNativeWatchdog = startStallWatchdog(audio);
         }
+      }).catch((error) => {
+        // hls.js did not download (a page older than the last deploy asks for
+        // a file that is gone, or the connection dropped): nothing else would
+        // ever end the spinner, so go on to the next stream
+        if (cancelled) return;
+        console.warn("[HLS] Player code failed to load, switching stream", error);
+        reportPlaybackError(error, "HLS player code failed to load");
+        retryMechanismRef.current();
       });
       return () => {
         cancelled = true;
@@ -1006,7 +1027,7 @@ export default function RadioPlayer() {
 
   const retryMechanism = () => {
     const audio = document.getElementById("audioPlayer") as HTMLAudioElement;
-    if (!audio) return;
+    if (!audio || loadFailedRef.current) return;
 
     // Offline: cycling streams can't possibly succeed — don't burn retries or
     // show the error toast. Keep the spinner and let the 'online' listener
@@ -1017,6 +1038,8 @@ export default function RadioPlayer() {
       return;
     }
 
+    loadFailedRef.current = true;
+    soundMeter.restart();
     retriesRef.current--;
     const skipHls = isInMaintenance();
     const next = nextStreamType(streamTypesOf(station), streamType, skipHls);
@@ -1033,7 +1056,7 @@ export default function RadioPlayer() {
       setPlaybackState(PLAYBACK_STATE.STOPPED);
       trackStationUnreachable(station.slug, station.title, streamType, station.id);
       if (!nothingLeft) {
-        captureException(
+        reportPlaybackError(
           new Error(
             `Hasn't been able to connect to the station - ${station.title}. Tried 20 times :P.`,
           ),
@@ -1620,10 +1643,8 @@ export default function RadioPlayer() {
           id="audioPlayer"
           onPlaying={(e) => {
             if (isDestroyingRef.current) return;
-            // Healthy playback: cancel any pending network auto-resume and
-            // refill the retry budget so long sessions survive many hiccups.
+            // Sound: cancel any pending network auto-resume
             waitingForNetworkRef.current = false;
-            retriesRef.current = MAX_MEDIA_RETRIES;
             // a playback for the announcement waits: once per station started (not per recovery)
             if (playbackReportedRef.current !== station.slug) {
               playbackReportedRef.current = station.slug;
@@ -1631,8 +1652,16 @@ export default function RadioPlayer() {
             }
             setPlaybackState(PLAYBACK_STATE.PLAYING);
             setHasError(false);
-            hlsRecoveryRef.current = 0;
             if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+          }}
+          onTimeUpdate={(e) => {
+            if (isDestroyingRef.current) return;
+            // Healthy playback, not a second of sound between two failures:
+            // refill the retries so long sessions survive many hiccups.
+            const heard = soundMeter.move(e.currentTarget.currentTime, performance.now());
+            if (heard < RETRY_REFILL_SOUND_S) return;
+            retriesRef.current = MAX_MEDIA_RETRIES;
+            hlsRecoveryRef.current = 0;
           }}
           onPlay={(e) => {
             if (isDestroyingRef.current) return;
@@ -1666,10 +1695,10 @@ export default function RadioPlayer() {
             setPlaybackState(PLAYBACK_STATE.BUFFERING);
           }}
           onError={(e) => {
-            if (isDestroyingRef.current) return;
+            if (isDestroyingRef.current || loadFailedRef.current) return;
             setHasError(true);
             const mediaError = (e.target as HTMLAudioElement)?.error;
-            captureException(
+            reportPlaybackError(
               new Error(
                 `Audio error - station: ${station.title}, code: ${mediaError?.code}, message: ${mediaError?.message || "unknown"}`,
               ),

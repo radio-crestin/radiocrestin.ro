@@ -49,6 +49,8 @@
   event there.
 - Nothing goes out twice (`utils/analyticsHistory.ts`): `station_opened` once per station per visit, person
   properties only when one changed. Listening under 10 s is not reported (`utils/listeningSession.ts`), as in the app.
+- A playback error goes out once per page load (`utils/playbackErrors.ts`); each time the player gives up is a
+  `station_unreachable`.
 
 ## Partner links and station platforms
 - Station owners and music producers update their details in the partner portal, on the admin's address
@@ -109,6 +111,9 @@
   starts or ends picks the stream again. Any HLS answer with the maintenance body, and any failure to load the
   playlist before one was parsed, goes to the next stream type at once (only the start variant's plain 404 still
   falls back to `index.m3u8`).
+- The player tries 20 times, then stops with a message. It gets the tries back when Play is pressed, when the station
+  changes, when the connection returns and after 15 s of sound (`createSoundMeter`), never just because sound started: a
+  stream that keeps dropping would be retried forever. One failed load spends one try, however many events report it.
 - A plain-http stream plays in its own window on the https site, which browsers open only inside a click
   (`utils/httpStreamPopup.ts`): the play and station-pick handlers open it themselves; when it can't open (reached
   after an HLS failure, or no click), the player shows a button that opens it.
