@@ -1,5 +1,5 @@
 import { CONSTANTS } from "@/constants/constants";
-import { captureException } from "@/utils/posthog";
+import { captureException } from "@/utils/events";
 import type { IReview } from "@/models/Station";
 
 interface SubmitReviewInput {

@@ -1,6 +1,6 @@
 import { CONSTANTS } from "@/constants/constants";
 import type { IReview, IStation, IStationGroup } from "@/models/Station";
-import { captureException } from "@/utils/posthog";
+import { captureException } from "@/utils/events";
 import {
   API_BASE,
   isTransient,

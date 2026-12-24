@@ -4,7 +4,7 @@ const { captureExceptionMock, trackAnnouncementMock } = vi.hoisted(() => ({
   captureExceptionMock: vi.fn(),
   trackAnnouncementMock: vi.fn(),
 }));
-vi.mock("@/utils/posthog", () => ({
+vi.mock("@/utils/events", () => ({
   captureException: captureExceptionMock,
   trackAnnouncement: trackAnnouncementMock,
   getUserId: () => "user_1",

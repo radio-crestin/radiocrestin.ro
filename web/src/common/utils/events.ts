@@ -1,3 +1,6 @@
+// What the site reports to PostHog. The built file carries this file's name, and the player can't start without it:
+// a name an ad blocker may match ("posthog", "analytics", "tracking") could stop the radio, not just the reports.
+
 import type { PostHog } from "posthog-js";
 import {
   changedPersonProperties,

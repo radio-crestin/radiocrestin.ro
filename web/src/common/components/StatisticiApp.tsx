@@ -17,7 +17,7 @@ import useUpdateContextMetadata from "@/hooks/useUpdateStationsMetadata";
 import type { IStation } from "@/models/Station";
 import type { IMaintenance } from "@/services/maintenance";
 import { roPlural } from "@/utils";
-import { initPostHog } from "@/utils/posthog";
+import { initPostHog } from "@/utils/events";
 
 /** The songs are counted on this many stations, the most listened now. */
 const SONG_STATIONS = 20;

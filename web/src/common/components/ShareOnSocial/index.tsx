@@ -5,7 +5,7 @@ import navStyles from "@/components/NavMenu/styles.module.scss";
 import type { IStation } from "@/models/Station";
 import { Context } from "@/context/ContextProvider";
 import { SHARE_URL } from "@/constants/constants";
-import { trackShareCompleted, type ShareChannel } from "@/utils/posthog";
+import { trackShareCompleted, type ShareChannel } from "@/utils/events";
 import { withShareUtm } from "@/utils/trafficSource";
 
 // Android/Material "share nodes" — the glyph this (mostly Android) audience

@@ -8,7 +8,7 @@ import CloseIcon from "@/icons/CloseIcon";
 import type { IStation } from "@/models/Station";
 import { getValidImageUrl, stepImageFallback } from "@/utils";
 import { appLink, platformOf } from "@/utils/appLink";
-import { trackSharedSong } from "@/utils/posthog";
+import { trackSharedSong } from "@/utils/events";
 import { youtubeSearchUrl, type SharedSong as Song } from "@/utils/songShare";
 import useSharedSong from "./useSharedSong";
 

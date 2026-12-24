@@ -6,7 +6,7 @@ import { ActionControl, ButtonIcon, CategoryTag, colorVars } from "./Slide";
 import { T } from "./strings";
 import styles from "./styles";
 import { ANNOUNCEMENTS_API_BASE, formPageUrl, recordAnnouncementEvent } from "@/services/announcements";
-import { trackForm } from "@/utils/posthog";
+import { trackForm } from "@/utils/events";
 import { enhanceYouTubeEmbeds } from "./youtubeFacade";
 
 const FOCUSABLE =

@@ -5,7 +5,7 @@
 // when a browser blocks it, the player shows a button that opens it.
 
 import { firstStreamType, STREAM_TYPE } from "@/utils/playerStreams";
-import { getUserId } from "@/utils/posthog";
+import { getUserId } from "@/utils/events";
 
 interface StationWithStreams {
   slug: string;

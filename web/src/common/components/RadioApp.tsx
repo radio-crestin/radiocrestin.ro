@@ -17,7 +17,7 @@ import StationReviewsSection from "@/components/Reviews/StationReviewsSection";
 import type { InitialReviews } from "@/components/Reviews/reviewPages";
 import { Context } from "@/context/ContextProvider";
 import type { IStation } from "@/models/Station";
-import { initPostHog } from "@/utils/posthog";
+import { initPostHog } from "@/utils/events";
 import { getPrepaintFavouriteStations } from "@/utils/prepaintFavourites";
 import { stationTitle } from "@/utils/seo";
 import { stationFirst } from "@/utils/announcements";

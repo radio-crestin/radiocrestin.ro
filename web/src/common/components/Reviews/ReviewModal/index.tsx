@@ -5,7 +5,7 @@ import Star from "@/icons/Star";
 import { submitReview } from "@/services/submitReview";
 import { toast } from "react-toastify";
 import { useRefreshStations } from "@/hooks/useUpdateStationsMetadata";
-import { getUserId, trackReviewSubmitted } from "@/utils/posthog";
+import { getUserId, trackReviewSubmitted } from "@/utils/events";
 import { reviewEmailError } from "@/components/Reviews/reviewEmail";
 import EmailField from "./EmailField";
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
-vi.mock("@/utils/posthog", () => ({ captureException }));
+vi.mock("@/utils/events", () => ({ captureException }));
 
 describe("reportPlaybackError", () => {
   let reportPlaybackError: typeof import("@/utils/playbackErrors").reportPlaybackError;
