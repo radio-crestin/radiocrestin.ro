@@ -3,7 +3,7 @@ import { getStations, getStationsMetadata, getStationSongHistory } from "@/servi
 import type { ISongHistoryItem, IStationMetadata } from "@/services/getStations";
 import type { ISong, IStation } from "@/models/Station";
 import { Context } from "@/context/ContextProvider";
-import { captureException } from "@/utils/posthog";
+import { captureException } from "@/utils/events";
 import { preserveLocalThumbnails, withoutLiveMetadata } from "@/utils";
 import usePlaybackState from "@/store/usePlaybackState";
 import type { IHlsNowPlaying } from "@/store/usePlaybackState";

@@ -1,4 +1,4 @@
-import { captureException } from "@/utils/posthog";
+import { captureException } from "@/utils/events";
 
 const reported = new Set<string>();
 

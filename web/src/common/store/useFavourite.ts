@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { trackFavoriteToggled } from "@/utils/posthog";
+import { trackFavoriteToggled } from "@/utils/events";
 
 export interface IStore {
   favouriteItems: string[];

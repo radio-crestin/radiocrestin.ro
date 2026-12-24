@@ -5,7 +5,7 @@ const { started, stopped, stoppedBeacon } = vi.hoisted(() => ({
   stopped: vi.fn(),
   stoppedBeacon: vi.fn(),
 }));
-vi.mock("@/utils/posthog", () => ({
+vi.mock("@/utils/events", () => ({
   trackListeningStarted: started,
   trackListeningStopped: stopped,
   trackListeningStoppedBeacon: stoppedBeacon,

@@ -45,8 +45,8 @@
 ## Analytics
 - The site, the stream servers and the API share one PostHog project with 1,000,000 events a month; past that PostHog
   drops every event until the month ends. Before adding an event, weigh how often it fires.
-- Autocapture is off (`utils/posthog.ts`): most of it repeated our own events. An action worth knowing gets its own
-  event there.
+- Autocapture is off (`utils/events.ts`, not named after PostHog on purpose, see its top): most of it repeated our own
+  events. An action worth knowing gets its own event there.
 - Nothing goes out twice (`utils/analyticsHistory.ts`): `station_opened` once per station per visit, person
   properties only when one changed. Listening under 10 s is not reported (`utils/listeningSession.ts`), as in the app.
 - A playback error goes out once per page load (`utils/playbackErrors.ts`); each time the player gives up is a

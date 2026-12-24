@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import NavMenu from "@/components/NavMenu";
 import FooterLinks from "@/components/FooterLinks";
 import { ContextProvider } from "@/context/ContextProvider";
-import { initPostHog } from "@/utils/posthog";
+import { initPostHog } from "@/utils/events";
 import styles from "./styles.module.scss";
 
 interface ContactPageProps {

@@ -25,7 +25,7 @@ import { PLAYBACK_STATE } from "@/models/enum";
 import { toast } from "react-toastify";
 import Heart from "@/icons/Heart";
 import useFavourite from "@/store/useFavourite";
-import { getUserId, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/posthog";
+import { getUserId, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/events";
 import { startListeningSession, type ListeningSession } from "@/utils/listeningSession";
 import { reportPlaybackError } from "@/utils/playbackErrors";
 import { withShareUtm } from "@/utils/trafficSource";

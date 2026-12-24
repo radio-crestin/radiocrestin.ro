@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/utils/posthog", () => ({ captureException: vi.fn() }));
+vi.mock("@/utils/events", () => ({ captureException: vi.fn() }));
 
 import { startStationsPolling } from "@/hooks/useUpdateStationsMetadata";
 import type { IMaintenance } from "@/services/maintenance";

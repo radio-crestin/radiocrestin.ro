@@ -1,5 +1,5 @@
 import type { StoppedBy } from "@/store/usePlaybackState";
-import { trackListeningStarted, trackListeningStopped, trackListeningStoppedBeacon } from "@/utils/posthog";
+import { trackListeningStarted, trackListeningStopped, trackListeningStoppedBeacon } from "@/utils/events";
 
 /**
  * The shortest stretch of listening that is reported, as in the mobile app.

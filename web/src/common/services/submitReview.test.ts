@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { captureExceptionMock } = vi.hoisted(() => ({ captureExceptionMock: vi.fn() }));
-vi.mock("@/utils/posthog", () => ({ captureException: captureExceptionMock }));
+vi.mock("@/utils/events", () => ({ captureException: captureExceptionMock }));
 
 import { submitReview } from "@/services/submitReview";
 
