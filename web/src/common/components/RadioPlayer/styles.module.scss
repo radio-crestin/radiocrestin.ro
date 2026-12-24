@@ -893,6 +893,32 @@
 
 }
 
+// No room for the logo beside three buttons: the station's name says more
+@include mixinHelper.onNarrowMobile {
+  .image_container {
+    display: none;
+  }
+
+  .station_info {
+    margin-left: 4px;
+    padding-right: 6px;
+  }
+
+  .song_ticker {
+    font-size: 0.8rem;
+  }
+
+  .play_button_container {
+    gap: 6px;
+    margin-right: 0;
+  }
+
+  .play_button {
+    width: 48px;
+    height: 48px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .menu_live_dot {
     animation: none;

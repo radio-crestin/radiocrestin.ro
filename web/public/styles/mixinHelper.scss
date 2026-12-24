@@ -28,6 +28,14 @@
   }
 }
 
+// The smallest phones, and phones whose browser enlarges the page (a 320px screen
+// can be 293px wide): the station cards and the player give their width to the text
+@mixin onNarrowMobile {
+  @media screen and (max-width: 350px) {
+    @content;
+  }
+}
+
 @mixin dynamicBreakpoint($width) {
   @media screen and (max-width: $width) {
     @content;

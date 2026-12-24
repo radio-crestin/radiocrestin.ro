@@ -48,10 +48,23 @@
     margin: 0 15px;
   }
 
+  // Logo | text | listeners above the heart: the last column is only as wide as
+  // the listener count, and the text gets the rest
+  @include mixinHelper.onNarrowMobile {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
+  }
+
   .image_container {
     width: var(--station-card-media);
     height: var(--station-card-media);
     flex-shrink: 0;
+
+    @include mixinHelper.onNarrowMobile {
+      grid-row: 1 / -1;
+    }
 
     img {
       width: 100%;
@@ -74,6 +87,11 @@
       margin-right: 45px;
     }
 
+    @include mixinHelper.onNarrowMobile {
+      grid-row: 1 / -1;
+      margin-right: 0;
+    }
+
     .station_name {
       display: flex;
       align-items: center;
@@ -93,6 +111,36 @@
         margin-bottom: 4px;
       }
 
+      @include mixinHelper.onNarrowMobile {
+        font-size: 1rem;
+        line-height: 1.2;
+      }
+
+      // At 293px, 1rem would put "Radio Philadelphia Melbourne" on three lines
+      @include mixinHelper.dynamicBreakpoint(310px) {
+        font-size: 0.9375rem;
+      }
+
+      // The sparkle: beside the whole name, or on narrow screens after its last word
+      .station_name_text,
+      .station_name_end {
+        display: contents;
+        color: inherit;
+        transition: none;
+      }
+
+      @include mixinHelper.onNarrowMobile {
+        .station_name_text {
+          display: block;
+          min-width: 0;
+        }
+
+        .station_name_end {
+          display: inline;
+          white-space: nowrap;
+        }
+      }
+
       .promoted_badge {
         position: relative;
         display: inline-flex;
@@ -104,6 +152,11 @@
 
         &.most_played_badge {
           color: #4FC3F7;
+        }
+
+        @include mixinHelper.onNarrowMobile {
+          margin-left: 5px;
+          vertical-align: -1px;
         }
 
         .promoted_tooltip {
@@ -174,6 +227,14 @@
       overflow: hidden;
       transition: height 0.25s ease, margin-top 0.25s ease;
 
+      // "Post posibil indisponibil" may take two lines: whole, not cut by the slot
+      @include mixinHelper.onNarrowMobile {
+        p {
+          margin-top: 0;
+          line-height: 1.4;
+        }
+      }
+
       &.song_slot_empty {
         height: 0;
         // Also cancel station_name's margin-bottom (flex column — margins
@@ -197,6 +258,12 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
       overflow-wrap: anywhere;
+
+      @include mixinHelper.onNarrowMobile {
+        display: block;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
     }
 
     // Two-phase song swap (same keyframes as the player bar ticker): out on
@@ -245,6 +312,15 @@
         height: 13px;
       }
     }
+
+    @include mixinHelper.onNarrowMobile {
+      position: static;
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+      gap: 4px;
+      line-height: 18px;
+    }
   }
 
   .average_rating {
@@ -283,6 +359,28 @@
         font-size: 0.65rem;
       }
     }
+
+    .review_word {
+      color: inherit;
+    }
+
+    @include mixinHelper.onNarrowMobile {
+      font-size: 0.75rem;
+
+      .review_count {
+        font-size: inherit;
+      }
+
+      // "(56)" on screen, "56 de recenzii" for a screen reader
+      .review_word {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
   }
 
   .favourite_heart_container {
@@ -298,6 +396,21 @@
 
     svg {
       color: var(--subtext-metadata-color);
+    }
+
+    // 44px to tap, 22px in the layout
+    @include mixinHelper.onNarrowMobile {
+      position: static;
+      grid-column: 3;
+      grid-row: 2;
+      align-self: end;
+      justify-self: end;
+      padding: 11px;
+      margin: -11px;
+
+      svg {
+        display: block;
+      }
     }
 
     @media (hover: hover) and (pointer: fine) {

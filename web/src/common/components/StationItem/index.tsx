@@ -80,6 +80,12 @@ const StationItem = ({ station, badgeType }: StationItemProps) => {
   );
 };
 
+// The sparkle follows the name's last word, never alone on a line of its own
+const splitLastWord = (title: string) => {
+  const cut = title.lastIndexOf(" ") + 1;
+  return [title.slice(0, cut), title.slice(cut)];
+};
+
 interface StationCardProps {
   station: IStation;
   badgeType?: BadgeType;
@@ -136,6 +142,16 @@ const StationCard = memo(function StationCard({
     onSelect(data.slug);
   };
 
+  const badge = badgeType ? BADGE_CONFIG[badgeType] : undefined;
+  const [nameStart, nameEnd] = splitLastWord(data.title);
+  // "56 de recenzii": narrow screens show only the number
+  const reviewCount = roPlural(
+    data.reviews_stats?.number_of_reviews ?? 0,
+    "recenzie",
+    "recenzii",
+  );
+  const reviewWordAt = reviewCount.indexOf(" ");
+
   return (
     <a
       className={styles.station_item}
@@ -162,15 +178,24 @@ const StationCard = memo(function StationCard({
       <div className={styles.station_details}>
         <p className={styles.station_name}>
           <PlayingIndicator isActive={isActive} />
-          {data.title}
-          {badgeType && BADGE_CONFIG[badgeType] && (
-            <span className={`${styles.promoted_badge} ${BADGE_CONFIG[badgeType].styleClass ? styles[BADGE_CONFIG[badgeType].styleClass!] : ""}`}>
-              <SparklesStar width={14} height={14} />
-              <span className={styles.promoted_tooltip}>
-                {BADGE_CONFIG[badgeType].tooltip}
-              </span>
-            </span>
-          )}
+          <span className={styles.station_name_text}>
+            {badge ? (
+              <>
+                {nameStart}
+                <span className={styles.station_name_end}>
+                  {nameEnd}
+                  <span className={`${styles.promoted_badge} ${badge.styleClass ? styles[badge.styleClass] : ""}`}>
+                    <SparklesStar width={14} height={14} />
+                    <span className={styles.promoted_tooltip}>
+                      {badge.tooltip}
+                    </span>
+                  </span>
+                </span>
+              </>
+            ) : (
+              data.title
+            )}
+          </span>
         </p>
         {/* Height-animated song slot: hugs the rendered text (rating sits
             right under the song, no reserved dead line) and glides on 1↔2-line
@@ -231,7 +256,11 @@ const StationCard = memo(function StationCard({
             <Star fillWidth={1} height={11} />
             {data.reviews_stats.average_rating.toFixed(1).replace(".", ",")}
             <span className={styles.review_count}>
-              ({roPlural(data.reviews_stats.number_of_reviews, "recenzie", "recenzii")})
+              ({reviewCount.slice(0, reviewWordAt)}
+              <span className={styles.review_word}>
+                {reviewCount.slice(reviewWordAt)}
+              </span>
+              )
             </span>
           </div>
         )}
