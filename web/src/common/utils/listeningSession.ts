@@ -1,3 +1,4 @@
+import type { StoppedBy } from "@/store/usePlaybackState";
 import { trackListeningStarted, trackListeningStopped, trackListeningStoppedBeacon } from "@/utils/posthog";
 
 /**
@@ -18,8 +19,11 @@ export type ListeningEnd = "stop" | "station_switch" | "tab_closed";
 
 export interface ListeningSession {
   readonly station: ListenedStation;
-  /** Reports the stretch as `listening_stopped`, unless it was shorter than MIN_REPORTED_LISTEN_MS. */
-  end(reason: ListeningEnd): void;
+  /**
+   * Reports the stretch as `listening_stopped`, unless it was shorter than MIN_REPORTED_LISTEN_MS. A "stop" comes
+   * with what stopped it.
+   */
+  end(reason: ListeningEnd, stoppedBy?: StoppedBy): void;
   /** Another play took its place: nothing more is reported for it. */
   abandon(): void;
 }
@@ -47,16 +51,17 @@ export const startListeningSession = (station: ListenedStation): ListeningSessio
 
   return {
     station,
-    end(reason) {
+    end(reason, stoppedBy) {
       if (over) return;
       finish();
       const listenedMs = Date.now() - startedAt;
       if (listenedMs < MIN_REPORTED_LISTEN_MS) return;
       // The timer can run late (a tab asleep in the background), and every stop has its start
       reportStart();
+      const seconds = listenedMs / 1000;
       // A closing tab only gets a beacon out
-      const report = reason === "tab_closed" ? trackListeningStoppedBeacon : trackListeningStopped;
-      report(station.slug, station.title, listenedMs / 1000, reason, station.id);
+      if (reason === "tab_closed") trackListeningStoppedBeacon(station.slug, station.title, seconds, reason, station.id);
+      else trackListeningStopped(station.slug, station.title, seconds, reason, station.id, stoppedBy);
     },
     abandon() {
       if (!over) finish();

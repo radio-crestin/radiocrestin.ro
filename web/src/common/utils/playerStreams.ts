@@ -42,6 +42,79 @@ export const nextStreamType = (
   return list[(index + 1) % list.length];
 };
 
+/** The stream picked for a station, and what may since have made it the wrong one to play. */
+export interface PickedStream {
+  type: STREAM_TYPE;
+  /** Whether the API was in maintenance when it was picked. */
+  maintenance: boolean;
+  /** The player ran out of retries on it and stopped. */
+  gaveUp?: boolean;
+}
+
+/**
+ * The stream a play starts with: the picked one, or the best one again when
+ * maintenance began or ended since, or when the player gave up. Giving up
+ * leaves the last stream that failed as the picked one.
+ */
+export const streamTypeToPlay = (
+  available: readonly string[],
+  picked: PickedStream | null,
+  maintenance: boolean,
+): STREAM_TYPE | null =>
+  picked && !picked.gaveUp && picked.maintenance === maintenance
+    ? picked.type
+    : firstStreamType(available, maintenance);
+
+/** Times the player tries a station before it gives up. */
+export const MAX_TRIES = 20;
+
+/** The shortest time between the starts of two tries (ms): all of them fit in 5 s when the servers refuse at once. */
+export const TRY_INTERVAL_MS = 240;
+
+/**
+ * How long to wait before the next try (ms), given how long ago the failed one
+ * started. A server that refuses at once is asked again a little later; after
+ * a try that took longer, or a stream that played, the next one starts at once.
+ */
+export const waitBeforeNextTry = (sinceTryStarted: number): number =>
+  Math.max(0, TRY_INTERVAL_MS - sinceTryStarted);
+
+/**
+ * Seconds of sound after which a stream counts as working again and the
+ * player gets all its retries back. Sound alone is not enough: a stream that
+ * drops after a second or two would then be retried forever.
+ */
+export const RETRY_REFILL_SOUND_S = 15;
+
+/** How much sound was heard since the last failure. */
+export interface SoundMeter {
+  /** The playhead is at `position` (s) at `now` (ms); returns the seconds of sound so far. */
+  move(position: number, now: number): number;
+  /** The stream failed: count from zero. */
+  restart(): void;
+}
+
+/**
+ * Counts from the playhead's moves, never more than the time that passed:
+ * a jump (hls.js seeking to its start position or the live edge) is not sound,
+ * and neither is a stalled stream, whose playhead stands still.
+ */
+export const createSoundMeter = (): SoundMeter => {
+  let last: { position: number; now: number } | null = null;
+  let heard = 0;
+  return {
+    move(position, now) {
+      if (last) heard += Math.max(0, Math.min(position - last.position, (now - last.now) / 1000));
+      last = { position, now };
+      return heard;
+    },
+    restart() {
+      last = null;
+      heard = 0;
+    },
+  };
+};
+
 // hls.js's ErrorTypes / ErrorDetails values (hls.js itself loads on demand,
 // so it is not imported here; the tests check these against it).
 export const HLS_ERROR = {

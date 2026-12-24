@@ -275,12 +275,14 @@ export const trackListeningStopped = (
   durationSeconds: number,
   reason: string = "stop",
   stationId?: number,
+  stoppedBy?: string,
 ) => {
   withPostHog((ph) => ph.capture("listening_stopped", {
     station_slug: stationSlug,
     station_name: stationName,
     duration_seconds: Math.round(durationSeconds),
     reason,
+    ...(stoppedBy && { stopped_by: stoppedBy }),
     ...(stationId != null && { station_id: stationId }),
   }));
 };

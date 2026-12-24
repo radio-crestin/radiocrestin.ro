@@ -47,8 +47,15 @@ describe("startListeningSession", () => {
     vi.advanceTimersByTime(125_400);
     session.end("station_switch");
     expect(started).toHaveBeenCalledTimes(1);
-    expect(stopped).toHaveBeenCalledExactlyOnceWith("radio-gosen", "Radio Gosen", 125.4, "station_switch", 7);
+    expect(stopped).toHaveBeenCalledExactlyOnceWith("radio-gosen", "Radio Gosen", 125.4, "station_switch", 7, undefined);
     expect(stoppedBeacon).not.toHaveBeenCalled();
+  });
+
+  it("says what stopped the playback", () => {
+    const session = startListeningSession(GOSEN);
+    vi.advanceTimersByTime(20_000);
+    session.end("stop", "media_controls");
+    expect(stopped).toHaveBeenCalledExactlyOnceWith("radio-gosen", "Radio Gosen", 20, "stop", 7, "media_controls");
   });
 
   it("sends a closing tab's stop as a beacon", () => {
@@ -63,9 +70,9 @@ describe("startListeningSession", () => {
     const session = startListeningSession(GOSEN);
     // A tab asleep in the background: the clock moved, the timer did not fire
     vi.setSystemTime(Date.now() + 45_000);
-    session.end("stop");
+    session.end("stop", "listener");
     expect(started).toHaveBeenCalledTimes(1);
-    expect(stopped).toHaveBeenCalledExactlyOnceWith("radio-gosen", "Radio Gosen", 45, "stop", 7);
+    expect(stopped).toHaveBeenCalledExactlyOnceWith("radio-gosen", "Radio Gosen", 45, "stop", 7, "listener");
     vi.advanceTimersByTime(60_000);
     expect(started).toHaveBeenCalledTimes(1);
   });
