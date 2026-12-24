@@ -42,6 +42,29 @@ export const nextStreamType = (
   return list[(index + 1) % list.length];
 };
 
+/** The stream picked for a station, and what may since have made it the wrong one to play. */
+export interface PickedStream {
+  type: STREAM_TYPE;
+  /** Whether the API was in maintenance when it was picked. */
+  maintenance: boolean;
+  /** The player ran out of retries on it and stopped. */
+  gaveUp?: boolean;
+}
+
+/**
+ * The stream a play starts with: the picked one, or the best one again when
+ * maintenance began or ended since, or when the player gave up. Giving up
+ * leaves the last stream that failed as the picked one.
+ */
+export const streamTypeToPlay = (
+  available: readonly string[],
+  picked: PickedStream | null,
+  maintenance: boolean,
+): STREAM_TYPE | null =>
+  picked && !picked.gaveUp && picked.maintenance === maintenance
+    ? picked.type
+    : firstStreamType(available, maintenance);
+
 // hls.js's ErrorTypes / ErrorDetails values (hls.js itself loads on demand,
 // so it is not imported here; the tests check these against it).
 export const HLS_ERROR = {

@@ -7,6 +7,7 @@ import {
   hlsAnswerIsMaintenance,
   hlsErrorAction,
   nextStreamType,
+  streamTypeToPlay,
   type HlsErrorFacts,
 } from "@/utils/playerStreams";
 
@@ -72,6 +73,28 @@ describe("nextStreamType", () => {
   it("starts from the first stream when there is no current one, null when there is none", () => {
     expect(nextStreamType([PROXY, ORIGINAL], null)).toBe(PROXY);
     expect(nextStreamType([], HLS)).toBeNull();
+  });
+});
+
+describe("streamTypeToPlay", () => {
+  it("plays the picked stream again after a pause", () => {
+    expect(streamTypeToPlay(ALL, { type: ORIGINAL, maintenance: false }, false)).toBe(ORIGINAL);
+  });
+
+  it("starts from the best stream after the player gave up", () => {
+    expect(streamTypeToPlay(ALL, { type: ORIGINAL, maintenance: false, gaveUp: true }, false)).toBe(HLS);
+    expect(streamTypeToPlay(ALL, { type: ORIGINAL, maintenance: true, gaveUp: true }, true)).toBe(PROXY);
+    expect(streamTypeToPlay([ORIGINAL], { type: ORIGINAL, maintenance: false, gaveUp: true }, false)).toBe(ORIGINAL);
+  });
+
+  it("starts from the best stream once maintenance began or ended", () => {
+    expect(streamTypeToPlay(ALL, { type: HLS, maintenance: false }, true)).toBe(PROXY);
+    expect(streamTypeToPlay(ALL, { type: ORIGINAL, maintenance: true }, false)).toBe(HLS);
+  });
+
+  it("starts from the best stream when none was picked", () => {
+    expect(streamTypeToPlay(ALL, null, false)).toBe(HLS);
+    expect(streamTypeToPlay([], null, false)).toBeNull();
   });
 });
 

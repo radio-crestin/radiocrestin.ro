@@ -48,6 +48,8 @@ import {
   hlsAnswerIsMaintenance,
   hlsErrorAction,
   nextStreamType,
+  streamTypeToPlay,
+  type PickedStream,
 } from "@/utils/playerStreams";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
 import {
@@ -94,30 +96,18 @@ export default function RadioPlayer() {
   const inMaintenance = !!ctx.maintenance;
   const isInMaintenance = () => !!ctxRef.current.maintenance;
   const retriesRef = useRef(MAX_MEDIA_RETRIES);
-  // `maintenance`: whether the API was in maintenance when this type was
-  // picked; a play after that changes starts from the best stream again.
-  const [streamState, setStreamState] = useState<{
-    type: STREAM_TYPE;
-    slug: string;
-    maintenance: boolean;
-  } | null>(null);
+  const [streamState, setStreamState] = useState<(PickedStream & { slug: string }) | null>(null);
   const selectStream = (type: STREAM_TYPE | null) => {
     setStreamState(type ? { type, slug: station.slug, maintenance: isInMaintenance() } : null);
     setHlsActive(type === STREAM_TYPE.HLS);
   };
   const streamStateRef = useRef(streamState);
   streamStateRef.current = streamState;
-  /**
-   * The stream a play starts with: the current one, unless maintenance began
-   * or ended since it was picked (then the best one for now).
-   */
+  /** The stream a play starts with. */
   const streamTypeForPlay = (): STREAM_TYPE | null => {
     const current = streamStateRef.current;
-    const maintenance = isInMaintenance();
-    if (current && current.slug === station.slug && current.maintenance === maintenance) {
-      return current.type;
-    }
-    return firstStreamType(streamTypesOf(station), maintenance);
+    const picked = current?.slug === station.slug ? current : null;
+    return streamTypeToPlay(streamTypesOf(station), picked, isInMaintenance());
   };
   // A plain-http stream the browser would not open in its own window: the
   // player shows a button that opens it (a click always may).
@@ -852,11 +842,10 @@ export default function RadioPlayer() {
         incrementPlayCount(station.slug);
         listeningRef.current?.abandon();
         listeningRef.current = startListeningSession({ slug: station.slug, title: station.title, id: station.id });
-        // Maintenance began or ended since the stream was picked: start from
-        // the best stream for now (no HLS during it, HLS again after it)
-        if (streamState && streamState.slug === station.slug && streamState.maintenance !== isInMaintenance()) {
-          selectStream(streamTypeForPlay());
-        }
+        // Pressing play is a new start: all the retries again, also after the
+        // player gave up, which leaves none
+        retriesRef.current = MAX_MEDIA_RETRIES;
+        if (streamState?.slug === station.slug) selectStream(streamTypeForPlay());
         setLoadKey(k => k + 1);
         break;
       case PLAYBACK_STATE.STOPPED:
@@ -1040,6 +1029,7 @@ export default function RadioPlayer() {
       // retry (the loader effect only re-runs when its deps change).
       setLoadKey((k) => k + 1);
     } else {
+      setStreamState((picked) => picked && { ...picked, gaveUp: true });
       setPlaybackState(PLAYBACK_STATE.STOPPED);
       trackStationUnreachable(station.slug, station.title, streamType, station.id);
       if (!nothingLeft) {
