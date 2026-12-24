@@ -215,16 +215,6 @@
         width: var(--station-card-media);
       }
     }
-
-    > div {
-      @include mixinHelper.onTablet {
-        margin-right: 45px;
-      }
-
-      @include mixinHelper.onNarrowMobile {
-        margin-right: 0;
-      }
-    }
   }
 
   .total_listeners {
