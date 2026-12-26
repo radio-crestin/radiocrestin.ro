@@ -30,7 +30,7 @@
 - `scripts/` — build-time generators (sitemap, llms.txt, station thumbnails, `/.well-known/apple-app-site-association`)
 
 ## App links
-- Android: `public/.well-known/assetlinks.json`. iOS: `scripts/generate-apple-app-site-association.cjs` writes `dist/client/.well-known/apple-app-site-association` after `astro build` (served as JSON by `public/_headers`). It keeps the components of `public/.well-known/apple-app-site-association` (a playlist item's `?item=` link, the Apple TV's QR code) and adds only what the app opens itself, `/story/<slug>/` and the built station pages (directories with a `recent-songs/` page), so the site's own pages stay in the browser. App ID: Team `2KNY2RZVGC` + bundle `com.radiocrestinsoftware.radioApp`.
+- Android: `public/.well-known/assetlinks.json`. iOS: `scripts/generate-apple-app-site-association.cjs` writes `dist/client/.well-known/apple-app-site-association` after `astro build` (served as JSON by `public/_headers`). It keeps the components of `public/.well-known/apple-app-site-association` (a playlist item's `?item=` link, the Apple TV's QR code) and adds only what the app opens itself, `/story/<slug>/` and the built stations' own pages `/<slug>/` (directories with a `recent-songs/` page), so the site's own pages and a station's subpages (a shared song, the mailed update form, a new review) stay in the browser. App ID: Team `2KNY2RZVGC` + bundle `com.radiocrestinsoftware.radioApp`.
 
 ## SEO conventions
 - All internal URLs use the trailing-slash form (`/radio-gosen/`) to match host redirects

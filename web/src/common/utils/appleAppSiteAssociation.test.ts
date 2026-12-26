@@ -38,8 +38,8 @@ describe("apple-app-site-association", () => {
     expect(APP_ID).toBe("2KNY2RZVGC.com.radiocrestinsoftware.radioApp");
     expect(detail.appIDs).toEqual([APP_ID]);
     expect(detail.appID).toBe(APP_ID);
-    expect(detail.components.map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
-    expect(detail.paths).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
+    expect(detail.components.map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/"]);
+    expect(detail.paths).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/"]);
   });
 
   it("keeps the hand-written file's components (the playlist item link) before the stories and stations", () => {
@@ -47,6 +47,6 @@ describe("apple-app-site-association", () => {
     expect(kept).toContainEqual(expect.objectContaining({ "/": "/*", "?": { item: "*" } }));
     const [detail] = buildAssociation(["radio-gosen"], kept).applinks.details;
     expect(detail.components.slice(0, kept.length)).toEqual(kept);
-    expect(detail.components.slice(kept.length).map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/*"]);
+    expect(detail.components.slice(kept.length).map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/"]);
   });
 });

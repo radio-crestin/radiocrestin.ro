@@ -7,8 +7,9 @@
  * playlist item's ?item= link, the Apple TV's QR code), then claims the paths the
  * app opens on its own:
  *   - /story/<slug>/  a story (the app's storySlugFromUri; /story/ alone is not one)
- *   - /<station>/...  a station page and its subpages (the app's stationSlugFromUri)
- * Every other page (FAQ, contact, statistici, ...) stays in Safari.
+ *   - /<station>/  a station's own page (the app's stationSlugFromUri)
+ * Every other page stays in Safari: FAQ, contact, ... and a station's subpages (a shared song,
+ * the mailed update form, a new review), as the app only plays the station for those.
  *
  * The station list is read from the built pages (each station page has a
  * recent-songs subpage, no other page does), so it always matches what was built.
@@ -48,10 +49,10 @@ function buildAssociation(slugs, extraComponents = []) {
     { "/": `${STORY_PREFIX}?*`, comment: "A story" },
     ...slugs.flatMap((slug) => [
       { "/": `/${slug}` },
-      { "/": `/${slug}/*` },
+      { "/": `/${slug}/` },
     ]),
   ];
-  const paths = [`${STORY_PREFIX}?*`, ...slugs.flatMap((slug) => [`/${slug}`, `/${slug}/*`])];
+  const paths = [`${STORY_PREFIX}?*`, ...slugs.flatMap((slug) => [`/${slug}`, `/${slug}/`])];
   return {
     applinks: {
       apps: [],
