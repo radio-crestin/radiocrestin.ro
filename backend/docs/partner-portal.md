@@ -91,7 +91,9 @@ Pages in the sign-in card, as `/accounts/login/` (no sidebar, no top bar; `views
 
 1. The password (the link above): "Vă creați contul cu adresa …", in a sentence (a hidden username field keeps it for
    password managers). Under the password, its rules (Django's validators' own texts, `PartnerPasswordForm.password_rules`)
-   tick green as one types (admin.js, `data-password-rules`; RADIO-048); the server still checks them all.
+   tick green as one types (admin.js, `data-password-rules`; RADIO-048); the server still checks them all. "Not a
+   common password" is judged in the page with the server's own list (`/portal/parole-uzuale.txt`,
+   `views/access.py` `common_passwords`): the password is never sent before the form is.
 2. The owner (`/portal/partener/incepe/titular/`, "Cine deține stațiile?", with one sentence on why we ask; RADIO-048):
    an organization (a company, an association, a church: any legal
    entity, with its fiscal code and registration number) or an individual, its name, address, country, a contact
@@ -132,8 +134,9 @@ stație: …"; after the last one, Home with `?checked=all` ("Toate cele N staț
 Announcements). Every page counts the same way: "1 din 3 stații verificate" (`station_reviews.progress_words`).
 On the first visit to Announcements a dialog says announcements show on the station's page on the website and in
 the app, and below it shows one a station would post (its WhatsApp group), in a real screenshot of the website's
-card (`partners/announcement-card.webp`, the card alone on a station's page, 520 px wide in light mode, its title and
-text replaced before the shot; take it again when the website's look changes; `views/announcements.py`); it opens by
+card (`partners/announcement-card.webp`: an announcement sent from the partner's form and approved, alone on its
+station's page, 520 px wide in light mode. A partner sets no icon or category, so it has the website's default "i" tile
+and no label; take it again, the same way, when the website's look changes; `views/announcements.py`); it opens by
 itself once per partner (`PartnerAccount.announcements_explained_at`) and again from "Unde apar anunțurile?".
 
 Each station waits for its owner's review until the owner

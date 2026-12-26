@@ -2,6 +2,7 @@
 
 - In the admin (extend_superapp_admin_urlpatterns):
   - /portal/acces/<code>/ (admin:partners_access): the mailed link, where a partner sets its password (no sign-in).
+  - /portal/parole-uzuale.txt (admin:partners_common_passwords): the passwords that page's checklist refuses.
   - the partner pages (views/), under /portal/partener/. "My stations" is a partner admin (admin/partner_stations.py)
     with its own pages.
 - /parteneri/… : the old portal's addresses: the link goes to /portal/acces/<code>/, the rest to /portal/.
@@ -44,6 +45,7 @@ def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
 
     main_admin_urlpatterns += [
         path('acces/<str:code>/', access.AccessView.as_view(), name='partners_access'),
+        path('parole-uzuale.txt', access.common_passwords, name='partners_common_passwords'),
         card_page(onboarding.OwnerStep, 'partener/incepe/titular/', 'partners_start_owner'),
         card_page(onboarding.RepresentativeStep, 'partener/incepe/reprezentant/', 'partners_start_representative'),
         card_page(onboarding.TermsStep, 'partener/incepe/termeni/', 'partners_start_terms'),

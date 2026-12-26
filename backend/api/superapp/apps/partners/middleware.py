@@ -14,7 +14,8 @@ from .partner_admin import PartnerModelAdmin, is_partner_safe
 # and the dashboard's widgets (each checks its own permission). Each is the signed-in person's own or shows only
 # what the person may see. And the mailed link's page (signed in as its partner: to the admin).
 PARTNER_ADMIN_URLS = frozenset({
-    'index', 'login', 'logout', 'partners_access', 'jsi18n', 'password_change', 'password_change_done',
+    'index', 'login', 'logout', 'partners_access', 'partners_common_passwords', 'jsi18n',
+    'password_change', 'password_change_done',
     'ui_favicon', 'ui_shortcuts', 'ui_preferences', 'search',
     'notifications', 'notifications_panel', 'notifications_poll', 'notifications_read_all', 'notifications_read',
     'notifications_dismiss',
@@ -29,7 +30,8 @@ PARTNER_ADMIN_URLS = frozenset({
 })
 # What a partner on its first steps may open besides them (the step pages send it to its step themselves).
 DURING_STEPS = frozenset({
-    'partners_start_owner', 'partners_start_representative', 'partners_start_terms', 'partners_access', 'logout', 'jsi18n', 'ui_favicon', 'ui_preferences',
+    'partners_start_owner', 'partners_start_representative', 'partners_start_terms', 'partners_access',
+    'partners_common_passwords', 'logout', 'jsi18n', 'ui_favicon', 'ui_preferences',
     'notifications_panel', 'notifications_poll', 'notifications_read_all', 'notifications_read',
     'notifications_dismiss', 'settings_appearance_apply',
 })
@@ -71,7 +73,9 @@ def partner_may_open(request, view_func) -> bool:
 
 
 # Where a partner may be sent after signing in (landing): its own pages, but not its lists, Home or the account pages.
-NOT_A_LANDING = frozenset({'index', 'login', 'logout', 'partners_access', 'partners_account_deleted'})
+NOT_A_LANDING = frozenset({
+    'index', 'login', 'logout', 'partners_access', 'partners_common_passwords', 'partners_account_deleted',
+})
 
 
 def landing(wanted: str | None) -> str:

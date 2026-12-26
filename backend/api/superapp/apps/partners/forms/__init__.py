@@ -115,8 +115,8 @@ class PartnerPasswordForm(SetPasswordForm):
 
     def password_rules(self) -> list[dict]:
         """The password validators' own rules (AUTH_PASSWORD_VALIDATORS, unchanged; their words), for the checklist
-        that ticks as the partner types (admin.js): {key, text, min}; a rule the page can't check ("other") ticks only
-        on the server's word."""
+        that ticks as the partner types (admin.js): {key, text, min}; a rule the page can't check ("other") never
+        ticks there."""
         from django.contrib.auth import password_validation
 
         rules = []
