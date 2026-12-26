@@ -30,3 +30,7 @@ setup:
     - backend/api/superapp/**/requirements.txt
     - backend/streaming/requirements.txt
 install: bash scripts/superfactory/worktree-install.sh
+tests:
+  # Every check and test that needs no device; a release runs it once. The Apple TV's and the app's e2e tests need
+  # a Mac or an emulator: scripts/test-all.sh says how to run them.
+  full: scripts/test-all.sh
