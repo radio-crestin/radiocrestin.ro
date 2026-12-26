@@ -5,8 +5,9 @@ set when the explainer is first shown) and from the list's "Where do announcemen
 
 It says in one line that an announcement shows on the website and in the app, and below it shows one as a station
 would post it (its WhatsApp group: programme, contests, prayer requests) in the card radiocrestin.ro draws (static
-partners/announcement-card.webp: a real screenshot of the card alone on a station's page, 520 px wide in light mode,
-its title and text replaced in the page before the shot). The user, 2026-12-19: "display only the notification
+partners/announcement-card.webp: a real screenshot of a partner's own announcement, sent with this form's fields and
+approved, alone on its station's page, 520 px wide in light mode). A partner sets no icon and no category, so the card
+has the website's default "i" tile and no label. The user, 2026-12-19: "display only the notification
 section and explain that it will appear on the website and in the app"; "adapt the displayed message to what a
 station would like to advertise, display it below the description". On a station's page that station's own
 announcements take the card first (web utils/announcements.ts `stationFirst`); the app shows them in the player's
@@ -53,7 +54,7 @@ def mark_explained(account):
             announcements_explained_at=account.announcements_explained_at)
 
 
-SCREENSHOT = 'partners/announcement-card.webp'  # 1012 × 362
+SCREENSHOT = 'partners/announcement-card.webp'  # 1012 × 340
 
 
 def station_name(owner) -> str:

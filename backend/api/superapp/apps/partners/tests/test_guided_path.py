@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
 from django.urls import reverse
+from PIL import Image
 
 from superapp.apps.radio_crestin.models import Stations
 
@@ -189,7 +190,8 @@ class AnnouncementsExplainerTests(PortalTestCase):
         self.assertEqual(html.count('<img'), 1)
         self.assertIn('partners/announcement-card.webp', html)
         self.assertIn('alt="An announcement on radiocrestin.ro', html)
-        self.assertTrue(finders.find('partners/announcement-card.webp'))
+        with Image.open(finders.find('partners/announcement-card.webp')) as picture:
+            self.assertIn('width="%d" height="%d"' % picture.size, html)  # its own size, so nothing jumps or stretches
         # One line: where it shows, with the announcement below it.
         self.assertIn('<b>on radiocrestin.ro</b>, on Radio Unu’s page', html)
         self.assertIn('<b>in the Radio Creștin app</b> on Android and iPhone', html)
