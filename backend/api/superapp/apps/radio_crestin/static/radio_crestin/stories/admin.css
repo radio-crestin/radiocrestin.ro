@@ -1,4 +1,8 @@
 /* The stories admin: the slide preview (phone frames) and the stats tables. */
+/* Only the list's table and the preview scroll sideways, never the page: the table holds its last header's hidden
+   "Actions" text (absolute: it widened the page), and the preview's fieldset is no wider than the screen. */
+.change-list th.el-row-menu-cell { position: relative; }
+fieldset:has(.story-preview) { min-width: 0; }
 .story-preview { display: flex; gap: 16px; overflow-x: auto; padding: 4px 0 12px; }
 .story-preview__slide { flex: 0 0 auto; width: 216px; margin: 0; }
 .story-preview__phone {
