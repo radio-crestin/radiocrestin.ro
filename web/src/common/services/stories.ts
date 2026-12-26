@@ -69,6 +69,14 @@ export const fetchStoryCached = (slug: string): Promise<StoryView | "gone" | "er
   return pending;
 };
 
+/** The counts an answer brought, kept for when the story is opened again. */
+const keepLikeCounts = (counts: Record<string, number> = {}) => {
+  for (const [slug, likeCount] of Object.entries(counts)) {
+    const cached = storyCache.get(slug);
+    if (cached) storyCache.set(slug, cached.then((story) => (typeof story === "object" ? { ...story, likeCount } : story)));
+  }
+};
+
 /** One story: its view, "gone" (unknown, expired or empty), or "error" (couldn't ask). */
 export const fetchStory = async (slug: string, timeoutMs = 8000): Promise<StoryView | "gone" | "error"> => {
   if (!STORY_SLUG.test(slug)) return "gone";
@@ -118,7 +126,9 @@ export const sendStoryEvents = async (events: StoryEvent[], deviceId: string): P
       signal: timeoutSignal(8000),
     });
     if (!response.ok) return null;
-    return (await parseJsonOrThrowTransient(response)) as StoryEventsAnswer | null;
+    const answer = (await parseJsonOrThrowTransient(response)) as StoryEventsAnswer | null;
+    keepLikeCounts(answer?.like_counts);
+    return answer;
   } catch {
     return null;
   }

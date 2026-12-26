@@ -1,7 +1,7 @@
 // Reading the stories API for the share page, against fixture JSON.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "@/components/Story/fixtures/stories.json";
-import { fetchStory, fetchStoryBubbles, getStoriesForBuild, getStoryBubblesForBuild, sendStoryEvents } from "@/services/stories";
+import { fetchStory, fetchStoryBubbles, fetchStoryCached, getStoriesForBuild, getStoryBubblesForBuild, sendStoryEvents } from "@/services/stories";
 
 const respond = (status: number, body: unknown) =>
   vi.fn(async () => ({ ok: status >= 200 && status < 300, status, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) }));
@@ -84,5 +84,18 @@ describe("the stories bar's list", () => {
     const all = { ...fixture.stories[0], slug: "toti", filters: { ...fixture.stories[0].filters, platforms: [] } };
     vi.stubGlobal("fetch", respond(200, { ...fixture, stories: [fixture.stories[0], web, all] }));
     expect((await fetchStoryBubbles())!.map((b) => b.slug)).toEqual(["pe-web", "toti"]);
+  });
+});
+
+describe("fetchStoryCached", () => {
+  it("keeps the count that came back with a like, for when the story is opened again", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? Response.json({ like_counts: { "concert-craciun-2026": 8 }, liked: ["concert-craciun-2026"] })
+        : Response.json({ ...fixture.stories[0], like_count: 7 })));
+    const first = await fetchStoryCached("concert-craciun-2026");
+    expect(first).toMatchObject({ likeCount: 7 });
+    await sendStoryEvents([{ type: "like", story: "concert-craciun-2026" }], "user_1");
+    expect(await fetchStoryCached("concert-craciun-2026")).toEqual({ ...(first as object), likeCount: 8 });
   });
 });
