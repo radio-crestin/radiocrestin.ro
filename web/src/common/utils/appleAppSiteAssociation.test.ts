@@ -49,4 +49,25 @@ describe("apple-app-site-association", () => {
     expect(detail.components.slice(0, kept.length)).toEqual(kept);
     expect(detail.components.slice(kept.length).map((c: { "/": string }) => c["/"])).toEqual(["/story/?*", "/radio-gosen", "/radio-gosen/"]);
   });
+
+  it("leaves a station's subpages (the mailed update link, a shared song, a new review) to the browser: the app has no such pages", () => {
+    // As iOS reads it: the first component that matches decides; `exclude` keeps the link in the browser.
+    const matches = (pattern: string, value: string) =>
+      new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\?/g, ".").replace(/\*/g, ".*")}$`).test(value);
+    const [detail] = buildAssociation(["radio-gosen"], publicComponents()).applinks.details;
+    const opensApp = (link: string) => {
+      const url = new URL(link, "https://www.radiocrestin.ro");
+      const first = detail.components.find((c: { "/"?: string; "?"?: Record<string, string>; exclude?: boolean }) =>
+        matches(c["/"] ?? "*", url.pathname) &&
+        Object.entries(c["?"] ?? {}).every(([name, value]) => url.searchParams.has(name) && matches(value, url.searchParams.get(name)!)));
+      return !!first && !first.exclude;
+    };
+    for (const link of ["/radio-gosen", "/radio-gosen/", "/story/colinde/", "/radio-gosen/?item=12"])
+      expect(opensApp(link), link).toBe(true);
+    expect(opensApp("/contact/")).toBe(false);
+    for (const page of ["actualizare-date", "actualizare-date/", "actualizare-date/cod123/", "melodie/12/", "adauga-recenzie/"]) {
+      const link = `/radio-gosen/${page}`;
+      expect(opensApp(link), link).toBe(false);
+    }
+  });
 });
