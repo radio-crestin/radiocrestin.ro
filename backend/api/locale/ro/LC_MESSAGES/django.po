@@ -12477,6 +12477,10 @@ msgid "Write the button’s text, or leave its link empty."
 msgstr "Scrieți textul butonului sau lăsați linkul gol."
 
 #: superapp/apps/partners/admin/partner_content.py
+msgid "Write the button’s link, or leave its text empty."
+msgstr "Scrieți linkul butonului sau lăsați textul gol."
+
+#: superapp/apps/partners/admin/partner_content.py
 msgid "The end must come after the start."
 msgstr "Data de încheiere trebuie să fie ulterioară datei de început."
 

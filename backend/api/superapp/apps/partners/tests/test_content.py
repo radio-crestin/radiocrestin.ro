@@ -291,6 +291,20 @@ class PartnerAdminTests(ContentTestCase):
         self.assertEqual((announcement.owner, announcement.status), (self.owner, AnnouncementStatus.DRAFT))
         self.assertEqual(content_changes.pending_for(announcement).action, ContentAction.CREATE)
 
+    def test_an_announcements_button_needs_both_its_text_and_its_link(self):
+        starts = timezone.localtime() + timedelta(days=1)
+        form = {'title': 'Concert', 'body_markdown': 'Vă așteptăm', 'stations': [self.station.pk],
+                'starts_at_0': starts.strftime('%Y-%m-%d'), 'starts_at_1': starts.strftime('%H:%M'),
+                'ends_at_0': '', 'ends_at_1': ''}
+        url = reverse('admin:partners_partnerannouncement_add')
+        for label, link in (('Vezi detalii', ''), ('', 'https://exemplu.test/concert')):
+            with self.subTest(label=label, link=link):
+                response = self.client.post(url, {**form, 'action_label': label, 'action_url': link}, **DIALOG)
+                self.assertEqual(response.status_code, 422)
+                self.assertFalse(Announcement.objects.filter(title='Concert').exists())
+        both = {**form, 'action_label': 'Vezi detalii', 'action_url': 'https://exemplu.test/concert'}
+        self.assertEqual(self.client.post(url, both, **DIALOG).status_code, 204)
+
     def test_the_station_page_shows_its_articles_and_announcements(self):
         post = feed_post(self.station)
         page = self.client.get(reverse('admin:partners_partnerstation_change', args=(self.station.pk,)))

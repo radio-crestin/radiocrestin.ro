@@ -370,6 +370,8 @@ class PartnerAnnouncementForm(forms.ModelForm):
         cleaned = super().clean()
         if cleaned.get('action_url') and not cleaned.get('action_label'):
             self.add_error('action_label', _('Write the button’s text, or leave its link empty.'))
+        if cleaned.get('action_label') and not cleaned.get('action_url') and 'action_url' not in self.errors:
+            self.add_error('action_url', _('Write the button’s link, or leave its text empty.'))
         starts, ends = cleaned.get('starts_at'), cleaned.get('ends_at')
         if starts and ends and ends <= starts:
             self.add_error('ends_at', _('The end must come after the start.'))
