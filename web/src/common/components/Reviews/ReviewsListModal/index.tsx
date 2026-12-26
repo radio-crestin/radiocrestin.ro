@@ -1,9 +1,32 @@
-import React, { useMemo } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./styles.module.scss";
 import Star from "@/icons/Star";
 import type { IReview, IReviewsStats } from "@/models/Station";
 import { formatReviewDate, roPlural } from "@/utils";
+import Rating from "@/components/Rating";
 import StationReply from "@/components/Reviews/StationReply";
+import { REVIEWS_PAGE_SIZE } from "@/components/Reviews/reviewPages";
+
+/** Placeholder rows, at most: enough to fill the panel at its tallest (88vh of a tall tablet). */
+const MAX_PLACEHOLDERS = 12;
+
+// Memoized: as the list grows, only the new ones have to render.
+const Review = memo(function Review({ review }: { review: IReview }) {
+  return (
+    <div className={styles.review_item}>
+      <div className={styles.review_header}>
+        <Rating stars={review.stars} className={styles.review_stars} />
+        <time className={styles.review_date} dateTime={review.created_at}>
+          {formatReviewDate(review.created_at)}
+        </time>
+      </div>
+      {review.message && (
+        <p className={styles.review_message}>{review.message}</p>
+      )}
+      <StationReply review={review} />
+    </div>
+  );
+});
 
 // Panel content only — the portal, backdrop, scroll lock and Escape/backdrop
 // closing live in ReviewsModalShell, which keeps one persistent overlay
@@ -25,6 +48,28 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
   isLoading = false,
   onWriteReview,
 }) => {
+  const [wanted, setWanted] = useState(REVIEWS_PAGE_SIZE);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const hasMore = !isLoading && reviews.length > wanted;
+
+  // Scrolling near the end of the list shows the next reviews; all of them are
+  // here already. Observed again after each page, so an end still in reach
+  // (short reviews, a tall window) brings the next one too.
+  useEffect(() => {
+    if (!hasMore || !bodyRef.current || !endRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setWanted((count) => count + REVIEWS_PAGE_SIZE);
+        }
+      },
+      { root: bodyRef.current, rootMargin: "0px 0px 600px 0px" },
+    );
+    observer.observe(endRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, wanted]);
+
   // Per-star counts for the distribution bars; scaled against the most
   // common rating (app-store style) so bars stay readable at low volumes
   const distribution = useMemo(() => {
@@ -54,7 +99,7 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
         </button>
       </div>
 
-      <div className={styles.modal_body}>
+      <div ref={bodyRef} className={styles.modal_body}>
         <div className={styles.summary}>
           <div className={styles.average_block}>
             <span className={styles.rating_number}>{averageRating.toFixed(1).replace(".", ",")}</span>
@@ -87,9 +132,11 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
         </div>
 
         <div className={styles.reviews_list}>
-          {isLoading ? (
+          {isLoading && totalReviews > 0 ? (
+            // The panel is centered and as tall as its content: with fewer rows than
+            // reviews it would grow both ways, title and button moving, when they arrive.
             <div className={styles.skeleton_list}>
-              {Array.from({ length: 4 }).map((_, i) => (
+              {Array.from({ length: Math.min(totalReviews, MAX_PLACEHOLDERS) }).map((_, i) => (
                 <div key={i} className={styles.skeleton_review}>
                   <div className={styles.skeleton_review_header}>
                     <div className={styles.skeleton_stars}>
@@ -114,26 +161,10 @@ const ReviewsListModal: React.FC<ReviewsListModalProps> = ({
               <p className={styles.no_reviews_hint}>Scrie prima recenzie pentru acest post.</p>
             </div>
           ) : (
-            reviews.map((review) => (
-              <div key={review.id} className={styles.review_item}>
-                <div className={styles.review_header}>
-                  <div className={styles.review_stars}>
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <Star key={i} fillWidth={i <= review.stars ? 1 : 0} height={15} />
-                    ))}
-                  </div>
-                  <time className={styles.review_date} dateTime={review.created_at}>
-                    {formatReviewDate(review.created_at)}
-                  </time>
-                </div>
-                {review.message && (
-                  <p className={styles.review_message}>{review.message}</p>
-                )}
-                <StationReply review={review} />
-              </div>
-            ))
+            reviews.slice(0, wanted).map((review) => <Review key={review.id} review={review} />)
           )}
         </div>
+        {hasMore && <div ref={endRef} aria-hidden="true" />}
       </div>
 
       <div className={styles.modal_footer}>

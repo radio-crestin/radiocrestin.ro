@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/utils/posthog", () => ({ getUserId: () => "user_1" }));
+vi.mock("@/utils/events", () => ({ getUserId: () => "user_1" }));
 
 import { needsOwnWindow, ownWindowStreamUrl } from "@/utils/httpStreamPopup";
 import { STREAM_TYPE } from "@/utils/playerStreams";

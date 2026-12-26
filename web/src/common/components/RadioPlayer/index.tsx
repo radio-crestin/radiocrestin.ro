@@ -25,12 +25,14 @@ import { PLAYBACK_STATE } from "@/models/enum";
 import { toast } from "react-toastify";
 import Heart from "@/icons/Heart";
 import useFavourite from "@/store/useFavourite";
-import { captureException, getUserId, trackListeningStarted, trackListeningStopped, trackListeningStoppedBeacon, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/posthog";
+import { getUserId, trackShareCompleted, trackStationOpened, trackStationUnreachable } from "@/utils/events";
+import { startListeningSession, type ListeningSession } from "@/utils/listeningSession";
+import { reportPlaybackError } from "@/utils/playbackErrors";
 import { withShareUtm } from "@/utils/trafficSource";
 import type { IStationStreams } from "@/models/Station";
 import OfflineStatus from "@/components/OfflineStatus";
 import HeadphoneIcon from "@/icons/Headphone";
-import { getStationSongHistory } from "@/services/getStations";
+import { getStationSongHistoryWithRetry } from "@/services/getStations";
 import type { ISongHistoryItem } from "@/services/getStations";
 import { canAutoplayAudio } from "@/utils/autoplay";
 import usePlayCount from "@/store/usePlayCount";
@@ -58,11 +60,17 @@ import {
 import { getAdjacentStation } from "@/utils/stationQueue";
 import {
   HLS_FREE_RECOVERY_BUFFER_S,
+  MAX_TRIES,
+  RETRY_REFILL_SOUND_S,
   STREAM_TYPE,
+  createSoundMeter,
   firstStreamType,
   hlsAnswerIsMaintenance,
   hlsErrorAction,
   nextStreamType,
+  streamTypeToPlay,
+  waitBeforeNextTry,
+  type PickedStream,
 } from "@/utils/playerStreams";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
 import {
@@ -74,8 +82,6 @@ import {
 } from "@/utils/httpStreamPopup";
 import SkipPreviousIcon from "@/icons/SkipPrevious";
 import SkipNextIcon from "@/icons/SkipNext";
-
-const MAX_MEDIA_RETRIES = 20;
 
 const streamTypesOf = (station: { station_streams?: IStationStreams[] }) =>
   (station.station_streams ?? []).map((stream) => stream.type);
@@ -108,31 +114,32 @@ export default function RadioPlayer() {
   // skipped), what only the API knows is hidden.
   const inMaintenance = !!ctx.maintenance;
   const isInMaintenance = () => !!ctxRef.current.maintenance;
-  const retriesRef = useRef(MAX_MEDIA_RETRIES);
-  // `maintenance`: whether the API was in maintenance when this type was
-  // picked; a play after that changes starts from the best stream again.
-  const [streamState, setStreamState] = useState<{
-    type: STREAM_TYPE;
-    slug: string;
-    maintenance: boolean;
-  } | null>(null);
+  const retriesRef = useRef(MAX_TRIES);
+  // Sound since the last failure: enough of it gives the retries back
+  const [soundMeter] = useState(createSoundMeter);
+  // The current load failed and the next one is on its way. One failure can
+  // arrive as several events (a direct stream's error event and its rejected
+  // play()); only the first may report it and spend a retry.
+  const loadFailedRef = useRef(false);
+  // When the current load started, and the timer of the next one after a failure
+  const loadStartedAtRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelRetry = () => {
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = null;
+  };
+  const [streamState, setStreamState] = useState<(PickedStream & { slug: string }) | null>(null);
   const selectStream = (type: STREAM_TYPE | null) => {
     setStreamState(type ? { type, slug: station.slug, maintenance: isInMaintenance() } : null);
     setHlsActive(type === STREAM_TYPE.HLS);
   };
   const streamStateRef = useRef(streamState);
   streamStateRef.current = streamState;
-  /**
-   * The stream a play starts with: the current one, unless maintenance began
-   * or ended since it was picked (then the best one for now).
-   */
+  /** The stream a play starts with. */
   const streamTypeForPlay = (): STREAM_TYPE | null => {
     const current = streamStateRef.current;
-    const maintenance = isInMaintenance();
-    if (current && current.slug === station.slug && current.maintenance === maintenance) {
-      return current.type;
-    }
-    return firstStreamType(streamTypesOf(station), maintenance);
+    const picked = current?.slug === station.slug ? current : null;
+    return streamTypeToPlay(streamTypesOf(station), picked, isInMaintenance());
   };
   // A plain-http stream the browser would not open in its own window: the
   // player shows a button that opens it (a click always may).
@@ -169,6 +176,8 @@ export default function RadioPlayer() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [history, setHistory] = useState<ISongHistoryItem[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  // Bumped by the button that asks again after a failed load
+  const [historyAttempt, setHistoryAttempt] = useState(0);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   // Mobile song ticker: scrolls only when the text overflows its container.
   const tickerRef = useRef<HTMLDivElement>(null);
@@ -203,7 +212,7 @@ export default function RadioPlayer() {
   // URL of the current load when it is boosted (crossOrigin + Web Audio).
   const boostedUrlRef = useRef<string | null>(null);
   const prevLoadKeyRef = useRef(0);
-  const listeningStartRef = useRef<{ time: number; slug: string; title: string; id: number } | null>(null);
+  const listeningRef = useRef<ListeningSession | null>(null);
   // true = playback was interrupted by a network loss and should auto-resume
   // as soon as the connection is back. Cleared on user stop / successful play.
   const waitingForNetworkRef = useRef(false);
@@ -259,12 +268,12 @@ export default function RadioPlayer() {
     // before isDestroyingRef resets (macrotask), and swallowing the rejection
     // would strand the spinner on BUFFERING with no event left to clear it.
     if (error.name === 'NotAllowedError') {
-      setPlaybackState(PLAYBACK_STATE.STOPPED);
+      setPlaybackState(PLAYBACK_STATE.STOPPED, "browser");
       return;
     }
     // Ignore errors from intentional cancellation (station switch or user pause)
-    if (error.name === 'AbortError' || isDestroyingRef.current) return;
-    captureException(error, `${context} - station: ${station.title}`);
+    if (error.name === 'AbortError' || isDestroyingRef.current || loadFailedRef.current) return;
+    reportPlaybackError(error, `${context} - station: ${station.title}`);
     retryMechanism();
   };
 
@@ -308,10 +317,9 @@ export default function RadioPlayer() {
     trackStationOpened(station.slug, station.title, station.id);
 
     // End previous listening session if station changed while playing
-    if (listeningStartRef.current && listeningStartRef.current.slug !== station.slug) {
-      const durationSeconds = (Date.now() - listeningStartRef.current.time) / 1000;
-      trackListeningStopped(listeningStartRef.current.slug, listeningStartRef.current.title, durationSeconds, "station_switch", listeningStartRef.current.id);
-      listeningStartRef.current = null;
+    if (listeningRef.current && listeningRef.current.station.slug !== station.slug) {
+      listeningRef.current.end("station_switch");
+      listeningRef.current = null;
     }
 
     const audio = document.getElementById("audioPlayer") as HTMLAudioElement;
@@ -326,7 +334,8 @@ export default function RadioPlayer() {
       setHlsActive(false);
       setHlsPlaybackTimestamp(null);
       setHlsNowPlaying(null);
-      retriesRef.current = MAX_MEDIA_RETRIES;
+      cancelRetry();
+      retriesRef.current = MAX_TRIES;
       isPausedRef.current = false;
       waitingForNetworkRef.current = false;
     };
@@ -461,10 +470,11 @@ export default function RadioPlayer() {
     let cancelled = false;
     setHistoryLoading(true);
     setHistory(null);
-    getStationSongHistory(station.slug)
+    getStationSongHistoryWithRetry(station.slug, undefined, undefined, () => !cancelled)
       .then((response) => {
-        if (cancelled) return;
-        const items = (response?.history || [])
+        // Null (failed) leaves the button that asks again
+        if (cancelled || !response) return;
+        const items = response.history
           .filter((item) => item.song?.name)
           .sort(
             (a, b) =>
@@ -473,16 +483,13 @@ export default function RadioPlayer() {
           .slice(0, 12);
         setHistory(items);
       })
-      .catch(() => {
-        if (!cancelled) setHistory([]);
-      })
       .finally(() => {
         if (!cancelled) setHistoryLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [expanded, station.slug, inMaintenance]);
+  }, [expanded, station.slug, inMaintenance, historyAttempt]);
 
   // While the menu/panel is open, a transparent backdrop shields the page:
   // an outside tap lands on it and only dismisses — it never activates the
@@ -547,7 +554,7 @@ export default function RadioPlayer() {
   const openHttpStream = (streamUrl: string) => {
     const opened = openedJustNow(station.slug) || openStreamWindow(station.slug, streamUrl);
     setBlockedStream(opened ? null : { slug: station.slug, url: streamUrl });
-    setPlaybackState(PLAYBACK_STATE.STOPPED);
+    setPlaybackState(PLAYBACK_STATE.STOPPED, "own_window");
   };
 
   const getStreamUrl = (type: STREAM_TYPE | null) => {
@@ -662,7 +669,7 @@ export default function RadioPlayer() {
         return;
       }
       console.warn("[HLS] Stuck — no fragment loaded for", HLS_STUCK_TIMEOUT_MS, "ms, switching stream");
-      captureException(new Error(`HLS stuck timeout - station: ${station.title}`));
+      reportPlaybackError(new Error(`HLS stuck timeout - station: ${station.title}`));
       retryMechanismRef.current();
     };
 
@@ -722,7 +729,7 @@ export default function RadioPlayer() {
         onCanPlayThrough = null;
         if (isPausedRef.current) return;
         audio.play().catch(() => {
-          setPlaybackState(PLAYBACK_STATE.STOPPED);
+          setPlaybackState(PLAYBACK_STATE.STOPPED, "browser");
         });
       };
       audio.addEventListener("canplaythrough", onCanPlayThrough, { once: true });
@@ -824,6 +831,7 @@ export default function RadioPlayer() {
           return;
         case "recover-media":
           hlsRecoveryRef.current++;
+          soundMeter.restart();
           isRecovering = true;
           console.warn(`[HLS] Recovering media error (attempt ${hlsRecoveryRef.current}):`, data.details);
           hls.recoverMediaError();
@@ -832,6 +840,7 @@ export default function RadioPlayer() {
         case "recover-network": {
           const freeRecovery = bufferedAhead > HLS_FREE_RECOVERY_BUFFER_S;
           if (!freeRecovery) hlsRecoveryRef.current++;
+          soundMeter.restart();
           isRecovering = true;
           const attempt = freeRecovery
             ? `${Math.round(bufferedAhead)}s buffered`
@@ -849,7 +858,7 @@ export default function RadioPlayer() {
             console.warn(`[HLS] Origin in maintenance (HTTP ${httpStatus}, ${data.details}), switching stream`);
           } else {
             console.warn(`[HLS] ${data.details} (HTTP ${httpStatus}), switching stream`);
-            captureException(new Error(errorInfo));
+            reportPlaybackError(new Error(errorInfo));
           }
           retryMechanismRef.current();
       }
@@ -874,6 +883,9 @@ export default function RadioPlayer() {
     const audio = document.getElementById("audioPlayer") as HTMLAudioElement;
     if (!audio) return;
 
+    // Play loads the stream itself, and a stop wants no other try
+    if (playbackState === PLAYBACK_STATE.STARTED || playbackState === PLAYBACK_STATE.STOPPED) cancelRetry();
+
     switch (playbackState) {
       case PLAYBACK_STATE.STARTED:
         // Always create a fresh HLS instance on resume. The paused instance's
@@ -883,24 +895,20 @@ export default function RadioPlayer() {
         // destroys the existing HLS before creating a new one.
         isPausedRef.current = false;
         incrementPlayCount(station.slug);
-        trackListeningStarted(station.slug, station.title, station.id);
-        listeningStartRef.current = { time: Date.now(), slug: station.slug, title: station.title, id: station.id };
-        // Maintenance began or ended since the stream was picked: start from
-        // the best stream for now (no HLS during it, HLS again after it)
-        if (streamState && streamState.slug === station.slug && streamState.maintenance !== isInMaintenance()) {
-          selectStream(streamTypeForPlay());
-        }
+        listeningRef.current?.abandon();
+        listeningRef.current = startListeningSession({ slug: station.slug, title: station.title, id: station.id });
+        // Pressing play is a new start: all the retries again, also after the
+        // player gave up, which leaves none
+        retriesRef.current = MAX_TRIES;
+        if (streamState?.slug === station.slug) selectStream(streamTypeForPlay());
         setLoadKey(k => k + 1);
         break;
       case PLAYBACK_STATE.STOPPED:
         // A stop (user or exhausted retries) cancels any pending network auto-resume
         waitingForNetworkRef.current = false;
         playbackReportedRef.current = null; // playing again is a new playback
-        if (listeningStartRef.current) {
-          const durationSeconds = (Date.now() - listeningStartRef.current.time) / 1000;
-          trackListeningStopped(listeningStartRef.current.slug, listeningStartRef.current.title, durationSeconds, "stop", listeningStartRef.current.id);
-          listeningStartRef.current = null;
-        }
+        listeningRef.current?.end("stop", usePlaybackState.getState().stoppedBy);
+        listeningRef.current = null;
         // If HLS is active, pause without destroying — keeps MediaSession focus
         if (hlsInstanceRef.current) {
           isPausedRef.current = true;
@@ -921,17 +929,8 @@ export default function RadioPlayer() {
   // Send listening_stopped on tab close/navigate away
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (listeningStartRef.current) {
-        const durationSeconds = (Date.now() - listeningStartRef.current.time) / 1000;
-        trackListeningStoppedBeacon(
-          listeningStartRef.current.slug,
-          listeningStartRef.current.title,
-          durationSeconds,
-          "tab_closed",
-          listeningStartRef.current.id,
-        );
-        listeningStartRef.current = null;
-      }
+      listeningRef.current?.end("tab_closed");
+      listeningRef.current = null;
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -958,7 +957,7 @@ export default function RadioPlayer() {
         // Bail if playback recovered by itself or the user stopped meanwhile
         if (!waitingForNetworkRef.current) return;
         waitingForNetworkRef.current = false;
-        retriesRef.current = MAX_MEDIA_RETRIES;
+        retriesRef.current = MAX_TRIES;
         hlsRecoveryRef.current = 0;
         // Offline churn may have downgraded the stream — restart from the best one
         selectStream(firstStreamType(streamTypesOf(station), isInMaintenance()));
@@ -1017,6 +1016,10 @@ export default function RadioPlayer() {
       return;
     }
 
+    cancelRetry();
+    loadFailedRef.current = false;
+    loadStartedAtRef.current = performance.now();
+
     const streamUrl = getStreamUrl(streamType);
     if (!streamUrl) {
       retryMechanism();
@@ -1061,6 +1064,14 @@ export default function RadioPlayer() {
           // stuck-detection never runs — use the element-level stall watchdog.
           stopNativeWatchdog = startStallWatchdog(audio);
         }
+      }).catch((error) => {
+        // hls.js did not download (a page older than the last deploy asks for
+        // a file that is gone, or the connection dropped): nothing else would
+        // ever end the spinner, so go on to the next stream
+        if (cancelled) return;
+        console.warn("[HLS] Player code failed to load, switching stream", error);
+        reportPlaybackError(error, "HLS player code failed to load");
+        retryMechanismRef.current();
       });
       return () => {
         cancelled = true;
@@ -1100,7 +1111,7 @@ export default function RadioPlayer() {
 
   const retryMechanism = () => {
     const audio = document.getElementById("audioPlayer") as HTMLAudioElement;
-    if (!audio) return;
+    if (!audio || loadFailedRef.current) return;
 
     // Offline: cycling streams can't possibly succeed — don't burn retries or
     // show the error toast. Keep the spinner and let the 'online' listener
@@ -1111,22 +1122,32 @@ export default function RadioPlayer() {
       return;
     }
 
+    loadFailedRef.current = true;
+    soundMeter.restart();
     retriesRef.current--;
     const skipHls = isInMaintenance();
     const next = nextStreamType(streamTypesOf(station), streamType, skipHls);
     // In maintenance a station with only an HLS stream has nothing left to try
     const nothingLeft = skipHls && next === STREAM_TYPE.HLS && streamType === STREAM_TYPE.HLS;
     if (retriesRef.current > 0 && next && !nothingLeft) {
-      selectStream(next);
-      // Force a reload even when the chosen type equals the current one —
-      // stations with a single stream type would otherwise never actually
-      // retry (the loader effect only re-runs when its deps change).
-      setLoadKey((k) => k + 1);
+      const tryNext = () => {
+        selectStream(next);
+        // Force a reload even when the chosen type equals the current one —
+        // stations with a single stream type would otherwise never actually
+        // retry (the loader effect only re-runs when its deps change).
+        setLoadKey((k) => k + 1);
+      };
+      cancelRetry();
+      const wait = waitBeforeNextTry(performance.now() - loadStartedAtRef.current);
+      // Without a wait, no timer: a phone in the background may never run it
+      if (wait > 0) retryTimerRef.current = setTimeout(tryNext, wait);
+      else tryNext();
     } else {
-      setPlaybackState(PLAYBACK_STATE.STOPPED);
+      setStreamState((picked) => picked && { ...picked, gaveUp: true });
+      setPlaybackState(PLAYBACK_STATE.STOPPED, "error");
       trackStationUnreachable(station.slug, station.title, streamType, station.id);
       if (!nothingLeft) {
-        captureException(
+        reportPlaybackError(
           new Error(
             `Hasn't been able to connect to the station - ${station.title}. Tried 20 times :P.`,
           ),
@@ -1182,7 +1203,7 @@ export default function RadioPlayer() {
 
       navigator.mediaSession.setActionHandler("pause", () => {
 
-        setPlaybackState(PLAYBACK_STATE.STOPPED);
+        setPlaybackState(PLAYBACK_STATE.STOPPED, "media_controls");
       });
 
       // Hardware media keys mirror the on-screen prev/next buttons: same
@@ -1536,9 +1557,20 @@ export default function RadioPlayer() {
                       </div>
                     ))}
                   </div>
-                ) : (
+                ) : history ? (
                   <p className={styles.expanded_empty}>
                     Istoricul nu este disponibil pentru acest post.
+                  </p>
+                ) : expanded && (
+                  <p className={styles.expanded_empty} role="alert">
+                    Nu am putut încărca istoricul.{" "}
+                    <button
+                      type="button"
+                      className={styles.expanded_retry}
+                      onClick={() => setHistoryAttempt((n) => n + 1)}
+                    >
+                      Încearcă din nou
+                    </button>
                   </p>
                 )}
               </div>
@@ -1565,7 +1597,7 @@ export default function RadioPlayer() {
             tabIndex={0}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            aria-label={`Opțiuni pentru ${station.title}`}
+            // Named by the station and song it shows; the title describes it
             title="Opțiunile postului"
             data-player-info
             onKeyDown={(e) => {
@@ -1603,7 +1635,7 @@ export default function RadioPlayer() {
                         <>
                           {shownSongText}
                           <span className={styles.ticker_sep} aria-hidden="true">·</span>
-                          {shownSongText}
+                          <span className={styles.ticker_copy} aria-hidden="true">{shownSongText}</span>
                           <span className={styles.ticker_sep} aria-hidden="true">·</span>
                         </>
                       ) : (
@@ -1703,10 +1735,8 @@ export default function RadioPlayer() {
           key={audioKey}
           onPlaying={(e) => {
             if (isDestroyingRef.current) return;
-            // Healthy playback: cancel any pending network auto-resume and
-            // refill the retry budget so long sessions survive many hiccups.
+            // Sound: cancel any pending network auto-resume
             waitingForNetworkRef.current = false;
-            retriesRef.current = MAX_MEDIA_RETRIES;
             // a playback for the announcement waits: once per station started (not per recovery)
             if (playbackReportedRef.current !== station.slug) {
               playbackReportedRef.current = station.slug;
@@ -1714,8 +1744,16 @@ export default function RadioPlayer() {
             }
             setPlaybackState(PLAYBACK_STATE.PLAYING);
             setHasError(false);
-            hlsRecoveryRef.current = 0;
             if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+          }}
+          onTimeUpdate={(e) => {
+            if (isDestroyingRef.current) return;
+            // Healthy playback, not a second of sound between two failures:
+            // refill the retries so long sessions survive many hiccups.
+            const heard = soundMeter.move(e.currentTarget.currentTime, performance.now());
+            if (heard < RETRY_REFILL_SOUND_S) return;
+            retriesRef.current = MAX_TRIES;
+            hlsRecoveryRef.current = 0;
           }}
           onPlay={(e) => {
             if (isDestroyingRef.current) return;
@@ -1725,6 +1763,9 @@ export default function RadioPlayer() {
           onPause={(e) => {
             if (isDestroyingRef.current) return;
             if (isPausedRef.current) return; // We initiated the pause via stopLoad — don't re-trigger STOPPED
+            // Chrome pauses the element itself when its stream fails: nobody
+            // pressed pause, and the next try is on its way
+            if (loadFailedRef.current) return;
             // Browser paused the element on its own while the connection is
             // down (iOS does this on network loss). The user didn't stop —
             // keep the interruption resumable instead of flipping to STOPPED.
@@ -1737,7 +1778,12 @@ export default function RadioPlayer() {
               setPlaybackState(PLAYBACK_STATE.BUFFERING);
               return;
             }
-            setPlaybackState(PLAYBACK_STATE.STOPPED);
+            // Live radio has no end: the server closed the connection (a restart)
+            if (e.currentTarget.ended) {
+              retryMechanism();
+              return;
+            }
+            setPlaybackState(PLAYBACK_STATE.STOPPED, "browser");
           }}
           onWaiting={(e) => {
             if (isDestroyingRef.current) return;
@@ -1766,9 +1812,10 @@ export default function RadioPlayer() {
               setAudioKey((k) => k + 1);
               return;
             }
+            if (loadFailedRef.current) return;
             setHasError(true);
             const mediaError = (e.target as HTMLAudioElement)?.error;
-            captureException(
+            reportPlaybackError(
               new Error(
                 `Audio error - station: ${station.title}, code: ${mediaError?.code}, message: ${mediaError?.message || "unknown"}`,
               ),

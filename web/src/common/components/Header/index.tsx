@@ -258,7 +258,12 @@ const Navigation = () => (
         <span>Radio Creștin</span>
       </a>
     </div>
-    <NavMenu />
+    <NavMenu>
+      {/* Phones have Share beside Site and Facebook (share_in_links) */}
+      <span className={styles.share_in_nav}>
+        <ShareOnSocial placement="nav" />
+      </span>
+    </NavMenu>
   </nav>
 );
 
@@ -338,10 +343,7 @@ const ContentLeft = () => {
   return (
     <div className={styles.left_content}>
       <div className={styles.np_card}>
-        <div className={styles.np_header}>
-          <span className={styles.live_dot} />
-          <span>În difuzare acum</span>
-        </div>
+        <div className={styles.np_header}>În difuzare acum</div>
         {songThumb ? (
           <div className={styles.container_img_plus_thumb}>
             {/* Desktop LCP candidate. Stays lazy so the CSS-hidden mobile
@@ -520,9 +522,16 @@ const ContentRight = () => {
   const togglePlay = () => {
     setPlaybackState(isActive ? PLAYBACK_STATE.STOPPED : PLAYBACK_STATE.STARTED);
   };
+  const playLabel = isConnecting ? "Se conectează…" : isActive ? "Pauză" : "Ascultă acum";
 
   const isUp = station.uptime?.is_up !== false;
   const listeners = station.total_listeners || 0;
+  const hasLinks = !!(
+    station.website ||
+    station.facebook_page_id ||
+    phoneUrl(station.phone) ||
+    whatsappUrl(station.whatsapp)
+  );
 
   // Two pills, two slots: desktop keeps the communal copy as the eyebrow
   // above the title; mobile gets a compact glanceable version (headphones +
@@ -627,56 +636,61 @@ const ContentRight = () => {
               reviewsStats={station.reviews_stats}
             />
           )}
-          {(station.website || station.facebook_page_id || phoneUrl(station.phone) || whatsappUrl(station.whatsapp)) && (
-            <span className={styles.meta_links}>
-              {!ctx.maintenance && <span className={styles.rating_divider} aria-hidden="true" />}
-              {station.website && (
-                <a
-                  className={styles.meta_link}
-                  href={withUtm(station.website)}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <GlobeIcon />
-                  Site
-                </a>
-              )}
-              {station.facebook_page_id && (
-                <a
-                  className={styles.meta_link}
-                  href={`https://www.facebook.com/${station.facebook_page_id}`}
-                  target="_blank"
-                  rel="noopener"
-                  title={`${station.title} pe Facebook`}
-                >
-                  <FacebookIcon />
-                  Facebook
-                </a>
-              )}
-              {phoneUrl(station.phone) && (
-                <a
-                  className={styles.meta_link}
-                  href={phoneUrl(station.phone)!}
-                  title={`Sună la ${station.title}`}
-                >
-                  <PhoneIcon />
-                  {station.phone}
-                </a>
-              )}
-              {whatsappUrl(station.whatsapp) && (
-                <a
-                  className={styles.meta_link}
-                  href={whatsappUrl(station.whatsapp)!}
-                  target="_blank"
-                  rel="noopener"
-                  title={`Scrie la ${station.title} pe WhatsApp (${station.whatsapp})`}
-                >
-                  <WhatsAppIcon />
-                  WhatsApp
-                </a>
-              )}
+          <span className={styles.meta_links}>
+            {hasLinks && !ctx.maintenance && (
+              <span className={styles.rating_divider} aria-hidden="true" />
+            )}
+            {station.website && (
+              <a
+                className={styles.meta_link}
+                href={withUtm(station.website)}
+                target="_blank"
+                rel="noopener"
+              >
+                <GlobeIcon />
+                Site
+              </a>
+            )}
+            {station.facebook_page_id && (
+              <a
+                className={styles.meta_link}
+                href={`https://www.facebook.com/${station.facebook_page_id}`}
+                target="_blank"
+                rel="noopener"
+                title={`${station.title} pe Facebook`}
+              >
+                <FacebookIcon />
+                Facebook
+              </a>
+            )}
+            {phoneUrl(station.phone) && (
+              <a
+                className={styles.meta_link}
+                href={phoneUrl(station.phone)!}
+                title={`Sună la ${station.title}`}
+              >
+                <PhoneIcon />
+                {station.phone}
+              </a>
+            )}
+            {whatsappUrl(station.whatsapp) && (
+              <a
+                className={styles.meta_link}
+                href={whatsappUrl(station.whatsapp)!}
+                target="_blank"
+                rel="noopener"
+                title={`Scrie la ${station.title} pe WhatsApp (${station.whatsapp})`}
+              >
+                <WhatsAppIcon />
+                WhatsApp
+              </a>
+            )}
+            {/* Phones: Share ends this line; wider screens have it among the
+                round buttons at the top (share_in_nav) and CSS hides this one */}
+            <span className={styles.share_in_links}>
+              <ShareOnSocial placement="links" />
             </span>
-          )}
+          </span>
         </div>
 
         {/* Always mounted so description-less stations keep the same hero height */}
@@ -706,7 +720,7 @@ const ContentRight = () => {
           <button
             className={styles.play_cta}
             onClick={togglePlay}
-            aria-label={isActive ? `Pune pe pauză ${station.title}` : `Ascultă ${station.title}`}
+            aria-label={`${playLabel} ${station.title}`}
           >
             {/* Fixed icon slot: every state renders in the same 18px stage so
                 label/icon swaps never nudge the layout */}
@@ -730,7 +744,7 @@ const ContentRight = () => {
                 <PlayIcon />
               )}
             </span>
-            {isConnecting ? "Se conectează…" : isActive ? "Pauză" : "Ascultă acum"}
+            {playLabel}
           </button>
         </div>
       </div>
@@ -752,9 +766,6 @@ const Header = () => {
       <div className={styles.content_section}>
         <ContentLeft />
         <ContentRight />
-      </div>
-      <div className={styles.share_on_social}>
-        <ShareOnSocial />
       </div>
     </header>
   );

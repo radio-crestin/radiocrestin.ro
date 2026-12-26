@@ -110,7 +110,8 @@ function Announcements({ inHome = false, inContent = false, className = "" }: An
     let cancelled = false;
     loadChunk().then((m) => {
       if (cancelled) return;
-      setSlot(CLEAR);
+      // The slot stays as it is until the card has decided for this snapshot (onSlot): opened
+      // here, an empty one would push the favourites down by its margin and back
       const current = card.current;
       if (current && current.container === slotRef.current) return current.show(snapshot);
       if (current) setTimeout(current.unmount);

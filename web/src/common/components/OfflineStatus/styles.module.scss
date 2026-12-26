@@ -19,6 +19,11 @@
     flex-shrink: 0;
   }
 
+  // #f87171 is 2.4:1 on a white card at this opacity. The player's label (small) sits on a bar that is dark in both themes.
+  :global(:root[data-theme="light"]) &:not([data-size="small"]) {
+    color: #b91c1c;
+  }
+
   &[data-size="small"] {
     font-size: 0.775rem;
     margin-top: 0;

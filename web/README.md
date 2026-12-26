@@ -51,7 +51,7 @@ npm run dev        # http://localhost:3005, against the production API
 |---|---|
 | `npm run dev` | Dev server on port 3005 |
 | `npm test` | Unit tests (Vitest) |
-| `npm run build` | The production build: station thumbnails, sitemap, `llms.txt`, the site in `dist/client/` and the Worker in `dist/server/`, then the source-map upload |
+| `npm run build` | The production build: station thumbnails, `llms.txt`, the site in `dist/client/` and the Worker in `dist/server/`, the sitemap of the built pages, then the source-map upload |
 | `npx astro build` | Just the site, offline-friendly (what CI runs) |
 | `npm run preview` | Serves the build (assets and Worker, in workerd) on port 3005; `npx wrangler dev` does the same on 8787 |
 | `npm run deploy` | Builds and deploys the Worker by hand (Workers Builds normally does this) |

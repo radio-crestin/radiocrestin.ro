@@ -145,8 +145,15 @@
 }
 
 .review_stars {
-  display: flex;
-  gap: 1px;
+  --star-size: 16px;
+  --star-gap: 1px;
+}
+
+.placeholder_stars {
+  width: 84px;
+  height: 16px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.2);
 }
 
 .review_date {

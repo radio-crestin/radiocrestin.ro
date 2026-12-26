@@ -4,6 +4,8 @@ from django.db.models import Q
 from django.urls import reverse
 from django.views import View
 from django.shortcuts import redirect, render
+from django.template import Context, Template
+from urllib.parse import quote, urlencode
 import json
 import logging
 import re
@@ -127,7 +129,8 @@ class ShareLinkRedirectView(View):
             return 'unknown'
     
     def get_android_install_page(self, desktop_url, google_play_url):
-        """Generate Android app installation HTML page"""
+        """Generate Android app installation HTML page. Both URLs carry what the visitor's link said, so Django's
+        template engine writes them: escaped for an attribute, and with escapejs inside the script."""
         html_template = """
 <!DOCTYPE html>
 <html lang="ro">
@@ -210,7 +213,7 @@ class ShareLinkRedirectView(View):
 <div class="buttons">
   <script>
     setTimeout(() => {
-      window.location = "{{ google_play_url }}"
+      window.location = "{{ google_play_url|escapejs }}"
     }, 500);
   </script>
   <a href="{{ google_play_url }}" class="google-play-button" style="display: inline-flex; align-items: center; height: 60px; min-width: 200px; padding: 0 20px 0 16px; background-color: #000000; border-radius: 8px; text-decoration: none; color: white; font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.25); transition: box-shadow 0.15s;">
@@ -230,7 +233,7 @@ class ShareLinkRedirectView(View):
 </body>
 </html>
 """
-        return html_template.replace('{{ desktop_url }}', desktop_url).replace('{{ google_play_url }}', google_play_url)
+        return Template(html_template).render(Context({'desktop_url': desktop_url, 'google_play_url': google_play_url}))
     
     def get(self, request, *args, **kwargs):
         """Process share link and redirect to appropriate destination"""
@@ -242,7 +245,7 @@ class ShareLinkRedirectView(View):
         # Build base redirect URL with station path
         base_url = 'https://www.radiocrestin.ro'
         if station_slug:
-            default_redirect = f"{base_url}/{station_slug}"
+            default_redirect = f"{base_url}/{quote(station_slug)}"
         else:
             default_redirect = base_url
         
@@ -293,12 +296,8 @@ class ShareLinkRedirectView(View):
         # Get ref parameter for tracking
         ref = request.GET.get('ref', 'share')
         
-        # Build target URL
-        base_url = 'https://www.radiocrestin.ro'
-        if station_slug:
-            target_url = f"{base_url}/{station_slug}?ref={ref}"
-        else:
-            target_url = f"{base_url}?ref={ref}"
+        # Build target URL (the path and ref come from the link: anyone can write them)
+        target_url = f"{default_redirect}?{urlencode({'ref': ref})}"
         
         # A song shared from the apps (`<slug>/melodie/<id>`) opens its page on the
         # website on every device: the page plays the station, opens the app and
@@ -317,7 +316,9 @@ class ShareLinkRedirectView(View):
         
         elif device_type == 'android':
             # Show Android installation page
-            google_play_url = f"market://details?id=com.radiocrestin.radio_crestin&url=radiocrestin%3A%2F%2F{station_slug}&referrer={ref}"
+            google_play_url = 'market://details?' + urlencode({
+                'id': 'com.radiocrestin.radio_crestin', 'url': f'radiocrestin://{station_slug}', 'referrer': ref,
+            })
             html_content = self.get_android_install_page(target_url, google_play_url)
             return HttpResponse(html_content, content_type='text/html')
         

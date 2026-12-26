@@ -16,7 +16,7 @@ import SparklesStar from "@/icons/SparklesStar";
 import { buildScoreSnapshot, MOST_PLAYED_PINNED, sortByScore } from "@/utils/stationScore";
 import type { StationSnapshot } from "@/utils/stationScore";
 import { createSearchMatcher } from "@/utils/fuzzySearch";
-import { trackSearchPerformed, trackSortChanged } from "@/utils/posthog";
+import { trackSearchPerformed, trackSortChanged } from "@/utils/events";
 
 type SortOption = "recommended" | "most_played" | "listeners" | "rating" | "alphabetical";
 
@@ -415,10 +415,10 @@ const Stations = () => {
           <button
             className={`${styles.sort_button} ${showSortDropdown ? styles.sort_button_open : ""}`}
             onClick={() => setShowSortDropdown(!showSortDropdown)}
-            aria-label="Sortează posturile"
+            aria-label={`Sortează posturile: ${SORT_LABELS[sortBy]}`}
           >
             {SortIcons[sortBy]({ size: 15 })}
-            <span>{SORT_LABELS[sortBy]}</span>
+            <span className={styles.sort_label}>{SORT_LABELS[sortBy]}</span>
             <span className={`${styles.chevron} ${showSortDropdown ? styles.chevron_open : ""}`}>
               <ChevronDown size={12} />
             </span>

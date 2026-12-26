@@ -35,6 +35,17 @@ make promote            # once verified, flips prerelease=false on the current
                         # tag so /releases/latest serves it to end users
 ```
 
+## The station list the app ships
+`assets/fallback-stations.json` is what a first launch shows until the API answers, and all it has while the
+API is down. Refresh it before each release, and commit it:
+
+```bash
+python3 scripts/update_fallback_stations.py            # from the API
+python3 scripts/update_fallback_stations.py --check    # exit 1 if stale
+```
+
+The Apple TV has [its own](#the-station-list-the-tv-app-ships).
+
 ## Step-by-step
 ```bash
 make release-help       # list every release target

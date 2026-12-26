@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { submitContact } from "@/services/submitContact";
-import { trackContactSubmitted } from "@/utils/posthog";
+import { trackContactSubmitted } from "@/utils/events";
 import ContactPage from "./ContactPage";
 import Field, { inputId, type StationOption } from "./Field";
 import ImagePicker from "./ImagePicker";

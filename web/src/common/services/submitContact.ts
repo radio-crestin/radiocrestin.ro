@@ -1,5 +1,5 @@
 import { CONTACT_API_URL } from "@/constants/constants";
-import { captureException } from "@/utils/posthog";
+import { captureException } from "@/utils/events";
 
 export type SubmitResult =
   | { status: "ok" }
