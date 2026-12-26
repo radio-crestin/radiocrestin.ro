@@ -5,13 +5,17 @@ limit, like the agreements' API. Its pages are the admin's account pages (the si
 for a visitor who isn't signed in yet. The old address, /parteneri/acces/<code>/, sends here (`old_link`)."""
 from allauth.account.internal.flows.login import record_authentication
 from django.contrib.auth import get_user_model, login, logout
+from django.contrib.auth.password_validation import CommonPasswordValidator, get_default_password_validators
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.views import View
-from django.views.decorators.cache import never_cache
+from django.views.decorators.cache import cache_control, never_cache
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.gzip import gzip_page
+from django.views.decorators.http import require_safe
 from django_ratelimit.core import get_usage
 
 from superapp.apps.radio_crestin.models import Agreement, AgreementKind
@@ -30,6 +34,19 @@ MISS_RATE = ('agreement-miss', '20/h')
 NO_CACHE = 'private, no-store'
 LOGIN_BACKEND = 'django.contrib.auth.backends.ModelBackend'
 LINK = 'partners/access/link.html'
+
+
+@require_safe
+@gzip_page
+@cache_control(public=True, max_age=24 * 60 * 60)
+def common_passwords(request):
+    """The passwords the server refuses as too common, one a line: the validators' own list (Django's, about 20,000),
+    so the sign-up's checklist (admin.js) says what the server will, with no password sent to ask."""
+    passwords = set()
+    for validator in get_default_password_validators():
+        if isinstance(validator, CommonPasswordValidator):
+            passwords |= validator.passwords
+    return HttpResponse('\n'.join(sorted(passwords)), content_type='text/plain; charset=utf-8')
 
 
 def old_link(request, code):

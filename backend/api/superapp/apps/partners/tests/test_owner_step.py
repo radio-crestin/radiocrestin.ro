@@ -1,8 +1,12 @@
 """The shorter owner step (RADIO-048): the owner and, for an organization, its representative on one page, the
 optional details folded away, and the password's rules ticked as one types. What is stored stays as it was with
 the two pages (an owner part, then a representative part), for an organization and for a person."""
+import json
+import subprocess
 from unittest.mock import patch
 
+from django.contrib.auth.password_validation import CommonPasswordValidator
+from django.contrib.staticfiles import finders
 from django.urls import reverse
 
 from superapp.apps.radio_crestin.models import StationOwner
@@ -118,7 +122,62 @@ class OwnerStepTests(PortalTestCase):
         self.assertIn('<details class="partner-fold" open>', page)
 
 
+# The checklist's script (admin.js) in Node, on a page with only the password, the email and the rules: types each
+# password and says which ones show the "common" rule as met, and every address asked for.
+CHECKLIST_JS = """
+const { script, list, passwords } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const field = (value) => ({ value, on: [], addEventListener(_, run) { this.on.push(run); } });
+const fields = { password: field(""), email: field("contact@radio-unu.test") };
+const rules = ["similar", "length", "common", "numeric"].map((rule) => {
+  const on = new Set();
+  return { dataset: { rule, min: "8" }, on, classList: { toggle: (name, yes) => (yes ? on.add(name) : on.delete(name)) } };
+});
+const checklist = { dataset: { for: "password", email: "email", common: "/list" }, querySelectorAll: () => rules };
+global.document = { readyState: "complete", addEventListener() {}, getElementById: (id) => fields[id],
+  querySelectorAll: () => [checklist] };
+const asked = [];
+global.fetch = async (...request) => {
+  asked.push(request);
+  if (list === null) throw new Error("offline");
+  return { ok: true, status: 200, text: async () => list };
+};
+const met = () => passwords.filter((password) => {
+  fields.password.value = password;
+  fields.password.on.forEach((run) => run());
+  return rules[2].on.has("is-met");
+});
+(0, eval)(script);
+const before = met();
+setTimeout(() => console.log(JSON.stringify({ before, after: met(), asked })), 0);
+"""
+
+
 class PasswordRulesTests(PortalTestCase):
+    def common_rule(self, passwords, served=None):
+        with open(finders.find('partners/admin.js'), encoding='utf-8') as script:
+            page = {'script': script.read(), 'list': served, 'passwords': passwords}
+        run = subprocess.run(['node', '-e', CHECKLIST_JS], input=json.dumps(page), capture_output=True, text=True,
+                             timeout=60, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return json.loads(run.stdout)
+
+    def test_a_password_the_server_finds_too_common_never_ticks_the_common_rule(self):
+        response = self.client.get(reverse('admin:partners_common_passwords'))  # nobody is signed in yet
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('max-age', response['Cache-Control'])
+        refused = sorted(CommonPasswordValidator().passwords)
+        for password in ('password123', 'football', 'sunshine1', 'password'):
+            self.assertIn(password, refused)
+        uncommon = ['munte-verde-42', 'Lumina din zori']
+        typed = [*refused, *(p.upper() for p in refused if p.isascii()), *(f' {p}  ' for p in refused), *uncommon]
+        result = self.common_rule(typed, response.content.decode())
+        self.assertEqual(result['after'], uncommon)
+        # Only the list is asked for, once: no password goes anywhere.
+        self.assertEqual(result['asked'], [['/list']])
+        # Until the list is here, or without it, nothing is promised.
+        self.assertEqual(result['before'], [])
+        self.assertEqual(self.common_rule(uncommon)['after'], [])
+
     def test_the_sign_up_lists_the_password_rules_to_tick(self):
         agreement = station_agreement('radio-unu')
         page = self.client.get(reverse('admin:partners_access', args=[agreement.code])).content.decode()
@@ -127,4 +186,5 @@ class PasswordRulesTests(PortalTestCase):
         for key in ('similar', 'length', 'common', 'numeric'):
             self.assertIn(f'data-rule="{key}"', rules)
         self.assertIn('data-min="8"', rules)
+        self.assertIn(f'data-common="{reverse("admin:partners_common_passwords")}"', rules)
         self.assertIn('partners/onboarding.css', page)
