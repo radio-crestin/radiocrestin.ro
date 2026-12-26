@@ -1,11 +1,13 @@
-// The site is static assets; this Worker runs only for the song links
-// (`run_worker_first` in wrangler.jsonc): `/<station-slug>/melodie/<song-id>/`.
-// It serves the station's page with the song's title, description and
+// The site's Worker (`main` in wrangler.jsonc). The site is static assets; this runs only for
+// the paths in `run_worker_first`: a shared song's link, `/<station-slug>/melodie/<song-id>/`,
+// answered here, and the pages Astro renders on the Worker (the old update links), passed on to it.
+// A song's link serves the station's page with the song's title, description and
 // artwork in its Open Graph and Twitter tags, so a shared link previews as
 // the song, and puts the song in the page for SharedSong to show at once.
 // Without the song (unknown id, API down) the station's page goes out as is,
 // and the page asks the API itself.
 
+import { handle as astroPage } from "@astrojs/cloudflare/handler";
 import {
   fetchSharedSong,
   parseSongPath,
@@ -18,9 +20,10 @@ import {
   type SharedSong,
 } from "../src/common/utils/songShare";
 
-interface Env {
+type AstroPage = typeof astroPage;
+type Env = Parameters<AstroPage>[1] & {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
-}
+};
 
 // The Workers runtime's streaming HTML rewriter, with the parts used here
 interface RewriterElement {
@@ -46,10 +49,10 @@ const SONG_TIMEOUT_MS = 2500;
 const SONG_CACHE_SECONDS = 24 * 60 * 60;
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, context: Parameters<AstroPage>[2]): Promise<Response> {
     const url = new URL(request.url);
     const link = parseSongPath(url.pathname);
-    if (!link) return env.ASSETS.fetch(request);
+    if (!link) return (await astroPage(request, env, context)) as Response;
 
     const canonicalPath = songPath(link);
     if (url.pathname !== canonicalPath) {
