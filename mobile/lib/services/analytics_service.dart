@@ -395,11 +395,17 @@ class AnalyticsService {
   }
 
   /// Identify user with persistent device ID.
+  ///
+  /// [formFactor] (`mobile`, `tv` or `desktop`) goes with every flag
+  /// request as `form_factor`, so a flag such as a default setting can
+  /// target phones, TVs or computers; Apple TV sends `tv`. It is not saved
+  /// on the person.
   Future<void> identify({
     required String userId,
     String? appVersion,
     String? buildNumber,
     String? platform,
+    String? formFactor,
   }) async {
     _userId = userId;
     _appVersion = appVersion ?? _appVersion;
@@ -413,14 +419,25 @@ class AnalyticsService {
     // from previous sessions. This generates a fresh anonymous ID which
     // identify() then links to the real userId.
     final currentId = await Posthog().getDistinctId();
+    final flagProperties = <String, Object>{
+      if (formFactor != null) 'form_factor': formFactor,
+    };
     if (currentId != userId) {
       await Posthog().reset();
+      // Before identify, whose flag reload then carries it; the SDK keeps
+      // it for the next launches' first flag load.
+      await Posthog().setPersonPropertiesForFlags(flagProperties,
+          reloadFeatureFlags: false);
       await Posthog().identify(userId: userId, userProperties: properties);
       _rememberSentPersonProperties(properties, replace: true);
     } else {
       // Identified on an earlier launch. Identifying again would send a
       // `$set` on every launch, so only changed properties go out.
       await _setPersonProperties(properties);
+      // Kept by the SDK already, but not by an install from before it was
+      // sent: it then applies from the next flag load.
+      await Posthog().setPersonPropertiesForFlags(flagProperties,
+          reloadFeatureFlags: false);
     }
     // Register device ID as a super property so it's on every event. The
     // reset above clears super properties, so `build_mode` goes again too.

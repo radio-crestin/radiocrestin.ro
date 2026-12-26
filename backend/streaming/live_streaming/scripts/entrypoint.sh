@@ -46,7 +46,7 @@ DVR_LIST_SIZE="${DVR_LIST_SIZE:-$((DVR_WINDOW_SECONDS / SEGMENT_DURATION))}"
 #              EXT-X-DISCONTINUITY) once it would put the PDT more than one
 #              segment ahead; shorter replays leave it ahead by at most that
 #              (PostHog pdt_stamp kind=replay/duplicate/resync).
-#   restart    end the run; ffmpeg_loop starts a new one 2 s later. The
+#   restart    end the run; ffmpeg_loop starts a new one 1 s later. The
 #              rewriter dates each new run exactly and withholds replayed
 #              segments, at the cost of one EXT-X-DISCONTINUITY per
 #              interruption. Set on the controller once telemetry says so.

@@ -543,8 +543,13 @@ SCRAPERS = {
 
 def _run_scrapers(scrapers_config: list, deadline: float | None = None) -> dict:
     """Run all configured scrapers in priority order and merge results.
-    No scraper is started after `deadline`."""
+    No scraper is started after `deadline`.
+
+    A server can count its listeners and name no song (RVE Oradea's
+    `songtitle` is empty): the count is kept, and without any title the
+    result is only that, with an empty `raw_title`."""
     results = []
+    listeners = None
     for cfg in sorted(scrapers_config, key=lambda c: -c.get("priority", 0)):
         if deadline is not None and time.time() >= deadline:
             break
@@ -560,7 +565,11 @@ def _run_scrapers(scrapers_config: list, deadline: float | None = None) -> dict:
         if not url:
             continue
         raw_result = scraper_fn(url)
-        if not raw_result or not raw_result.get("raw_title"):
+        if not raw_result:
+            continue
+        if listeners is None:
+            listeners = raw_result.get("listeners")
+        if not raw_result.get("raw_title"):
             continue
 
         # Some upstream APIs (e.g. Shoutcast servers populating `songtitle`
@@ -582,24 +591,21 @@ def _run_scrapers(scrapers_config: list, deadline: float | None = None) -> dict:
             "title": title,
             "artist": artist,
             "thumbnail_url": raw_result.get("thumbnail_url"),
-            "listeners": raw_result.get("listeners"),
             "priority": cfg.get("priority", 0),
             "dirty": cfg.get("dirty_metadata", True),
         })
 
     if not results:
-        return {}
+        return {} if listeners is None else {"raw_title": "", "listeners": listeners}
 
     # Merge by priority: highest priority first, fill missing fields from lower
-    merged = results[0].copy()
+    merged = {**results[0], "listeners": listeners}
     for r in results[1:]:
         if not merged.get("title") and r.get("title"):
             merged["title"] = r["title"]
             merged["artist"] = r.get("artist", "")
         if not merged.get("thumbnail_url") and r.get("thumbnail_url"):
             merged["thumbnail_url"] = r["thumbnail_url"]
-        if merged.get("listeners") is None and r.get("listeners") is not None:
-            merged["listeners"] = r["listeners"]
     return merged
 
 
@@ -673,6 +679,8 @@ class ReportClock:
         self._raw: str | None = None
         self._dating: Dating | None = None
         self._icy_used: IcySong | None = None
+        # The last song reported, for the scrapes that name none.
+        self.reported: dict | None = None
 
     def date(self, raw_title: str, icy: IcySong | None,
              now: float) -> Dating:
@@ -852,13 +860,21 @@ class Id3Reporter:
 def _scrape_and_report(clock: ReportClock, timestamp_source: str,
                        now: float) -> Dating | None:
     """Scraper mode: one scrape and its report; its dating, if it
-    reported."""
+    reported.
+
+    A scrape that only counts listeners still reports them: with the ICY
+    song, else with the last song reported, which keeps its start, else
+    (the station has named none since this pod started) without a song."""
     icy = _get_icy_current()
     result = _run_scrapers(_config.get("scrapers", []))
-    if not result and icy is not None:
-        result = _icy_result(icy.raw)
+    if not result.get("raw_title") and icy is not None:
+        result = {**_icy_result(icy.raw), "listeners": result.get("listeners")}
     if not result:
         return None
+    if result["raw_title"]:
+        clock.reported = result
+    elif clock.reported is not None:
+        result = {**clock.reported, "listeners": result["listeners"]}
     dating = clock.date(result["raw_title"], icy, now)
     if dating.scrape_dated_change:
         posthog_reporter.capture_event("scrape_dated_song_change", {
@@ -872,6 +888,23 @@ def _scrape_and_report(clock: ReportClock, timestamp_source: str,
     if response.get("success"):
         _remember_report(dating.icy, response, now)
     return dating
+
+
+def _watch(ts_source: str, clock: ReportClock, schedule: ScrapeSchedule,
+           id3_reporter: Id3Reporter, now: float) -> None:
+    """One look at the station, a few seconds after the last.
+
+    id3_metadata mode waits for the stream's titles. A stream that has none
+    (for a whole scrape interval) is watched as in scraper mode, else its
+    listeners would stay at the last count forever."""
+    icy = _get_icy_current()
+    if ts_source == "id3_metadata" and icy is not None:
+        id3_reporter.poll(icy, now)
+        schedule.scraped(None, now)
+    elif schedule.due(icy, now):
+        # Also catches any unknown/legacy ts_source
+        source = "scraper" if ts_source == "id3_metadata" else ts_source
+        schedule.scraped(_scrape_and_report(clock, source, now), now)
 
 
 def _latest_config_version() -> int:
@@ -933,6 +966,8 @@ def main():
     clock = ReportClock()
     schedule = ScrapeSchedule(interval)
     id3_reporter = Id3Reporter()
+    if ts_source == "id3_metadata":
+        schedule.scraped(None, time.time())  # the stream gets an interval to name a song
 
     while True:
         now = time.time()
@@ -949,13 +984,8 @@ def main():
                 schedule.interval = interval
                 print(f"scraper: config updated to v{_config_version}", flush=True)
 
-        if ts_source == "id3_metadata":
-            id3_reporter.poll(_get_icy_current(), now)
-            time.sleep(2)  # Poll id3 changes
-        else:  # scraper (periodic) — also catches any unknown/legacy ts_source
-            if schedule.due(_get_icy_current(), now):
-                schedule.scraped(_scrape_and_report(clock, ts_source, now), now)
-            time.sleep(2)  # Notice an ICY change promptly
+        _watch(ts_source, clock, schedule, id3_reporter, now)
+        time.sleep(2)  # Notice an ICY change promptly
 
 
 if __name__ == "__main__":

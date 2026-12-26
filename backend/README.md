@@ -133,7 +133,7 @@ backend/
 ├── streaming/              Live HLS streaming
 │   ├── controller.py       Starts and stops one live-streaming pod per station (Kubernetes API)
 │   ├── live_streaming/     The pod's image: FFmpeg + NGINX, with a dev player
-│   ├── station_listing.py  Lists the stations the controller should run
+│   ├── station_listing.py  Lists the live streams at live.radiocrestin.ro; a station without one opens its website page
 │   └── tests/
 ├── image_proxy/            cdn.radiocrestin.ro: resizes the images of our bucket, by path (its README)
 ├── station-thumbnails/     Original station artwork

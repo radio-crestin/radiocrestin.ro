@@ -195,7 +195,8 @@ class Stations(models.Model):
         """'' when the stream controller runs the station's live-streaming pod, so live.radiocrestin.ro serves its
         player and HLS playlists; otherwise why not, in words. The controller starts one for each station of the
         public `stations` query (enabled, public, on some platform) with live transcoding on (streaming/controller.py):
-        any other station's page and playlists there answer 404."""
+        any other station's playlists there answer 404, and its page opens the website's, if it shows there
+        (streaming/station_listing.py). StationStreamsQuerySet.playable says the same in SQL."""
         if not self.transcode_enabled:
             return _("Live transcoding is off.")
         if self.disabled:

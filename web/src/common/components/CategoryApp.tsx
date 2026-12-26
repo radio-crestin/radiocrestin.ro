@@ -8,7 +8,7 @@ import useUpdateContextMetadata from "@/hooks/useUpdateStationsMetadata";
 import StationItem from "@/components/StationItem";
 import RadioPlayer from "@/components/RadioPlayer";
 import type { IStation } from "@/models/Station";
-import { initPostHog } from "@/utils/posthog";
+import { initPostHog } from "@/utils/events";
 import { stationTitle } from "@/utils/seo";
 import MaintenanceNotice from "@/components/MaintenanceNotice";
 import type { IMaintenance } from "@/services/maintenance";

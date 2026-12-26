@@ -1,5 +1,6 @@
 """The partners' terms in the admin: each version (written as a draft, then published: the partners who accepted an
-earlier one are emailed, and it applies 30 days later) and every decision on one (read-only: the evidence)."""
+earlier one are emailed, and it applies 30 days later; or published quietly, for new partners only) and every decision
+on one (read-only: the evidence)."""
 import json
 
 from django import forms
@@ -13,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin
+from superapp.apps.admin_portal.components.inputs import RadioCards
 from superapp.apps.admin_portal.sites import superapp_admin_site
 from superapp.apps.admin_portal.ui import record_views
 from superapp.apps.admin_portal.ui.pages import DetailRow
@@ -82,7 +84,23 @@ class TermsVersionForm(forms.ModelForm):
 
 
 class PublishForm(forms.Form):
-    """Nothing to fill in: the dialog says who is emailed; publishing is the button."""
+    """Who is told: the partners who accepted an earlier version (`recipients` says who), or nobody."""
+
+    EMAIL, QUIET = 'email', 'quiet'
+    notify = forms.ChoiceField(
+        label=_('Who to notify'), initial=EMAIL,
+        choices=[(EMAIL, _('Email partners')), (QUIET, _("Don't notify anyone"))])
+
+    def __init__(self, *args, recipients: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['notify'].widget = RadioCards(choices=self.fields['notify'].choices, descriptions={
+            self.EMAIL: recipients,
+            self.QUIET: _('For wording-only changes. New partners accept this version. Existing partners stay on the '
+                          'version they accepted: no email, no banner and no acceptance after 30 days.')})
+
+    @property
+    def quiet(self) -> bool:
+        return self.cleaned_data['notify'] == self.QUIET
 
 
 @admin.register(TermsVersion, site=superapp_admin_site)
@@ -103,11 +121,11 @@ class TermsVersionAdmin(SuperAppModelAdmin):
     list_filter = ['kind']
     search_fields = ['title', 'version', 'summary']
     ordering = ['kind', '-published_at']
-    readonly_fields = ['published_at', 'effective_at', 'notified_at', 'reminded_at', 'consents_display']
+    readonly_fields = ['published_at', 'effective_at', 'notified_at', 'reminded_at', 'quiet', 'consents_display']
     fieldsets = [
         (None, {'fields': ['kind', 'version', 'title', 'url', 'summary']}),
         (_('Confirmations'), {'fields': ['consents', 'consents_display']}),
-        (_('Dates'), {'fields': ['published_at', 'effective_at', 'notified_at', 'reminded_at'],
+        (_('Dates'), {'fields': ['published_at', 'effective_at', 'notified_at', 'reminded_at', 'quiet'],
                       'classes': ('ui-aside',)}),
     ]
     ui_related = (
@@ -168,7 +186,8 @@ class TermsVersionAdmin(SuperAppModelAdmin):
         return [
             DetailRow(_('Accepted'), sum(1 for d in decided if d == TermsDecisionKind.ACCEPT)),
             DetailRow(_('Left'), sum(1 for d in decided if d in LEAVING)),
-            DetailRow(_('Not decided yet'), terms.eligible(obj).count()),
+            DetailRow(_('Email recipients'), _('None: published quietly')) if obj.quiet
+            else DetailRow(_('Not decided yet'), terms.eligible(obj).count()),
         ]
 
     def get_object_actions(self, request, obj):
@@ -194,39 +213,45 @@ class TermsVersionAdmin(SuperAppModelAdmin):
         return reverse(f'admin:partners_termsversion_{name}', args=(obj.pk,))
 
     def publish_view(self, request, object_id):
-        """"Publish terms": the dialog names who will be emailed; publishing emails them (30 a minute)."""
+        """"Publish terms": the dialog names who will be emailed; publishing emails them (30 a minute), or nobody
+        when it is quiet."""
         version = record_views.record_or_404(self, request, object_id)
         if not self.has_change_permission(request, version) or version.is_published or not version.summary.strip():
             raise PermissionDenied
         concerned = list(terms.eligible(version, at=timezone.now()))
-        form = PublishForm(request.POST if request.method == 'POST' else None)
+        form = PublishForm(request.POST if request.method == 'POST' else None, recipients=self._recipients(concerned))
         if request.method == 'POST' and form.is_valid():
             try:
-                ids = terms.publish(version)
+                ids = terms.publish(version, quiet=form.quiet)
             except terms.AlreadyPublished:
                 form.add_error(None, _("Another user has already published this version."))
             else:
                 queue_published(version, ids)
-                return record_views.saved_response(self, request, version, toast=str(_('Terms published')))
+                return record_views.saved_response(self, request, version, toast=str(
+                    _('Terms published, nobody notified') if form.quiet else _('Terms published')))
+        return record_views.dialog_response(request, {
+            **self.admin_site.each_context(request),
+            'title': _('Publish %(name)s?') % {'name': version.title},
+            'notice': _('You can’t edit the text after publication.'),
+            'form': form, 'url': self._url('publish', version),
+            'cancel': reverse('admin:partners_termsversion_change', args=(version.pk,)),
+            'submit': _('Publish terms'), 'opts': self.opts, 'original': version,
+        })
+
+    @staticmethod
+    def _recipients(concerned) -> str:
+        """What "Email partners" does: who is emailed, and what follows."""
         names = ', '.join(str(agreement) for agreement in concerned[:20])
         more = len(concerned) - 20
-        notice = ngettext(
+        found = ngettext(
             'Emails %(count)d partner who accepted an earlier version: %(names)s.',
             'Emails %(count)d partners who accepted an earlier version: %(names)s.', len(concerned),
         ) % {'count': len(concerned), 'names': names + (gettext(' and %(more)d more') % {'more': more} if more > 0
                                                          else '')} if concerned else \
             gettext("No emails will be sent because no partners have accepted a previous version.")
-        notice += ' ' + gettext("The new terms take effect in %(days)d days. We’ll send a reminder 7 days before "
-                                "then. Partners who keep their accounts until that date are deemed to have accepted "
-                                "the terms. You can’t edit the text after publication.") % {
-            'days': TACIT_DAYS}
-        return record_views.dialog_response(request, {
-            **self.admin_site.each_context(request),
-            'title': _('Publish %(name)s?') % {'name': version.title},
-            'notice': notice, 'form': form, 'url': self._url('publish', version),
-            'cancel': reverse('admin:partners_termsversion_change', args=(version.pk,)),
-            'submit': _('Publish terms'), 'opts': self.opts, 'original': version,
-        })
+        return found + ' ' + gettext("The new terms take effect in %(days)d days. We’ll send a reminder 7 days "
+                                     "before then. Partners who keep their accounts until that date are deemed to "
+                                     "have accepted the terms.") % {'days': TACIT_DAYS}
 
 
 @admin.register(TermsDecision, site=superapp_admin_site)

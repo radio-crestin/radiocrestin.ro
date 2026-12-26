@@ -60,6 +60,15 @@ struct HomeDisplay: Equatable, Codable {
 
     var layout: Layout = .rows
     var categories: Categories = .all
+
+    /// "Aranjare" until the listener picks one: PostHog's
+    /// `default-home-layout`, else rows (the phone and Android TV read the
+    /// same flag).
+    static let layoutDefault = SettingDefault(flagKey: "default-home-layout", builtIn: Layout.rows)
+    /// "Categorii" until the listener picks: `default-home-categories`,
+    /// else all of them.
+    static let categoriesDefault = SettingDefault(
+        flagKey: "default-home-categories", builtIn: Categories.all)
     /// `StationShelf.categoryKey`s "Ascunde unele" hides. Kept while
     /// another choice is on.
     var hiddenCategories: Set<String> = []
@@ -123,10 +132,17 @@ struct HomeDisplayStore {
     static let key = "tv.homeDisplay"
     let defaults: UserDefaults
 
+    /// The listener's layout and categories, or else the defaults from
+    /// PostHog.
     func load() -> HomeDisplay {
         guard let data = defaults.data(forKey: Self.key),
               let display = try? JSONDecoder().decode(HomeDisplay.self, from: data)
-        else { return HomeDisplay() }
+        else {
+            return HomeDisplay(
+                layout: HomeDisplay.layoutDefault.value(in: defaults),
+                categories: HomeDisplay.categoriesDefault.value(in: defaults)
+            )
+        }
         return display
     }
 

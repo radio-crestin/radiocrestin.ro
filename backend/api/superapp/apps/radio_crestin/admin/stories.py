@@ -5,6 +5,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppStackedInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
@@ -117,7 +118,7 @@ class StoryAdmin(SuperAppModelAdmin):
                 "Changing the slug starts every count again."), 'fields': [
                 'auto_open', ('every_days', 'every_actions'), 'max_shows',
             ]}),
-            (_('Who sees it'), {'classes': ['tab'], 'description': _(
+            (pgettext_lazy('a story', 'Who sees it'), {'classes': ['tab'], 'description': _(
                 "Everything active is in the public list; filters only decide where it is shown, they don't keep "
                 "it secret. Use the Preview status for unpublished stories."), 'fields': [
                 'platforms', 'countries_include', 'countries_exclude', 'locales',

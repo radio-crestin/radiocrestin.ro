@@ -18,6 +18,8 @@ export interface SharedSong {
   artist: string;
   /** The song's artwork, else its artist's picture; null with neither. */
   artworkUrl: string | null;
+  /** The song's own YouTube video; null when the API knows none. */
+  youtubeUrl: string | null;
 }
 
 export interface SongLink {
@@ -62,6 +64,46 @@ export const youtubeSearchUrl = (title: string, artist: string) => {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 };
 
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtu.be",
+]);
+
+/** `url` when it is an https link on YouTube, else null: a song's link is only ever followed there. */
+export const youtubeVideoUrl = (url: unknown): string | null => {
+  if (typeof url !== "string") return null;
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === "https:" && YOUTUBE_HOSTS.has(parsed.hostname) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+};
+
+export interface SongYoutubeLink {
+  url: string;
+  /** True for the song's own video, false for a search. */
+  isVideo: boolean;
+}
+
+/**
+ * Where a song's YouTube button goes: its own video when the API sends
+ * `youtube_url`, else YouTube's results for "title artist".
+ */
+export const songYoutubeLink = (
+  title: string,
+  artist: string,
+  youtubeUrl?: string | null,
+): SongYoutubeLink => {
+  const video = youtubeVideoUrl(youtubeUrl);
+  return video
+    ? { url: video, isVideo: true }
+    : { url: youtubeSearchUrl(title, artist), isVideo: false };
+};
+
 /** "Song – Artist pe Station", the shared link's title. */
 export const songShareTitle = (song: SharedSong, stationTitle: string) => {
   const name = song.artist ? `${song.name} – ${song.artist}` : song.name;
@@ -77,10 +119,32 @@ export const stationTitleFromPageTitle = (pageTitle: string) => {
   return title.endsWith(STATION_TITLE_SUFFIX) ? title.slice(0, -STATION_TITLE_SUFFIX.length) : "";
 };
 
+const SONG_FIELDS = "id name thumbnail_url artist { name thumbnail_url }";
+
 /** The public GraphQL API's song by id, as a cacheable GET. */
-export const songQueryUrl = (id: number) => {
-  const query = `{ songs_by_pk(id: ${Math.trunc(id)}) { id name thumbnail_url artist { name thumbnail_url } } }`;
+export const songQueryUrl = (id: number, withYoutubeUrl = true) => {
+  const fields = withYoutubeUrl ? `${SONG_FIELDS} youtube_url` : SONG_FIELDS;
+  const query = `{ songs_by_pk(id: ${Math.trunc(id)}) { ${fields} } }`;
   return `${GRAPHQL_URL}?query=${encodeURIComponent(query)}`;
+};
+
+/** Whether the API refused the query for not knowing `youtube_url` yet. */
+const lacksYoutubeUrl = (body: unknown) =>
+  ((body as { errors?: { message?: unknown }[] } | null)?.errors ?? []).some(
+    (error) => typeof error?.message === "string" && error.message.includes("youtube_url"),
+  );
+
+/**
+ * The song `id` from the public API, each answer read by `getJson` (null
+ * when unreachable). An API from before `youtube_url` refuses the query that
+ * names it; the song is then asked for without it.
+ */
+export const fetchSharedSong = async (
+  id: number,
+  getJson: (url: string) => Promise<unknown>,
+): Promise<SharedSong | null> => {
+  const body = await getJson(songQueryUrl(id));
+  return songFromResponse(lacksYoutubeUrl(body) ? await getJson(songQueryUrl(id, false)) : body);
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -96,6 +160,7 @@ export const songFromResponse = (body: unknown): SharedSong | null => {
     name: text(song.name),
     artist: text(artist.name),
     artworkUrl: text(song.thumbnail_url) || text(artist.thumbnail_url) || null,
+    youtubeUrl: youtubeVideoUrl(song.youtube_url),
   };
 };
 
@@ -117,6 +182,7 @@ export const songPageData = (song: SharedSong) =>
     name: song.name,
     thumbnail_url: song.artworkUrl,
     artist: { name: song.artist, thumbnail_url: null },
+    youtube_url: song.youtubeUrl,
   }).replace(/</g, "\\u003c");
 
 export const SONG_DATA_ELEMENT_ID = "rc-shared-song";

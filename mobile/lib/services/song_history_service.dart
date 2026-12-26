@@ -22,6 +22,9 @@ class SongHistoryItem {
   /// The song's moods' slugs (`categories`); null when the API doesn't
   /// say.
   final List<String>? songCategories;
+
+  /// The song's own YouTube video (`youtube_url`); null for most songs.
+  final String? songYoutubeUrl;
   final int? artistId;
   final String? artistName;
   final String? artistThumbnailUrl;
@@ -34,6 +37,7 @@ class SongHistoryItem {
     this.songThumbnailUrl,
     this.songHasLyrics,
     this.songCategories,
+    this.songYoutubeUrl,
     this.artistId,
     this.artistName,
     this.artistThumbnailUrl,
@@ -51,6 +55,10 @@ class SongHistoryItem {
       songHasLyrics: song?['has_lyrics'] as bool?,
       songCategories:
           (song?['categories'] as List?)?.whereType<String>().toList(),
+      songYoutubeUrl: switch (song?['youtube_url']) {
+        final String url => url,
+        _ => null,
+      },
       artistId: artist?['id'] as int?,
       artistName: artist?['name'] as String?,
       artistThumbnailUrl: artist?['thumbnail_url'] as String?,
@@ -85,6 +93,7 @@ class SongHistoryItem {
                 'thumbnail_url': songThumbnailUrl,
                 'has_lyrics': songHasLyrics,
                 'categories': songCategories,
+                'youtube_url': songYoutubeUrl,
                 'artist': artistId == null || artistName == null
                     ? null
                     : {

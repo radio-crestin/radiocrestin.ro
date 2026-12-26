@@ -29,6 +29,7 @@ from typing import Any
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import router, transaction
+from django.utils.module_loading import import_string
 
 from .context import current
 from .models import AuditEvent, AuditOutbox, Category, Result
@@ -110,8 +111,12 @@ def client_address(request: Any) -> str | None:
     ``REMOTE_ADDR``, unless the connection comes from a proxy listed in ``SUPERAPP_AUDIT_TRUSTED_PROXIES`` (networks,
     e.g. ``["10.0.0.0/24"]``): then the right-most ``X-Forwarded-For`` entry that is not itself a trusted proxy (the
     proxy appends the address it saw; entries further left are whatever the client sent). Without the setting the
-    header is never believed.
+    header is never believed. ``SUPERAPP_AUDIT_CLIENT_ADDRESS`` (a function's dotted path, taking the request) replaces
+    this with the project's own answer.
     """
+    resolver = getattr(settings, "SUPERAPP_AUDIT_CLIENT_ADDRESS", None)
+    if resolver:
+        return import_string(resolver)(request) or None
     meta = getattr(request, "META", {}) or {}
     remote = _ip(meta.get("REMOTE_ADDR"))
     trusted = _networks("SUPERAPP_AUDIT_TRUSTED_PROXIES")

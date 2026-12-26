@@ -35,6 +35,17 @@ make promote            # once verified, flips prerelease=false on the current
                         # tag so /releases/latest serves it to end users
 ```
 
+## The station list the app ships
+`assets/fallback-stations.json` is what a first launch shows until the API answers, and all it has while the
+API is down. Refresh it before each release, and commit it:
+
+```bash
+python3 scripts/update_fallback_stations.py            # from the API
+python3 scripts/update_fallback_stations.py --check    # exit 1 if stale
+```
+
+The Apple TV has [its own](#the-station-list-the-tv-app-ships).
+
 ## Step-by-step
 ```bash
 make release-help       # list every release target
@@ -62,7 +73,9 @@ The release artifacts use stable filenames so the GitHub
 `/releases/latest/download/<file>` redirect works. Web, backend and app share one
 version and one release per version ([root README](../../README.md#-releases)); a
 release becomes "latest" only once the app's downloads are attached
-(`make promote` runs [`scripts/release/promote.sh`](../../scripts/release/promote.sh)).
+(`make promote` runs [`scripts/release/promote.sh`](../../scripts/release/promote.sh),
+which refuses a release without its narrated video). A release that ships no app build gets
+its video with `make release-video` at the root.
 
 | Platform | Download |
 |----------|----------|

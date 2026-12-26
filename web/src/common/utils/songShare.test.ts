@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fetchSharedSong,
   parseSongLink,
   parseSongPath,
   songFromPageData,
@@ -8,14 +9,22 @@ import {
   songPath,
   songQueryUrl,
   songShareTitle,
+  songYoutubeLink,
   stationTitleFromPageTitle,
   youtubeSearchUrl,
+  youtubeVideoUrl,
   type SharedSong,
 } from "./songShare";
 import { stationTitle } from "./seo";
 import { appLink, platformOf } from "./appLink";
 
-const song: SharedSong = { id: 12345, name: "Chiar dacă munții", artist: "Diana Scridon", artworkUrl: "https://cdn/x.webp" };
+const song: SharedSong = {
+  id: 12345,
+  name: "Chiar dacă munții",
+  artist: "Diana Scridon",
+  artworkUrl: "https://cdn/x.webp",
+  youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+};
 
 describe("parseSongPath", () => {
   it("reads the station and the song, with or without the trailing slash", () => {
@@ -61,6 +70,31 @@ describe("youtubeSearchUrl", () => {
   });
 });
 
+describe("songYoutubeLink", () => {
+  it("opens the song's own video when the API sends one", () => {
+    expect(songYoutubeLink("Aleluia", "Grup", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual({
+      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      isVideo: true,
+    });
+  });
+
+  it("searches without one, or for a link that does not go to YouTube over https", () => {
+    const search = { url: youtubeSearchUrl("Aleluia", "Grup"), isVideo: false };
+    expect(songYoutubeLink("Aleluia", "Grup")).toEqual(search);
+    expect(songYoutubeLink("Aleluia", "Grup", null)).toEqual(search);
+    expect(songYoutubeLink("Aleluia", "Grup", "")).toEqual(search);
+    expect(songYoutubeLink("Aleluia", "Grup", "http://www.youtube.com/watch?v=dQw4w9WgXcQ")).toEqual(search);
+    expect(songYoutubeLink("Aleluia", "Grup", "https://youtube.com.evil.example/watch?v=x")).toEqual(search);
+    expect(songYoutubeLink("Aleluia", "Grup", "javascript:alert(1)")).toEqual(search);
+  });
+
+  it("takes YouTube's other hosts", () => {
+    expect(youtubeVideoUrl("https://youtu.be/dQw4w9WgXcQ")).toBe("https://youtu.be/dQw4w9WgXcQ");
+    expect(youtubeVideoUrl("https://music.youtube.com/watch?v=dQw4w9WgXcQ")).not.toBeNull();
+    expect(youtubeVideoUrl(42)).toBeNull();
+  });
+});
+
 describe("songShareTitle", () => {
   it("names the song, its artist and the station", () => {
     expect(songShareTitle(song, "Radio Gosen")).toBe("Chiar dacă munții – Diana Scridon pe Radio Gosen");
@@ -83,7 +117,23 @@ describe("song data", () => {
         songs_by_pk: { id: 5, name: " Aleluia ", thumbnail_url: null, artist: { name: "Grup", thumbnail_url: "https://a.webp" } },
       },
     };
-    expect(songFromResponse(body)).toEqual({ id: 5, name: "Aleluia", artist: "Grup", artworkUrl: "https://a.webp" });
+    expect(songFromResponse(body)).toEqual({
+      id: 5,
+      name: "Aleluia",
+      artist: "Grup",
+      artworkUrl: "https://a.webp",
+      youtubeUrl: null,
+    });
+  });
+
+  it("keeps the song's YouTube video, only when it is a YouTube link", () => {
+    const answer = (youtube_url: unknown) => ({
+      data: { songs_by_pk: { id: 5, name: "Aleluia", thumbnail_url: null, artist: null, youtube_url } },
+    });
+    expect(songFromResponse(answer("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))?.youtubeUrl).toBe(
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    );
+    expect(songFromResponse(answer("https://evil.example/watch?v=x"))?.youtubeUrl).toBeNull();
   });
 
   it("has no song for an unknown id or a nameless song", () => {
@@ -103,6 +153,48 @@ describe("song data", () => {
 
   it("asks the API for one song by id", () => {
     expect(decodeURIComponent(songQueryUrl(12))).toContain("songs_by_pk(id: 12)");
+    expect(decodeURIComponent(songQueryUrl(12))).toContain("youtube_url");
+    expect(decodeURIComponent(songQueryUrl(12, false))).not.toContain("youtube_url");
+  });
+});
+
+describe("fetchSharedSong", () => {
+  const found = { data: { songs_by_pk: { id: 5, name: "Aleluia", artist: null, youtube_url: null } } };
+  // What the API answered before it had the field
+  const unknownField = {
+    data: null,
+    errors: [{ message: "Cannot query field 'youtube_url' on type 'SongType'." }],
+  };
+  const fakeApi = (...answers: unknown[]) => {
+    const urls: string[] = [];
+    const getJson = async (url: string) => {
+      urls.push(decodeURIComponent(url));
+      return answers[urls.length - 1];
+    };
+    return { urls, getJson };
+  };
+
+  it("asks once when the API knows youtube_url", async () => {
+    const api = fakeApi(found);
+    expect((await fetchSharedSong(5, api.getJson))?.name).toBe("Aleluia");
+    expect(api.urls).toHaveLength(1);
+    expect(api.urls[0]).toContain("youtube_url");
+  });
+
+  it("asks again without youtube_url when the API does not know it", async () => {
+    const api = fakeApi(unknownField, found);
+    expect(await fetchSharedSong(5, api.getJson)).toMatchObject({ id: 5, youtubeUrl: null });
+    expect(api.urls).toHaveLength(2);
+    expect(api.urls[1]).not.toContain("youtube_url");
+  });
+
+  it("does not ask again for any other answer", async () => {
+    const api = fakeApi({ errors: [{ message: "boom" }] });
+    expect(await fetchSharedSong(5, api.getJson)).toBeNull();
+    expect(api.urls).toHaveLength(1);
+    const unreachable = fakeApi(null);
+    expect(await fetchSharedSong(5, unreachable.getJson)).toBeNull();
+    expect(unreachable.urls).toHaveLength(1);
   });
 });
 

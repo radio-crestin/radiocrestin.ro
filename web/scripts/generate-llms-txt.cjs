@@ -21,7 +21,8 @@ async function generateLlmsTxt() {
     }
 
     const data = await response.json();
-    stations = data.data?.stations || [];
+    // The stations the site shows, as isShownOnWeb (src/common/services/getStations.ts): the others have no page.
+    stations = (data.data?.stations || []).filter((s) => !Array.isArray(s.platforms) || s.platforms.includes("web"));
 
     if (stations.length === 0) {
       throw new Error("Empty stations list from API");

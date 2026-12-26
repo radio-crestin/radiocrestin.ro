@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// launches as a language, or as "off", and given to each new video that
 /// has it; until the listener chooses, libmpv's own pick stands.
 abstract final class VideoSubtitles {
-  static const _savedKey = 'tv.subtitleLanguage';
+  /// Where the choice is kept: a language ("en"), or "off".
+  static const savedKey = 'tv.subtitleLanguage';
   static const _off = 'off';
 
   /// The tracks a listener picks among: real ones, not libmpv's "auto"
@@ -50,7 +51,7 @@ abstract final class VideoSubtitles {
   /// libmpv's pick.
   static SubtitleTrack? savedChoice(
       SharedPreferences? prefs, List<SubtitleTrack> tracks) {
-    final saved = prefs?.getString(_savedKey);
+    final saved = prefs?.getString(savedKey);
     if (saved == null) return null;
     if (saved == _off) return SubtitleTrack.no();
     for (final t in tracks) {
@@ -59,11 +60,16 @@ abstract final class VideoSubtitles {
     return null;
   }
 
+  /// Keeps [track]'s language, or "off". A track without a language can't
+  /// be found again in another video: the choice before it stays.
   static Future<void> save(
       SharedPreferences? prefs, SubtitleTrack track) async {
+    if (!isShown(track)) {
+      await prefs?.setString(savedKey, _off);
+      return;
+    }
     final language = baseLanguage(track.language);
-    await prefs?.setString(
-        _savedKey, isShown(track) && language != null ? language : _off);
+    if (language != null) await prefs?.setString(savedKey, language);
   }
 
   /// A finished (VOD) WebVTT playlist's segments as one WebVTT document,

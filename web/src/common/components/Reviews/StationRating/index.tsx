@@ -5,7 +5,7 @@ import ReviewModal from "@/components/Reviews/ReviewModal";
 import ReviewsListModal from "@/components/Reviews/ReviewsListModal";
 import ReviewsModalShell from "@/components/Reviews/ReviewsModalShell";
 import { roPlural } from "@/utils";
-import { getStationReviews } from "@/services/getStations";
+import { loadedReviews, loadReviews } from "@/components/Reviews/loadedReviews";
 import { stationTitle as stationPageTitle, stationReviewsTitle } from "@/utils/seo";
 import type { IReview, IReviewsStats } from "@/models/Station";
 
@@ -55,10 +55,14 @@ const StationRating: React.FC<StationRatingProps> = ({
     if (!pathEndsWith("/reviews")) {
       window.history.pushState(null, "", `/${slug}/reviews/`);
     }
-    setIsLoadingReviews(true);
+    // Opens with the reviews the page has; the placeholders are only for a
+    // visitor who gets here before them (the /reviews/ link).
+    const known = loadedReviews(stationId);
+    setReviews(known ?? []);
+    setIsLoadingReviews(!known);
 
-    const fetchedReviews = await getStationReviews(stationId);
-    setReviews(fetchedReviews);
+    const fetchedReviews = await loadReviews(stationId);
+    if (fetchedReviews.length > 0 || !known) setReviews(fetchedReviews);
     setIsLoadingReviews(false);
   }, [stationId, slug]);
 

@@ -53,6 +53,28 @@ while True:  # like nginx: keeps running (and reopening on USR1)
 """
 
 
+class ParseTests(unittest.TestCase):
+    """Only a listener's requests are counted: those with a session id that isn't the dev player's."""
+
+    @staticmethod
+    def parse(query, session_id):
+        return lm._parse_log_line(
+            f'1.2.3.4 - - [30/Oct/2026:14:46:00 +0000] "GET /index.m3u8{query} HTTP/1.1" 200 1 "-" "ua" '
+            f'session_id="{session_id}" ref="-" real_ip="-" cf_ip="-"')
+
+    def test_a_listener_is_counted(self):
+        self.assertEqual(self.parse("?s=abc", "abc")["session_id"], "abc")
+
+    def test_a_check_and_the_dev_player_are_not(self):
+        self.assertIsNone(self.parse("?ref=dev-player", "-"))
+        self.assertIsNone(self.parse("?ref=dev-player&s=dev-user", "dev-user"))  # a page open since before
+
+    def test_the_dev_player_sends_no_session_id(self):
+        page = (SCRIPTS.parent / "player.html").read_text(encoding="utf-8")
+        self.assertNotIn("p.set('s'", page)
+        self.assertIn("p.set('ref','dev-player')", page)
+
+
 class RotateTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

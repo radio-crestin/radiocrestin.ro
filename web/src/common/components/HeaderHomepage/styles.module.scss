@@ -199,21 +199,22 @@
   }
 
   // Radar ping: a ring swelling off the dot's edge that dissolves as it
-  // grows — a coral disc scaling out from under the dot, which draws the old
-  // box-shadow spread's ring (not the smudgy scale(2.6) clone of the base
-  // red). Transform/opacity only, so it runs on the compositor: animating
+  // grows — a light green disc scaling out from under the dot, which draws the old
+  // box-shadow spread's ring (not the smudgy scale(2.6) clone of the dot
+  // itself). Transform/opacity only, so it runs on the compositor: animating
   // box-shadow repainted the hero every frame and kept ~400 MB of GPU memory
   // resident in Chrome for as long as the page stayed open. The gradient's
   // soft rim stands in for the box-shadow blur.
   &::before {
-    background: radial-gradient(closest-side, rgb(248, 113, 113) 80%, rgba(248, 113, 113, 0));
+    background: radial-gradient(closest-side, rgb(74, 222, 128) 80%, rgba(74, 222, 128, 0));
     opacity: 0;
     animation: livePing 1.8s ease-out infinite;
   }
 
-  // The dot itself, stacked above the ping
+  // The dot itself, stacked above the ping. Green: a red one beside a status
+  // reads as "the station is down"
   &::after {
-    background: #f43f3f;
+    background: #34c77b;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -224,8 +225,8 @@
 }
 
 @keyframes livePing {
-  // Brighter than the dot itself: a translucent ring of the base red goes
-  // muddy-maroon over dark surfaces, while the lifted coral stays a glow
+  // Brighter than the dot itself: a translucent ring of the dot's own green
+  // goes muddy over dark surfaces, while the lighter one stays a glow
   0% {
     opacity: 0.55;
     transform: scale(1);
@@ -591,3 +592,38 @@
   }
 }
 
+
+// Winter (December to February): cold light and a few stars in the corner, in
+// place of the warm glows. Lighter than the station header's scene on purpose
+:global(html[data-season="winter"]) .container {
+  --glow: 62% 62% at 100% 0;
+  background:
+    url("./winter/stars-dark.svg?no-inline") 0 0 / 100% 100% no-repeat,
+    radial-gradient(var(--glow), rgb(95 131 189 / 0.34), transparent),
+    var(--bg-header-container);
+
+  @include mixinHelper.onTablet {
+    --glow: 130% 44% at 100% 0;
+  }
+}
+
+:global(html[data-season="winter"][data-theme="light"]) .container {
+  --glow: 78% 95% at 100% 0;
+  background:
+    url("./winter/stars-light.svg?no-inline") 0 0 / 100% 100% no-repeat,
+    radial-gradient(var(--glow), rgb(126 176 228 / 0.68), rgb(126 176 228 / 0.28) 50%, transparent),
+    #f1f6fb;
+
+  @include mixinHelper.onTablet {
+    --glow: 135% 52% at 100% 0;
+  }
+}
+
+:global(html[data-season="winter"]) .decor {
+  display: none;
+}
+
+// A shade darker, so the words read on blue as well as they did on cream
+:global(html[data-season="winter"][data-theme="light"]) .title_accent {
+  background-image: linear-gradient(115deg, #cc6c00 0%, #ba5b00 100%);
+}

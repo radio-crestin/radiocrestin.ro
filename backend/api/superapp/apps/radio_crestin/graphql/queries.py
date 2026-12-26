@@ -171,7 +171,7 @@ def _stations_base_queryset():
         # Prefetch station streams ordered by order field
         Prefetch(
             'station_streams',
-            queryset=StationStreams.objects.filter(enabled=True).order_by('order', 'id')
+            queryset=StationStreams.objects.playable().order_by('order', 'id')
         ),
         # Prefetch managed playlist items NEWEST-FIRST (highest
         # playlist_item_order, ties by highest id): apps display the newest
@@ -455,7 +455,7 @@ class Query:
             ).prefetch_related(
                 Prefetch(
                     'station_streams',
-                    queryset=StationStreams.objects.filter(enabled=True).order_by('order', 'id'),
+                    queryset=StationStreams.objects.playable().order_by('order', 'id'),
                 ),
                 # Exclude disabled playlist items so they never reach clients.
                 Prefetch(

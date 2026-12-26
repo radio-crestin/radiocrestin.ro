@@ -16,9 +16,10 @@ import { StoriesProvider } from "@/components/Story/StoriesBar";
 import type { StoryBubble } from "@/utils/stories";
 import type { IAnnouncementsSnapshot } from "@/models/Announcement";
 import StationReviewsSection from "@/components/Reviews/StationReviewsSection";
+import type { InitialReviews } from "@/components/Reviews/reviewPages";
 import { Context } from "@/context/ContextProvider";
-import type { IReview, IStation } from "@/models/Station";
-import { initPostHog } from "@/utils/posthog";
+import type { IStation } from "@/models/Station";
+import { initPostHog } from "@/utils/events";
 import { getPrepaintFavouriteStations } from "@/utils/prepaintFavourites";
 import { stationTitle } from "@/utils/seo";
 import { stationFirst } from "@/utils/announcements";
@@ -29,7 +30,7 @@ interface RadioAppProps {
   stations: IStation[];
   selectedStation?: IStation | null;
   showReviews?: boolean;
-  initialReviews?: IReview[];
+  initialReviews?: InitialReviews;
   /** Build-time announcements snapshot (every station's), rendered into the HTML. */
   announcements?: IAnnouncementsSnapshot;
   /** Build-time stories for the bar above the announcements. */
@@ -41,7 +42,7 @@ interface RadioAppProps {
 interface RadioContentProps {
   showReviews: boolean;
   initialStationId?: number;
-  initialReviews?: IReview[];
+  initialReviews?: InitialReviews;
 }
 
 function RadioContent({ showReviews, initialStationId, initialReviews }: RadioContentProps) {

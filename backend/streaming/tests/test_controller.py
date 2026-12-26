@@ -82,6 +82,17 @@ class TestBuildDeploymentSpec(unittest.TestCase):
         volume = dep.spec.template.spec.volumes[0]
         self.assertEqual(volume.name, "data")
         self.assertIsNotNone(volume.empty_dir)
+        self.assertIsNone(volume.empty_dir.medium)
+
+    def test_emptydir_medium_from_env(self):
+        before = controller.desired_resources()
+        with patch.object(controller, "EMPTYDIR_MEDIUM", "Memory"):
+            dep = controller.build_deployment_spec("test-station", "https://stream.example.com/live")
+            # A medium change rebuilds the pods (the annotation differs) ...
+            self.assertNotEqual(controller.desired_resources(), before)
+        self.assertEqual(dep.spec.template.spec.volumes[0].empty_dir.medium, "Memory")
+        # ... and no medium keeps the signature pods were built with.
+        self.assertNotIn("data-medium", before)
 
     def test_deployment_has_probes(self):
         dep = controller.build_deployment_spec("test-station", "https://stream.example.com/live")
@@ -160,8 +171,18 @@ class TestReadOnlyRoot(unittest.TestCase):
                          ["/data", "/tmp", "/tmp/nginx", "/var/lib/nginx/tmp", "/var/log/nginx"])
         writable = [v for v in pod.volumes if v.name.startswith("writable-")]
         self.assertEqual([v.empty_dir.size_limit for v in writable], ["256Mi", "16Mi", "64Mi", "16Mi"])
+        self.assertEqual([v.empty_dir.medium for v in writable], [None] * 4)
         self.assertTrue(controller.read_only_root_of(dep))
         self.assertFalse(controller.read_only_root_of(self._streamer(False)))
+
+    def test_memory_medium_moves_tmp_but_not_the_nginx_dirs(self):
+        with patch.object(controller, "EMPTYDIR_MEDIUM", "Memory"), patch.object(controller, "READ_ONLY_ROOT", True):
+            pod = self._streamer(True).spec.template.spec
+            listing = controller._writable_volumes(controller.LISTING_WRITABLE_PATHS)
+        media = {v.name: v.empty_dir.medium for v in pod.volumes if v.empty_dir}
+        self.assertEqual(media, {"data": "Memory", "writable-0": "Memory", "writable-1": None,
+                                 "writable-2": None, "writable-3": None})
+        self.assertEqual([v.empty_dir.medium for v in listing], [None])
 
     def test_switching_it_rolls_the_streamers(self):
         current = self._streamer(False)

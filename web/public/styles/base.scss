@@ -85,6 +85,17 @@ body {
   }
 }
 
+// mixinHelper.onNarrowMobile: the text gets the width, and the height it needs
+@media screen and (max-width: 350px) {
+  :root {
+    --station-card-pad-y: 12px;
+    --station-card-pad-x: 12px;
+    --station-card-gap: 12px;
+    --station-card-media: 56px;
+    --station-card-body: auto;
+  }
+}
+
 :root, :root[data-theme='dark'] {
   color-scheme: dark;
   --bg-body: #121212;

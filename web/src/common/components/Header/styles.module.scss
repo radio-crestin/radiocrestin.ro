@@ -142,21 +142,22 @@
   }
 
   // Radar ping: a ring swelling off the dot's edge that dissolves as it
-  // grows — a coral disc scaling out from under the dot, which draws the old
-  // box-shadow spread's ring (not the smudgy scale(2.6) clone of the base
-  // red). Transform/opacity only, so it runs on the compositor: animating
+  // grows — a light green disc scaling out from under the dot, which draws the old
+  // box-shadow spread's ring (not the smudgy scale(2.6) clone of the dot
+  // itself). Transform/opacity only, so it runs on the compositor: animating
   // box-shadow repainted the hero every frame and kept ~400 MB of GPU memory
   // resident in Chrome for as long as the page stayed open. The gradient's
   // soft rim stands in for the box-shadow blur.
   &::before {
-    background: radial-gradient(closest-side, rgb(248, 113, 113) 80%, rgba(248, 113, 113, 0));
+    background: radial-gradient(closest-side, rgb(74, 222, 128) 80%, rgba(74, 222, 128, 0));
     opacity: 0;
     animation: livePing 1.8s ease-out infinite;
   }
 
-  // The dot itself, stacked above the ping
+  // The dot itself, stacked above the ping. Green: a red one beside a status
+  // reads as "the station is down"
   &::after {
-    background: #f43f3f;
+    background: #34c77b;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -167,8 +168,8 @@
 }
 
 @keyframes livePing {
-  // Brighter than the dot itself: a translucent ring of the base red goes
-  // muddy-maroon over dark surfaces, while the lifted coral stays a glow
+  // Brighter than the dot itself: a translucent ring of the dot's own green
+  // goes muddy over dark surfaces, while the lighter one stays a glow
   0% {
     opacity: 0.55;
     transform: scale(1);
@@ -208,21 +209,10 @@
   }
 
   .np_header {
-    display: flex;
-    align-items: center;
-    gap: 9px;
     padding: 2px 4px 14px;
     font-size: 14px;
     font-weight: 700;
-
-    span {
-      color: var(--text-color);
-    }
-
-    .live_dot {
-      width: 8px;
-      height: 8px;
-    }
+    color: var(--text-color);
   }
 
   .container_img_plus_thumb {
@@ -339,22 +329,12 @@
 }
 
 
-.share_on_social {
-  position: absolute;
-  bottom: 60px;
-  right: max(35px, calc(50% - 615px));
-  width: fit-content;
-  z-index: 1;
+// Phones: Share stands beside Site and Facebook instead (share_in_links)
+.share_in_nav {
+  display: contents;
 
   @include mixinHelper.onTablet {
-    // relative (not static) keeps the row above the wash without moving it
-    position: relative;
-    bottom: auto;
-    right: auto;
-    width: auto;
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 22px;
+    display: none;
   }
 }
 
@@ -892,6 +872,16 @@
         justify-content: center;
         align-items: center;
         gap: 8px 16px;
+        // Share's menu centers on this line
+        position: relative;
+      }
+    }
+
+    .share_in_links {
+      display: none;
+
+      @include mixinHelper.onTablet {
+        display: contents;
       }
     }
 
@@ -970,4 +960,33 @@
     opacity: 0;
     transform: translateY(5px);
   }
+}
+
+/* ── Winter (December to February, html[data-season="winter"]) ──
+   A winter sky with a full moon and stars, and a snow bank with a lit cottage
+   in the bottom right corner. The sky's colours are CSS, so they are there at
+   first paint; the drawing is one still SVG per theme, as the frame's
+   background: no layer of its own, loaded only in winter. It is drawn at the
+   frame's size and moves the moon and the stars clear of the text by itself
+   (media queries inside the SVG). */
+:global(html[data-season="winter"]) .container {
+  background:
+    url("./winter/sky-dark.svg?no-inline") 0 0 / 100% 100% no-repeat,
+    linear-gradient(#121a2c, #1a263c 60%, #26354f);
+
+  @include mixinHelper.onTablet {
+    // Room for the cottage under the play button
+    padding-bottom: 64px;
+  }
+}
+
+:global(html[data-season="winter"][data-theme="light"]) .container {
+  background:
+    url("./winter/sky-light.svg?no-inline") 0 0 / 100% 100% no-repeat,
+    linear-gradient(#dcebf8, #f1f6f8 65%, #fffaf0);
+}
+
+// Over a blue sky the station's colours turn muddy: only a hint of them stays
+:global(html[data-season="winter"]) .wash {
+  opacity: 0.3;
 }

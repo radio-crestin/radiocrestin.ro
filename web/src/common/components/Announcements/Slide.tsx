@@ -183,7 +183,7 @@ const Slide = ({
         <div className={styles.meta}>
           <CategoryTag announcement={a} />
         </div>
-        <h3 className={styles.title}>{a.title}</h3>
+        <h2 className={styles.title}>{a.title}</h2>
         {hasBodyText(a.body_html) && <p className={styles.body} dangerouslySetInnerHTML={{ __html: a.body_html }} />}
       </div>
       <div className={styles.side}>

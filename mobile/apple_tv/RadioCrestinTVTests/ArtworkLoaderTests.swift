@@ -48,12 +48,12 @@ final class ArtworkLoaderTests: XCTestCase {
         let loader = makeLoader()
         let logo = url("logo")
         StubArtworkProtocol.serve(.picture, at: logo)
-        XCTAssertNil(loader.cachedImage(for: [logo]))
+        XCTAssertNil(loader.anyCachedImage(for: [logo]))
 
         let loaded = await loader.image(for: [logo])
 
         XCTAssertNotNil(loaded)
-        XCTAssertTrue(loader.cachedImage(for: [logo]) === loaded)
+        XCTAssertTrue(loader.anyCachedImage(for: [logo]) === loaded)
     }
 
     func test_memory_can_be_emptied() async {
@@ -64,7 +64,7 @@ final class ArtworkLoaderTests: XCTestCase {
 
         loader.removeAllImages()
 
-        XCTAssertNil(loader.cachedImage(for: [logo]))
+        XCTAssertNil(loader.anyCachedImage(for: [logo]))
     }
 
     func test_the_app_lets_its_pictures_go_on_a_memory_warning() async throws {
@@ -75,14 +75,14 @@ final class ArtworkLoaderTests: XCTestCase {
         let loader = ArtworkLoader.shared
         let loaded = await loader.image(for: file)
         XCTAssertNotNil(loaded)
-        XCTAssertNotNil(loader.cachedImage(for: [file]))
+        XCTAssertNotNil(loader.anyCachedImage(for: [file]))
 
         NotificationCenter.default.post(
             name: UIApplication.didReceiveMemoryWarningNotification,
             object: nil
         )
 
-        let emptied = await eventually { loader.cachedImage(for: [file]) == nil }
+        let emptied = await eventually { loader.anyCachedImage(for: [file]) == nil }
         XCTAssertTrue(emptied)
     }
 
@@ -99,7 +99,7 @@ final class ArtworkLoaderTests: XCTestCase {
 
         XCTAssertNotNil(image)
         XCTAssertEqual(StubArtworkProtocol.order, [cover, logo])
-        XCTAssertTrue(loader.cachedImage(for: [cover, logo]) === image)
+        XCTAssertTrue(loader.anyCachedImage(for: [cover, logo]) === image)
     }
 
     func test_the_song_cover_wins_over_the_logo() async {
@@ -116,21 +116,10 @@ final class ArtworkLoaderTests: XCTestCase {
         XCTAssertFalse(image === logoImage)
     }
 
-    /// The logo in memory must not show for a moment before the cover
-    /// that is meant to cover it.
-    func test_a_logo_in_memory_waits_for_a_cover_not_yet_tried() async {
-        let loader = makeLoader()
-        let cover = url("cover")
-        let logo = url("logo")
-        StubArtworkProtocol.serve(.picture, at: logo)
-        _ = await loader.image(for: logo)
-
-        XCTAssertNil(loader.cachedImage(for: [cover, logo]))
-    }
-
-    /// The system's Now Playing would rather show the logo than nothing
-    /// while the cover loads.
-    func test_any_picture_in_memory_can_show_while_the_cover_loads() async {
+    /// The station's logo shows until the song's picture has loaded, rather
+    /// than nothing (the user: "display it until the song thumbnail is
+    /// loaded").
+    func test_the_logo_in_memory_shows_while_the_cover_loads() async {
         let loader = makeLoader()
         let cover = url("cover")
         let logo = url("logo")
@@ -164,7 +153,56 @@ final class ArtworkLoaderTests: XCTestCase {
         let image = await loader.image(for: [cover, logo])
 
         XCTAssertNil(image)
-        XCTAssertNil(loader.cachedImage(for: [cover, logo]))
+        XCTAssertNil(loader.anyCachedImage(for: [cover, logo]))
+    }
+
+    // MARK: - Stations' logos
+
+    func test_preloaded_logos_are_in_memory_each_loaded_once() async {
+        let loader = makeLoader()
+        let logos = (1...6).map { url("logo\($0)") }
+        logos.forEach { StubArtworkProtocol.serve(.picture, at: $0) }
+
+        await loader.preload(logos: logos)
+        await loader.preload(logos: logos)
+
+        XCTAssertTrue(logos.allSatisfy { loader.anyCachedImage(for: [$0]) != nil })
+        XCTAssertTrue(logos.allSatisfy { StubArtworkProtocol.requests(for: $0) == 1 })
+    }
+
+    /// A logo a card loaded before the preload is kept, not loaded again.
+    func test_a_logo_already_loaded_is_kept_without_a_second_download() async {
+        let loader = makeLoader()
+        let logo = url("logo")
+        StubArtworkProtocol.serve(.picture, at: logo)
+        let loaded = await loader.image(for: logo)
+
+        await loader.preload(logos: [logo])
+
+        XCTAssertEqual(StubArtworkProtocol.requests(for: logo), 1)
+        XCTAssertTrue(loader.anyCachedImage(for: [logo]) === loaded)
+    }
+
+    func test_a_memory_warning_lets_the_logos_go_too() async {
+        let loader = makeLoader()
+        let logo = url("logo")
+        StubArtworkProtocol.serve(.picture, at: logo)
+        await loader.preload(logos: [logo])
+
+        loader.removeAllImages()
+
+        XCTAssertNil(loader.anyCachedImage(for: [logo]))
+    }
+
+    func test_a_refused_logo_is_not_preloaded_again() async {
+        let loader = makeLoader()
+        let logo = url("logo")
+        StubArtworkProtocol.serve(.status(404), at: logo)
+
+        await loader.preload(logos: [logo])
+        await loader.preload(logos: [logo])
+
+        XCTAssertEqual(StubArtworkProtocol.requests(for: logo), 1)
     }
 
     // MARK: - Refusals and faults

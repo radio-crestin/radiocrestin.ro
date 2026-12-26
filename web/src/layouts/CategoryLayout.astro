@@ -3,6 +3,7 @@ import BaseLayout from "./BaseLayout.astro";
 import { roPlural } from "@/utils";
 import CategoryApp from "@/components/CategoryApp";
 import FooterLinks from "@/components/FooterLinks";
+import { jsonLd } from "@/utils/seo";
 import { SITE_URL } from "@/constants/constants";
 import type { IStation } from "@/models/Station";
 import type { IMaintenance } from "@/services/maintenance";
@@ -54,7 +55,7 @@ const categorySlugs = groupStations.map((s) => s.slug);
 const count = groupStations.length;
 const countLabel = roPlural(count, "post", "posturi");
 
-const itemListSchema = JSON.stringify({
+const itemListSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: h1,
@@ -67,7 +68,7 @@ const itemListSchema = JSON.stringify({
   })),
 });
 
-const breadcrumbSchema = JSON.stringify({
+const breadcrumbSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
@@ -87,7 +88,7 @@ const breadcrumbSchema = JSON.stringify({
 });
 
 // Google accepts a small HTML subset (incl. <a>) inside acceptedAnswer.text.
-const faqSchema = JSON.stringify({
+const faqSchema = jsonLd({
   "@context": "https://schema.org",
   "@type": "FAQPage",
   mainEntity: faqs.map((faq) => ({

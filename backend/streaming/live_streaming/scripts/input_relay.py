@@ -25,10 +25,17 @@ audio, so a stall delays both alike.
 
 Usage: input_relay.py URL   (audio on stdout, log lines on stderr)
 
-Exit codes: 0 ffmpeg closed the pipe, 1 the upstream stayed unreachable
-(ffmpeg then ends and ffmpeg_loop restarts both), 2 usage, 3 the relay
-cannot read this upstream but ffmpeg may (a playlist, an ICY status line,
-a TLS setup or URL it does not support, on every attempt): it writes
+An unreachable upstream (a refused or silent connection, HTTP 404 while
+the station's encoder reconnects to its server) is retried for as long as
+it lasts, a few seconds apart at most, and so is an unexpected error: ffmpeg
+waits on the pipe and its run goes on, one continuous stream, when the
+station is back. (The relay used to give up after 3 attempts: ffmpeg then
+ended, and the restart, with its backoff of up to 20 s and a new run in the
+playlist, came on top of the outage.)
+
+Exit codes: 0 ffmpeg closed the pipe, 2 usage, 3 the relay cannot read this
+upstream but ffmpeg may (a playlist, an ICY status line, a TLS setup or URL
+it does not support, on its first UNSUPPORTED_ATTEMPTS attempts): it writes
 RELAY_UNSUPPORTED_FLAG and the next runs let ffmpeg read the URL itself.
 """
 
@@ -54,12 +61,20 @@ except ImportError:  # posthog missing outside the pod
 
 # Like ffmpeg's -rw_timeout: no data for this long ends a connection.
 READ_TIMEOUT = float(os.environ.get("RELAY_READ_TIMEOUT", "10"))
-# Waits before the 2nd and 3rd attempt after a failed one; the 1st is
-# immediate. Then the relay gives up, as ffmpeg does with
-# -reconnect_delay_max 4 (it waits 0, 1 and 3 s; the next wait, 7 s, is
-# past the max).
+# Waits after the 1st, 2nd, ... failed attempt in a row; the last one
+# repeats for as long as the upstream stays down, so the stream is back at
+# most that long after the station. The 1st attempt after a connection
+# that ended is immediate.
 RETRY_DELAYS = tuple(float(s) for s in os.environ.get(
-    "RELAY_RETRY_DELAYS", "1,3").split(",") if s)
+    "RELAY_RETRY_DELAYS", "0.5,1,2").split(",") if s)
+# Only an upstream unreadable on this many attempts in a row, before any
+# audio, is left to ffmpeg (a single odd answer is not).
+UNSUPPORTED_ATTEMPTS = 3
+# Of the failed attempts in a row, these many are reported (log, PostHog)
+# one by one, then one a minute: a station down for hours, or one that hangs
+# up on every connection, is retried every 2 s.
+REPORTED_FAILURES = 3
+QUIET_SECONDS = 60
 # A connection that gave audio, then went silent for READ_TIMEOUT or
 # lasted this long, did not fail: the retries start over, as ffmpeg's do
 # after a read. So a source frozen for minutes, whose mount answers every
@@ -369,6 +384,27 @@ def _kbps(response):
         return None
 
 
+class Quiet:
+    """Which reports of a run of failed attempts to make: the first
+    REPORTED_FAILURES, then one every QUIET_SECONDS."""
+
+    def __init__(self):
+        self._asked = 0
+        self._reported_at = 0.0
+
+    def allows(self) -> bool:
+        now = time.monotonic()
+        self._asked += 1
+        if (self._asked > REPORTED_FAILURES
+                and now - self._reported_at < QUIET_SECONDS):
+            return False
+        self._reported_at = now
+        return True
+
+    def reset(self):
+        self._asked = 0
+
+
 class Relay:
     def __init__(self, url: str, audio):
         self.url = url
@@ -379,8 +415,13 @@ class Relay:
         # When ffmpeg got its last bytes: a reconnect whose burst was all
         # dropped does not end the silence.
         self.audio_at = None
+        # Apart, so the reconnect that ends an outage is always reported.
+        self._quiet_failures = Quiet()
+        self._quiet_reconnects = Quiet()
 
     def run(self) -> int:
+        """Relays until ffmpeg is gone (BrokenPipeError) or the upstream is
+        one only ffmpeg reads; never gives up on an unreachable one."""
         failures = 0  # failed attempts in a row
         unsupported = 0  # of them, the latest in a row only ffmpeg may read
         while True:
@@ -392,25 +433,46 @@ class Relay:
                 if not self.forwarded:
                     reason = _unsupported_reason(e)
                 unsupported = unsupported + 1 if reason else 0
-                _log(f"connect failed ({_describe(e)})")
+                self._attempt_failed(
+                    f"connect failed ({_describe(e)}), "
+                    f"{failures + 1} failed in a row")
+            except Exception as e:  # noqa: BLE001 - a bug must not end the stream
+                unsupported = 0
+                self._unexpected(e)
             else:
                 unsupported = 0
                 try:
                     healthy = self._pump(response)
+                except BrokenPipeError:
+                    raise
+                except Exception as e:  # noqa: BLE001
+                    self._unexpected(e)
+                    healthy = False
                 finally:
                     response.close()
                 if healthy:
                     failures = 0
                     continue
-            if failures >= len(RETRY_DELAYS):
-                # On every attempt, so not a passing glitch.
-                if unsupported > failures:
-                    return self._unsupported(reason)
-                _log(f"upstream unreachable after {failures + 1} attempts, "
-                     "giving up")
-                return 1
-            time.sleep(RETRY_DELAYS[failures])
+            # Every attempt so far, so not a passing glitch.
+            if unsupported >= UNSUPPORTED_ATTEMPTS and unsupported > failures:
+                return self._unsupported(reason)
+            time.sleep(RETRY_DELAYS[min(failures, len(RETRY_DELAYS) - 1)])
             failures += 1
+
+    def _attempt_failed(self, message: str) -> bool:
+        """Logs why an attempt or a connection ended. Whether it did: not
+        every one while the upstream stays down."""
+        reported = self._quiet_failures.allows()
+        if reported:
+            _log(message)
+        return reported
+
+    def _unexpected(self, e: Exception):
+        """An error the relay does not expect: logged and reported, then
+        handled as a failed attempt, so ffmpeg keeps its input."""
+        if self._attempt_failed(f"unexpected {_describe(e)}, reconnecting") \
+                and posthog_reporter is not None:
+            posthog_reporter.capture_exception(e, {"component": "input_relay"})
 
     def _pump(self, response) -> bool:
         """Forwards one connection until it ends. Whether it did not fail:
@@ -426,6 +488,7 @@ class Relay:
                  f"{titles})")
         connected_at = time.monotonic()
         gave_audio = timed_out = False
+        ended = "the upstream closed the connection"
         # Without audio until this connection's first bytes; reported once
         # they are placed (a connection that gave nothing is not).
         silent_s = None
@@ -434,7 +497,6 @@ class Relay:
             while True:
                 data = response.read1(READ_SIZE)
                 if not data:
-                    _log("the upstream closed the connection, reconnecting")
                     break
                 now = time.monotonic()
                 if reconnect and not gave_audio:
@@ -454,12 +516,17 @@ class Relay:
             raise
         except (OSError, http.client.HTTPException) as e:
             timed_out = isinstance(e, (socket.timeout, TimeoutError))
-            _log(f"{_describe(e)}, reconnecting")
+            ended = _describe(e)
         self._write(self.trimmer.connection_ended())
         if not reported and gave_audio:
             self._report_reconnect(silent_s, response)
-        return gave_audio and (
+        healthy = gave_audio and (
             timed_out or time.monotonic() - connected_at >= STABLE_SECONDS)
+        if healthy:
+            self._quiet_failures.reset()
+            self._quiet_reconnects.reset()
+        self._attempt_failed(f"{ended}, reconnecting")
+        return healthy
 
     def _titles_read(self, blocks: list[bytes]):
         for block in blocks:
@@ -473,6 +540,8 @@ class Relay:
             self.audio_at = time.monotonic()
 
     def _report_reconnect(self, silent_s: float, response):
+        if not self._quiet_reconnects.allows():
+            return
         trimmed = self.trimmer.trimmed
         kbps = _kbps(response)
         trimmed_s = (round(trimmed * 8 / (kbps * 1000), 2)

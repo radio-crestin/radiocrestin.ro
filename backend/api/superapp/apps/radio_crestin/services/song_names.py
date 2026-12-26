@@ -15,8 +15,10 @@ songs table in December 2026 (242,064 rows, one in three broken), each with the 
   ("Irina Radis Aleluia e cantarea mea");
 - the artist repeated in the title: "Puiu Chibici & Grupul Mesia - Israel";
 - spacing around punctuation: "Sunny Tranca ,Cristina Chirigut și RPC Kid", "Razvan Reste,Dodo Danciu&Sarah Handaric";
-- the word "și" its station's server sent as "?i" ("Jeanina Iva?cu - Astazi vin ?i"); other lost letters are
-  found in the names we have (song_variants.py);
+- the letters a station's server lost, sent as "?" or as pieces of their bytes (rve-viena: "Nu va teme?i", "Astazi
+  vin ?i"; "VestiČ?i azi pretutindeni"), put back where only one letter makes a Romanian word (`_lost_letters_back`,
+  assets/romanian_words.txt): not "î?i" ("îți", "își"), "?i-am", a word we do not know, nor a "?" after a word. In
+  names they are found in the names we have (song_variants.py);
 - ă, ș and ț a station's software left out, its code page lacking them (rve-hunedoara: "Vin Srbtorile De Crciun"),
   put back in words that are no words without them (`_letters_back`, assets/lost_letter_words.txt);
 - the Name in the Orthodox spelling: we write "Isus", endings and case kept ("Iisuse, Tu ești viața mea"), in
@@ -30,20 +32,29 @@ worker, which renames the song after it has heard it (song_recordings.py).
 """
 import functools
 import html
+import itertools
 import re
 import unicodedata
 from pathlib import Path
 from typing import Callable, Optional
 
-# UTF-8 read as Windows-1252, sequence by sequence: a whole string is undone at once (repaired), but a
-# server that also lost bytes leaves pieces ("PersonalitÄ?È?i").
+# A letter a server certainly lost, while its word is looked up (_lost_letters_back); private-use characters, that no
+# station sends. LOST_COMMA: "ș" or "ț"; LOST_HAT: "â" or "î"; LOST_LETTER: any of ours.
+LOST_COMMA, LOST_HAT, LOST_LETTER = '\ue000', '\ue001', '\ue002'
+LOST = {'?': 'ăâîșț', LOST_COMMA: 'șț', LOST_HAT: 'âî', LOST_LETTER: 'ăâîșț'}
+# UTF-8 read as Windows-1252 or Windows-1250 (Central European), sequence by sequence: a whole string is undone at
+# once (_decoded), but a server that also lost bytes leaves pieces ("PersonalitÄ?È?i", "CĂ˘Č?tigaČ?i").
 MOJIBAKE = {
     'Ä\x83': 'ă', 'Äƒ': 'ă', 'Ä\x82': 'Ă', 'Ä‚': 'Ă', 'Ã¢': 'â', 'Ã‚': 'Â', 'Ã®': 'î', 'ÃŽ': 'Î',
     'È\x99': 'ș', 'È™': 'ș', 'È\x98': 'Ș', 'È˜': 'Ș', 'È\x9b': 'ț', 'È›': 'ț', 'È\x9a': 'Ț', 'Èš': 'Ț',
     'ÅŸ': 'ș', 'Åž': 'Ș', 'Å£': 'ț', 'Å¢': 'Ț', 'Ã©': 'é', 'Ã¨': 'è', 'Ã¡': 'á', 'Ã¶': 'ö', 'Ã¼': 'ü',
-    'â€™': '’', 'â€˜': '‘', 'â€œ': '“', 'â€\x9d': '”', 'â€“': '–', 'â€”': '—', 'Ä?': 'ă', 'È?': '?', 'Ã?': '?',
+    'â€™': '’', 'â€˜': '‘', 'â€œ': '“', 'â€\x9d': '”', 'â€“': '–', 'â€”': '—', 'Ä?': 'ă', 'È?': LOST_COMMA, 'Ã?': LOST_HAT,
+    'Č™': 'ș', 'Č\x98': 'Ș', 'Č›': 'ț', 'Čš': 'Ț', 'Č?': LOST_COMMA, 'Ĺź': 'ș', 'Ĺž': 'Ș', 'ĹŁ': 'ț', 'Ĺ˘': 'Ț',
+    'Ă˘': 'â', 'Ă‚': 'Â', 'Ă®': 'î', 'ĂŽ': 'Î',
 }
 MOJIBAKE_RE = re.compile('|'.join(re.escape(piece) for piece in sorted(MOJIBAKE, key=len, reverse=True)))
+# "Ă?ngeri", "Ă?mpărat": the first byte of "â" or "î", not the "Ă" of a question in capitals ("ACASĂ?").
+LOST_HAT_PIECE = re.compile(r'(?<![A-ZĂÂÎȘȚ])Ă\?(?=[^\W\d_])')
 # Windows-1252 punctuation read as Latin-1 control characters; other control characters are dropped.
 CONTROL = {'\x91': '‘', '\x92': '’', '\x93': '“', '\x94': '”', '\x96': '–', '\x97': '—'}
 CONTROL_RE = re.compile(r'[\x00-\x1f\x7f-\x9f]')
@@ -165,32 +176,118 @@ def _sentence_case(text: str, min_words: int = 3) -> str:
     return ' '.join(w[:1].upper() + w[1:] if w.casefold().strip('.,!?;:') in CAPITALIZED else w for w in words)
 
 
+def _decoded(text: str) -> str:
+    """`text` read in the encoding it was written in, each letter whose bytes are lost as one of LOST."""
+    text = MOJIBAKE_RE.sub(lambda m: MOJIBAKE[m.group(0)], _undo_double_utf8(html.unescape(text)))
+    text = re.sub(r'\s\ufffd\s', ' – ', LOST_HAT_PIECE.sub(LOST_HAT, text))
+    return re.sub(r'(?<=\w)\ufffd(?=s\b)', '’', text).replace('\ufffd', LOST_LETTER)
+
+
 def repaired(text: str) -> str:
     """Text a station's server encoded wrong, put right (see the module's list)."""
-    text = _undo_double_utf8(html.unescape(text))
-    text = MOJIBAKE_RE.sub(lambda m: MOJIBAKE[m.group(0)], text)
-    text = CONTROL_RE.sub(lambda m: CONTROL.get(m.group(0), ''), text)
-    text = re.sub(r'\s\ufffd\s', ' – ', text)
-    text = re.sub(r'(?<=\w)\ufffd(?=s\b)', '’', text).replace('\ufffd', '?')
+    text = CONTROL_RE.sub(lambda m: CONTROL.get(m.group(0), ''), _lost_as_marks(_decoded(text)))
     return WEB_ADDRESS.sub(' ', text.translate(CEDILLA))
+
+
+def lost_letters(title: Optional[str], artist: Optional[str]) -> int:
+    """How many letters a server lost the two may still hold (a question's "?" counts too)."""
+    return len(re.findall('[?\ufffd˘®Č]', f'{title or ""}{artist or ""}'))
+
+
+def _lost_as_marks(text: str) -> str:
+    return re.sub(f'[{LOST_COMMA}{LOST_HAT}{LOST_LETTER}]', '?', text)
+
+
+# Romanian words with ă, â, î, ș or ț. The module needs only the standard library (tests/test_song_names.py), so its
+# assets are found by its path: api/assets/.
+ASSETS = Path(__file__).resolve().parents[4] / 'assets'
+ROMANIAN_WORDS = ASSETS / 'romanian_words.txt'
+WITHOUT_MARKS = str.maketrans('ăâîșț', 'aaist')
+INNER_HAT = re.compile(r'(?<=\w)î(?=\w)')
+WORD_WITH_LOST = re.compile(f'(?:[^\\W\\d_]|[{"".join(LOST)}])+')
+NAME_LETTERS = 5     # a name's word this long is taken for the Romanian word it is
+MAX_LOST_LETTERS = 5     # in one word: each is tried as four letters
+# "?i" alone: "și" (Latin-1 has no ș or ț). Before or after a hyphen it may be "ți" ("?i-am", "aminte?te-?i").
+LOST_SI = re.compile(f'(?<![\\w?’\'-])[?{LOST_COMMA}{LOST_LETTER}]([iI])(?![\\w?’\'-])')
+
+
+@functools.cache
+def _romanian_words() -> dict[str, list[str]]:
+    """The words of ROMANIAN_WORDS by how they are written without marks."""
+    found: dict[str, list[str]] = {}
+    for line in ROMANIAN_WORDS.read_text(encoding='utf-8').splitlines():
+        if line and not line.startswith('#'):
+            found.setdefault(line.translate(WITHOUT_MARKS), []).append(line)
+    return found
+
+
+def _the_lost_letters(word: str, text_has: frozenset[str]) -> Optional[str]:
+    """The letters `word` (in small letters) lost, in order, when every Romanian word it can be has the same ones
+    there; else None. The other letters may be sent without their marks ("sfatuie?ti", "Împara?ia"), but not ones the
+    text has elsewhere (`text_has`): its server sends those."""
+    lost = [at for at, letter in enumerate(word) if letter in LOST]
+    if len(lost) > MAX_LOST_LETTERS or len(lost) == len(word):
+        return None
+
+    def may_be(sent: str, letter: str) -> bool:
+        if sent in LOST:
+            return letter in LOST[sent]
+        if sent in 'âî':
+            return letter in 'âî'
+        return sent == letter or (sent == letter.translate(WITHOUT_MARKS) and letter not in text_has)
+
+    found = set()
+    # "Dobînde?te": before 1993 an "î" inside a word, now written "â".
+    spellings = {word.translate(WITHOUT_MARKS), INNER_HAT.sub('a', word).translate(WITHOUT_MARKS)}
+    for spelling, letters in itertools.product(spellings, itertools.product('aist', repeat=len(lost))):
+        plain = list(spelling)
+        for at, letter in zip(lost, letters):
+            plain[at] = letter
+        for known in _romanian_words().get(''.join(plain), ()):
+            if all(map(may_be, word, known)):
+                found.add(''.join(known[at] for at in lost))
+    return found.pop() if len(found) == 1 else None
+
+
+def _lost_letters_back(text: str, is_name: bool = False) -> str:
+    """`text` (as _decoded reads it) with each letter its station's server lost, in the words where only one can be
+    it; the others as "?". Only the lost letters change, the rest stays as sent. A "?" after a word is a
+    question's. In a name (`is_name`) a short word with a capital is left to the names we have ("Pi?a" is anyone's)."""
+    text = text.translate(CEDILLA)
+    if not any(mark in text for mark in LOST):
+        return text
+    text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.string[:m.start()].strip() else 'Și', text)
+    text_has = frozenset('ăâî') if re.search('[ăĂ]', text) else frozenset('âî' if re.search('[âîÂÎ]', text) else '')
+
+    def word_back(match: re.Match) -> str:
+        word = match.group().rstrip('?')
+        if not any(mark in word for mark in LOST) or (back := _the_lost_letters(word.lower(), text_has)) is None:
+            return match.group()
+        if is_name and len(word) < NAME_LETTERS and not word.islower():
+            return match.group()
+        letters = [c for c in word if c not in LOST]
+        in_capitals = len(letters) > 1 and all(c.isupper() for c in letters)
+        first = not re.search(r'\w', text[:match.start()])
+        restored = iter(back)
+        word = ''.join((next(restored).upper() if in_capitals or (first and not at) else next(restored))
+                       if letter in LOST else letter for at, letter in enumerate(word))
+        return word + '?' * (len(match.group()) - len(word))
+
+    return _lost_as_marks(WORD_WITH_LOST.sub(word_back, text))
 
 
 def spaced(text: str) -> str:
     """No space before a comma and one after it (not inside "10,000"), spaces around "&", none inside
-    brackets."""
-    text = re.sub(r'\s+([,;!?])', r'\1', text)
+    brackets. A "?" before a letter is one a word lost ("pentru ?ara"): it keeps its space."""
+    text = re.sub(r'\s+([,;!]|\?(?![^\W\d_]))', r'\1', text)
     text = re.sub(r'([,;])(?!\s|\d)|(?<=\D)([,;])(?=\d)', lambda m: f'{m.group(1) or m.group(2)} ', text)
     text = re.sub(r'\s*&\s*', ' & ', text)
     text = re.sub(r'([(\[])\s+', r'\1', re.sub(r'\s+([)\]])', r'\1', text))
     return ' '.join(text.split()).strip(' ,;')
 
 
-# "?i": "și" with its "ș" lost by a station's server (Latin-1 has no ș or ț).
-LOST_SI = re.compile(r'(?<![\w?])\?([iI])(?![\w?])')
-
-
 def _tidy_text(text: Optional[str]) -> str:
-    text = LOST_SI.sub(lambda m: 'și' if m.group(1) == 'i' and m.start() else 'Și', repaired(str(text or '')).strip())
+    text = repaired(str(text or '')).strip()
     text = spaced(' '.join(text.replace(' _ ', ' - ').replace('_', ' ').split()))
     text = DURATION.sub('', LEADING_CLOCK.sub('', text))
     text = POSTED_BY.sub('', re.sub(r'\s*\(\s*\)', '', text))
@@ -445,9 +542,8 @@ def _hyphens_back(title: str) -> str:
     return re.sub(r" '(?=[sS] )", "'", LOST_HYPHEN.sub(joined, title))
 
 
-# Each word a station's software sends without ă, ș and ț, and the word it is ("nscut născut"). The module needs only
-# the standard library (tests/test_song_names.py), so it is found by its path: api/assets/.
-LOST_LETTER_WORDS = Path(__file__).resolve().parents[4] / 'assets' / 'lost_letter_words.txt'
+# Each word a station's software sends without ă, ș and ț, and the word it is ("nscut născut").
+LOST_LETTER_WORDS = ASSETS / 'lost_letter_words.txt'
 LOSABLE_LETTER = re.compile('[ăĂșȘțȚşŞţŢ]')
 # A word, not one beside a "?", a letter a server lost (song_variants._restored), nor one inside a number.
 LETTERED_WORD = re.compile(r'(?<![\w?])[^\W\d_]+(?![\w?])')
@@ -580,6 +676,16 @@ def _a_name(text: str) -> bool:
             and not re.search(r'[\d,]', text))
 
 
+HOLY_NAMES = CAPITALIZED - {'emanuel', 'israel'}     # which people and groups are named too
+
+
+def reads_as_swapped(title: str, artist: str) -> bool:
+    """Whether the title reads as a name and the artist as a title, not a group's ("Anelise Copil" | "Nu va temeți");
+    only a hint: song_variants._right_way_round looks at the songs of both."""
+    return (_a_name(title) and not HOLY_NAMES & set(title.casefold().split()) and not _names_only(artist)
+            and not GROUP_FIRST.match(_folded(artist)) and not ENSEMBLE_FIRST.match(_folded(artist)))
+
+
 def _a_phrase(text: str) -> bool:
     """Whether `text` reads as a title, not a name: capitalized, with two or more small words of three letters."""
     words = text.split()
@@ -592,7 +698,8 @@ def tidy(title: Optional[str], artist: Optional[str],
     """(title, artist) put right; title None when nothing in it is a song's title.
     `is_artist(name)`: whether `name` is a known artist's (song_variants.known_artist): one that many songs
     name as their artist and few as their title, so a station that swaps the two does not make one."""
-    title, artist = ' '.join(str(title or '').split()), ' '.join(str(artist or '').split())
+    title, artist = _decoded(' '.join(str(title or '').split())), _decoded(' '.join(str(artist or '').split()))
+    title, artist = _lost_letters_back(title), _lost_letters_back(artist, is_name=True)
     if (artist or '').count('(') > (artist or '').count(')') and (title or '').count(')') > (title or '').count('('):
         title, artist = f'{artist}-{title}', ''      # "DZPC - 079 (ASCULTA SI ADU" | "TI AMINTE)": split inside its brackets
     title, artist = _unquoted(title), _unquoted(artist)       # “Ce frumoase îți sunt picioarele (9 dec.)”

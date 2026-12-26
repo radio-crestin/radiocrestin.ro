@@ -1,11 +1,12 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from .stories import Story, StorySlide
 
 
 class StoryEventType(models.TextChoices):
-    VIEW = 'view', _('Opened')
+    VIEW = 'view', pgettext_lazy('a story', 'Opened')
     AUTO_OPEN = 'auto_open', _('Opened by itself')
     SLIDE_VIEW = 'slide_view', _('Slide seen')
     COMPLETE = 'complete', _('Watched to the end')

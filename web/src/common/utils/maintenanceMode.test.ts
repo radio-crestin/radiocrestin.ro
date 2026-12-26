@@ -58,22 +58,16 @@ describe("withoutLiveMetadata (stations while the API is in maintenance)", () =>
   });
 });
 
-describe("stationsAnswer (entering and leaving maintenance mode)", () => {
+describe("stationsAnswer (what an answer does to the page)", () => {
   it("enters maintenance when the API says so", () => {
-    expect(stationsAnswer({ fromApi: false, maintenance: INFO }, false)).toBe("maintenance");
-    expect(stationsAnswer({ fromApi: false, maintenance: INFO }, true)).toBe("maintenance");
+    expect(stationsAnswer({ fromApi: false, maintenance: INFO })).toBe("maintenance");
   });
 
-  it("stays as is in maintenance when the API can't be reached at all", () => {
-    expect(stationsAnswer({ fromApi: false, maintenance: null }, true)).toBe("keep");
+  it("keeps the page when the API can't be reached, in maintenance or not", () => {
+    expect(stationsAnswer({ fromApi: false, maintenance: null })).toBe("keep");
   });
 
-  it("applies the first normal answer, which ends maintenance", () => {
-    expect(stationsAnswer({ fromApi: true, maintenance: null }, true)).toBe("apply");
-  });
-
-  it("outside maintenance, behaves as before: an outage still applies the fallback", () => {
-    expect(stationsAnswer({ fromApi: false, maintenance: null }, false)).toBe("apply");
-    expect(stationsAnswer({ fromApi: true, maintenance: null }, false)).toBe("apply");
+  it("applies a normal answer, which also ends maintenance", () => {
+    expect(stationsAnswer({ fromApi: true, maintenance: null })).toBe("apply");
   });
 });

@@ -468,6 +468,17 @@
   color: #8f8f8f;
 }
 
+.expanded_retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #cfcfcf;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .expanded_page_link {
   font-size: 0.78rem;
   font-weight: 600;
@@ -575,7 +586,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #ff4d4d;
+  background: #34c77b;
   flex-shrink: 0;
   animation: liveBlink 1.6s ease-in-out infinite;
 }
@@ -599,7 +610,7 @@
   font-size: 0.64rem;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: #ff6b6b;
+  color: #34c77b;
 }
 
 .menu_live_label_off {
@@ -756,6 +767,10 @@
   color: inherit;
 }
 
+.ticker_copy {
+  color: inherit;
+}
+
 @keyframes tickerScroll {
   from {
     transform: translateX(0);
@@ -876,6 +891,32 @@
     }
   }
 
+}
+
+// No room for the logo beside three buttons: the station's name says more
+@include mixinHelper.onNarrowMobile {
+  .image_container {
+    display: none;
+  }
+
+  .station_info {
+    margin-left: 4px;
+    padding-right: 6px;
+  }
+
+  .song_ticker {
+    font-size: 0.8rem;
+  }
+
+  .play_button_container {
+    gap: 6px;
+    margin-right: 0;
+  }
+
+  .play_button {
+    width: 48px;
+    height: 48px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

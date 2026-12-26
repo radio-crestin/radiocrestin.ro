@@ -77,15 +77,15 @@ def tidy(title, artist):
     ('Doamne ,Tu esti bun ( live )', 'Elim', ('Doamne, Tu esti bun (live)', 'Elim')),
     # "și" sent as "?i" by a server without ș.
     ('Astazi vin ?i', 'Jeanina Iva?cu', ('Astazi vin și', 'Jeanina Iva?cu')),
-    ('?i totu?i', 'Grup', ('Și totu?i', 'Grup')),
+    ('?i totu?i', 'Grup', ('Și totuși', 'Grup')),
     ('Cine e ?', 'Grup', ('Cine e?', 'Grup')),
     # Text a server encoded wrong (songs played in the week to December 9, 2026).
-    ('PersonalitÄ?È?i remarcabile', 'Radio', ('Personalită?i remarcabile', None)),   # "Radio" is no artist
+    ('PersonalitÄ?È?i remarcabile', 'Radio', ('Personalități remarcabile', None)),   # "Radio" is no artist
     ('GÃ¢ndiÈ\x9bi-vÄ\x83 la lucrurile de sus', 'RVE', ('Gândiți-vă la lucrurile de sus', 'RVE')),
     ("Childrenâ€™s Song of the Nativity", 'Alexandra Kidgell', ('Children’s Song of the Nativity', 'Alexandra Kidgell')),
     ('Taina inimii \x96 Naomi si George Vartej', None, ('Naomi si George Vartej', 'Taina inimii')),
     ('O ce veste minunată\x83', 'Corul de copii Celest', ('O ce veste minunată', 'Corul de copii Celest')),
-    ('Canta\ufffdi toti de bucurie', 'Corul Betania', ('Canta?i toti de bucurie', 'Corul Betania')),
+    ('Canta\ufffdi toti de bucurie', 'Corul Betania', ('Cantați toti de bucurie', 'Corul Betania')),
     ('God\ufffds Gift To Us', 'Natalie Grant', ('God’s Gift To Us', 'Natalie Grant')),
     ('Joy To the World', 'FBCP Worship \ufffd Joy To the World', ('Joy To the World', 'FBCP Worship')),
     ('te laudam', 'Lucian &amp;Adelina', ('Te laudam', 'Lucian & Adelina')),
@@ -105,6 +105,49 @@ def tidy(title, artist):
 ])
 def test_a_stations_title_and_artist_are_put_right(title, artist, expected):
     assert tidy(title, artist) == expected
+
+
+@pytest.mark.parametrize('sent, title', [
+    # Sent by stations, December 2026: the "?" is the one letter that makes a Romanian word.
+    ('VestiČ?i azi pretutindeni', 'Vestiți azi pretutindeni'),
+    ('Nu va teme?i', 'Nu va temeți'),
+    ('CĂ˘Č?tigaČ?i prin Iubire', 'Câștigați prin Iubire'),
+    ('Cu bucurie să cĂ˘ntaČ?i', 'Cu bucurie să cântați'),
+    ('Ă?ngeri mii', 'Îngeri mii'),
+    ('O, Betleem, oraČ? micuČ?', 'O, Betleem, oraș micuț'),        # a letter's bytes, at a word's end too
+    ('?ngeri mii în ceruri cântă', 'Îngeri mii în ceruri cântă'),
+    ('?tiin?a și Biblia', 'Știința și Biblia'),
+    ('Cauta?i Împara?ia!', 'Cautați Împarația!'),                  # only the lost letters change
+    ('A?a cum e?ti Isus te cheama azi', 'Așa cum ești Isus te cheama azi'),
+    ('Dobînde?te în?elepciunea', 'Dobîndește înțelepciunea'),
+    ('Cin’ se roaga pentru ?ara', 'Cin’ se roaga pentru țara'),    # its space stays
+    ('LAUDA?I PE DOMNUL', 'Laudați pe Domnul'),
+    # More than one letter makes a word: "îți" and "își", "și-am" and "ți-am", "rău" and "râu".
+    ('Cine î?i aminte?te de Tine?', 'Cine î?i amintește de Tine?'),
+    ('?i-am cântat', '?i-am cântat'),
+    ('Un r?u de har', 'Un r?u de har'),
+    # No word we know, another language, a question.
+    ('Marire?ie', 'Marire?ie'),
+    ("I?ll Be Home for Christmas", "I?ll Be Home for Christmas"),
+    ('You Won?t Let Go', 'You Won?t Let Go'),
+    ('Ce mai astepti ? Vino acasa', 'Ce mai astepti? Vino acasa'),
+    ('Cine e?', 'Cine e?'),
+    ('VII ACASĂ?', 'VII ACASĂ?'),
+])
+def test_a_lost_letter_comes_back_where_only_one_makes_a_word(sent, title):
+    assert tidy(sent, 'Diana Pup') == (title, 'Diana Pup')
+
+
+@pytest.mark.parametrize('sent, artist', [
+    ('Cătălin Č?i Ramona Lup', 'Cătălin și Ramona Lup'),
+    ('Speran?a și Prietenii', 'Speranța și Prietenii'),
+    ('Ana Pi?a', 'Ana Pi?a'),               # a short word in a name may be anyone's
+    ('Magda E?cu', 'Magda E?cu'),
+    ('Delirious?', 'Delirious?'),
+    ('Andrei ?ibrea', 'Andrei ?ibrea'),
+])
+def test_a_names_lost_letter_comes_back_in_a_long_word(sent, artist):
+    assert tidy('Har', sent) == ('Har', artist)
 
 
 def test_a_title_sent_as_the_artist_and_a_name_as_the_title_are_swapped():
@@ -769,7 +812,7 @@ def test_hyphens_a_station_sent_as_spaces_come_back(title, artist, expected):
     # Not a Romanian word, an abbreviation, letters a server turned into "?", a title that has the letters.
     ('Zaph Schastya RU', 'Zaph Schastya RU'),
     ('Darius si fr.Emanuel', 'Darius si fr.Emanuel'),
-    ('?tefan Ru?ulschi', '?tefan Ru?ulschi'),
+    ('?tefan Ru?ulschi', 'Ștefan Ru?ulschi'),
     ('Isus s-a născut fr', 'Isus s-a născut fr'),
     ('Joy To The World', 'Joy To The World'),
     ('I Can Only Imagine', 'I Can Only Imagine'),

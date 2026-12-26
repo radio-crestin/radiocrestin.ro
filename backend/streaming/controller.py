@@ -227,6 +227,13 @@ def pvc_name(slug: str) -> str:
 
 
 EMPTYDIR_SIZE_LIMIT = os.environ.get("EMPTYDIR_SIZE_LIMIT", "200Mi")
+# "Memory" puts the live-stream pod's busy writable dirs on tmpfs: /data (the
+# playlist rewriter rewrites the playlists and its DVR history on every publish)
+# and, with READ_ONLY_ROOT, /tmp (nginx's session log). On disk they were ~4 GB/day
+# of node writes per station, twice that on the Harvester SSDs. Their pages count
+# against the streamer's memory limit (~40 MB measured; size limits still apply),
+# and like the disk default they survive container restarts and go with the pod.
+EMPTYDIR_MEDIUM = os.environ.get("EMPTYDIR_MEDIUM", "")
 
 
 def _build_data_volume(slug: str) -> client.V1Volume:
@@ -242,6 +249,7 @@ def _build_data_volume(slug: str) -> client.V1Volume:
         name="data",
         empty_dir=client.V1EmptyDirVolumeSource(
             size_limit=EMPTYDIR_SIZE_LIMIT,
+            medium=EMPTYDIR_MEDIUM or None,
         ),
     )
 
@@ -265,14 +273,18 @@ STREAMER_WRITABLE_PATHS = {
     "/var/log/nginx": "16Mi",
 }
 LISTING_WRITABLE_PATHS = {"/tmp": "16Mi"}
+# The streamer's writable paths that follow EMPTYDIR_MEDIUM (the busy one).
+STREAMER_MEDIUM_PATHS = ("/tmp",)
 
 
-def _writable_volumes(paths: dict[str, str]) -> list[client.V1Volume]:
+def _writable_volumes(paths: dict[str, str], medium_paths: tuple[str, ...] = ()) -> list[client.V1Volume]:
     if not READ_ONLY_ROOT:
         return []
     return [client.V1Volume(name=f"writable-{i}",
-                            empty_dir=client.V1EmptyDirVolumeSource(size_limit=limit))
-            for i, limit in enumerate(paths.values())]
+                            empty_dir=client.V1EmptyDirVolumeSource(
+                                size_limit=limit,
+                                medium=(EMPTYDIR_MEDIUM or None) if path in medium_paths else None))
+            for i, (path, limit) in enumerate(paths.items())]
 
 
 def _writable_mounts(paths: dict[str, str]) -> list[client.V1VolumeMount]:
@@ -392,9 +404,12 @@ def desired_egress_proxy() -> tuple[str, str]:
 
 
 def desired_resources() -> str:
-    """Signature of the pod resources, stored in RESOURCES_ANNOTATION."""
-    return json.dumps({"streamer": STREAMER_RESOURCES, "egress-proxy": EGRESS_PROXY_SIDECAR_RESOURCES},
-                      sort_keys=True)
+    """Signature of the pod resources, stored in RESOURCES_ANNOTATION. The
+    emptyDir medium joins it only when set, so pods built before it are kept."""
+    signature = {"streamer": STREAMER_RESOURCES, "egress-proxy": EGRESS_PROXY_SIDECAR_RESOURCES}
+    if EMPTYDIR_MEDIUM:
+        signature["data-medium"] = EMPTYDIR_MEDIUM
+    return json.dumps(signature, sort_keys=True)
 
 
 def resources_of(deployment: client.V1Deployment) -> str:
@@ -514,7 +529,7 @@ def build_deployment_spec(slug: str, stream_url: str, audio_gain_db: float = 0.0
                     ],
                     init_containers=_egress_proxy_init_containers(),
                     volumes=[_build_data_volume(slug), *_egress_proxy_volumes(),
-                             *_writable_volumes(STREAMER_WRITABLE_PATHS)],
+                             *_writable_volumes(STREAMER_WRITABLE_PATHS, STREAMER_MEDIUM_PATHS)],
                 ),
             ),
         ),

@@ -4,83 +4,12 @@ import XCTest
 @testable import RadioCrestinTV
 
 /// Changing station: a pick starts its station once the frame that shows
-/// it is drawn, a run of quick picks loads only the station it stops on,
+/// it is drawn, each press of a quick run starts its own station at once,
 /// and the hold proxy's check is not repeated for every station. The
 /// streams go to a `SilentServer`: items stay connecting, and only what
 /// the engine loads is checked.
 @MainActor
 final class StationSwitchTests: XCTestCase {
-
-    // MARK: - A start that waits for a run to settle
-
-    func test_a_settling_start_shows_the_station_connecting_and_loads_it_later() async throws {
-        let server = try SilentServer()
-        let player = makePlayer()
-        defer { player.stop() }
-
-        player.play(station(1, server.stream("MP3", at: "/one.mp3")), afterSettling: 0.15)
-
-        XCTAssertEqual(player.state, .connecting("S1"))
-        XCTAssertTrue(player.wantsToPlay)
-        XCTAssertNil(player.avPlayer.currentItem, "nothing loads during the wait")
-        let loaded = await eventually { player.avPlayer.currentItem != nil }
-        XCTAssertTrue(loaded)
-        XCTAssertEqual(path(of: player.avPlayer.currentItem), "/one.mp3")
-    }
-
-    func test_a_settling_start_stops_what_played() throws {
-        let server = try SilentServer()
-        let player = makePlayer()
-        defer { player.stop() }
-        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
-        XCTAssertNotNil(player.avPlayer.currentItem)
-
-        player.play(station(2, server.stream("MP3", at: "/two.mp3")), afterSettling: 0.3)
-
-        XCTAssertNil(player.avPlayer.currentItem)
-        XCTAssertEqual(player.state, .connecting("S2"))
-    }
-
-    func test_a_pause_during_the_wait_cancels_the_start() async throws {
-        let server = try SilentServer()
-        let player = makePlayer()
-        defer { player.stop() }
-        player.play(station(1, server.stream("MP3", at: "/one.mp3")), afterSettling: 0.15)
-
-        player.togglePlayPause()
-        try await Task.sleep(for: .milliseconds(300))
-
-        XCTAssertEqual(player.state, .paused("S1"))
-        XCTAssertNil(player.avPlayer.currentItem)
-    }
-
-    func test_a_stop_during_the_wait_cancels_the_start() async throws {
-        let server = try SilentServer()
-        let player = makePlayer()
-        player.play(station(1, server.stream("MP3", at: "/one.mp3")), afterSettling: 0.15)
-
-        player.stop()
-        try await Task.sleep(for: .milliseconds(300))
-
-        XCTAssertEqual(player.state, .idle)
-        XCTAssertNil(player.avPlayer.currentItem)
-    }
-
-    /// The listener presses on: the station in between never loads.
-    func test_another_station_during_the_wait_replaces_it() async throws {
-        let server = try SilentServer()
-        let player = makePlayer()
-        defer { player.stop() }
-        let items = LoadedPaths(player.avPlayer)
-
-        player.play(station(1, server.stream("MP3", at: "/one.mp3")), afterSettling: 0.15)
-        player.play(station(2, server.stream("MP3", at: "/two.mp3")), afterSettling: 0.15)
-        let loaded = await eventually { player.avPlayer.currentItem != nil }
-        try await Task.sleep(for: .milliseconds(300))
-
-        XCTAssertTrue(loaded)
-        XCTAssertEqual(items.paths, ["/two.mp3"])
-    }
 
     // MARK: - Picks through the coordinator
 
@@ -102,36 +31,44 @@ final class StationSwitchTests: XCTestCase {
     }
 
     /// Five next presses in a row: the screen follows each of them, and
-    /// besides the first (which may be the only one) only the last
-    /// station loads.
-    func test_quick_next_presses_load_only_the_station_they_stop_on() async throws {
+    /// each one loads its station at once in place of the one before, so
+    /// the last one starts as soon as its press lands.
+    func test_each_quick_next_press_loads_its_station_at_once() async throws {
         let (appState, playback) = try await coordinator(stations: 7)
         let first = try XCTUnwrap(appState.stations.first)
         appState.selectStation(first)
         _ = await eventually { playback.player.avPlayer.currentItem != nil }
-        // Past the run's gap: the presses below start a new run.
-        try await Task.sleep(for: .seconds(StationLoadSchedule.runGap))
         let items = LoadedPaths(playback.player.avPlayer)
-        var expected: [String] = []
+
         var walked = first
         for _ in 1...5 {
             walked = try XCTUnwrap(appState.nextStation(after: walked))
-            expected.append(walked.slug)
-        }
-
-        var shown: [String] = []
-        for _ in 1...5 {
             XCTAssertTrue(playback.skip(by: 1))
-            shown.append(appState.currentStation?.slug ?? "")
-            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertEqual(appState.currentStation?.slug, walked.slug)
+            let slug = walked.slug
+            let loaded = await eventually(timeout: 0.1) {
+                self.path(of: playback.player.avPlayer.currentItem) == "/\(slug).mp3"
+            }
+            XCTAssertTrue(loaded, "\(slug) loads before the next press")
         }
-        let settled = await eventually { items.paths.count == 2 }
-        try await Task.sleep(for: .milliseconds(500))
 
-        XCTAssertEqual(shown, expected)
-        XCTAssertTrue(settled)
-        XCTAssertEqual(items.paths, ["/\(expected[0]).mp3", "/\(expected[4]).mp3"])
-        XCTAssertEqual(path(of: playback.player.avPlayer.currentItem), "/\(expected[4]).mp3")
+        XCTAssertEqual(items.paths.count, 5)
+        XCTAssertEqual(playback.player.state, .connecting(walked.title))
+    }
+
+    /// Two picks before a frame is drawn: only the one shown loads.
+    func test_picks_within_one_frame_load_only_the_last() async throws {
+        let (appState, playback) = try await coordinator(stations: 3)
+        let items = LoadedPaths(playback.player.avPlayer)
+        let first = try XCTUnwrap(appState.stations.first)
+        let second = try XCTUnwrap(appState.nextStation(after: first))
+
+        appState.selectStation(first)
+        appState.selectStation(second)
+        _ = await eventually { playback.player.avPlayer.currentItem != nil }
+        await letQueuedWorkRun()
+
+        XCTAssertEqual(items.paths, ["/\(second.slug).mp3"])
     }
 
     // MARK: - The forward buffer at the start
@@ -164,6 +101,69 @@ final class StationSwitchTests: XCTestCase {
 
         XCTAssertTrue(plays)
         XCTAssertEqual(player.forwardBufferDuration, 30)
+    }
+
+    // MARK: - Waking the idle screen over a paused station
+
+    /// The idle screen comes over a paused station after a minute and takes
+    /// the press that wakes it: the click meant for the play button plays
+    /// the station again (the user: "after pausing a station, i press again
+    /// the start but it's not working").
+    func test_a_click_that_wakes_the_idle_screen_plays_a_paused_station() throws {
+        let server = try SilentServer()
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
+        player.togglePlayPause()
+        XCTAssertEqual(player.state, .paused("S1"))
+        XCTAssertNil(player.avPlayer.currentItem)
+
+        player.restWoken(byClick: true)
+
+        XCTAssertEqual(player.state, .connecting("S1"))
+        XCTAssertEqual(path(of: player.avPlayer.currentItem), "/one.mp3")
+    }
+
+    func test_a_swipe_that_wakes_the_idle_screen_leaves_the_station_paused() throws {
+        let server = try SilentServer()
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
+        player.togglePlayPause()
+
+        player.restWoken(byClick: false)
+
+        XCTAssertEqual(player.state, .paused("S1"))
+        XCTAssertNil(player.avPlayer.currentItem)
+    }
+
+    /// Over a station that plays, the click only wakes the screen: it does
+    /// not pause.
+    func test_a_click_that_wakes_the_idle_screen_leaves_a_playing_station_alone() throws {
+        let server = try SilentServer()
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(station(1, server.stream("MP3", at: "/one.mp3")))
+
+        player.restWoken(byClick: true)
+
+        XCTAssertEqual(player.state, .connecting("S1"))
+        XCTAssertNotNil(player.avPlayer.currentItem)
+    }
+
+    /// The monitor tells a click from a swipe, and the next wake that is
+    /// no click forgets it.
+    func test_the_activity_monitor_remembers_whether_a_click_woke_the_screen() {
+        let monitor = ActivityMonitor.shared
+
+        monitor.wakingInputBegan(byClick: true)
+        XCTAssertTrue(monitor.wokeByClick)
+        monitor.wakingInputEnded()
+        monitor.wake()
+        XCTAssertFalse(monitor.wokeByClick)
+        monitor.wakingInputBegan(byClick: false)
+        XCTAssertFalse(monitor.wokeByClick)
+        monitor.wakingInputEnded()
     }
 
     // MARK: - The hold proxy's check

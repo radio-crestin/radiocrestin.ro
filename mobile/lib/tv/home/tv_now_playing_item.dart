@@ -1,10 +1,10 @@
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../player/tv_player_model.dart';
 import 'tv_home_text.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_focusable.dart';
 import '../widgets/tv_marquee_text.dart';
 import '../widgets/tv_playing_bars.dart';
@@ -13,7 +13,7 @@ import '../widgets/tv_playing_bars.dart';
 /// what's playing now above for you, aligned to left and that's easy to
 /// focus and tap on it", "make the current playing station on homepage
 /// look better and more native"): a card with the song's picture, "Se
-/// aude acum" and the station, the song, and its artist, each on its own
+/// aude acum", the artist and the station, then the song, each on its own
 /// line, which keeps its place when a song starts or ends ([TvHomeText.song]).
 /// A press opens the station's page, play in focus.
 ///
@@ -57,12 +57,14 @@ class TvNowPlayingItem extends StatelessWidget {
     final station = model.station!;
     final title = TvNowPlayingLines.title(station, model);
     final artist = TvNowPlayingLines.artist(station);
-    final song = artist.isEmpty ? title : '$title, $artist';
+    final song = [title, artist].where((s) => s.isNotEmpty).join(', ');
     return TvFocusable(
       focusNode: focusNode,
       onSelect: onPressed,
       onArrow: onArrow,
-      semanticLabel: 'Se aude acum: $song, pe ${station.title}',
+      semanticLabel: song.isEmpty
+          ? 'Se aude acum: ${station.title}'
+          : 'Se aude acum: $song, pe ${station.title}',
       builder: (context, focused, _) => AnimatedScale(
         scale: focused ? 1.05 : 1,
         duration: TvLook.focusChange,
@@ -120,8 +122,8 @@ class TvNowPlayingItem extends StatelessWidget {
 }
 
 /// What the now-playing item says, as Apple TV's `NowPlayingLines`: the
-/// song (a playlist's item), else the station's name; and the song's
-/// artist ([TvHomeText.song]).
+/// song (a playlist's item), empty without one; and the song's artist
+/// ([TvHomeText.song]).
 abstract final class TvNowPlayingLines {
   static String title(Station station, TvPlayerModel model) {
     final item = station.isPlaylist ? model.playlistItem : null;
@@ -132,7 +134,8 @@ abstract final class TvNowPlayingLines {
       station.isPlaylist ? '' : TvHomeText.song(station).artist;
 }
 
-/// The playing item's picture, else the song's, else the station's logo.
+/// The station's logo at once, then the playing item's picture or the
+/// song's once loaded ([TvArtwork]).
 class _Artwork extends StatelessWidget {
   const _Artwork({required this.model, required this.station});
 
@@ -155,28 +158,17 @@ class _Artwork extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: AnimatedSwitcher(
-          duration: TvLook.contentChange,
-          child: thumb != null && thumb.isNotEmpty
-              ? ExtendedImage.network(thumb,
-                  key: ValueKey(thumb),
-                  cache: true,
-                  cacheWidth: 256,
-                  fit: BoxFit.cover)
-              : KeyedSubtree(
-                  key: ValueKey('station-${station.id}'),
-                  // The cards' size: the picture comes from memory.
-                  child: station.displayThumbnail(cacheWidth: 256),
-                ),
-        ),
+        // The cards' size: the song's picture comes from memory.
+        child: TvArtwork(
+            key: ValueKey(station.id), station: station, itemPicture: thumb),
       ),
     );
   }
 }
 
-/// "Se aude acum · station" (or "În pauză · station"), the song, then the
-/// artist: three lines of fixed heights, the artist's kept empty without
-/// one.
+/// "Se aude acum" (or "În pauză"), "artist · station", then the song, as
+/// Apple TV's `NowPlayingRow`: three lines of fixed heights, the song's
+/// kept empty without one.
 class _Lines extends StatelessWidget {
   const _Lines({
     super.key,
@@ -208,7 +200,7 @@ class _Lines extends StatelessWidget {
               TvPlayingBars(isPlaying: isPlaying, height: 7),
               Flexible(
                 child: Text(
-                  '${isPlaying ? 'Se aude acum' : 'În pauză'} · $station',
+                  isPlaying ? 'Se aude acum' : 'În pauză',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -222,23 +214,23 @@ class _Lines extends StatelessWidget {
           ),
         ),
         SizedBox(
+          height: 15,
+          child: Text(
+            [artist, station].where((s) => s.isNotEmpty).join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _soft, fontSize: 11),
+          ),
+        ),
+        SizedBox(
           height: 20,
           child: TvMarqueeText(
-            title,
+            TvHomeText.keepsLine(title),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
-          ),
-        ),
-        SizedBox(
-          height: 15,
-          child: Text(
-            artist,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _soft, fontSize: 11),
           ),
         ),
       ],

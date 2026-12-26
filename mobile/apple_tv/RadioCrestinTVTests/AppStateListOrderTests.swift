@@ -240,36 +240,36 @@ final class AppStateListOrderTests: XCTestCase {
         XCTAssertEqual(appState.previousStation(before: row[0])?.id, row[7].id)
     }
 
-    // MARK: - Previous / next without a browsing snapshot
+    // MARK: - Previous / next without a card pressed
 
-    /// Four stations, so the order shown and the live ranking are not just
-    /// rotations of each other (which would have the same neighbours).
-    func test_next_and_previous_walk_posturi_as_shown_and_wrap() async throws {
+    /// Without a card pressed, previous / next walk the home screen as it
+    /// shows, and wrap: "Pentru tine" keeps its order while the live
+    /// ranking moves.
+    func test_next_and_previous_walk_the_home_screen_as_shown_and_wrap() async throws {
         let appState = makeAppState()
         try await load(
             [station(1, listeners: 40), station(2, listeners: 30),
              station(3, listeners: 20), station(4, listeners: 10)],
             into: appState
         )
+        let shown = try forYouRow(appState).stations.map(\.id)
         // Ranked live, 2 would now come after 3.
         try await load(
             [station(1, listeners: 40), station(2, listeners: 15),
              station(3, listeners: 20), station(4, listeners: 10)],
             into: appState
         )
-        XCTAssertEqual(shownIds(appState), [1, 2, 3, 4])
-        XCTAssertEqual(appState.sortedStations.map(\.id), [1, 3, 2, 4])
+        XCTAssertEqual(appState.homeOrder, shown)
 
         let byId = Dictionary(
             uniqueKeysWithValues: appState.stations.map { ($0.id, $0) }
         )
-        let first = try XCTUnwrap(byId[1])
-        let third = try XCTUnwrap(byId[3])
-        let last = try XCTUnwrap(byId[4])
-
-        XCTAssertEqual(appState.nextStation(after: first)?.id, 2)
-        XCTAssertEqual(appState.previousStation(before: third)?.id, 2)
-        XCTAssertEqual(appState.nextStation(after: last)?.id, 1)
-        XCTAssertEqual(appState.previousStation(before: first)?.id, 4)
+        for (index, id) in shown.enumerated() {
+            let station = try XCTUnwrap(byId[id])
+            XCTAssertEqual(appState.nextStation(after: station)?.id,
+                           shown[(index + 1) % shown.count])
+            XCTAssertEqual(appState.previousStation(before: station)?.id,
+                           shown[(index + shown.count - 1) % shown.count])
+        }
     }
 }

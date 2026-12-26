@@ -5,6 +5,7 @@ const sharp = require("sharp");
 const fallbackData = require("../src/common/data/fallback-stations.json");
 
 const API_URL = "https://api.radiocrestin.ro/api/v1/stations";
+const SITE_URL = "https://www.radiocrestin.ro";
 const OUTPUT_DIR = path.join(__dirname, "..", "public", "station-thumbnails");
 const COLORS_PATH = path.join(
   __dirname,
@@ -92,6 +93,10 @@ async function fetchFirst(urls) {
   throw lastErr;
 }
 
+// The live site's own copy, from the last deploy: it needs neither our server nor the bucket, so a logo that was
+// published once stays on the site when a build can't reach them. It can be an older logo, hence only as a last resort.
+const liveCopy = (slug) => `${SITE_URL}/station-thumbnails/${slug}.2x.webp`;
+
 async function downloadThumbnails(stations) {
   console.log("Downloading and optimizing station thumbnails...");
 
@@ -129,7 +134,10 @@ async function downloadThumbnails(stations) {
         }
 
         try {
-          const buffer = await fetchFirst(sourceCandidates(thumbUrl));
+          const buffer = await fetchFirst(sourceCandidates(thumbUrl)).catch((err) => {
+            console.warn(`  ${slug}: ${err.message}, trying the copy on the live site`);
+            return fetchFirst([liveCopy(slug)]);
+          });
 
           await sharp(buffer)
             .resize(THUMB_SIZE, THUMB_SIZE, { fit: "cover" })

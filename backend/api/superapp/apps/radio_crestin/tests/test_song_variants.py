@@ -439,8 +439,101 @@ class LostDiacriticsTests(TestCase):
 
     def test_a_name_we_do_not_have_keeps_its_question_mark_for_the_lyrics_worker(self):
         make_station('rve-viena')
+        report('rve-viena', 'Marire?ie', artist='Estera Zdrem?an')
+        self.assertEqual(songs(), [('Estera Zdrem?an', 'Marire?ie')])
+
+    def test_a_letter_that_makes_a_word_is_put_back_and_finds_the_song(self):
+        make_station('rve-viena')
+        report('rve-viena', 'Cu mulțumire', artist='Naomi Mitrea')
         report('rve-viena', 'Cu mul?umire', artist='Naomi Mitrea')
-        self.assertEqual(songs(), [('Naomi Mitrea', 'Cu mul?umire')])
+        report('rve-viena', 'Pentru ?ara', artist='Naomi Mitrea')
+        self.assertEqual(songs(), [('Naomi Mitrea', 'Cu mulțumire'), ('Naomi Mitrea', 'Pentru țara')])
+
+    def test_a_name_is_found_with_the_marks_its_station_left_out(self):
+        Artists.objects.create(name='Mădălina Doroșcan')
+        make_station('rve-viena')
+        report('rve-viena', 'Har', artist='Madalina Doro?can')
+        self.assertEqual(songs(), [('Mădălina Doroșcan', 'Har')])
+
+    def test_a_name_two_artists_fit_keeps_its_question_mark(self):
+        for name in ('Ana Pița', 'Ana Pișa'):
+            Artists.objects.create(name=name)
+        make_station('rve-viena')
+        report('rve-viena', 'Har', artist='Ana Pi?a')
+        self.assertEqual(songs(), [('Ana Pi?a', 'Har')])
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+class LostLettersRestoredTests(TestCase):
+    """Songs made before a lost letter could be told are named again once a day (song_variants.restore_lost_letters)."""
+
+    def setUp(self):
+        self.station = make_station('rve-viena')
+
+    def song(self, name, artist, raw_name=None, raw_artist=None):
+        artist = Artists.objects.get_or_create(name=artist, defaults={'dirty_metadata': True})[0]
+        song = Songs.objects.create(name=name, artist=artist)
+        if raw_name:
+            SongVariant.objects.create(key=song_variants.key_of(name, artist.name), song=song, name=name,
+                                       artist_name=artist.name, raw_name=raw_name, raw_artist=raw_artist, station=self.station,
+                                       source=SongVariantSource.POD)
+        return song
+
+    def test_a_garbled_title_is_named_right_by_the_five_minute_task(self):
+        song = self.song('VestiČ?i azi pretutindeni', 'Emma Repede', 'VestiČ?i azi pretutindeni', 'Emma Repede')
+        song_variants.upsert()
+        song.refresh_from_db()
+        self.assertEqual((song.name, song.artist.name), ('Vestiți azi pretutindeni', 'Emma Repede'))
+        report('rve-viena', 'VestiČ?i azi pretutindeni', artist='Emma Repede')
+        self.assertEqual(Songs.objects.count(), 1)
+
+    def test_a_swapped_title_and_artist_join_the_song_the_right_way_round(self):
+        right = self.song('Nu va temeti', 'Anelise Copil', 'Nu va temeti', 'Anelise Copil')
+        swapped = self.song('Anelise Copil', 'Nu va teme?i', 'Anelise Copil', 'Nu va teme?i')
+        StationsNowPlayingHistory.objects.create(station=self.station, song=swapped, timestamp=timezone.now())
+        self.assertEqual(song_variants.restore_lost_letters(), 1)
+        self.assertEqual(songs(), [('Anelise Copil', 'Nu va temeți')])
+        self.assertEqual(StationsNowPlayingHistory.objects.get().song_id, right.pk)
+        self.assertEqual(song_variants.current_id(swapped.pk), right.pk)
+        self.assertEqual(list(Artists.objects.values_list('name', flat=True)), ['Anelise Copil'])
+        report('rve-viena', 'Anelise Copil', artist='Nu va teme?i')
+        self.assertEqual(Songs.objects.count(), 1)
+
+    def test_a_space_lost_with_the_letter_comes_back_from_what_was_sent(self):
+        self.song('Spre?ara mea frumoasa', 'Sorin Piu', 'Spre ?ara mea frumoasa', 'Sorin Piu')
+        song_variants.restore_lost_letters()
+        self.assertEqual(songs(), [('Sorin Piu', 'Spre țara mea frumoasa')])
+
+    def test_a_song_without_what_was_sent_is_named_from_its_name(self):
+        self.song('Lumină pe cărarea vie?ii', 'Emma Repede')
+        song_variants.restore_lost_letters()
+        self.assertEqual(songs(), [('Emma Repede', 'Lumină pe cărarea vieții')])
+
+    def test_what_is_not_certain_stays(self):
+        self.song('Rain Down', 'Delirious?', 'Rain Down', 'Delirious?')
+        self.song('You Won?t Let Go', 'Michael W. Smith', 'You Won?t Let Go', 'Michael W. Smith')
+        self.song('Vino acasa?', 'Elim', 'Vino acasa ?', 'Elim')
+        before = songs()
+        self.assertEqual(song_variants.restore_lost_letters(), 0)
+        self.assertEqual(songs(), before)
+
+
+@override_settings(CACHES=DUMMY_CACHE)
+class SwappedTests(TestCase):
+    def setUp(self):
+        make_station('radio-pod')
+
+    def test_an_artist_sent_as_the_title_is_swapped_back(self):
+        report('radio-pod', 'Har', artist='Anelise Copil')
+        report('radio-pod', 'Anelise Copil', artist='Craciunul a sosit')
+        self.assertEqual(songs(), [('Anelise Copil', 'Craciunul a sosit'), ('Anelise Copil', 'Har')])
+
+    def test_a_title_that_reads_as_a_name_stays_the_title(self):
+        report('radio-pod', 'Har', artist='Maria Magdalena')
+        report('radio-pod', 'Maria Magdalena', artist='Corul de copii Elim')       # a group's name
+        report('radio-pod', 'Tatal Nostru', artist='Ceata noua')         # no artist's name
+        report('radio-pod', 'Domnul Isus', artist='Ce bine e')
+        self.assertEqual({title for _, title in songs()}, {'Har', 'Maria Magdalena', 'Tatal Nostru', 'Domnul Isus'})
 
 
 @override_settings(CACHES=DUMMY_CACHE)

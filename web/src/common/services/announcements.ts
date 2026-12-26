@@ -8,7 +8,7 @@ import type {
   IAnnouncementsResponse,
   IAnnouncementsSnapshot,
 } from "@/models/Announcement";
-import { captureException, getUserId, trackAnnouncement } from "@/utils/posthog";
+import { captureException, getUserId, trackAnnouncement } from "@/utils/events";
 import { placementOf } from "@/utils/announcements";
 import { SAFE_SLUG } from "@/utils/announcementsPrepaint";
 import { maintenanceFromText } from "@/services/maintenance";

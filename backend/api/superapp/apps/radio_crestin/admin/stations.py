@@ -646,11 +646,12 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     def _execute_station_tasks(self, station_id, sync=True):
         from superapp.apps.radio_crestin_scraping.tasks.scrape_station_metadata import scrape_station_metadata
         from superapp.apps.radio_crestin_scraping.tasks.scrape_station_rss_feed import scrape_station_rss_feed
-        from superapp.apps.radio_crestin_scraping.tasks.uptime_tasks import check_station_uptime
+        from superapp.apps.radio_crestin_scraping.tasks.uptime_tasks import check_station_streams, check_station_uptime
 
         if sync:
             results = {
                 'uptime': check_station_uptime.apply(args=[station_id]),
+                'streams': check_station_streams.apply(args=[station_id]),
                 'metadata': scrape_station_metadata.apply(args=[station_id]),
                 'rss': scrape_station_rss_feed.apply(args=[station_id])
             }
@@ -658,6 +659,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         else:
             return {
                 'uptime': check_station_uptime.delay(station_id),
+                'streams': check_station_streams.delay(station_id),
                 'metadata': scrape_station_metadata.delay(station_id),
                 'rss': scrape_station_rss_feed.delay(station_id)
             }

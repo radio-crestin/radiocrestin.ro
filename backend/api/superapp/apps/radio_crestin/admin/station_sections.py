@@ -6,7 +6,7 @@ station plays nothing: no strip). Its type is the Station section's. Then one se
 section's fields in the drawer), its tables right under it:
 
     Station          its name, its type and how often the apps refresh a playlist
-    Listening        the stream, live transcoding, the HLS playlists and the player, the volume, the uptime check's
+    Listening        the stream, whether it and our HLS of it work (each checked apart), live transcoding, the HLS playlists and the player, the volume, the uptime check's
                      latency and problem; the streams (type, URL, order, health: edited, moved and added here) and a
                      playlist station's API and items
     Public details   what listeners see: site, contacts (else the owner's), Facebook, description, posts, logo
@@ -46,7 +46,7 @@ from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import edit_url
 
 from ..forms.platform_choices import platforms_in_words
-from ..models import Agreement, MetadataTimestampSource, Platform, Reviews, StationKind, StationPlatformSettings
+from ..models import Agreement, MetadataTimestampSource, Platform, Reviews, StationKind, StationPlatformSettings, StreamCheckKind
 from . import station_display as show
 
 # The fieldsets (the edit form) behind each section's pencil: StationsAdmin.fieldsets has them in this order.
@@ -246,7 +246,8 @@ def station_section(model_admin, request, station):
 
 
 def listening(model_admin, request, station, streaming_base, player_base, playlist_api, curl):
-    rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url)]
+    rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url),
+            *stream_check_rows(station, _("The station's stream"), problems=True)]
     if station.has_live_pod:
         base = f'{streaming_base}/{station.slug}'
         playlists = [(_("AAC+"), f'{base}/aac/index.m3u8'), (_("Master"), f'{base}/master.m3u8'),
@@ -517,17 +518,22 @@ STREAM_WORDS = {
 }
 
 
-def stream_check(station):
-    """Whether the station's stream works, in a partner's words, and since when / when it was checked."""
-    uptime = station.latest_station_uptime
-    if uptime is None:
-        return Row(_("Stream check"), None, hint=_("Not checked yet"))
-    uptime.station = station  # no query
-    key, _words = show.uptime_status(uptime)
-    since = show.state_since(uptime) if key in (show.UP, show.DOWN) else None
-    hint = format_html('{} {}', _("Since"), time_html(since)) if since else \
-        format_html('{} {}', _("Checked"), show.ago(uptime.timestamp))
-    return Row(_("Stream check"), pill(show.UPTIME_LABELS[key], STREAM_WORDS[key]), hint=hint)
+def stream_check_rows(station, own_label, problems=False):
+    """A row for each way the station is heard, its own stream and our HLS of it: whether it works, and since when /
+    when it was checked; for staff (`problems`) also what is wrong. Without a pod there is no HLS to check."""
+    labels = {StreamCheckKind.OWN: own_label, StreamCheckKind.HLS: _("Radio Creștin (HLS)")}
+    rows = []
+    for kind, check in show.stream_checks(station).items():
+        if check.since:
+            hint = format_html('{} {}', _("Since"), time_html(check.since))
+        elif check.checked_at:
+            hint = format_html('{} {}', _("Checked"), show.ago(check.checked_at))
+        else:
+            hint = ''
+        if problems and check.problem and check.key == show.DOWN:
+            hint = format_html('{}. {}', check.problem, hint)
+        rows.append(Row(labels[kind], pill(show.UPTIME_LABELS[check.key], STREAM_WORDS[check.key]), hint=hint))
+    return rows
 
 
 def partner_public_details(station):
@@ -555,7 +561,8 @@ def partner_public_details(station):
 
 
 def partner_listening(station, player_base, edit=''):
-    rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url), stream_check(station)]
+    rows = [Row(_("Stream URL"), external(station.stream_url), copy=station.stream_url),
+            *stream_check_rows(station, _("Your stream"))]
     if station.has_live_pod:
         rows.append(Row(_("Player"), external(f'{player_base}/{station.slug}/')))
     return Section('listening', LISTENING, rows, edit=edit)

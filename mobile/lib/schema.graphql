@@ -192,6 +192,9 @@ type SongType {
   has_lyrics: Boolean
   # Its moods' slugs ("craciun"); nullable for the same reason.
   categories: [String!]
+  # Its own video, "https://www.youtube.com/watch?v=<id>"; null for most
+  # songs, and older API versions lack it.
+  youtube_url: String
 }
 
 type StationGroupType {

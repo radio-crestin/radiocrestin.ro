@@ -311,6 +311,8 @@ class _DesktopShellState extends State<DesktopShell> {
     _searchFocus.addListener(_updateSearchOpen);
 
     _subscriptions
+      // A new default order (PostHog's) while the listener has none.
+      ..add(_data.sortOrderChanged.stream.listen((_) => _followSortOrder()))
       // The list stays where the listener left it as another station
       // comes on (a skip, the menus, the Dock, media keys): the player bar
       // shows what plays.
@@ -1118,6 +1120,15 @@ class _DesktopShellState extends State<DesktopShell> {
   }
 
   // ─── Browse ───
+
+  void _followSortOrder() {
+    final option = StationSortService.loadSavedSort();
+    if (!mounted || option == _sortOption) return;
+    setState(() {
+      _sortOption = option;
+      _recompute();
+    });
+  }
 
   void _onSortSelected(StationSortOption option) {
     AnalyticsService.instance.capture('button_clicked', {

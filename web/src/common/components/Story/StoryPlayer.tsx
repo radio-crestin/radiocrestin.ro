@@ -4,7 +4,7 @@
 // pause and a sound button, and like and share. Arrow keys and Space work on a keyboard.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { sendStoryEvents, type StoryEvent } from "@/services/stories";
-import { getUserId } from "@/utils/posthog";
+import { getUserId } from "@/utils/events";
 import { shareLink } from "@/components/Announcements/share";
 import {
   appLinks,

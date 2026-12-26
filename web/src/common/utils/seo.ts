@@ -6,6 +6,12 @@ import { STATION_TITLE_SUFFIX } from "@/utils/songShare";
 
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/favicon/android-chrome-512x512.png`;
 
+/**
+ * The text of a JSON-LD <script>. JSON keeps "<" as it is, so a review or a station text with
+ * "</script>" in it would close the tag and run what follows. \u003c reads as the same character.
+ */
+export const jsonLd = (schema: object) => JSON.stringify(schema).replace(/</g, "\\u003c");
+
 const absoluteImageUrl = (path: string) => {
   if (path.startsWith("http")) return path;
   return `${SITE_URL}${path}`;
@@ -74,7 +80,7 @@ export const stationReviewsTitle = (title?: string | null) =>
 
 // /{slug}/reviews/ is a modal deep-link over the station page. It is noindexed
 // (not just canonicalized) so it never competes with the station root in
-// search: the root already ships every review in its static HTML + JSON-LD.
+// search: the root already ships the newest reviews in its static HTML + JSON-LD.
 // Its own title/description still matter for the browser tab and link shares.
 export const seoStationReviews = (station: IStation) => {
   const count = station?.reviews_stats?.number_of_reviews ?? 0;
@@ -95,7 +101,7 @@ export const seoStationReviews = (station: IStation) => {
 };
 
 export const SEO_DEFAULT = {
-  title: "Radio Creștin | Ascultă gratuit posturi de radio creștine",
+  title: "Radio Creștin | Ascultă radiouri creștine online gratuit",
   description:
     "Ascultă gratuit peste 60 de posturi de radio creștine pe RadioCrestin.ro. Alege un post și ascultă muzică, predici și emisiuni în direct.",
   imageUrl: DEFAULT_SHARE_IMAGE,
@@ -118,7 +124,7 @@ export const seoInternalErrorPage = {
 export const SEO_STATISTICI = {
   title: "Statistici de audiență | Radio Creștin",
   description:
-    "Vezi în timp real câți oameni ascultă fiecare post de radio creștin de pe RadioCrestin.ro și câți ascultă în total.",
+    "Vezi câți oameni ascultă acum posturile de radio creștine, cum s-a ascultat azi și ieri, oră cu oră, și care sunt cele mai difuzate melodii.",
   imageUrl: DEFAULT_SHARE_IMAGE,
   fullURL: `${SITE_URL}/statistici/`,
 };

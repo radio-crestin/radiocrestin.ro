@@ -31,6 +31,13 @@ class ClientIpTests(SimpleTestCase):
         self.assertEqual(client_ip(request(TRAEFIK, HTTP_X_FORWARDED_FOR=forwarded,
                                            HTTP_CF_CONNECTING_IP='1.2.3.4')), CLIENT)
 
+    def test_a_caller_on_a_cloudflare_address_cannot_forge_a_hop(self):
+        # WARP and Workers reach Cloudflare from Cloudflare's own ranges: the
+        # address Cloudflare saw is the client, not the hop it was sent.
+        warp = '104.28.12.34'
+        forwarded = f'203.0.113.66, {warp}, {CLOUDFLARE_EDGE}'
+        self.assertEqual(client_ip(request(TRAEFIK, HTTP_X_FORWARDED_FOR=forwarded)), warp)
+
     def test_skipping_cloudflare_gets_the_address_traefik_saw(self):
         # Traefik replaces X-Forwarded-For from an untrusted peer with the peer.
         self.assertEqual(client_ip(request(TRAEFIK, HTTP_X_FORWARDED_FOR='203.0.113.9',
@@ -44,14 +51,14 @@ class ClientIpTests(SimpleTestCase):
         self.assertEqual(client_ip(request(TRAEFIK)), TRAEFIK)
 
     def test_trusted_ranges_are_configurable(self):
-        client_request._trusted_networks.cache_clear()
+        client_request._cluster_networks.cache_clear()
         try:
             with patch.dict(os.environ, {'TRUSTED_PROXY_CIDRS': '100.64.0.0/10'}):
                 self.assertEqual(client_ip(request(TRAEFIK, HTTP_X_FORWARDED_FOR=CLIENT)), TRAEFIK)
-                client_request._trusted_networks.cache_clear()
+                client_request._cluster_networks.cache_clear()
                 self.assertEqual(client_ip(request('100.64.0.5', HTTP_X_FORWARDED_FOR=CLIENT)), CLIENT)
         finally:
-            client_request._trusted_networks.cache_clear()
+            client_request._cluster_networks.cache_clear()
 
 
 class OverLimitTests(SimpleTestCase):

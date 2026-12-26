@@ -27,7 +27,7 @@ struct DoneButton: View {
     /// the focus at once, over a screen whose control kept it.
     var isOnlyControl = false
     /// "Închide" where nothing is done in the modal, only looked at (the
-    /// YouTube search's QR code).
+    /// QR code of a song on YouTube).
     var title = "Gata"
     let action: () -> Void
 

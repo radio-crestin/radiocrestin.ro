@@ -5,6 +5,7 @@ import styles from "./styles.module.scss";
 import useFavourite from "@/store/useFavourite";
 import usePlayer from "@/store/usePlayer";
 import { openStationWindowInGesture } from "@/utils/httpStreamPopup";
+import { playIfPickedAgain, pushStationUrl } from "@/utils/repickStation";
 import React, { useContext, useMemo, useRef } from "react";
 import Heart from "@/icons/Heart";
 import useSwapTransition, { songSwapEqual } from "@/hooks/useSwapTransition";
@@ -73,7 +74,8 @@ const FavouriteItem = (data: IStation) => {
       // Inside the click: a plain-http stream's window may only open now
       openStationWindowInGesture(station, !!ctx.maintenance);
       setCtx({ selectedStation: station });
-      window.history.pushState(null, "", `/${data.slug}/`);
+      playIfPickedAgain(data.slug, ctx.selectedStation?.slug);
+      pushStationUrl(data.slug);
     }
   };
 
