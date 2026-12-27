@@ -55,12 +55,13 @@ Needs Android 7.0 or later.
 
 ## Apple TV
 
-<!-- say: On Apple TV, open the App Store and search for Radio Crestin. It is the same app as on iPhone. Click a station to play it and open its page. Click and hold a card to add it to your favorites. Settings is in the top right corner. -->
+<!-- say: The Apple T V app is not in the App Store yet. Until then, play Radio Crestin on your iPhone and send it to the T V with AirPlay. Once the app is on your Apple T V, click a station to play it and open its page. Click and hold a card to add it to your favorites. Settings is in the top right corner. -->
 
 Needs tvOS 17 or later.
 
-1. On the Apple TV, open the **App Store**, search **Radio Crestin** and install it (the same app as on iPhone).
-2. Click a station: it plays and opens its page, and **Back** returns to the list. The remote's **Play/Pause**
+1. The Apple TV app is **not in the App Store yet**, and the Apple TV file on GitHub installs only on the owner's
+   registered Apple TV. Until then, play on your iPhone and send it to the TV with **AirPlay**.
+2. In the app, click a station: it plays and opens its page, and **Back** returns to the list. The remote's **Play/Pause**
    works everywhere, also from the system Now Playing.
 3. Click and hold a card to add it to or remove it from **Favorite**; in **Favorite**, **Mută** moves it.
 4. **Setări** (top right corner): **Încărcare în avans** (**În direct**, 2 or 5 minutes, as on the phone),
