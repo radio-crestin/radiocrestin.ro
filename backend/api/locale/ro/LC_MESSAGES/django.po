@@ -12477,6 +12477,10 @@ msgid "Write the button’s text, or leave its link empty."
 msgstr "Scrieți textul butonului sau lăsați linkul gol."
 
 #: superapp/apps/partners/admin/partner_content.py
+msgid "Write the button’s link, or leave its text empty."
+msgstr "Scrieți linkul butonului sau lăsați textul gol."
+
+#: superapp/apps/partners/admin/partner_content.py
 msgid "The end must come after the start."
 msgstr "Data de încheiere trebuie să fie ulterioară datei de început."
 
@@ -12991,9 +12995,9 @@ msgstr "Verificăm modificările trimise. Până la finalizarea verificării, as
 #, python-format
 msgid "%(checked)d of %(count)d station checked"
 msgid_plural "%(checked)d of %(count)d stations checked"
-msgstr[0] "Stații verificate: %(checked)d din %(count)d"
-msgstr[1] "Stații verificate: %(checked)d din %(count)d"
-msgstr[2] "Stații verificate: %(checked)d din %(count)d"
+msgstr[0] "%(checked)d din %(count)d stație verificată"
+msgstr[1] "%(checked)d din %(count)d stații verificate"
+msgstr[2] "%(checked)d din %(count)d de stații verificate"
 
 #: superapp/apps/partners/admin/partner_stations.py
 msgid "Check this station"
@@ -13101,6 +13105,34 @@ msgid "Not decided yet"
 msgstr "Încă nu au decis"
 
 #: superapp/apps/partners/admin/terms.py
+msgid "Who to notify"
+msgstr "Pe cine anunțați"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "Email partners"
+msgstr "Trimite e-mail partenerilor"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "Don't notify anyone"
+msgstr "Nu anunța pe nimeni"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "For wording-only changes. New partners accept this version. Existing partners stay on the version they accepted: no email, no banner and no acceptance after 30 days."
+msgstr "Doar pentru modificări de formulare. Partenerii noi acceptă această versiune. Partenerii existenți rămân la versiunea pe care au acceptat-o: fără e-mail, fără banner și fără acceptare după 30 de zile."
+
+#: superapp/apps/partners/admin/terms.py
+msgid "None: published quietly"
+msgstr "Niciunul: publicată fără notificare"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "Terms published, nobody notified"
+msgstr "Termeni publicați, fără să fie anunțat nimeni"
+
+#: superapp/apps/partners/admin/terms.py
+msgid "You can’t edit the text after publication."
+msgstr "După publicare, textul nu mai poate fi modificat."
+
+#: superapp/apps/partners/admin/terms.py
 msgid "Publish terms"
 msgstr "Publică termenii"
 
@@ -13140,8 +13172,8 @@ msgstr "Nu se trimite niciun e-mail, deoarece niciun partener nu a acceptat o ve
 
 #: superapp/apps/partners/admin/terms.py
 #, python-format
-msgid "The new terms take effect in %(days)d days. We’ll send a reminder 7 days before then. Partners who keep their accounts until that date are deemed to have accepted the terms. You can’t edit the text after publication."
-msgstr "Noii termeni intră în vigoare peste %(days)d de zile. Vom trimite un mesaj de reamintire cu 7 zile înainte. La acea dată, se consideră că partenerii care și-au păstrat contul au acceptat termenii. După publicare, textul nu mai poate fi modificat."
+msgid "The new terms take effect in %(days)d days. We’ll send a reminder 7 days before then. Partners who keep their accounts until that date are deemed to have accepted the terms."
+msgstr "Noii termeni intră în vigoare peste %(days)d de zile. Vom trimite un mesaj de reamintire cu 7 zile înainte. La acea dată, se consideră că partenerii care și-au păstrat contul au acceptat termenii."
 
 #: superapp/apps/partners/admin/terms.py
 #, python-format
@@ -13442,8 +13474,8 @@ msgid "For us only: not published."
 msgstr "Folosim acest număr doar pentru a vă contacta. Nu îl publicăm."
 
 #: superapp/apps/partners/forms/__init__.py
-msgid "What lets the owner broadcast its content: tick each licence and write its number. It helps us show that the owner holds the rights needed."
-msgstr "Bifați fiecare licență care îi permite titularului să difuzeze conținutul și introduceți numărul licenței. Aceste informații ne ajută să dovedim că titularul deține drepturile necesare."
+msgid "Tick the licences you broadcast music with, and write their numbers if you have them at hand."
+msgstr "Bifați licențele în baza cărora difuzați muzică și scrieți numerele acestora, dacă le aveți la îndemână."
 
 #: superapp/apps/partners/forms/__init__.py
 msgid "What lets you give us the songs: tick each that applies. It helps us show that the rights are held."
@@ -14062,6 +14094,14 @@ msgid "Partners emailed"
 msgstr "E-mail trimis partenerilor"
 
 #: superapp/apps/partners/models/terms.py
+msgid "Published quietly"
+msgstr "Publicată fără notificare"
+
+#: superapp/apps/partners/models/terms.py
+msgid "Nobody was notified: new partners accept this version, and the others stay on the one they accepted."
+msgstr "Nimeni nu a fost anunțat: partenerii noi acceptă această versiune, iar ceilalți rămân la cea pe care au acceptat-o."
+
+#: superapp/apps/partners/models/terms.py
 msgid "Reminder sent"
 msgstr "Reamintire trimisă"
 
@@ -14569,10 +14609,6 @@ msgctxt "verb, stations to review"
 msgid "Check"
 msgstr "Verifică"
 
-#: superapp/apps/partners/templates/partners/admin/stations_guide.html
-msgid "Complete your stations' details"
-msgstr "Completați datele stațiilor"
-
 #: superapp/apps/partners/templates/partners/admin/terms.html
 #, python-format
 msgid "They apply from %(day)s. If you don't answer by then, they count as accepted."
@@ -14771,27 +14807,6 @@ msgstr "Toate (%(count)s)"
 msgctxt "stations"
 msgid "All"
 msgstr "Toate"
-
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgid "The station %(title)s is waiting for your review: check what listeners see."
-msgstr "Verificați ce informații văd ascultătorii despre stația %(title)s."
-
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgid "Your %(count)d station is waiting for your review: check what listeners see."
-msgid_plural "All %(count)d of your stations are waiting for your review: check what listeners see of each."
-msgstr[0] "Aveți %(count)d stație de verificat. Verificați ce informații văd ascultătorii."
-msgstr[1] "Verificați ce informații văd ascultătorii despre fiecare dintre cele %(count)d stații."
-msgstr[2] "Verificați ce informații văd ascultătorii despre fiecare dintre cele %(count)d de stații."
-
-#: superapp/apps/partners/views/home.py
-#, python-format
-msgid "%(left)d of your %(count)d station is waiting for your review: check what listeners see."
-msgid_plural "%(left)d of your %(count)d stations are waiting for your review: check what listeners see of each."
-msgstr[0] "Stații de verificat: %(left)d din %(count)d. Verificați informațiile pe care le văd ascultătorii."
-msgstr[1] "Stații de verificat: %(left)d din %(count)d. Verificați informațiile pe care le văd ascultătorii."
-msgstr[2] "Stații de verificat: %(left)d din %(count)d. Verificați informațiile pe care le văd ascultătorii."
 
 #: superapp/apps/partners/views/onboarding.py
 msgctxt "partner first steps"
@@ -16886,7 +16901,6 @@ msgid "Playing now on"
 msgstr "În difuzare acum pe"
 
 #: superapp/apps/radio_crestin/admin/songs.py
-#: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "Not checked yet"
 msgstr "Încă nu s-a verificat"
 
@@ -17547,8 +17561,21 @@ msgid "Doesn't work"
 msgstr "Nu funcționează"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
-msgid "Stream check"
-msgstr "Verificarea fluxului"
+#: superapp/apps/radio_crestin/models/station_stream_checks.py
+msgid "The station's stream"
+msgstr "Fluxul stației"
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Your stream"
+msgstr "Fluxul dumneavoastră"
+
+#: superapp/apps/radio_crestin/models/station_stream_checks.py
+msgid "stream check"
+msgstr "verificare a fluxului"
+
+#: superapp/apps/radio_crestin/models/station_stream_checks.py
+msgid "stream checks"
+msgstr "verificări ale fluxurilor"
 
 #: superapp/apps/radio_crestin/admin/station_sections.py
 msgid "From your public contacts: the station has none of its own"
@@ -23118,3 +23145,939 @@ msgstr "Activată, fără pod"
 #: superapp/apps/radio_crestin/admin/station_streams.py
 msgid "No pod"
 msgstr "Fără pod"
+
+#: superapp/apps/radio_crestin/admin/profiles.py
+#: superapp/apps/radio_crestin/models/profiles.py
+msgid "Avatar"
+msgstr "Avatar"
+
+#: superapp/apps/radio_crestin/admin/profiles.py
+#: superapp/apps/radio_crestin/admin/stories.py
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Comments"
+msgstr "Comentarii"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Slides (drag to reorder; the preview above shows them after Save)"
+msgstr "Slide-uri (trageți-le pentru a le reordona; previzualizarea de mai sus le arată după salvare)"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Call to action"
+msgstr "Îndemn la acțiune"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Media details"
+msgstr "Detalii media"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Slides"
+msgstr "Slide-uri"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Latest comments"
+msgstr "Cele mai noi comentarii"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Share link:"
+msgstr "Link de distribuire:"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "What the app gets (also in Preview status):"
+msgstr "Ce primește aplicația (și în starea „Previzualizare”):"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "API preview"
+msgstr "Previzualizare API"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Links"
+msgstr "Linkuri"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Stats"
+msgstr "Statistici"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Fetch YouTube and Instagram details again"
+msgstr "Preia din nou detaliile de pe YouTube și Instagram"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+#: superapp/apps/radio_crestin/models/story_comments.py
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "Slide"
+msgstr "Slide"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Hide from listeners"
+msgstr "Ascunde de ascultători"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Show to listeners again"
+msgstr "Afișează din nou ascultătorilor"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_comments.py
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Story"
+msgstr "Poveste"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "How often"
+msgstr "Cât de des"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Comments and author"
+msgstr "Comentarii și autor"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+#, python-format
+msgid "Order saved: %(count)s stories moved."
+msgstr "Ordine salvată. Povești mutate: %(count)s."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+#, python-format
+msgid "%(count)s slides updated."
+msgstr "Slide-uri actualizate: %(count)s."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Instagram slides keep only their link until INSTAGRAM_OEMBED_TOKEN is set in the backend's environment."
+msgstr "Pentru slide-urile Instagram se salvează doar linkul până când se configurează variabila de mediu INSTAGRAM_OEMBED_TOKEN pe server."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+#, python-format
+msgid "%(count)s comments hidden."
+msgstr "Comentarii ascunse: %(count)s."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+#, python-format
+msgid "%(count)s comments shown again."
+msgstr "Comentarii afișate din nou: %(count)s."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Counted on each device. A story is new on a device until it is seen; with \"Again after\", it is new again after that many days or actions (app opens and station plays), whichever comes first. Changing the slug starts every count again."
+msgstr "Fiecare dispozitiv ține evidența separat. O poveste este nouă pe un dispozitiv până când este văzută. Cu „Din nou după (zile)” sau „Din nou după (acțiuni)”, redevine nouă după numărul indicat de zile sau de acțiuni (deschideri ale aplicației și porniri de stații), oricare prag este atins primul. Dacă schimbați slugul, toate contoarele pornesc din nou de la zero."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgctxt "a story"
+msgid "Who sees it"
+msgstr "Cine o vede"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Everything active is in the public list; filters only decide where it is shown, they don't keep it secret. Use the Preview status for unpublished stories."
+msgstr "Toate poveștile active apar în lista publică. Filtrele stabilesc doar unde se afișează poveștile, fără a limita accesul la ele. Pentru poveștile nepublicate, folosiți starea „Previzualizare”."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "With comments on, listeners read the story's public comments, and devices linked to a Profile write them (Story Settings decides whether others may too); hide or delete them in Story Comments. The author is the profile on the account row under the call to action."
+msgstr "Dacă activați comentariile, ascultătorii pot citi comentariile publice ale poveștii și pot comenta de pe dispozitive asociate unui profil. În „Setări pentru povești” stabiliți dacă pot comenta și ceilalți, iar în „Comentarii la povești” puteți ascunde sau șterge comentarii. Autorul este profilul afișat pe rândul contului, sub îndemnul la acțiune."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "with sound"
+msgstr "cu sunet"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "no sound"
+msgstr "fără sunet"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "details fetched"
+msgstr "detalii preluate"
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Only the link is stored: INSTAGRAM_OEMBED_TOKEN is not set."
+msgstr "Se păstrează doar linkul: INSTAGRAM_OEMBED_TOKEN nu este setat."
+
+#: superapp/apps/radio_crestin/admin/stories.py
+msgid "Instagram gave no details for this link; saving again tries again."
+msgstr "Instagram nu a oferit detalii pentru acest link. La următoarea salvare se încearcă din nou preluarea lor."
+
+#: superapp/apps/radio_crestin/forms/story_admin.py
+msgid "This video could not be read. Upload an MP4 file (H.264)."
+msgstr "Acest videoclip nu a putut fi citit. Încărcați un fișier MP4 (H.264)."
+
+#: superapp/apps/radio_crestin/forms/story_admin.py
+msgid "Videos can't be checked on this server (ffprobe is missing): ask a developer."
+msgstr "Videoclipurile nu pot fi verificate pe acest server (lipsește ffprobe): adresați-vă unui dezvoltator."
+
+#: superapp/apps/radio_crestin/forms/story_admin.py
+msgid "None ticked means everywhere the stories bar exists (the apps)."
+msgstr "Dacă nu bifați nimic, povestea apare oriunde există bara de povești (în aplicații)."
+
+#: superapp/apps/radio_crestin/forms/story_admin.py
+#, python-format
+msgid "This video is %(size)s MB: at most %(max)s MB."
+msgstr "Acest videoclip are %(size)s MB. Alegeți unul de cel mult %(max)s MB."
+
+#: superapp/apps/radio_crestin/forms/story_admin.py
+#, python-format
+msgid "This video is %(seconds)s seconds long: at most %(max)s. Upload a short teaser, and link the whole video from the call to action."
+msgstr "Durata videoclipului este de %(seconds)s s. Limita este de %(max)s s. Încărcați un fragment scurt și adăugați linkul către videoclipul integral în îndemnul la acțiune."
+
+#: superapp/apps/radio_crestin/models/announcement_validators.py
+msgid "Enter the app's link: https://... or its own scheme such as spotify:track:... or fb://..."
+msgstr "Introduceți linkul aplicației: https://... sau schema ei proprie, de exemplu spotify:track:... sau fb://..."
+
+#: superapp/apps/radio_crestin/models/profiles.py
+#: superapp/apps/radio_crestin/models/story_comments.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+msgid "Profile"
+msgstr "Profil"
+
+#: superapp/apps/radio_crestin/models/profiles.py
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Profiles"
+msgstr "Profiluri"
+
+#: superapp/apps/radio_crestin/models/profiles.py
+msgid "Square works best. Empty: the app shows the name without a picture."
+msgstr "O imagine pătrată arată cel mai bine. Dacă lăsați câmpul gol, aplicația afișează numele fără imagine."
+
+#: superapp/apps/radio_crestin/models/profiles.py
+msgid "The device that writes comments as this profile. Empty: the profile only signs stories."
+msgstr "Dispozitivul de pe care se pot scrie comentarii în numele acestui profil. Dacă lăsați câmpul gol, profilul poate fi folosit doar ca autor al poveștilor."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Enter a colour as #RRGGBB, such as #FFC107, or #AARRGGBB with the opacity first, such as #80000000."
+msgstr "Introduceți o culoare ca #RRGGBB, de exemplu #FFC107, sau ca #AARRGGBB, cu opacitatea la început, de exemplu #80000000."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Video (uploaded)"
+msgstr "Video (încărcat)"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Instagram post or reel"
+msgstr "Postare sau reel Instagram"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Landscape"
+msgstr "Orizontală"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Portrait"
+msgstr "Verticală"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "No call to action"
+msgstr "Fără îndemn la acțiune"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "\"Swipe up\" hint"
+msgstr "Indicația „Glisați în sus”"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Button, and swipe up too"
+msgstr "Buton și glisare în sus"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Web page"
+msgstr "Pagină web"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Another app (YouTube, Instagram, Spotify...)"
+msgstr "Altă aplicație (YouTube, Instagram, Spotify…)"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "A screen of our app"
+msgstr "Un ecran al aplicației noastre"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Another story"
+msgstr "Altă poveste"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "The phone's browser"
+msgstr "Browserul telefonului"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Open it by itself"
+msgstr "Se deschide automat"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Again after days"
+msgstr "Din nou după (zile)"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Again after actions"
+msgstr "Din nou după (acțiuni)"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Max shows per device"
+msgstr "Număr maxim de afișări pe dispozitiv"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Comment placeholder"
+msgstr "Text indicativ pentru comentariu"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Views"
+msgstr "Vizualizări"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Auto-opens"
+msgstr "Deschideri automate"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/services/story_stats.py
+msgid "Watched to the end"
+msgstr "Vizionată până la capăt"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Slide views"
+msgstr "Vizualizări ale slide-urilor"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/services/story_stats.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "CTA taps"
+msgstr "Accesări ale îndemnului"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/services/story_stats.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "Shares"
+msgstr "Distribuiri"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/services/story_stats.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "Likes"
+msgstr "Aprecieri"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Stories"
+msgstr "Povești"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Poster frame"
+msgstr "Imagine de previzualizare"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "YouTube link"
+msgstr "Link YouTube"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Instagram link"
+msgstr "Link Instagram"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Fetched details"
+msgstr "Detalii preluate"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Orientation"
+msgstr "Orientare"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Shown for (seconds)"
+msgstr "Durata afișării (secunde)"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Size (bytes)"
+msgstr "Dimensiune (octeți)"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Video length (seconds)"
+msgstr "Durata videoclipului (secunde)"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Has sound"
+msgstr "Are sunet"
+
+#: superapp/apps/radio_crestin/models/stories.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "Opens"
+msgstr "Deschide"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Open in"
+msgstr "Se deschide în"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "App link"
+msgstr "Linkul aplicației"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Fallback web page"
+msgstr "Pagină web de rezervă"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Screen"
+msgstr "Ecran"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Button colour"
+msgstr "Culoarea butonului"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Button text colour"
+msgstr "Culoarea textului butonului"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Story Slide"
+msgstr "Slide de poveste"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Story Slides"
+msgstr "Slide-uri de poveste"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "In the share link and the stats. Devices remember what they saw per slug."
+msgstr "Apare în linkul de distribuire și în statistici. Dispozitivele recunosc după slug poveștile deja văzute."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Order in the stories bar, lowest first: drag the rows in the Stories list. New ones go last."
+msgstr "Ordinea în bara de povești, de la cea mai mică poziție: trageți rândurile în lista „Povești”. Poveștile noi ajung la final."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "The round picture in the stories bar; square works best. Empty: the first slide's picture."
+msgstr "Imaginea rotundă din bara de povești; o imagine pătrată arată cel mai bine. Dacă lăsați câmpul gol, se folosește imaginea primului slide."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "The app opens it full screen when it is due, instead of waiting for a tap."
+msgstr "Aplicația o deschide pe tot ecranul când îi vine rândul, fără să aștepte o atingere."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "After a device saw it, it is new again after this many days. Empty: only once."
+msgstr "După ce a fost văzută pe un dispozitiv, povestea redevine nouă acolo după acest număr de zile. Lăsați câmpul gol ca să nu redevină nouă după un timp."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "...or after this many app opens and station plays, whichever comes first."
+msgstr "…sau după acest număr de acțiuni (deschideri ale aplicației și porniri de stații), oricare prag este atins primul."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "After a device saw it this many times, it leaves the stories bar there. Empty: no limit."
+msgstr "După numărul indicat de vizualizări pe un dispozitiv, povestea dispare din bara de povești de pe acel dispozitiv. Lăsați câmpul gol pentru afișări nelimitate."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Listeners read public comments under the story; devices with a Profile write them. Moderate them in Story Comments."
+msgstr "Ascultătorii pot citi comentariile publice de sub poveste și pot scrie comentarii de pe dispozitive asociate unui profil. Moderați-le în „Comentarii la povești”."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "The hint in the empty comment box, e.g. \"Scrie un gând\". Empty: the app's own."
+msgstr "Textul indicativ din caseta goală de comentariu, de exemplu „Scrie un gând”. Dacă lăsați câmpul gol, se folosește textul aplicației."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Its name and avatar are shown under the call to action. Empty: \"Radio Creștin\" with its logo."
+msgstr "Numele și avatarul profilului apar sub îndemnul la acțiune. Dacă lăsați câmpul gol, apare „Radio Creștin” cu sigla sa."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "MP4 (H.264), at most 60 seconds and 50 MB. A short teaser works best."
+msgstr "MP4 (H.264), de cel mult 60 de secunde și 50 MB. Un fragment scurt funcționează cel mai bine."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Shown while the video loads. Empty: taken from the video's first second when it is saved."
+msgstr "Apare cât se încarcă videoclipul. Dacă lăsați câmpul gol, se ia din prima secundă a videoclipului la salvare."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "A post or reel link, such as https://www.instagram.com/reel/C1a2B3c4D5e/. With the INSTAGRAM_OEMBED_TOKEN setting (a Meta app token, set in the backend's environment), saving also fetches its picture, author and caption, so the app can show it as a slide; without it, the app shows the post in Instagram's own embed or as a link to open in Instagram."
+msgstr "Linkul unei postări sau al unui reel, de exemplu https://www.instagram.com/reel/C1a2B3c4D5e/. Dacă variabila de mediu INSTAGRAM_OEMBED_TOKEN este configurată pe server cu un token de aplicație Meta, la salvare se preiau și imaginea, autorul și descrierea. Astfel, aplicația poate afișa postarea ca slide. În lipsa tokenului, aplicația afișează postarea în formatul încorporat oferit de Instagram sau ca link care se deschide în Instagram."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Fetched from YouTube or Instagram when the slide is saved, so the app never waits for them."
+msgstr "Preluate de pe YouTube sau Instagram la salvarea slide-ului, ca aplicația să nu le aștepte niciodată."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Empty: 6 s for an image, the video's own length, 15 s for YouTube, 10 s for Instagram."
+msgstr "Dacă lăsați câmpul gol: 6 s pentru o imagine, durata proprie a videoclipului, 15 s pentru YouTube, 10 s pentru Instagram."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Text over the bottom of the slide, like a Reels caption. Empty: none."
+msgstr "Text peste partea de jos a slide-ului, ca descrierea unui reel. Dacă lăsați câmpul gol, nu apare niciun text."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "The button's text, or what the swipe-up hint says, e.g. \"Watch the whole video\"."
+msgstr "Textul butonului sau al indicației de glisare în sus, de exemplu „Vezi tot videoclipul”."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "The link the app opens: https://youtu.be/..., https://www.instagram.com/..., spotify:track:..., fb://..."
+msgstr "Linkul pe care îl deschide aplicația: https://youtu.be/..., https://www.instagram.com/..., spotify:track:..., fb://..."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Optional, tried first on Android: intent://...#Intent;package=...;end"
+msgstr "Opțional. Pe Android se încearcă mai întâi această adresă: intent://...#Intent;package=...;end"
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Opened when the app isn't installed, or by app versions that can't open the target."
+msgstr "Pagina se deschide dacă aplicația de destinație nu este instalată sau dacă versiunea aplicației Radio Creștin nu o poate deschide."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "#RRGGBB, or #AARRGGBB with the opacity first. Empty: the app's colour."
+msgstr "#RRGGBB sau #AARRGGBB, cu opacitatea la început. Dacă lăsați câmpul gol, se folosește culoarea aplicației."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Write what the button or the swipe-up hint says."
+msgstr "Scrieți textul butonului sau al indicației de glisare în sus."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "This needs a web page."
+msgstr "Este nevoie de o pagină web."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Upload the image."
+msgstr "Încărcați imaginea."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Upload the video."
+msgstr "Încărcați videoclipul."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Paste the YouTube link."
+msgstr "Lipiți linkul YouTube."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Paste a link to a YouTube video, Short or playlist."
+msgstr "Lipiți linkul unui videoclip YouTube, al unui Short sau al unui playlist."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Paste the Instagram link."
+msgstr "Lipiți linkul Instagram."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Paste a link to an Instagram post or reel."
+msgstr "Lipiți linkul unei postări sau al unui reel Instagram."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "This needs the app's link."
+msgstr "Este nevoie de linkul aplicației."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Phones without the app open this page."
+msgstr "Telefoanele fără aplicație deschid această pagină."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Pick the story."
+msgstr "Alegeți povestea."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Pick another story than this one."
+msgstr "Alegeți altă poveste decât aceasta."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Pick the station."
+msgstr "Alegeți stația."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Pick the song."
+msgstr "Alegeți melodia."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Pick the announcement."
+msgstr "Alegeți anunțul."
+
+#: superapp/apps/radio_crestin/models/stories.py
+msgid "Pick the form."
+msgstr "Alegeți formularul."
+
+#: superapp/apps/radio_crestin/models/story_comments.py
+msgid "Written at"
+msgstr "Scris la"
+
+#: superapp/apps/radio_crestin/models/story_comments.py
+msgid "Story Comment"
+msgstr "Comentariu la poveste"
+
+#: superapp/apps/radio_crestin/models/story_comments.py
+msgid "Story Comments"
+msgstr "Comentarii la povești"
+
+#: superapp/apps/radio_crestin/models/story_comments.py
+msgid "The profile it was written as."
+msgstr "Profilul în numele căruia a fost scris."
+
+#: superapp/apps/radio_crestin/models/story_comments.py
+msgid "Hidden comments are kept here but no listener sees them."
+msgstr "Comentariile ascunse rămân aici, dar niciun ascultător nu le vede."
+
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/services/story_stats.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgctxt "a story"
+msgid "Opened"
+msgstr "Deschisă"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/services/story_stats.py
+msgid "Opened by itself"
+msgstr "Deschisă automat"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Slide seen"
+msgstr "Slide văzut"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Liked"
+msgstr "Apreciată"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Like taken back"
+msgstr "Apreciere retrasă"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "CTA tapped"
+msgstr "Îndemn accesat"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Shared"
+msgstr "Distribuită"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "Swipe up"
+msgstr "Glisare în sus"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Story Event"
+msgstr "Eveniment al unei povești"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Story Events"
+msgstr "Evenimente ale poveștilor"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Liked at"
+msgstr "Apreciată la"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Story Like"
+msgstr "Apreciere la poveste"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Story Likes"
+msgstr "Aprecieri la povești"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Likes taken back"
+msgstr "Aprecieri retrase"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Story Stat Bucket"
+msgstr "Statistică zilnică a unei povești"
+
+#: superapp/apps/radio_crestin/models/story_events.py
+msgid "Story Stat Buckets"
+msgstr "Statistici zilnice ale poveștilor"
+
+#: superapp/apps/radio_crestin/models/story_settings.py
+msgid "Actions between two auto-opens"
+msgstr "Acțiuni între două deschideri automate"
+
+#: superapp/apps/radio_crestin/models/story_settings.py
+msgid "Only profiles comment"
+msgstr "Comentarii doar de pe dispozitive cu profil"
+
+#: superapp/apps/radio_crestin/models/story_settings.py
+msgid "Story Settings"
+msgstr "Setări pentru povești"
+
+#: superapp/apps/radio_crestin/models/story_settings.py
+msgid "A phone opens a story by itself only after this many app opens and station plays since the last story it opened by itself, so stories that open by themselves never come one after another. 0: no gap."
+msgstr "Numărul minim de acțiuni (deschideri ale aplicației și porniri de stații) între două povești deschise automat pe același telefon, ca să nu apară una după alta. 0: fără pauză între ele."
+
+#: superapp/apps/radio_crestin/models/story_settings.py
+msgid "On: only devices linked to a Profile (created here by the team) can write comments, under the profile's name. Off: every device can, and those without a profile show as \"Ascultător\"."
+msgstr "Activat: se poate comenta doar de pe dispozitive asociate unui profil (creat aici de echipă), sub numele profilului. Dezactivat: se poate comenta de pe orice dispozitiv, iar comentariile fără profil apar sub numele „Ascultător”."
+
+#: superapp/apps/radio_crestin/models/story_settings.py
+msgid "Events received up to this time are in the daily history."
+msgstr "Evenimentele primite până la această oră sunt incluse în istoricul zilnic."
+
+#: superapp/apps/radio_crestin/models/story_settings.py
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Story settings"
+msgstr "Setări pentru povești"
+
+#: superapp/apps/radio_crestin/sidebar.py
+msgid "Story comments"
+msgstr "Comentarii la povești"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+msgid "Comments are off for this story: listeners see none. Turn them on in Comments and author."
+msgstr "Comentariile sunt dezactivate pentru această poveste: ascultătorii nu văd niciunul. Activați-le în „Comentarii și autor”."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+#, python-format
+msgid "%(counter)s visible comment"
+msgid_plural "%(counter)s visible comments"
+msgstr[0] "%(counter)s comentariu vizibil"
+msgstr[1] "%(counter)s comentarii vizibile"
+msgstr[2] "%(counter)s de comentarii vizibile"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+#, python-format
+msgid "%(counter)s hidden"
+msgid_plural "%(counter)s hidden"
+msgstr[0] "%(counter)s ascuns"
+msgstr[1] "%(counter)s ascunse"
+msgstr[2] "%(counter)s ascunse"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+msgid "Moderate them"
+msgstr "Moderează-le"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+msgid "hidden"
+msgstr "ascuns"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/comments.html
+msgid "No comments yet."
+msgstr "Încă nu există comentarii."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "This slide's media is missing: the app skips it."
+msgstr "Lipsește conținutul media al acestui slide. Aplicația trece peste el."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+#, python-format
+msgid "Slide %(number)s"
+msgstr "Slide %(number)s"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "else"
+msgstr "altfel"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "app screen"
+msgstr "ecranul aplicației"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "story"
+msgstr "povestea"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "The call to action is hidden: what it opens is missing."
+msgstr "Îndemnul la acțiune este ascuns deoarece lipsește destinația."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/preview.html
+msgid "Add a slide and save to see the preview."
+msgstr "Adăugați un slide și salvați pentru a vedea previzualizarea."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "Watched to the end, of opens"
+msgstr "Vizionări până la capăt din totalul deschiderilor"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "Liked, of unique viewers"
+msgstr "Aprecieri raportate la numărul de dispozitive unice"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "Seen"
+msgstr "Vizualizări"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "CTA rate"
+msgstr "Rata de accesare a îndemnului"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+#, python-format
+msgid "Last %(history_days)s days"
+msgstr "Ultimele %(history_days)s de zile"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "By itself"
+msgstr "Automat"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "To the end"
+msgstr "Până la capăt"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "Unlikes"
+msgstr "Aprecieri retrase"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/stats.html
+msgid "No events yet (the history is updated every 5 minutes)."
+msgstr "Încă nu există evenimente (istoricul se actualizează la fiecare 5 minute)."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/story/list_before.html:4
+msgid "Drag rows to change the order, then press Save. The apps show the live stories in this order."
+msgstr "Trageți rândurile pentru a schimba ordinea, apoi apăsați „Salvează”. Aplicațiile afișează poveștile active în această ordine."
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+msgid "Type to find a station; tick it to add it, untick it to remove it. A station of another owner moves here: that owner's login no longer sees it, and this owner checks it in My stations. A station removed is left without an owner."
+msgstr "Tastați pentru a găsi o stație. Bifați-o pentru a o adăuga sau debifați-o pentru a o elimina. Dacă adăugați o stație a altui proprietar, aceasta trece la proprietarul de aici: fostul proprietar nu o mai vede în cont, iar noul proprietar o verifică în „Stațiile mele”. O stație eliminată rămâne fără proprietar."
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+#, python-format
+msgid "now: %(owner)s"
+msgstr "acum: %(owner)s"
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+#, python-format
+msgid "Added: %(stations)s."
+msgstr "Adăugate: %(stations)s."
+
+#: superapp/apps/radio_crestin/forms/owner_stations.py
+#, python-format
+msgid "Removed (now without an owner): %(stations)s."
+msgstr "Eliminate (acum fără proprietar): %(stations)s."
+
+#: superapp/apps/radio_crestin/admin/stations.py
+msgid "Another owner: its update emails and partner login get this station, and that owner checks it in My stations; the previous owner's login no longer sees it, and the changes it sent for it are no longer offered for review. Empty: no owner."
+msgstr "Dacă alegeți alt proprietar, stația apare în e-mailurile de actualizare și în contul de partener ale acestuia, iar el o verifică în „Stațiile mele”. Fostul proprietar nu o mai vede în cont, iar modificările trimise de el pentru această stație nu mai apar la verificare. Dacă lăsați câmpul gol, stația nu are proprietar."
+
+#: superapp/apps/radio_crestin/admin/station_sections.py
+msgid "Its stations can be changed there too."
+msgstr "Stațiile lui pot fi modificate și acolo."
+
+#: superapp/apps/radio_crestin/widgets/owner_stations.py
+#, python-brace-format
+msgid "Remove {name}"
+msgstr "Elimină {name}"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/owner_stations.html
+msgid "Chosen stations"
+msgstr "Stații alese"
+
+#: superapp/apps/radio_crestin/templates/radio_crestin/widgets/owner_stations.html
+msgid "No stations: the owner has none."
+msgstr "Proprietarul nu are încă stații."
+
+#: superapp/apps/partners/models/partner_accounts.py
+msgid "Saw where announcements appear"
+msgstr "A văzut unde apar anunțurile"
+
+#: superapp/apps/partners/models/partner_accounts.py
+msgid "When the partner first saw the explainer of where announcements appear: it opens by itself only until then."
+msgstr "Când partenerul a văzut prima dată explicația despre locul în care apar anunțurile. Până atunci, explicația se deschide singură."
+
+#: superapp/apps/partners/templates/partners/admin/home.html
+#: superapp/apps/partners/templates/partners/admin/announcements_explained.html
+msgid "Go to Announcements"
+msgstr "Mergi la Anunțuri"
+
+#: superapp/apps/partners/templates/partners/admin/home.html
+msgid "Your stations’ listeners, listening hours and most played songs appear here once you have checked your stations."
+msgstr "După ce verificați stațiile, aici vor apărea numărul de ascultători, orele de ascultare și cele mai difuzate melodii ale stațiilor dumneavoastră."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+msgid "Listeners see an announcement between its start and end, once we approve it. They can hide it with “Ascunde”."
+msgstr "Ascultătorii văd anunțul între data de început și cea de sfârșit, după ce îl aprobăm. Îl pot ascunde cu „Ascunde”."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_dialog.html
+msgid "Got it"
+msgstr "Am înțeles"
+
+#: superapp/apps/partners/templates/partners/admin/stations_guide.html
+msgctxt "a station, from the checklist"
+msgid "Open"
+msgstr "Deschide"
+
+#: superapp/apps/partners/templates/partners/admin/stations_guide_page.html
+msgid "The filters and the statistics columns appear once every station is checked."
+msgstr "Filtrele și coloanele cu statistici apar după ce verificați toate stațiile."
+
+#: superapp/apps/partners/admin/partner_content.py
+#: superapp/apps/partners/views/announcements.py
+msgid "Where do announcements appear?"
+msgstr "Unde apar anunțurile?"
+
+#: superapp/apps/partners/views/announcements.py
+msgid "Where your announcements appear"
+msgstr "Unde apar anunțurile dumneavoastră"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "Start with %(title)s"
+msgstr "Începe cu %(title)s"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "Next station: %(title)s"
+msgstr "Următoarea stație: %(title)s"
+
+#: superapp/apps/partners/views/guide.py
+msgctxt "a station, from the checklist"
+msgid "Checked"
+msgstr "Verificată"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "One more step: check your station"
+msgid_plural "One more step: check your %(count)d stations"
+msgstr[0] "Mai aveți un pas: verificați stația"
+msgstr[1] "Mai aveți un pas: verificați cele %(count)d stații"
+msgstr[2] "Mai aveți un pas: verificați cele %(count)d de stații"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "%(count)d station left to check"
+msgid_plural "%(count)d stations left to check"
+msgstr[0] "Mai aveți %(count)d stație de verificat"
+msgstr[1] "Mai aveți %(count)d stații de verificat"
+msgstr[2] "Mai aveți %(count)d de stații de verificat"
+
+#: superapp/apps/partners/views/guide.py
+msgid "Listeners see these details on the website and in the apps. It takes about a minute per station."
+msgstr "Ascultătorii văd aceste date pe site și în aplicații. Durează cam un minut pentru fiecare stație."
+
+#: superapp/apps/partners/views/guide.py
+msgid "First steps"
+msgstr "Primii pași"
+
+#: superapp/apps/partners/views/guide.py
+msgid "Check what listeners see of your station: then its numbers appear here."
+msgid_plural "Check what listeners see of each of your stations: then their numbers appear here."
+msgstr[0] "Verificați ce informații despre stația dumneavoastră văd ascultătorii. Apoi vor apărea aici statisticile stației."
+msgstr[1] "Verificați ce informații despre fiecare stație văd ascultătorii. Apoi vor apărea aici statisticile stațiilor."
+msgstr[2] "Verificați ce informații despre fiecare stație văd ascultătorii. Apoi vor apărea aici statisticile stațiilor."
+
+#: superapp/apps/partners/views/guide.py
+msgid "We received your changes and will approve them soon. Until then, listeners see the details below."
+msgstr "Am primit modificările și le vom aproba în curând. Până atunci, ascultătorii văd datele de mai jos."
+
+#: superapp/apps/partners/views/guide.py
+msgid "Thank you: the details are confirmed."
+msgstr "Vă mulțumim, datele sunt confirmate."
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "%(title)s is checked"
+msgstr "Stația %(title)s este verificată"
+
+#: superapp/apps/partners/views/guide.py
+#, python-format
+msgid "Your station is checked"
+msgid_plural "All %(count)d of your stations are checked"
+msgstr[0] "Stația dumneavoastră este verificată"
+msgstr[1] "Toate cele %(count)d stații sunt verificate"
+msgstr[2] "Toate cele %(count)d de stații sunt verificate"
+
+#: superapp/apps/partners/views/guide.py
+msgid "Here you see your listeners; each day's numbers come the following day. Next: tell your listeners what's new with an announcement."
+msgstr "Aici vedeți câți ascultători au stațiile dumneavoastră. Statisticile pentru fiecare zi apar a doua zi. În continuare, transmiteți-le ascultătorilor noutățile printr-un anunț."
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Who owns the stations?"
+msgstr "Cine deține stațiile?"
+
+#: superapp/apps/partners/views/onboarding.py
+msgid "Why we ask: so that we may legally play your content on the website and in the apps. We don’t publish these details."
+msgstr "De ce întrebăm: ca să putem difuza legal conținutul dumneavoastră pe site și în aplicații. Nu publicăm aceste date."
+
+#: superapp/apps/partners/templates/partners/onboarding/owner.html
+msgid "Address, registration number, country, phone (optional)"
+msgstr "Adresă, nr. de înregistrare, țară, telefon (opțional)"
+
+#: superapp/apps/partners/templates/partners/access/set_password.html
+msgid "Password rules"
+msgstr "Regulile parolei"
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+#, python-format
+msgid "Your announcement shows like this <b>on radiocrestin.ro</b>, on %(station)s’s page, and <b>in the Radio Creștin app</b> on Android and iPhone."
+msgstr "Anunțul dumneavoastră apare așa <b>pe radiocrestin.ro</b>, pe pagina stației %(station)s, și <b>în aplicația Radio Creștin</b>, pe Android și iPhone."
+
+#: superapp/apps/partners/templates/partners/admin/announcements_explained_body.html
+msgid "An announcement on radiocrestin.ro: a WhatsApp group, with its join and hide buttons"
+msgstr "Un anunț pe radiocrestin.ro: un grup de WhatsApp, cu butoanele de intrare în grup și de ascundere"

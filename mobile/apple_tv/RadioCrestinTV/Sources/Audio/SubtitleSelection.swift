@@ -2,10 +2,10 @@ import AVFoundation
 import MediaPlayer
 
 /// The subtitles of the video that plays: those its stream carries (HLS
-/// subtitle renditions, closed captions) and the one shown. The choice is
-/// kept across videos and launches as a language, or as "off", and given
-/// to each new video that has it; until the listener chooses, AVFoundation
-/// picks by the system's accessibility settings.
+/// subtitle renditions, closed captions) and the one shown. The listener's
+/// choice is kept across videos and launches as a language, or as "off"
+/// (`SubtitleMemory`), and given to each new video that has it; until the
+/// listener chooses, AVFoundation picks by the system's settings.
 @MainActor
 final class SubtitleSelection: ObservableObject {
     struct Option: Identifiable, Equatable {
@@ -14,6 +14,13 @@ final class SubtitleSelection: ObservableObject {
         let name: String
         let language: String?
         fileprivate let media: AVMediaSelectionOption
+
+        var track: SubtitleMemory.Track {
+            SubtitleMemory.Track(
+                language: language,
+                isSDH: media.hasMediaCharacteristic(.describesMusicAndSoundForAccessibility)
+            )
+        }
     }
 
     @Published private(set) var options: [Option] = []
@@ -22,10 +29,10 @@ final class SubtitleSelection: ObservableObject {
     private weak var item: AVPlayerItem?
     private var group: AVMediaSelectionGroup?
     private var loading: Task<Void, Never>?
+    private var readiness: NSKeyValueObservation?
     private let defaults: UserDefaults
 
     static let offID = "off"
-    private static let savedLanguageKey = "tv.subtitleLanguage"
     private static let names = Locale(identifier: "ro_RO")
 
     init(defaults: UserDefaults = .standard) {
@@ -33,9 +40,10 @@ final class SubtitleSelection: ObservableObject {
     }
 
     /// Reads the subtitles of `item`, the video that now plays (nil when
-    /// none does), and applies the saved choice.
+    /// none does), and gives it the saved choice.
     func attach(to item: AVPlayerItem?) {
         loading?.cancel()
+        readiness = nil
         self.item = item
         group = nil
         options = []
@@ -47,16 +55,24 @@ final class SubtitleSelection: ObservableObject {
             else { return }
             self.group = group
             self.options = Self.choosable(in: group)
-            self.applySavedChoice(to: item, in: group)
+            self.applySavedChoice()
+            self.applySavedChoiceOnceReady(item)
         }
     }
 
-    /// Shows `option`, or no subtitles for nil, and keeps the choice.
+    /// Shows `option`, or no subtitles for nil, and keeps the choice for
+    /// the next videos.
     func choose(_ option: Option?) {
-        guard let item, let group else { return }
-        item.select(option?.media, in: group)
-        selected = option
-        defaults.set(option?.language ?? Self.offID, forKey: Self.savedLanguageKey)
+        guard item != nil, group != nil else { return }
+        show(option)
+        switch option {
+        case nil: SubtitleMemory.save(.off, in: defaults)
+        case let option?:
+            // One without a language can't be found again in another video.
+            if let language = option.language {
+                SubtitleMemory.save(.language(language), in: defaults)
+            }
+        }
     }
 
     // MARK: - The system's Now Playing (the iPhone's remote, Control Center)
@@ -99,6 +115,56 @@ final class SubtitleSelection: ObservableObject {
         return true
     }
 
+    // MARK: - The saved choice
+
+    /// AVPlayer makes its own choice when the item turns ready to play, by
+    /// the system's settings: before, the item reports the stream's
+    /// default subtitles. The saved choice is given again then, and
+    /// `selected` follows what really shows.
+    private func applySavedChoiceOnceReady(_ item: AVPlayerItem) {
+        readiness = item.observe(\.status, options: [.initial, .new]) {
+            [weak self] item, _ in
+            Task { @MainActor in
+                guard let self, self.item === item, item.status == .readyToPlay
+                else { return }
+                self.readiness = nil
+                self.applySavedChoice()
+            }
+        }
+    }
+
+    private func applySavedChoice() {
+        guard let item, let group else { return }
+        let saved = SubtitleMemory.saved(in: defaults)
+        switch SubtitleMemory.decision(for: saved, among: options.map(\.track)) {
+        case .off:
+            show(nil)
+        case .show(let index):
+            show(options[index])
+        case .systemChoice:
+            // What AVFoundation chose, once it has (`applySavedChoiceOnceReady`),
+            // unless it is a closed caption track, which shows nothing here.
+            guard item.status == .readyToPlay else {
+                selected = nil
+                return
+            }
+            let shown = item.currentMediaSelection.selectedMediaOption(in: group)
+            selected = options.first { $0.media == shown }
+            if shown != nil, selected == nil { item.select(nil, in: group) }
+        }
+    }
+
+    private func show(_ option: Option?) {
+        guard let item, let group else { return }
+        item.select(option?.media, in: group)
+        selected = option
+    }
+
+    private func option(for language: String) -> Option? {
+        SubtitleMemory.track(for: language, among: options.map(\.track))
+            .map { options[$0] }
+    }
+
     /// The ones a listener picks. Forced subtitles (signs, foreign lines)
     /// come with their language on their own; closed captions carried in
     /// the video (CEA-608) are left out, as the player's video layer
@@ -116,43 +182,6 @@ final class SubtitleSelection: ObservableObject {
                     media: media
                 )
             }
-    }
-
-    private func applySavedChoice(to item: AVPlayerItem, in group: AVMediaSelectionGroup) {
-        switch defaults.string(forKey: Self.savedLanguageKey) {
-        case Self.offID:
-            item.select(nil, in: group)
-            selected = nil
-        case let language? where option(for: language) != nil:
-            let option = option(for: language)
-            item.select(option?.media, in: group)
-            selected = option
-        default:
-            // What AVFoundation chose by the system's settings, unless it
-            // is a closed caption track, which shows nothing here.
-            let shown = item.currentMediaSelection.selectedMediaOption(in: group)
-            selected = options.first { $0.media == shown }
-            if shown != nil, selected == nil { item.select(nil, in: group) }
-        }
-    }
-
-    /// The saved language's option: the same tag, or else the same
-    /// language ("en" for "en-US"), its plain subtitles before its SDH.
-    private func option(for language: String) -> Option? {
-        if let same = options.first(where: { $0.language == language }) {
-            return same
-        }
-        let base = Self.baseLanguage(language)
-        let sameLanguage = options.filter {
-            $0.language.map(Self.baseLanguage) == base
-        }
-        return sameLanguage.first {
-            !$0.media.hasMediaCharacteristic(.describesMusicAndSoundForAccessibility)
-        } ?? sameLanguage.first
-    }
-
-    private static func baseLanguage(_ tag: String) -> String {
-        String(tag.split(separator: "-").first ?? Substring(tag)).lowercased()
     }
 
     /// "engleză" → "Engleză": Romanian writes language names in lower case.

@@ -1,5 +1,5 @@
 """supervisor.sh: ffmpeg_loop keeps the real exit code, backs off
-2 → 20 s and resets after a stable run; supervise restarts helpers; SIGTERM
+1 → 10 s and resets after a stable run; supervise restarts helpers; SIGTERM
 stops a loop together with its child; spawn_ffmpeg wires the relay and the
 log filter. Runs the real shell functions with start_ffmpeg / backoff_sleep
 / report_event (and ffmpeg itself) stubbed."""
@@ -25,6 +25,9 @@ STUBS = """
 set -euo pipefail
 . "{supervisor}"
 sleeps=0
+# Fake clock: stubs advance CLOCK instead of taking real time.
+CLOCK=0
+now_s() {{ echo "$CLOCK"; }}
 report_event() {{ echo "event $*"; }}
 backoff_sleep() {{
     echo "sleep $1"
@@ -54,11 +57,9 @@ FFMPEG_STABLE_RUN=1000
 start_ffmpeg() { (exit 3) & FFMPEG_PID=$!; }
 ffmpeg_loop
 """)
-        self.assertEqual(sleeps(out), [2, 4, 8, 16, 20, 20])
-        # `ran` has whole-second resolution (date +%s): the instant run
-        # reads 1 s when it straddles a second boundary.
-        self.assertRegex(out, r"ffmpeg exited \(code=3, ran=[01]s, "
-                              r"restart_count=1\); retrying in 2s")
+        self.assertEqual(sleeps(out), [1, 2, 4, 8, 10, 10])
+        self.assertRegex(out, r"ffmpeg exited \(code=3, ran=0s, "
+                              r"restart_count=1\); retrying in 1s")
         self.assertIn("event ffmpeg_exit --prop exit_code=3", out)
 
     def test_backoff_resets_after_a_stable_run(self):
@@ -67,12 +68,14 @@ FFMPEG_STABLE_RUN=1
 runs=0
 start_ffmpeg() {
     runs=$((runs + 1))
-    if [ "$runs" -eq 4 ]; then (sleep 1.2) & else (exit 1) & fi
+    # Run 4 lasts FFMPEG_STABLE_RUN seconds of fake time; the others none.
+    if [ "$runs" -eq 4 ]; then CLOCK=$((CLOCK + 1)); (exit 0) &
+    else (exit 1) & fi
     FFMPEG_PID=$!
 }
 ffmpeg_loop
 """, limit=5)
-        self.assertEqual(sleeps(out), [2, 4, 8, 2, 4])
+        self.assertEqual(sleeps(out), [1, 2, 4, 1, 2])
         self.assertIn("code=0", out)
 
     def test_term_stops_the_loop_and_ffmpeg(self):

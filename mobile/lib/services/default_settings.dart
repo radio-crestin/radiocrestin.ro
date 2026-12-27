@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
-import 'package:flutter/material.dart' show ThemeMode, ValueNotifier;
+import 'package:flutter/material.dart'
+    show ChangeNotifier, ThemeMode, ValueNotifier;
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,11 +96,7 @@ class BoolDefaultSetting extends DefaultSetting<bool> {
   });
 
   @override
-  bool? fromVariant(String? variant) => switch (variant) {
-        'on' => true,
-        'off' => false,
-        _ => null,
-      };
+  bool? fromVariant(String? variant) => FlagVariants.onOff(variant);
 
   @override
   bool? readStored(SharedPreferences prefs) {
@@ -129,7 +126,7 @@ class EnumDefaultSetting<E extends Enum> extends DefaultSetting<E> {
   final List<E> values;
 
   @override
-  E? fromVariant(String? variant) => values.asNameMap()[variant];
+  E? fromVariant(String? variant) => FlagVariants.named(values)(variant);
 
   @override
   E? readStored(SharedPreferences prefs) {
@@ -143,6 +140,82 @@ class EnumDefaultSetting<E extends Enum> extends DefaultSetting<E> {
   @override
   Future<void> writeStored(SharedPreferences prefs, E value) =>
       prefs.setString(prefsKey, value.toString());
+}
+
+/// How the default-setting flags name values in their variants. Apple TV
+/// reads the same flags the same way (`SettingDefaults.swift`).
+abstract final class FlagVariants {
+  /// The value [byVariant] gives a variant, or null for one it doesn't name.
+  static T? Function(String? variant) among<T>(Map<String, T> byVariant) =>
+      (variant) => byVariant[variant];
+
+  /// `on` and `off`.
+  static bool? onOff(String? variant) =>
+      among({'on': true, 'off': false})(variant);
+
+  /// An enum value by its name: `dark`, `grid`.
+  static E? Function(String? variant) named<E extends Enum>(List<E> values) =>
+      among(values.asNameMap());
+
+  /// A delay among [seconds]: `off` (0), `30s`, `1min`, `15min`.
+  static int? Function(String? variant) delay(List<int> seconds) =>
+      among({for (final s in seconds) delayName(s): s});
+
+  static String delayName(int seconds) => seconds <= 0
+      ? 'off'
+      : seconds < 60
+          ? '${seconds}s'
+          : '${seconds ~/ 60}min';
+
+  /// An hour among [hours], by its number: `21`.
+  static int? Function(String? variant) hour(List<int> hours) =>
+      among({for (final h in hours) '$h': h});
+}
+
+/// The default of a setting stored only once the listener chooses it: its
+/// own PostHog flag's (tagged `default-settings`, as [DefaultSetting]'s),
+/// else the app's own.
+///
+/// Unlike a [DefaultSetting], nothing is written for it: the setting's key
+/// holds only the listener's choice, so a key that holds nothing means
+/// "the default" and needs no "user set" marker, and clearing the key (a
+/// TV's "Valori implicite") gives the default back. Whoever reads the
+/// setting falls back to [value] and listens here, since the default
+/// changes when flags load.
+///
+/// The settings added after the first [DefaultSetting]s: the home screen's
+/// layout, categories and order, and the TV's settings. Each is defined
+/// next to the code that reads it; `main.dart` hands them all to
+/// [DefaultSettings.initialize].
+class FlagDefault<T extends Object> extends ChangeNotifier {
+  FlagDefault({
+    required this.flagKey,
+    required this.builtInDefault,
+    required T? Function(String? variant) fromVariant,
+  }) : _fromVariant = fromVariant;
+
+  /// The PostHog flag that gives the default.
+  final String flagKey;
+
+  /// The default when PostHog gives none.
+  final T builtInDefault;
+
+  final T? Function(String? variant) _fromVariant;
+  T? _remoteDefault;
+
+  /// The default in force: PostHog's, else the app's own.
+  T get value => _remoteDefault ?? builtInDefault;
+
+  /// Where the flag's last variant is cached.
+  String get cachedVariantKey => 'default_flag_variant_$flagKey';
+
+  /// Takes the flag's [variant], null when the flag is off or missing, and
+  /// tells the listeners when the default changes.
+  void adopt(String? variant) {
+    final before = value;
+    _remoteDefault = _fromVariant(variant);
+    if (value != before) notifyListeners();
+  }
 }
 
 /// The settings whose defaults come from PostHog, with today's defaults
@@ -246,6 +319,7 @@ class DefaultSettings {
 
   SharedPreferences? _prefs;
   Map<String, Object> _remoteDefaults = const {};
+  List<FlagDefault> _flagDefaults = const [];
 
   static Future<String?> _readLiveVariant(String flagKey) async {
     final result =
@@ -259,8 +333,19 @@ class DefaultSettings {
   /// Call at startup after [SeekModeManager.initializeFromPrefs], whose
   /// one-time migration rewrites the built-in defaults, and before the UI
   /// reads the settings.
-  void initialize(SharedPreferences prefs) {
+  ///
+  /// [flagDefaults]: the defaults of the settings stored only once the
+  /// listener chooses them (see [FlagDefault]), taken from the cache now
+  /// and from PostHog by [onFlagsLoaded].
+  void initialize(
+    SharedPreferences prefs, {
+    List<FlagDefault> flagDefaults = const [],
+  }) {
     _prefs = prefs;
+    _flagDefaults = flagDefaults;
+    for (final flagDefault in flagDefaults) {
+      flagDefault.adopt(prefs.getString(flagDefault.cachedVariantKey));
+    }
     _markExistingChoices(prefs);
     if (prefs.containsKey(_kLegacyPayloadKey)) {
       unawaited(prefs.remove(_kLegacyPayloadKey));
@@ -275,19 +360,36 @@ class DefaultSettings {
   }
 
   /// Reads every setting's flag once PostHog loaded flags, caches the
-  /// variants and applies them. Returns the settings whose value changed.
+  /// variants and applies them. Returns the [settings] whose value changed;
+  /// a [FlagDefault] tells its own listeners.
   Future<List<DefaultSetting>> onFlagsLoaded() async {
-    final variants = <String, String?>{};
-    for (final setting in settings) {
-      try {
-        variants[setting.id] = await _readVariant(setting.flagKey);
-      } catch (e) {
-        developer.log('${setting.flagKey} flag read failed: $e');
-        // Keeps the cached variant rather than dropping to the built-in.
-        variants[setting.id] = _prefs?.getString(setting.cachedVariantKey);
-      }
+    final variants = <String, String?>{
+      for (final setting in settings)
+        setting.id: await _readOrCached(setting.flagKey,
+            cachedVariantKey: setting.cachedVariantKey),
+    };
+    for (final flagDefault in _flagDefaults) {
+      final key = flagDefault.cachedVariantKey;
+      final variant = await _readOrCached(flagDefault.flagKey,
+          cachedVariantKey: key);
+      if (_prefs case final prefs?) _cacheVariant(prefs, key, variant);
+      flagDefault.adopt(variant);
     }
     return applyVariants(variants);
+  }
+
+  /// [flagKey]'s variant, or the one cached under [cachedVariantKey] when
+  /// the read fails, rather than dropping to the built-in default.
+  Future<String?> _readOrCached(
+    String flagKey, {
+    required String cachedVariantKey,
+  }) async {
+    try {
+      return await _readVariant(flagKey);
+    } catch (e) {
+      developer.log('$flagKey flag read failed: $e');
+      return _prefs?.getString(cachedVariantKey);
+    }
   }
 
   /// Caches the flag [variants], by setting id, and makes the settings the
@@ -296,7 +398,7 @@ class DefaultSettings {
     final prefs = _prefs;
     if (prefs == null) return const [];
     for (final setting in settings) {
-      _cacheVariant(prefs, setting, variants[setting.id]);
+      _cacheVariant(prefs, setting.cachedVariantKey, variants[setting.id]);
     }
     _remoteDefaults = parseVariants(variants, settings);
     return [
@@ -363,10 +465,9 @@ class DefaultSettings {
 
   static void _cacheVariant(
     SharedPreferences prefs,
-    DefaultSetting setting,
+    String key,
     String? variant,
   ) {
-    final key = setting.cachedVariantKey;
     unawaited(
         variant == null ? prefs.remove(key) : prefs.setString(key, variant));
   }

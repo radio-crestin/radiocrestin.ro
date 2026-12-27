@@ -27,6 +27,11 @@ class PartnerAccount(models.Model):
         help_text=_("An email for each new review with a message on its stations (at most 20 a day). The partner "
                     "turns it off in \"My account\"."),
     )
+    announcements_explained_at = models.DateTimeField(
+        _("Saw where announcements appear"), null=True, blank=True,
+        help_text=_("When the partner first saw the explainer of where announcements appear: it opens by itself only "
+                    "until then."),
+    )
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
 
     class Meta:

@@ -14,7 +14,8 @@ import 'tv_player_model.dart';
 /// "Melodii recente" (a playlist's "Listă de redare") in a sheet, as Apple
 /// TV's from the top right corner: the page stays the station that plays.
 ///
-/// A song opens its YouTube search over the sheet, which stays under it:
+/// A song opens its YouTube video, else its YouTube search, over the
+/// sheet, which stays under it:
 /// "Gata" or Back there comes back to the list, on the same song. An item
 /// plays and closes the sheet. No "Gata" of its own: the list fills the
 /// sheet and runs on, and Back closes it.
@@ -108,7 +109,9 @@ class _PlayerList extends StatelessWidget {
               ? model.loadOlderSongs
               : null,
           onSelect: () => showTvYoutubeSearch(context,
-              title: song.title, artist: song.artist),
+              title: song.title,
+              artist: song.artist,
+              youtubeUrl: song.youtubeUrl),
           thumbnailUrl: song.thumbnailUrl,
           title: song.title,
           subtitle: song.artist,

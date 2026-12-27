@@ -34,6 +34,21 @@ struct StationShelf: Identifiable, Equatable {
     }
 }
 
+extension Array where Element == StationShelf {
+    /// Where `stationId` stands on the home screen, as the band names it
+    /// after previous / next: its first row, the one previous / next walk
+    /// it in (`AppState.homeOrder`), and its place there: "Favorite · 3 din
+    /// 3". Nil for a station no row shows.
+    func place(of stationId: Int) -> String? {
+        for shelf in self {
+            guard let index = shelf.stations.firstIndex(where: { $0.id == stationId })
+            else { continue }
+            return "\(shelf.title) · \(index + 1) din \(shelf.stations.count)"
+        }
+        return nil
+    }
+}
+
 /// One line of cards on the home screen: a row that scrolls sideways, or
 /// one line of the grid (see `StationShelf.isGrid`).
 struct ShelfLine: Identifiable, Equatable {

@@ -1,0 +1,39 @@
+/* A new station owner's guided path (views/guide.py): the stations checklist (My stations and Home), Home's welcome,
+   and the announcements' explainer with a real screenshot of the website. The theme's tokens only. */
+.partner-guide { padding: 0; overflow: hidden; border-color: var(--brand-border, var(--border)); }
+.partner-guide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 18px 20px 12px; }
+.partner-guide-words { flex: 1 1 280px; min-width: 0; }
+.partner-guide-words h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 700; color: var(--text); }
+.partner-guide-words p { margin: 2px 0 0; color: var(--text-2); }
+.partner-guide-next { gap: 6px; }
+.partner-guide-progress { display: flex; align-items: center; gap: 12px; padding: 0 20px 14px; color: var(--text-2);
+  font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.partner-guide-progress > span { white-space: nowrap; font-weight: 600; color: var(--text); }
+.partner-guide-bar { display: block; flex: 1 1 auto; min-width: 64px; height: 6px; border-radius: 3px; }
+.partner-guide-track { fill: var(--border); }
+.partner-guide-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.partner-guide-list > li + li { border-top: 1px solid var(--border); }
+.partner-guide-row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; color: inherit; text-decoration: none; }
+.partner-guide-row:hover { background: var(--row-hover, var(--bg-sub)); }
+.partner-guide-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.partner-guide-name b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.partner-guide-name small { color: var(--text-3); font-size: 12px; line-height: 16px; }
+.partner-guide-state { margin-top: 2px; }
+.partner-guide-row .el-btn { flex: none; }
+.partner-guide-row.is-done b { color: var(--text-2); }
+.partner-guide-foot { margin: 0; color: var(--text-3); font-size: 13px; line-height: 18px; }
+@media (max-width: 639.98px) {
+  .partner-guide-head, .partner-guide-progress, .partner-guide-row { padding-left: 16px; padding-right: 16px; }
+  .partner-guide-next { width: 100%; justify-content: center; }
+}
+
+/* Home for a new station owner: "Welcome", then the checklist. */
+.partner-welcome { margin: 0 0 4px; font-size: 28px; line-height: 36px; font-weight: 700; color: var(--text); }
+.partner-welcome-text { margin: 0 0 20px; color: var(--text-2); }
+
+/* The announcements' explainer (views/announcements.py): where they show, then a real screenshot of an announcement's
+   card on radiocrestin.ro (static partners/announcement-card.webp, its own border and shadow included). */
+.partner-ann-where { margin: 0; color: var(--text-2); }
+.partner-ann-where b { color: var(--text); font-weight: 600; }
+.partner-ann-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 18px; }
+.partner-ann-shot { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }

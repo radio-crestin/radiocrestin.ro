@@ -1,0 +1,17 @@
+{% autoescape off %}Bună ziua,
+
+Am aplicat modificările trimise pentru {{ names }}. Ascultătorii le văd de acum pe site și în aplicații.
+
+Ce s-a schimbat:
+{% for group in groups %}
+{{ group.name }}
+{% for item in group.items %}- {{ item.label }}: {{ item.value }}
+{% endfor %}{% if group.url %}Pagina stației: {{ group.url }}
+{% endif %}{% endfor %}
+Datele stațiilor în portal:
+{{ portal_url }}
+
+Mulțumesc,
+{{ sender_name }}
+Radio Creștin
+{% endautoescape %}

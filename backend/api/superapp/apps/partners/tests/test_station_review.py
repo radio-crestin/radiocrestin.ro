@@ -11,6 +11,8 @@ from superapp.apps.radio_crestin.services import agreement_changes
 
 from ..models import StationReview, StationReviewKind
 from ..services import answers, station_reviews
+from ..forms import StationForm, station_skeleton
+from ..views.station_review import review_skeleton
 from .helpers import PortalTestCase, station_agreement
 from .test_portal import DIALOG, EMAILS
 
@@ -85,18 +87,34 @@ class StationReviewDialogTests(PortalTestCase):
         self.assertIn('I confirm the details', html)
         self.assertNotIn('_edit=1', html)
 
+    def test_the_dialog_leaves_out_the_contacts_note_the_section_dialog_keeps_it(self):
+        """The user, 2026-12-19: "this is not needed in the verification modal" ("The station's contacts" and "Leave a
+        field empty and we show the owner's public contacts")."""
+        note, label = 'Leave a field empty and we show the owner', 's contacts</span>'
+        dialog = self.client.get(review(self.doi.pk), **DIALOG).content.decode()
+        self.assertIn('name="public_email"', dialog)  # the contacts stay, without their label and note
+        self.assertNotIn(note, dialog)
+        self.assertNotIn(label, dialog)
+        # Nor the note's row in its skeleton while it loads.
+        self.assertEqual(len(review_skeleton().split()) + 1, len(station_skeleton(StationForm()).split()))
+        section = self.client.get(reverse('admin:partners_partnerstation_section', args=(self.doi.pk, 'public')),
+                                  **DIALOG).content.decode()
+        self.assertIn(note, section)
+        self.assertIn(label, section)
+        self.assertContains(self.client.get(review(self.doi.pk)), note)  # the page without JavaScript keeps it
+
     def test_nothing_changed_confirms_the_review_without_an_answer(self):
         before = self.answers_count()
         with patch(EMAILS) as emails:
             response = self.client.post(review(self.doi.pk), self.standing(self.doi), **DIALOG)
-        self.assertEqual((response.status_code, response['HX-Redirect']), (204, page(self.doi.pk)))
+        self.assertEqual((response.status_code, response['HX-Redirect']), (204, f'{page(self.doi.pk)}?checked=same'))
         recorded = StationReview.objects.get(station=self.doi)
         self.assertEqual((recorded.kind, recorded.agreement, recorded.email, recorded.ip),
                          (StationReviewKind.CONFIRMED, self.agreement, 'radio@exemplu.test', '127.0.0.1'))
         self.assertEqual(self.answers_count(), before)
         emails.assert_not_called()
         self.assertNotIn(self.doi, station_reviews.pending(self.agreement.owner))
-        self.assertContains(self.client.get(page(self.doi.pk)), 'Thank you for checking the details for Radio Doi.')
+        self.assertContains(self.client.get(f'{page(self.doi.pk)}?checked=same'), 'Thank you: the details are confirmed.')
         self.client.post(review(self.doi.pk), self.standing(self.doi), **DIALOG)  # once is enough
         self.assertEqual(StationReview.objects.filter(station=self.doi).count(), 1)
 
@@ -139,8 +157,9 @@ class StationReviewDialogTests(PortalTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="description"')
         self.assertContains(response, 'I confirm the details')
-        self.assertRedirects(self.client.post(review(self.doi.pk), self.standing(self.doi)), page(self.doi.pk),
-                             fetch_redirect_response=False)
+        # RADIO-046: the station is checked; its page says so, with the next one to check.
+        self.assertRedirects(self.client.post(review(self.doi.pk), self.standing(self.doi)),
+                             f'{page(self.doi.pk)}?checked=same', fetch_redirect_response=False)
 
     def test_another_partners_station_is_not_found(self):
         other = station_agreement('radio-altul', email='altul@exemplu.test').owner.stations.get()

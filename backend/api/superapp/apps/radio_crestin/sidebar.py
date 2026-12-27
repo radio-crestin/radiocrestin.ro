@@ -81,6 +81,11 @@ STAFF = (
             # The songs' and the background pictures' categories.
             Page(_("Categories"), ("contentcategory",)),
         )),
+        # Stories (the apps' stories row and the website's /story/ pages): their comments and the profiles that write them.
+        Page(_("Stories"), ("story",), "play", pages=(
+            Page(_("Story comments"), ("storycomment",)),
+            Page(_("Profiles"), ("profile",)),
+        )),
         Page(_("Daily verses"), ("dailyverse",), "book", "v"),
         Page(_("Posts"), ("posts",), "file"),
         Page(_("Background images"), ("backgroundimage", "backgroundvideo"), "layers"),
@@ -95,6 +100,7 @@ STAFF = (
             Page(_("Station platforms"), ("stationplatformsettings",)),
             Page(_("Mailboxes"), ("email.mailbox",)),
             Page(_("Announcement settings"), ("announcementsettings",)),
+            Page(_("Story settings"), ("storysettings",)),
             # Sidebar wording where the Romanian would not fit the sidebar's width ("Înregistrare sesiuni").
             Page(pgettext_lazy("sidebar", "Session recording"), ("sessionrecordingconfig", "sessionrecordingoverride")),
         )),

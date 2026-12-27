@@ -1,0 +1,13 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n static %}{% comment %}
+My stations while a station waits for its review (views/guide.py StationsGuidePage): the terms banner, the checklist,
+and a line saying when the list's filters and statistics come.
+{% endcomment %}
+{% block extrahead %}{{ block.super }}<link rel="stylesheet" href="{% static guide_css %}">{% endblock %}
+{% block page %}
+<div class="el-stack-lg partner-guide-page">
+    {% if terms_banner %}{% include "partners/admin/terms_banner.html" with version=terms_banner.version %}{% endif %}
+    {% include "partners/admin/stations_guide.html" with checklist=checklist %}
+    <p class="partner-guide-foot">{% translate "The filters and the statistics columns appear once every station is checked." %}</p>
+</div>
+{% endblock %}

@@ -25,6 +25,8 @@ from .song_variants import SongVariantAdmin
 from .youtube_channels import YoutubeChannelAdmin
 from .song_without_lyrics import SongsWithoutLyricsAdmin
 from .lyrics_reports import LyricsReportAdmin
+from .stories import StoryAdmin, StoryCommentAdmin, StorySettingsAdmin
+from .profiles import ProfileAdmin
 from .song_thumbnail_checks import SongThumbnailChecksAdmin
 from .station_groups import StationGroupsAdmin
 from .station_playlist_items import StationPlaylistItemsAdmin
@@ -66,6 +68,8 @@ __all__ = [
     'YoutubeChannelAdmin',
     'SongsWithoutLyricsAdmin',
     'LyricsReportAdmin',
+    'StoryAdmin',
+    'StorySettingsAdmin',
     'SongThumbnailChecksAdmin',
     'StationGroupsAdmin',
     'StationPlaylistItemsAdmin',

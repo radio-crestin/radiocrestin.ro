@@ -1,0 +1,8 @@
+{% extends "ui/layouts/page.html" %}
+{% load i18n %}{% comment %}The explainer opened as a page (views/announcements.py): its body, then back to Announcements.{% endcomment %}
+{% block page %}
+<div class="el-stack-lg max-w-3xl">
+    {% include "partners/admin/announcements_explained_body.html" %}
+    <div><a class="el-btn el-btn-primary" href="{{ list_url }}">{% translate "Go to Announcements" %}</a></div>
+</div>
+{% endblock %}

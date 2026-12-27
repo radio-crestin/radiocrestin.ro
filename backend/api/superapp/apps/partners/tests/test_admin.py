@@ -58,7 +58,10 @@ class TermsAdminTests(StaffTestCase):
         version.refresh_from_db()
         self.assertIsNone(version.published_at)
         with patch(TERMS_EMAIL) as delay:
-            response = self.client.post(url)
+            self.client.post(url)  # nobody chosen to be told or not: nothing happens
+            version.refresh_from_db()
+            self.assertIsNone(version.published_at)
+            response = self.client.post(url, {'notify': 'email'})
         self.assertEqual(response.status_code, 302)
         run_sync(delay)
         version.refresh_from_db()
@@ -73,6 +76,24 @@ class TermsAdminTests(StaffTestCase):
         self.assertEqual(version.title, 'Termenii pentru stații, martie 2027')
         self.client.post(reverse('admin:partners_termsversion_delete', args=(version.pk,)), {'post': 'yes'})
         self.assertTrue(type(version).objects.filter(pk=version.pk).exists())
+
+    def test_publishing_without_notifying_anyone(self):
+        version = new_version()
+        url = reverse('admin:partners_termsversion_publish', args=(version.pk,))
+        page = self.client.get(url)
+        self.assertContains(page, 'Existing partners stay on the version they accepted')
+        self.assertEqual(page.context['form']['notify'].value(), 'email')  # the default stays: tell them
+        with patch(TERMS_EMAIL) as delay:
+            self.assertEqual(self.client.post(url, {'notify': 'quiet'}).status_code, 302)
+        delay.assert_not_called()
+        version.refresh_from_db()
+        self.assertTrue(version.quiet)
+        self.assertIsNotNone(version.published_at)
+        page = self.get('admin:partners_termsversion_change', version.pk)
+        self.assertIn('None: published quietly', page)
+        self.assertIn('Published quietly', page)
+        self.assertNotIn('Not decided yet', page)
+        self.assertEqual(mail.outbox, [])
 
 
 class PartnerOnStaffPagesTests(StaffTestCase):

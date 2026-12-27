@@ -2,6 +2,7 @@
 
 - In the admin (extend_superapp_admin_urlpatterns):
   - /portal/acces/<code>/ (admin:partners_access): the mailed link, where a partner sets its password (no sign-in).
+  - /portal/parole-uzuale.txt (admin:partners_common_passwords): the passwords that page's checklist refuses.
   - the partner pages (views/), under /portal/partener/. "My stations" is a partner admin (admin/partner_stations.py)
     with its own pages.
 - /parteneri/… : the old portal's addresses: the link goes to /portal/acces/<code>/, the rest to /portal/.
@@ -40,10 +41,11 @@ def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
     from superapp.apps.admin_portal.ui.views import ui_page
 
     from .partner_admin import partner_view
-    from .views import access, account, details, onboarding, terms
+    from .views import access, account, announcements, details, onboarding, terms
 
     main_admin_urlpatterns += [
         path('acces/<str:code>/', access.AccessView.as_view(), name='partners_access'),
+        path('parole-uzuale.txt', access.common_passwords, name='partners_common_passwords'),
         card_page(onboarding.OwnerStep, 'partener/incepe/titular/', 'partners_start_owner'),
         card_page(onboarding.RepresentativeStep, 'partener/incepe/reprezentant/', 'partners_start_representative'),
         card_page(onboarding.TermsStep, 'partener/incepe/termeni/', 'partners_start_terms'),
@@ -59,6 +61,8 @@ def extend_superapp_admin_urlpatterns(main_admin_urlpatterns):
         ui_page(account.OwnerPage, 'partener/cont/titular/', 'partners_account_owner'),
         ui_page(account.EmailsPage, 'partener/cont/emailuri/', 'partners_account_emails'),
         ui_page(details.ContactsPage, 'partener/contacte/', 'partners_contacts'),
+        ui_page(announcements.AnnouncementsExplainedPage, 'partener/anunturi/unde-apar/',
+                'partners_announcements_explained'),
         ui_page(details.NewStationPage, 'partener/statie-noua/', 'partners_new_station'),
         ui_page(details.ProducerPage, 'partener/date/', 'partners_producer'),
         ui_page(details.ProducerPicturePage, 'partener/date/imagine-noua/', 'partners_producer_picture'),

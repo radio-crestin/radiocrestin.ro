@@ -101,7 +101,7 @@ export const seoStationReviews = (station: IStation) => {
 };
 
 export const SEO_DEFAULT = {
-  title: "Radio Creștin | Ascultă gratuit posturi de radio creștine",
+  title: "Radio Creștin | Ascultă radiouri creștine online gratuit",
   description:
     "Ascultă gratuit peste 60 de posturi de radio creștine pe RadioCrestin.ro. Alege un post și ascultă muzică, predici și emisiuni în direct.",
   imageUrl: DEFAULT_SHARE_IMAGE,
@@ -183,6 +183,15 @@ export const SEO_CONTACT = {
   report: contactSeo("report"),
   station: contactSeo("station"),
   announcement: contactSeo("announcement"),
+};
+
+export const SEO_STORY_FALLBACK = {
+  title: "Poveste | Radio Creștin",
+  description:
+    "Vezi poveștile Radio Creștin aici sau în aplicația Radio Creștin: peste 60 de radiouri creștine online, gratuit.",
+  imageUrl: DEFAULT_SHARE_IMAGE,
+  fullURL: `${SITE_URL}/story/`,
+  noindex: true,
 };
 
 export const SEO_STATION_TERMS = {

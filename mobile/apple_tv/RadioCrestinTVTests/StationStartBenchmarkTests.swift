@@ -25,6 +25,43 @@ final class StationStartBenchmarkTests: XCTestCase {
 
     // MARK: - Scenarios
 
+    /// Pause, wait, play again, through the coordinator as the play button
+    /// does (the user: "after pausing a station, i press again the start
+    /// but it's not working"). Prints every state of the player.
+    func test_resume_after_pause() async throws {
+        let (appState, playback) = try await coordinator()
+        defer { playback.player.stop() }
+        let player = playback.player
+        let states = player.$state.sink { print("BENCH   state \($0)") }
+        defer { states.cancel() }
+        let hls = try XCTUnwrap(appState.stations.first(where: isBackendHls))
+        let direct = try XCTUnwrap(appState.stations.first { $0.slug == "aripi-spre-cer" })
+        let waits = (ProcessInfo.processInfo.environment["RC_RESUME_WAITS"] ?? "5")
+            .split(separator: ",").compactMap { Int($0) }
+        for station in [hls, direct] {
+            for wait in waits {
+                appState.selectStation(station)
+                let played = await eventually(timeout: 15) { player.state == .playing(station.title) }
+                print("BENCH resume \(station.slug): playing first \(played)")
+                playback.togglePlayback()
+                try await Task.sleep(for: .seconds(wait))
+                print("BENCH resume \(station.slug): play after \(wait) s paused")
+                playback.togglePlayback()
+                let resumed = await eventually(timeout: 15) {
+                    player.state == .playing(station.title)
+                        && player.avPlayer.timeControlStatus == .playing
+                }
+                let item = player.avPlayer.currentItem
+                print("BENCH resume \(station.slug) after \(wait) s: resumed \(resumed), "
+                      + "state \(player.state), timeControl \(player.avPlayer.timeControlStatus.rawValue), "
+                      + "item \((item?.asset as? AVURLAsset)?.url.absoluteString ?? "none"), "
+                      + "status \(item?.status.rawValue ?? -1), error \(String(describing: item?.error)), "
+                      + "waiting \(player.avPlayer.reasonForWaitingToPlay?.rawValue ?? "-")")
+                XCTAssertTrue(resumed, "\(station.slug) after \(wait) s")
+            }
+        }
+    }
+
     /// Next presses through backend radio HLS stations (2-minute start
     /// variant, through the hold proxy): the listener's usual start.
     func test_backend_hls_starts() async throws {

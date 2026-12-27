@@ -31,10 +31,11 @@ from superapp.apps.admin_portal.ui.record import time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.radio_crestin.models import AnnouncementStatus, HiddenBy, PostSource, Stations
 
-from ..access import owner_for
+from ..access import account_for, owner_for
 from ..models import ContentAction, ContentChange, ContentChangeStatus, PartnerAnnouncement, PartnerPost
 from ..partner_admin import PartnerModelAdmin
 from ..services import content_changes
+from ..views import announcements
 from .partner_reviews import StationFilter
 
 PENDING, REJECTED, HIDDEN, TEAM_HIDDEN, SHOWN, DRAFT, SCHEDULED, ENDED = (
@@ -369,6 +370,8 @@ class PartnerAnnouncementForm(forms.ModelForm):
         cleaned = super().clean()
         if cleaned.get('action_url') and not cleaned.get('action_label'):
             self.add_error('action_label', _('Write the button’s text, or leave its link empty.'))
+        if cleaned.get('action_label') and not cleaned.get('action_url') and 'action_url' not in self.errors:
+            self.add_error('action_url', _('Write the button’s link, or leave its text empty.'))
         starts, ends = cleaned.get('starts_at'), cleaned.get('ends_at')
         if starts and ends and ends <= starts:
             self.add_error('ends_at', _('The end must come after the start.'))
@@ -404,6 +407,11 @@ class PartnerAnnouncementAdmin(SentForApprovalAdmin):
     def get_ui_summary(self, request, cl=None):
         return _("Messages listeners see in the apps and on the website while one of your stations plays. We check "
                  "every new announcement and every change before listeners see it.")
+
+    def get_ui_actions(self, request):
+        """"Where do announcements appear?": a short explainer with how one looks, opened by itself on the first
+        visit (views/announcements.py)."""
+        return [*super().get_ui_actions(request), announcements.explainer_action(account_for(request))]
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         if db_field.name == 'stations':

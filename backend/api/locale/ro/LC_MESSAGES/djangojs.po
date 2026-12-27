@@ -60,7 +60,7 @@ msgstr[2] "%s de opțiuni selectate nu sunt vizibile"
 
 #: contrib/admin/static/admin/js/actions.js:175
 msgid "You have selected an action, and you haven’t made any changes on individual fields. You’re probably looking for the Run button rather than the Save button."
-msgstr "Ați ales o acțiune, dar nu ați modificat niciun câmp. Probabil căutați butonul „Rulează”, nu „Salvează”."
+msgstr "Ați ales o acțiune, dar nu ați modificat niciun câmp. Probabil căutați butonul „Execută”, nu „Salvează”."
 
 #: contrib/admin/static/admin/js/calendar.js:25
 msgctxt "abbrev. month January"

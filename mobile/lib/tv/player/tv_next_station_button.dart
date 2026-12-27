@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../types/Station.dart';
 import '../tv_theme.dart';
+import '../widgets/tv_artwork.dart';
 import '../widgets/tv_focusable.dart';
 
 /// The station after this one, named with its logo, over a YouTube
@@ -53,7 +54,7 @@ class TvNextStationButton extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                     child: SizedBox.square(
                       dimension: _logoSide,
-                      child: station.displayThumbnail(cacheWidth: 256),
+                      child: TvArtwork(station: station),
                     ),
                   ),
                   Column(

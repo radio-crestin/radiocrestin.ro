@@ -56,6 +56,10 @@ _LOG_RE = re.compile(
     r'cf_ip="(?P<cf_ip>[^"]*)"'
 )
 
+# The dev player's session id (player.html) until it stopped sending one: a page still open from then is staff
+# checking a station, not a listener.
+DEV_PLAYER_SESSION = "dev-user"
+
 _batch_queue = []
 _batch_lock = threading.Lock()
 _running = True
@@ -116,7 +120,7 @@ def _parse_log_line(line):
 
     # Must have a session id (the ?s= query param from the client)
     session_id = d["session_id"]
-    if not session_id or session_id == "-":
+    if not session_id or session_id in ("-", DEV_PLAYER_SESSION):
         return None
 
     # Resolve real client IP: CF-Connecting-IP > X-Forwarded-For > remote_addr

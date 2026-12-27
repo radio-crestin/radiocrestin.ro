@@ -60,7 +60,7 @@ class RulesForm(forms.Form):
             if not values.get(name) and name not in errors:
                 errors[name] = 'required'
         for name, code in errors.items():
-            if name in self.fields:
+            if name in self.fields and name not in self.errors:  # a field's own check said it already
                 self.add_error(name, copy.error(code))
         cleaned.update(values)
         return cleaned
@@ -83,6 +83,11 @@ def show_logo(form, name, *, subject, current_url='', pending_url=''):
 
 # Signing up and onboarding ---------------------------------------------------------------------------------
 
+# Django's password validators, by what the sign-up page checks as the partner types (admin.js partnerPasswordRules).
+PASSWORD_RULES = {'MinimumLengthValidator': 'length', 'NumericPasswordValidator': 'numeric',
+                  'CommonPasswordValidator': 'common', 'UserAttributeSimilarityValidator': 'similar'}
+
+
 class PartnerPasswordForm(SetPasswordForm):
     """The link's sign-up: the account's address, the one we wrote to until the partner types its own (the user: "let
     the user put their own email address and use that one"), and its password, twice, checked by Django's password
@@ -93,6 +98,10 @@ class PartnerPasswordForm(SetPasswordForm):
 
     field_order = ('email', 'new_password1', 'new_password2')
 
+    class Media:  # the password's rules, ticked as it is typed (admin.js)
+        js = ['partners/admin.js']
+        css = {'all': ['partners/onboarding.css']}
+
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
         self.fields['email'].initial = user.email
@@ -102,6 +111,20 @@ class PartnerPasswordForm(SetPasswordForm):
         large_inputs(self)
         self.fields['new_password1'].label = _('Password')
         self.fields['new_password2'].label = _('Password again')
+        self.fields['new_password1'].help_text = ''  # the rules are a checklist under it (password_rules)
+
+    def password_rules(self) -> list[dict]:
+        """The password validators' own rules (AUTH_PASSWORD_VALIDATORS, unchanged; their words), for the checklist
+        that ticks as the partner types (admin.js): {key, text, min}; a rule the page can't check ("other") never
+        ticks there."""
+        from django.contrib.auth import password_validation
+
+        rules = []
+        for validator in password_validation.get_default_password_validators():
+            key = PASSWORD_RULES.get(type(validator).__name__, 'other')
+            rules.append({'key': key, 'text': validator.get_help_text(),
+                          'min': getattr(validator, 'min_length', 0)})
+        return rules
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
@@ -165,8 +188,9 @@ OWNER_WORDING = {
 
 # What the rights' list is for (radio_crestin widgets/rights.py has each kind's choices).
 RIGHTS_HINTS = {
-    AgreementKind.STATION: _('What lets the owner broadcast its content: tick each licence and write its number. It '
-                             'helps us show that the owner holds the rights needed.'),
+    # One plain sentence (the user approved its Romanian, 2026-12-19, RADIO-048); the sign-up shows it above the boxes.
+    AgreementKind.STATION: _('Tick the licences you broadcast music with, and write their numbers if you have them at '
+                             'hand.'),
     AgreementKind.PRODUCER: _('What lets you give us the songs: tick each that applies. It helps us show that the '
                               'rights are held.'),
 }
@@ -244,6 +268,35 @@ class RepresentativeForm(RulesForm):
                                hint=_('Director, president or administrator'))
 
 
+class OwnerStepForm(OwnerForm):
+    """The first steps' owner page (views/onboarding.py OwnerStep; the user, 2026-12-19, RADIO-040's suggestion 6):
+    the owner and, for an organization, who signs for it, on one page, so the representative's own step is skipped.
+    Stored as before: the owner's part and the representative's (services/onboarding.py). A form posted without the
+    page's `with_representative` (an older page) is the owner alone, and the representative's step follows."""
+
+    specs = {name: rc.OWNER_FIELDS[name] for name in (*OWNER_PART, *REPRESENTATIVE_PART)}
+    representative_name = RepresentativeForm.base_fields['representative_name']
+    representative_role = RepresentativeForm.base_fields['representative_role']
+    with_representative = forms.BooleanField(required=False, widget=forms.HiddenInput)
+
+    class Media:
+        css = {'all': ['partners/onboarding.css']}
+
+    def names_representative(self, values) -> bool:
+        return bool(self.cleaned_data.get('with_representative')) and not self.is_individual(values)
+
+    def required_names(self, values):
+        return (*OWNER_REQUIRED, *REPRESENTATIVE_PART) if self.names_representative(values) else OWNER_REQUIRED
+
+    def parts(self) -> dict:
+        """What the page saves: {"owner": ...}, and {"representative": ...} when it named one."""
+        cleaned = self.cleaned_data
+        found = {'owner': {name: cleaned.get(name, '') for name in OWNER_PART}}
+        if self.names_representative(cleaned):
+            found['representative'] = {name: cleaned.get(name, '') for name in REPRESENTATIVE_PART}
+        return found
+
+
 class OwnershipForm(OwnerForm):
     """The owner and, for an organization, its representative, on one page ("My account › Owner")."""
 
@@ -309,8 +362,9 @@ STATION_SECTIONS = {
 }
 
 
-# station_fields.html's lines (names side by side in a tuple), the contacts' label and note over the public email,
-# and the description's lines after them, in rows of a plain field (admin_portal containers.skeleton's words).
+# station_fields.html's lines (names side by side in a tuple), the contacts' label and note over the public email
+# (not in the review's dialog: station_skeleton's contacts_note), and the description's lines after them, in rows of a
+# plain field (admin_portal containers.skeleton's words).
 STATION_LINES = ('name', 'logo', 'stream_url', ('website', 'facebook'))
 STATION_CONTACT_LINES = ('public_email', ('phone', 'whatsapp'))
 CONTACTS_NOTE = '1.28'
@@ -323,10 +377,11 @@ def form_skeleton(form, lines=None) -> str:
     return containers.skeleton([(None, {'fields': list(lines or form.fields)})], form.fields, titled=False)
 
 
-def station_skeleton(form) -> str:
-    """station_fields.html's skeleton, for the fields `form` has (a section's: only_fields)."""
+def station_skeleton(form, contacts_note=True) -> str:
+    """station_fields.html's skeleton, for the fields `form` has (a section's: only_fields); the review's dialog draws
+    no contacts' note (`contacts_note=False`)."""
     contacts = form_skeleton(form, STATION_CONTACT_LINES)
-    parts = (form_skeleton(form, STATION_LINES), contacts and CONTACTS_NOTE, contacts,
+    parts = (form_skeleton(form, STATION_LINES), contacts and contacts_note and CONTACTS_NOTE, contacts,
              form_skeleton(form, STATION_DESCRIPTION_LINES))
     return ' '.join(part for part in parts if part)
 

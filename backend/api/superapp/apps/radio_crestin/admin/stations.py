@@ -64,6 +64,10 @@ PLAYLIST_ROWS = 100
 # maximum 10 entries as there might be thousands in production.. same for the other similar tables").
 STATION_TABLE_ROWS = 10
 TEMPLATES = 'admin/radio_crestin/stations'
+# What moving a station to another owner does (services/station_owners.py moved), said where it's done.
+OWNER_HELP = _("Another owner: its update emails and partner login get this station, and that owner checks it in My "
+               "stations; the previous owner's login no longer sees it, and the changes it sent for it are no longer "
+               "offered for review. Empty: no owner.")
 DOWN_VIEW = 'down'
 ATTENTION_VIEW = 'attention'
 # What each table's "+" adds, in ui_related's order.
@@ -239,6 +243,9 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     FORM_ONLY = ('ui-form-only',)
     fieldsets = (
         (sections.STATION, {'fields': ('title', 'station_type', 'playlist_refresh_seconds'), 'classes': FORM_ONLY}),
+        # Second: who owns it is what staff look for (the user, 2026-12-19, didn't find it under Public details).
+        (sections.OWNER, {'fields': ('owner', 'update_page_display'), 'classes': FORM_ONLY,
+                          'description': OWNER_HELP}),
         (sections.LISTENING, {
             'fields': ('stream_url', 'transcode_enabled', 'audio_gain_db', 'check_uptime'),
             'classes': FORM_ONLY,
@@ -249,7 +256,6 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
                        'thumbnail', 'thumbnail_url'),
             'classes': FORM_ONLY,
         }),
-        (sections.OWNER, {'fields': ('owner', 'update_page_display'), 'classes': FORM_ONLY}),
         (sections.METADATA, {
             'fields': ('metadata_timestamp_source', 'metadata_scrape_interval', 'id3_metadata_delay_offset',
                        'id3_metadata_delay_offset_auto', 'id3_metadata_delay_offset_measured_at'),
@@ -487,10 +493,10 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
             by_relation.pop('playlist_items')
         station_sections = [
             sections.station_section(self, request, obj),
+            sections.owner(self, request, obj, update_emails_can_view(request), self.update_page_display(obj)),
             sections.listening(self, request, obj, STREAMING_BASE_URL, PLAYER_BASE_URL, PLAYLIST_API_URL,
                                self._playlist_curl(obj)),
             sections.public_details(self, request, obj),
-            sections.owner(self, request, obj, update_emails_can_view(request), self.update_page_display(obj)),
             sections.metadata(self, request, obj),
             sections.platforms(self, request, obj),
             sections.reviews(self, request, obj),
@@ -640,11 +646,12 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
     def _execute_station_tasks(self, station_id, sync=True):
         from superapp.apps.radio_crestin_scraping.tasks.scrape_station_metadata import scrape_station_metadata
         from superapp.apps.radio_crestin_scraping.tasks.scrape_station_rss_feed import scrape_station_rss_feed
-        from superapp.apps.radio_crestin_scraping.tasks.uptime_tasks import check_station_uptime
+        from superapp.apps.radio_crestin_scraping.tasks.uptime_tasks import check_station_streams, check_station_uptime
 
         if sync:
             results = {
                 'uptime': check_station_uptime.apply(args=[station_id]),
+                'streams': check_station_streams.apply(args=[station_id]),
                 'metadata': scrape_station_metadata.apply(args=[station_id]),
                 'rss': scrape_station_rss_feed.apply(args=[station_id])
             }
@@ -652,6 +659,7 @@ class StationsAdmin(show.SearchWords, StationUpdateEmailsMixin, SuperAppModelAdm
         else:
             return {
                 'uptime': check_station_uptime.delay(station_id),
+                'streams': check_station_streams.delay(station_id),
                 'metadata': scrape_station_metadata.delay(station_id),
                 'rss': scrape_station_rss_feed.delay(station_id)
             }

@@ -52,6 +52,10 @@ def extend_superapp_settings(main_settings):
                 'task': 'radio_crestin_scraping.check_all_stations_uptime',
                 'schedule': 300.0,  # Every 5 minutes (300 seconds)
             },
+            'check-station-streams': {
+                'task': 'radio_crestin_scraping.check_station_streams',
+                'schedule': 300.0,
+            },
         }
 
         # Add beat schedule to Celery configuration

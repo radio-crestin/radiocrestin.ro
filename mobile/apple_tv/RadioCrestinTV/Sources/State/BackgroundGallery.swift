@@ -338,22 +338,40 @@ final class BackgroundGallery: ObservableObject {
         return order
     }
 
-    /// The picture's URL at `pixels` wide: images.unsplash.com resizes on
-    /// request; other hosts serve their file as it is.
+    /// The picture's URL at `pixels` wide: images.unsplash.com and our CDN
+    /// resize on request; other hosts serve their file as it is.
     static func url(of picture: Picture, pixels: CGFloat) -> URL? {
         guard var components = URLComponents(string: picture.url) else {
             return nil
         }
-        guard components.host == "images.unsplash.com" else {
-            return components.url
+        switch components.host {
+        case "images.unsplash.com":
+            components.queryItems = [
+                URLQueryItem(name: "w", value: "\(Int(pixels))"),
+                URLQueryItem(name: "q", value: "75"),
+                URLQueryItem(name: "fm", value: "jpg"),
+                URLQueryItem(name: "fit", value: "crop"),
+            ]
+        case "cdn.radiocrestin.ro":
+            // The API's address already picks the format and quality
+            // (`f`, `q`): only the width is the app's.
+            let width = Int(min(pixels, cdnWidestPixels))
+            components.queryItems = setting(width: width, in: components.queryItems)
+        default:
+            break
         }
-        components.queryItems = [
-            URLQueryItem(name: "w", value: "\(Int(pixels))"),
-            URLQueryItem(name: "q", value: "75"),
-            URLQueryItem(name: "fm", value: "jpg"),
-            URLQueryItem(name: "fit", value: "crop"),
-        ]
         return components.url
+    }
+
+    /// The widest picture the CDN makes.
+    private static let cdnWidestPixels: CGFloat = 3840
+
+    /// `items` with their `w` set to `width`, in its place, or first.
+    private static func setting(width: Int, in items: [URLQueryItem]?) -> [URLQueryItem] {
+        let item = URLQueryItem(name: "w", value: "\(width)")
+        let items = items ?? []
+        guard items.contains(where: { $0.name == "w" }) else { return [item] + items }
+        return items.map { $0.name == "w" ? item : $0 }
     }
 
     /// The address of a batch. A new walk carries the hour, which every

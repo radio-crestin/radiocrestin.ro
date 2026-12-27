@@ -16,7 +16,7 @@ from superapp.apps.radio_crestin.models import AgreementKind
 from superapp.apps.radio_crestin.services import agreements as rc
 
 from .. import access
-from ..forms import OwnerForm, RepresentativeForm, TermsForm, large_inputs
+from ..forms import OwnerStepForm, RepresentativeForm, TermsForm, large_inputs
 from ..services import evidence, onboarding, terms
 from .pages import STEP_PAGES, current_step, step_url
 from .station_review import review_page_url
@@ -32,10 +32,10 @@ FIRST_STEPS = (onboarding.OWNER, onboarding.REPRESENTATIVE, onboarding.TERMS)
 
 
 def stepper(kind: str, current: str, given: dict | None = None, *, open_steps=()) -> list[dict]:
-    """The steps a partner of this kind goes through (the representative unless the owner is a person), each done,
+    """The steps a partner of this kind goes through (the owner's page names the representative too), each done,
     current or to come; `open_steps` are links (done steps that can be changed)."""
     names = [onboarding.PASSWORD, onboarding.OWNER]
-    if onboarding.needs_representative(given):
+    if current == onboarding.REPRESENTATIVE:  # the owner's page names the representative; this page is a fallback
         names.append(onboarding.REPRESENTATIVE)
     names.append(onboarding.TERMS)
     position = names.index(current) if current in names else len(names)
@@ -98,23 +98,39 @@ class StepPage(CardPage, FormView):
 
 
 class OwnerStep(StepPage):
+    """Who owns it and, for an organization, who signs for it, on one page (the user, 2026-12-19: shorter and
+    friendlier): why we ask in one sentence, the optional details folded away. Stored as before: the owner's part and
+    the representative's, so the representative's own step is skipped."""
+
     step = onboarding.OWNER
-    title = _("Who is the owner?")
-    summary = _("Enter the details of the owner granting permission to Radio Creștin. We won’t publish them.")
+    title = _("Who owns the stations?")
+    summary = _("Why we ask: so that we may legally play your content on the website and in the apps. We don’t "
+                "publish these details.")
     template_name = 'partners/onboarding/owner.html'
-    form_class = OwnerForm
+    form_class = OwnerStepForm
 
     def get_initial(self):
         given = self.given()
         given['country'] = given.get('country') or 'România'
-        return given
+        return {**given, 'with_representative': True}
 
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), 'kind': self.agreement.kind}  # a station's rights or a producer's
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        form = context['form']
+        # The optional details open when one has a problem or a value other than the default country.
+        folded = ('registration_number', 'address', 'country', 'representative_phone')
+        context['details_open'] = any(form[name].errors for name in folded) or any(
+            (form[name].value() or '') not in ('', 'România') for name in folded)
+        if self.agreement.kind != AgreementKind.STATION:
+            context['title'] = _("Who is the owner?")
+        return context
+
     def form_valid(self, form):
-        onboarding.save(self.account, onboarding.OWNER, {name: form.cleaned_data.get(name, '')
-                                                         for name in form.specs})
+        for part, values in form.parts().items():
+            onboarding.save(self.account, part, values)
         return super().form_valid(form)
 
 

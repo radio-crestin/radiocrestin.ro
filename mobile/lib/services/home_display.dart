@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../utils/romanian_count.dart';
+import 'default_settings.dart';
 
 /// How the station lists are laid out (Settings' "Aranjare").
 enum HomeLayout {
@@ -56,6 +57,28 @@ class HomeDisplay {
     this.categories = HomeCategories.all,
     this.hiddenCategories = const {},
   });
+
+  /// "Aranjare" until the listener picks one: PostHog's
+  /// `default-home-layout`, else rows (Apple TV reads the same flag).
+  static final layoutDefault = FlagDefault(
+    flagKey: 'default-home-layout',
+    builtInDefault: HomeLayout.rows,
+    fromVariant: FlagVariants.named(HomeLayout.values),
+  );
+
+  /// "Categorii" until the listener picks: `default-home-categories`, else
+  /// all of them.
+  static final categoriesDefault = FlagDefault(
+    flagKey: 'default-home-categories',
+    builtInDefault: HomeCategories.all,
+    fromVariant: FlagVariants.named(HomeCategories.values),
+  );
+
+  /// The layout and categories before the listener picks any.
+  static HomeDisplay get byDefault => HomeDisplay(
+        layout: layoutDefault.value,
+        categories: categoriesDefault.value,
+      );
 
   static const favoritesKey = 'favorites';
   static const forYouKey = 'for-you';

@@ -2,7 +2,9 @@
 A station's fields (views/stations.py StationEditPage): in its review's dialog (station_review.html, all of them), a
 section's dialog (StationSectionPage, station_drawer.html: only that section's; each part shows when its fields are
 there) and on the page without JavaScript (station.html): one column, two where short fields fit side by side
-(forms.STATION_LINES and the lines after them say the same for the skeleton); the theme's own field size.
+(forms.STATION_LINES and the lines after them say the same for the skeleton); the theme's own field size. The
+contacts' label and note ("Leave a field empty…") show in the section's dialog and on the page, not in the review's
+dialog (`without_contacts_note`: the user, 2026-12-19, "this is not needed in the verification modal").
 {% endcomment %}
 <div class="el-stack">
     {% if form.name %}{% include "partners/admin/field.html" with field=form.name %}{% endif %}
@@ -12,10 +14,10 @@ there) and on the page without JavaScript (station.html): one column, two where 
         {% include "partners/admin/field.html" with field=form.website %}
         {% include "partners/admin/field.html" with field=form.facebook %}
     </div>{% endif %}
-    {% if form.public_email %}<div class="el-stack-sm pt-2">
+    {% if form.public_email %}{% if not without_contacts_note %}<div class="el-stack-sm pt-2">
         <span class="el-label">{% translate "The station's contacts" %}</span>
         <p class="m-0 text-text-2">{% url 'admin:partners_account' as account_url %}{% with contacts_url=account_url|add:'#contacts' %}{% blocktranslate %}Leave a field empty and we show the owner's public contacts (<a class="el-link" href="{{ contacts_url }}">in My account</a>).{% endblocktranslate %}{% endwith %}</p>
-    </div>
+    </div>{% endif %}
     {% include "partners/admin/field.html" with field=form.public_email %}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
         {% include "partners/admin/field.html" with field=form.phone %}

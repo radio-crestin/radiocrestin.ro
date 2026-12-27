@@ -44,7 +44,9 @@ class PartnerStationPageTests(PortalTestCase):
         rail = html[html.index('class="el-record-rail"'):]
         self.assertIn('id="ui-station-stats"', rail)  # the numbers are in the right column, not a section of their own
         self.assertEqual(html.count('>Statistics</h2>'), 1)
-        self.assertIn('Works', html)  # its stream check
+        self.assertIn('<dt>Your stream</dt>', html)  # its two streams, checked apart
+        self.assertIn('<dt>Radio Creștin (HLS)</dt>', html)
+        self.assertIn('Works', html)
         self.assertIn('Ne place mult', html)
 
     def test_only_its_own_fields(self):

@@ -5,6 +5,7 @@ from datetime import timezone as dt_timezone
 
 import unfold.decorators
 from django.contrib import admin, messages
+from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import Http404, HttpResponse
@@ -26,6 +27,7 @@ from superapp.apps.admin_portal.ui.record import DetailSection, time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
 from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 from superapp.apps.partners.services import staff as partner_staff, terms as partner_terms
+from ..forms import owner_stations
 from ..forms.agreement import AgreementForm
 from ..models import Agreement, AgreementAnswer, AgreementAnswerStation, AgreementKind, AgreementStatus, Platform, Stations
 from ..services import agreement_changes, agreement_emails, agreement_terms as terms, agreements
@@ -191,7 +193,7 @@ class AgreementAdmin(SuperAppModelAdmin):
                        'created_at', 'updated_at']
     fieldsets = [
         (None, {
-            'fields': ['kind', 'owner', 'stations_display', 'title', 'artist', 'send_to', 'admin_notes'],
+            'fields': ['kind', 'owner', 'owner_stations', 'title', 'artist', 'send_to', 'admin_notes'],
             'description': _("For a radio station, select the owner. We email the owner one link for all their "
                              "stations. For a music producer, enter their name and email address. Select the artist "
                              "if their songs are already in the catalogue."),
@@ -205,14 +207,25 @@ class AgreementAdmin(SuperAppModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('owner', 'latest_answer')
 
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        return owner_stations.only_if_shown(form, kwargs.get('fields') or flatten_fieldsets(
+            self.get_fieldsets(request, obj)))
+
     def get_readonly_fields(self, request, obj=None):
         # The kind and the owner are chosen once, when the agreement is added.
         return self.readonly_fields + (['kind', 'owner'] if obj else [])
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
-        if obj is None:  # adding: only what is chosen
-            return [(name, options) for name, options in fieldsets if name is None]
+        if obj is None:  # adding: only what is chosen (the owner's stations are its own)
+            return [(name, {**options, 'fields': [f for f in options['fields'] if f != owner_stations.FIELD]})
+                    for name, options in fieldsets if name is None]
+        if obj.owner_id is None or not owner_stations.can_move(request):
+            # A producer's (no owner), or for who may not move stations: its stations as links.
+            fieldsets = [(name, {**options, 'fields': [
+                'stations_display' if f == owner_stations.FIELD else f for f in options['fields']]})
+                for name, options in fieldsets]
         return fieldsets
 
     def has_delete_permission(self, request, obj=None):
@@ -225,6 +238,10 @@ class AgreementAdmin(SuperAppModelAdmin):
         if obj.owner_id:
             obj.title = obj.owner.name
         super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        owner_stations.save_and_say(request, form, form.instance.owner)
 
     # Columns and read-only fields ---------------------------------------------------------------------
 

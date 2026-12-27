@@ -1,0 +1,14 @@
+/* An owner's stations (widgets/owner_stations.py): the chosen ones under the selector, a row each with "Remove".
+ * Only the theme's tokens (admin_portal/themes/dashboard/tokens.css). */
+.rc-owner-stations { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rc-os-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--border); }
+.rc-os-list:empty { display: none; }
+.rc-os-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px;
+  padding: 4px 4px 4px 12px; }
+.rc-os-item + .rc-os-item { border-top: 1px solid var(--border); }
+.rc-os-name { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.rc-os-remove { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0;
+  border-radius: 6px; background: transparent; color: var(--text-3); font-size: 18px; line-height: 1; cursor: pointer; }
+.rc-os-remove:hover { background: var(--bg-sub); color: var(--text); }
+.rc-os-remove:focus-visible { outline: none; box-shadow: var(--focus); }

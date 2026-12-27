@@ -18,6 +18,9 @@ struct SongEntry: Identifiable, Hashable {
     /// The song's moods (`Song.categories`): a play standing as the
     /// station's song keeps steering the background pictures.
     let categories: [String]
+    /// The song's own YouTube video (`Song.youtubeUrl`), which a press on
+    /// its row opens instead of a search for it.
+    let youtubeUrl: String?
 
     init(
         title: String,
@@ -26,7 +29,8 @@ struct SongEntry: Identifiable, Hashable {
         timestamp: Date,
         thumbnailUrl: String? = nil,
         hasLyrics: Bool = false,
-        categories: [String] = []
+        categories: [String] = [],
+        youtubeUrl: String? = nil
     ) {
         self.title = title
         self.artist = artist
@@ -35,6 +39,7 @@ struct SongEntry: Identifiable, Hashable {
         self.thumbnailUrl = thumbnailUrl
         self.hasLyrics = hasLyrics
         self.categories = categories
+        self.youtubeUrl = youtubeUrl
     }
 }
 
@@ -112,6 +117,7 @@ final class SongHistoryStore: ObservableObject {
         thumbnailUrl: String? = nil,
         hasLyrics: Bool = false,
         categories: [String] = [],
+        youtubeUrl: String? = nil,
         heardAt: Date? = nil,
         for stationSlug: String
     ) {
@@ -125,7 +131,8 @@ final class SongHistoryStore: ObservableObject {
                 timestamp: startedAt ?? Date(),
                 thumbnailUrl: thumbnailUrl,
                 hasLyrics: hasLyrics,
-                categories: categories
+                categories: categories,
+                youtubeUrl: youtubeUrl
             )
             timelines[stationSlug] = SongTimeline.inserting(
                 entry, into: timelines[stationSlug] ?? []
@@ -377,8 +384,8 @@ enum SongTimeline {
 
     /// Merges each run of the same song (title and artist, ignoring case)
     /// into one play. The run's earliest start is kept — that is when the
-    /// song began; a later one is a re-report — with the first artwork
-    /// and song id found. The kept entry is reused when possible so its
+    /// song began; a later one is a re-report — with the first artwork,
+    /// song id and YouTube video found. The kept entry is reused when possible so its
     /// id, and the rows built from it, stay stable.
     static func collapsingRepeats(_ entries: [SongEntry]) -> [SongEntry] {
         var result: [SongEntry] = []
@@ -462,9 +469,11 @@ enum SongTimeline {
         let hasLyrics = older.hasLyrics || newer.hasLyrics
         let categories = older.categories.isEmpty
             ? newer.categories : older.categories
+        let youtubeUrl = older.youtubeUrl ?? newer.youtubeUrl
         guard thumbnailUrl != older.thumbnailUrl || songId != older.songId
                 || hasLyrics != older.hasLyrics
                 || categories != older.categories
+                || youtubeUrl != older.youtubeUrl
         else { return older }
         return SongEntry(
             title: older.title,
@@ -473,7 +482,8 @@ enum SongTimeline {
             timestamp: older.timestamp,
             thumbnailUrl: thumbnailUrl,
             hasLyrics: hasLyrics,
-            categories: categories
+            categories: categories,
+            youtubeUrl: youtubeUrl
         )
     }
 }

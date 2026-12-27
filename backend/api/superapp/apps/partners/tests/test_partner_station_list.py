@@ -13,9 +13,8 @@ from superapp.apps.radio_crestin.models import (
 )
 from superapp.apps.radio_crestin.services import listening_days, uptime
 
-from ..models import PartnerAccount
+from ..models import StationReview
 from ..services import station_reviews
-from ..services.evidence import Evidence
 from .helpers import PortalTestCase, make_station, station_agreement
 
 LIST = reverse('admin:partners_partnerstation_changelist')
@@ -48,7 +47,7 @@ class StationListTestCase(PortalTestCase):
     def setUp(self):
         super().setUp()
         self.agreement = station_agreement('radio-unu', 'radio-doi', 'radio-trei')
-        self.partner = self.ready_account(self.agreement).user
+        self.partner = self.ready_account(self.agreement, checked=True).user  # the list, not the checklist
         stations = {station.slug: station for station in self.agreement.owner.stations.all()}
         self.unu, self.doi, self.trei = stations['radio-unu'], stations['radio-doi'], stations['radio-trei']
         self.other = station_agreement('radio-altul', email='altul@exemplu.test').owner.stations.get()
@@ -158,12 +157,12 @@ class FilterTests(StationListTestCase):
         self.assertEqual(self.titles('?view=unopened'), ['radio-trei'])
 
     def test_to_check_lists_the_stations_waiting_for_the_owners_review(self):
-        # Reviewed: its details saved or confirmed (services/station_reviews.py).
-        account = PartnerAccount.objects.get(agreement=self.agreement)
-        for station in (self.unu, self.doi):
-            station_reviews.confirm(account, station, Evidence())
+        # Reviewed: its details saved or confirmed (services/station_reviews.py). One waits again (another owner's
+        # station moved here): the bare address is the checklist (test_guided_path), a tab or a search the list.
+        StationReview.objects.filter(station=self.trei).delete()
+        station_reviews.forget(self.agreement.owner_id)
         self.assertEqual(self.titles('?view=to_check'), ['radio-trei'])
-        rows = self.client.get(LIST).content.decode().split('<tbody', 1)[1]
+        rows = self.client.get(LIST + '?q=radio').content.decode().split('<tbody', 1)[1]
         self.assertEqual(rows.count('>To check</span>'), 1)  # the pill after its name
 
     def test_the_filters_search_and_sorting(self):
@@ -198,9 +197,9 @@ class ScopeTests(StationListTestCase):
 
     def test_the_list_costs_the_same_however_many_stations(self):
         def count():
-            self.client.get(LIST)
+            self.client.get(LIST + '?q=')  # the list, the new stations waiting for their review
             with CaptureQueriesContext(connection) as queries:
-                self.assertEqual(self.client.get(LIST).status_code, 200)
+                self.assertEqual(self.client.get(LIST + '?q=').status_code, 200)
             return len(queries)
 
         few = count()

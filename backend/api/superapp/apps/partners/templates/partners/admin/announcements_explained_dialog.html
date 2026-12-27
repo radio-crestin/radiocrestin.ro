@@ -1,0 +1,5 @@
+{% load i18n ui unfold %}{% comment %}
+The explainer in the dialog over Announcements (views/announcements.py): its body, and one button that closes it.
+{% endcomment %}{% capture as explainer_foot silent %}<button type="button" class="el-btn el-btn-primary" data-ui-cancel>{% translate "Got it" %}</button>{% endcapture %}{% component "ui/containers/frame.html" with title=title size="md" body="plain" foot=explainer_foot %}
+    {% include "partners/admin/announcements_explained_body.html" %}
+{% endcomponent %}

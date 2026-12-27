@@ -6,8 +6,11 @@ station given to another owner needs that owner's review.
 One definition for: My stations' "To review" tab and column (`needs_review_q`, `annotate`), the station page's
 review and its progress (`is_pending`, `progress`), Home's card and the sidebar's count by "My stations" (`count`,
 cached per owner, forgotten when a station is reviewed, saved or deleted)."""
+from dataclasses import dataclass, field
+
 from django.core.cache import cache
 from django.db.models import Exists, OuterRef, Q
+from django.utils.translation import ngettext
 
 from superapp.apps.radio_crestin.models import Stations
 
@@ -38,12 +41,20 @@ def is_pending(station: Stations) -> bool:
     return agreement is not None and not StationReview.objects.filter(station=station, agreement=agreement).exists()
 
 
+ORDER = ('station_order', 'title')  # the order the owner checks its stations in (the guide, "Next station")
+
+
 def pending(owner) -> list:
     """The owner's active stations that need its review, in their order."""
     if owner is None:
         return []
-    return list(Stations.objects.filter(owner=owner, disabled=False).filter(needs_review_q())
-                .order_by('station_order', 'title'))
+    return list(Stations.objects.filter(owner=owner, disabled=False).filter(needs_review_q()).order_by(*ORDER))
+
+
+def next_pending(owner):
+    """The next station to check ("Next station →"), in the guide's order; None once each is checked."""
+    found = pending(owner)
+    return found[0] if found else None
 
 
 def progress(owner) -> tuple[int, int]:
@@ -52,6 +63,54 @@ def progress(owner) -> tuple[int, int]:
         return 0, 0
     total = Stations.objects.filter(owner=owner, disabled=False).count()
     return max(total - count(owner), 0), total
+
+
+def progress_words(checked: int, total: int) -> str:
+    """The one way every page says it: "1 of 3 stations checked" (the station's page, My stations, Home)."""
+    return ngettext('%(checked)d of %(count)d station checked', '%(checked)d of %(count)d stations checked',
+                    total) % {'checked': checked, 'count': total}
+
+
+@dataclass
+class Guide:
+    """The owner's first steps with its stations, until each is checked (My stations and Home show it): every active
+    station in the guide's order with whether it is checked, and the next one to check."""
+
+    stations: list = field(default_factory=list)  # [(station, checked)]
+
+    @property
+    def total(self) -> int:
+        return len(self.stations)
+
+    @property
+    def checked(self) -> int:
+        return sum(1 for _, done in self.stations if done)
+
+    @property
+    def left(self) -> int:
+        return self.total - self.checked
+
+    @property
+    def next(self):
+        return next((station for station, done in self.stations if not done), None)
+
+    @property
+    def words(self) -> str:
+        return progress_words(self.checked, self.total)
+
+    @property
+    def percent(self) -> float:
+        return 100 * self.checked / self.total if self.total else 0
+
+
+def guide(owner) -> Guide | None:
+    """The owner's stations as a checklist while one of them waits for its review; None once each is checked (or
+    with none). One query."""
+    if owner is None or not count(owner):
+        return None
+    stations = list(annotate(Stations.objects.filter(owner=owner, disabled=False)).order_by(*ORDER))
+    found = Guide([(station, not station.needs_review) for station in stations])
+    return found if found.left else None
 
 
 def count_key(owner_id: int) -> str:

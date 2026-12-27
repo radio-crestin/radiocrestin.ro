@@ -1,13 +1,22 @@
-{% load i18n %}{% comment %}
+{% load i18n static ui unfold %}{% comment %}
 A partner's home in the admin (views/home.py): a new terms version waiting for its answer, then, for a station owner,
 its dashboard of widgets (dashboard_widgets.py; ui/dashboard/overview.html: the dates, the "Station" chip, "+ Add",
-"Edit") and a footnote on how the days count; a music producer's says where its pages are. The page's h1 is for
-screen readers.
+"Edit") and a footnote on how the days count; a music producer's says where its pages are. A station owner whose
+stations wait for its review sees "Welcome" and their checklist instead (views/guide.py, partners/guide.css); right
+after the last one, a note leads on to Announcements. The page's h1 is for screen readers, except the welcome's.
 {% endcomment %}<div class="el-page-body">
-    <h1 class="el-sr">{{ ui_page.title }}</h1>
+    {% if checklist or all_checked %}<link rel="stylesheet" href="{% static guide_css %}">{% endif %}
+    {% if checklist %}
+        <h1 class="partner-welcome">{{ ui_page.title }}</h1>
+        <p class="partner-welcome-text">{% trans "Your stations’ listeners, listening hours and most played songs appear here once you have checked your stations." %}</p>
+    {% else %}
+        <h1 class="el-sr">{{ ui_page.title }}</h1>
+    {% endif %}
     {% if terms_banner %}<div class="mb-4">{% include "partners/admin/terms_banner.html" with version=terms_banner.version %}</div>{% endif %}
-    {% if stations_guide %}<div class="mb-4">{% include "partners/admin/stations_guide.html" with guide=stations_guide %}</div>{% endif %}
-    {% if dashboard %}
+    {% if checklist %}
+        {% include "partners/admin/stations_guide.html" with checklist=checklist %}
+    {% elif dashboard %}
+        {% if all_checked %}{% capture as next_action silent %}<a class="el-btn el-btn-primary el-btn-sm" href="{{ all_checked.url }}">{% translate "Go to Announcements" %}{% icon "arrow" size=14 %}</a>{% endcapture %}<div class="mb-4">{% component "ui/components/callout.html" with tone="ok" icon="check" heading=all_checked.heading text=all_checked.text action=next_action %}{% endcomponent %}</div>{% endif %}
         {% include "ui/dashboard/overview.html" %}
         <p class="m-0 mt-4 text-[13px] leading-5 text-text-3">{% trans "Each day’s figures are available the following day. We show totals only, so individual listeners can’t be identified." %}</p>
     {% else %}

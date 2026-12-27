@@ -37,7 +37,9 @@ class Left:
 
 def delete_account(account: PartnerAccount, evidence: Evidence) -> Left:
     agreement = account.agreement
-    version = terms.pending(agreement) or terms.current(agreement.kind)
+    accepted = terms.accepted_decision(agreement)
+    # The version it was asked about or stands on; the newest may be one it was never told about (quiet).
+    version = terms.pending(agreement) or (accepted.terms_version if accepted else terms.current(agreement.kind))
     email = account.user.email or ''
     with transaction.atomic():
         decision = terms.record_account_deletion(agreement, version, evidence)

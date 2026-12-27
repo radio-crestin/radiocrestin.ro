@@ -66,7 +66,9 @@ class StaffSidebarTests(TestCase):
         self.assertEqual([title for title in daily if '›' not in title],
                          ['Overview', 'Messages', 'Stations', 'Partners', 'Reviews'])
         self.assertEqual([title for title in content if '›' not in title],
-                         ['Announcements', 'Music', 'Daily verses', 'Posts', 'Background images'])
+                         ['Announcements', 'Music', 'Stories', 'Daily verses', 'Posts', 'Background images'])
+        self.assertIn('Stories › Story comments', content)
+        self.assertIn('Stories › Profiles', content)
         self.assertEqual([title for title in administration if '›' not in title],
                          ['Listeners', 'Configuration', 'Users', 'System'])
         self.assertNotIn('Stations › Station groups', daily)  # the Stations section's tab, as Announcements' categories

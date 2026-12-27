@@ -64,6 +64,13 @@ export default defineConfig({
           sourcemap: "hidden",
         },
       },
+      ssr: {
+        optimizeDeps: {
+          // Dev only: the Worker's runner has no `require`, and the adapter pre-bundles Astro's own copy of
+          // picomatch (CommonJS) but not the one internal-helpers loads, which stopped `astro dev` at start.
+          include: ["@astrojs/cloudflare > @astrojs/internal-helpers > picomatch"],
+        },
+      },
     },
     resolve: {
       alias: {

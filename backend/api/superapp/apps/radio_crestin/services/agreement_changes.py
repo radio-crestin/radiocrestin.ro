@@ -4,7 +4,8 @@ admin approves.
 An answer never changes a station by itself: the agreement is flagged `to_review`, and an admin applies the
 changes it wants (or none). Stream addresses are only shown: they are changed by hand, in the station's streams,
 because a wrong one stops the station playing. A change's key is `<station id>:<field>`, or `owner:<field>` for
-the owner's public contacts.
+the owner's public contacts. Applying tells the partner, in one email, once committed (partners
+services/changes_live.py).
 """
 import uuid
 from dataclasses import dataclass
@@ -76,8 +77,10 @@ def changes(answer: AgreementAnswer) -> list[Change]:
     found = _owner_changes(answer)
     # Before owners, the page sent only the contacts it had: an empty one changed nothing.
     clears_contacts = answer.owner_contacts is not None
+    owner_id = answer.agreement.owner_id
     for row in answer.stations.select_related('answer', 'station', 'station__owner'):
-        if row.station is not None:
+        # A station given to another owner since: its new owner answers for it (services/station_owners.py moved).
+        if row.station is not None and (owner_id is None or row.station.owner_id == owner_id):
             found += _station_changes(row, clears_contacts)
     return found
 
@@ -157,11 +160,12 @@ def apply(answer: AgreementAnswer, keys: set[str], user) -> list[str]:
     agreement = answer.agreement
     owner = agreement.owner
     rows = {str(row.station_id): row for row in answer.stations.select_related('station') if row.station_id is not None}
-    touched, applied = {}, []
+    touched, applied, done = {}, [], []
     with transaction.atomic():
         for change in changes(answer):
             if change.key not in keys or not change.can_apply:
                 continue
+            done.append(change)
             target, name = change.key.split(':', 1)
             if target == OWNER:
                 setattr(owner, name, answer.owner_contacts.get(name, '').strip())
@@ -180,7 +184,16 @@ def apply(answer: AgreementAnswer, keys: set[str], user) -> list[str]:
         agreement.to_review = False
         agreement.title = owner.name if owner else agreement.title
         agreement.save(update_fields=['to_review', 'title', 'updated_at'])
+    _tell_partner(agreement, done)
     return applied
+
+
+def _tell_partner(agreement, done: list[Change]):
+    """One email to the partner's login for this apply, after the commit (partners services/changes_live.py); none
+    when nothing was applied. Its failure never undoes the changes."""
+    from superapp.apps.partners.services import changes_live
+
+    changes_live.queue(agreement, done)
 
 
 def _apply_to_station(station: Stations, row: AgreementAnswerStation, name: str, change: Change):

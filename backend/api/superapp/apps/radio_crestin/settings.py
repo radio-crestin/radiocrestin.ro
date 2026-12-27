@@ -113,6 +113,18 @@ def extend_superapp_settings(main_settings):
                 'task': 'superapp.apps.radio_crestin.tasks.restore_station_logos.restore_station_logos',
                 'schedule': crontab(minute=7),  # Every hour
             },
+            'update-story-stat-buckets': {
+                'task': 'superapp.apps.radio_crestin.tasks.update_story_stat_buckets.update_story_stat_buckets',
+                'schedule': crontab(minute='*/5'),  # Every 5 minutes
+            },
+            'delete-old-story-events': {
+                'task': 'superapp.apps.radio_crestin.tasks.delete_old_story_events.delete_old_story_events',
+                'schedule': crontab(hour=2, minute=40),  # Daily at 2:40 AM
+            },
+            'refresh-story-embeds': {
+                'task': 'superapp.apps.radio_crestin.tasks.refresh_story_embeds.refresh_story_embeds',
+                'schedule': crontab(hour=4, minute=10),  # Daily at 4:10 AM
+            },
             'send-scheduled-announcement-pushes': {
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
                 'schedule': crontab(minute='*'),  # Every minute

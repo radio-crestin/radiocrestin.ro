@@ -2,6 +2,7 @@
 
 ## Dev Server
 - Port: **3005** (`npm run dev` runs on http://localhost:3005)
+- Started by an agent, `astro dev` goes to the background and logs to `.astro/dev.log`; `ASTRO_DEV_BACKGROUND=1` keeps it in the foreground
 
 ## Design
 - A page with a form (the contact pages): layout, parts and wording in [`docs/design.md`](docs/design.md).
@@ -9,8 +10,12 @@
 ## Stack
 - Astro 7 (static output) with React islands (`client:load`); `@astrojs/cloudflare` runs the few pages that set `export const prerender = false` (only the old update links, which redirect to the partner portal) on demand
 - TypeScript, SCSS Modules, Zustand
-- Hosting: the Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`). `astro build` writes the static site to `dist/client/` and the Worker, with the config `wrangler deploy` uses, to `dist/server/` (`.wrangler/deploy/config.json` points wrangler there). Every request is a static asset (free, no Worker invocation) except the paths in `assets.run_worker_first`, the old update links. Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/client/_redirects` so `/x` 308-redirects to `/x/`. `public/_headers` covers only the assets: a page rendered on the Worker sets its own headers. Build-time code (Node APIs, esbuild, the announcements fetch) must never run on the Worker: import it lazily from shared layouts (see `BaseLayout`'s `announcements`) and keep clocks out of module scope (a Worker's stands at 1970 there)
+- Hosting: the Cloudflare Worker `radiocrestin-ro` (`wrangler.jsonc`). `astro build` writes the static site to `dist/client/` and the Worker, with the config `wrangler deploy` uses, to `dist/server/` (`.wrangler/deploy/config.json` points wrangler there). Every request is a static asset (free, no Worker invocation) except the paths in `assets.run_worker_first`: a shared song's link and the old update links, which `worker/index.ts` answers. Serves directory-format URLs; `scripts/generate-trailing-slash-redirects.cjs` writes `dist/client/_redirects` so `/x` 308-redirects to `/x/`. `public/_headers` covers only the assets: a page rendered on the Worker sets its own headers. Build-time code (Node APIs, esbuild, the announcements fetch) must never run on the Worker: import it lazily from shared layouts (see `BaseLayout`'s `announcements`) and keep clocks out of module scope (a Worker's stands at 1970 there)
 - API: https://api.radiocrestin.ro/api/v1/stations
+
+## Songs on YouTube
+- Every song's YouTube button (player menu, header title, history, shared song) goes through `songYoutubeLink`
+  (`utils/songShare.ts`): the song's own video when the API sends `youtube_url`, else a search for "title artist".
 
 ## Project Structure
 - `src/pages/` — Astro pages (thin shells; SEO objects + JSON-LD in frontmatter). JSON-LD with text from the API
@@ -22,7 +27,10 @@
 - `src/common/services/` — API calls (a build without the API uses `src/common/data/fallback-stations.json`)
 - `src/common/store/` — Zustand stores
 - `public/icons/` — SVG icon components
-- `scripts/` — build-time generators (sitemap, llms.txt, station thumbnails)
+- `scripts/` — build-time generators (sitemap, llms.txt, station thumbnails, `/.well-known/apple-app-site-association`)
+
+## App links
+- Android: `public/.well-known/assetlinks.json`. iOS: `scripts/generate-apple-app-site-association.cjs` writes `dist/client/.well-known/apple-app-site-association` after `astro build` (served as JSON by `public/_headers`). It keeps the components of `public/.well-known/apple-app-site-association` (a playlist item's `?item=` link, the Apple TV's QR code) and adds only what the app opens itself, `/story/<slug>/` and the built stations' own pages `/<slug>/` (directories with a `recent-songs/` page), so the site's own pages and a station's subpages (a shared song, the mailed update form, a new review) stay in the browser. App ID: Team `2KNY2RZVGC` + bundle `com.radiocrestinsoftware.radioApp`.
 
 ## SEO conventions
 - All internal URLs use the trailing-slash form (`/radio-gosen/`) to match host redirects
