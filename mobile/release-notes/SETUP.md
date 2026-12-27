@@ -84,16 +84,10 @@ Needs macOS 13 or later.
 
 ## Windows
 
-<!-- say: On Windows, download the zip from the GitHub release, extract it, and open radio crestin dot exe. If Windows SmartScreen warns you, click More info, then Run anyway. -->
+<!-- slides: skip -->
 
-Needs 64-bit Windows 10 or 11.
-
-1. Download
-   [`radio-crestin-windows.zip`](https://github.com/radio-crestin/radiocrestin.ro/releases/latest/download/radio-crestin-windows.zip)
-   and extract it to a folder of your choice (keep every file together).
-2. Open **radio_crestin.exe**. If SmartScreen shows "Windows protected your PC", click **More info →
-   Run anyway** (the app is not code-signed yet).
-3. Optional: right-click `radio_crestin.exe` → **Pin to Start** or **Pin to taskbar**.
+Version 1.6.3 has no Windows app to download. On a Windows computer, listen at
+[radiocrestin.ro](https://www.radiocrestin.ro) in your browser.
 
 ## CarPlay
 
