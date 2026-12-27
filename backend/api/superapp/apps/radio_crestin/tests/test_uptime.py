@@ -230,7 +230,8 @@ class OverviewTests(TestCase):
     def test_the_logs_first_day_is_a_dot_from_when_it_is_measured(self, log):
         """Production's first day: no outage recorded, measured since this morning. The card draws today at 100 %
         (the live dot) and says from when; the days before are gaps, not 100 % or 0 %."""
-        log.return_value = timezone.now() - timedelta(hours=1)
+        midnight = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+        log.return_value = max(timezone.now() - timedelta(hours=1), midnight)  # before 01:00, an hour ago is yesterday
         today = timezone.localdate()
         card = self.widget('uptime', start=(today - timedelta(days=6)).isoformat(), end=today.isoformat())
         self.assertEqual(card.context['data'].value, 100.0)
