@@ -55,12 +55,13 @@ Needs Android 7.0 or later.
 
 ## Apple TV
 
-<!-- say: On Apple TV, open the App Store and search for Radio Crestin. It is the same app as on iPhone. Click a station to play it and open its page. Click and hold a card to add it to your favorites. Settings is in the top right corner. -->
+<!-- say: The Apple T V app is not in the App Store yet. Until then, play Radio Crestin on your iPhone and send it to the T V with AirPlay. Once the app is on your Apple T V, click a station to play it and open its page. Click and hold a card to add it to your favorites. Settings is in the top right corner. -->
 
 Needs tvOS 17 or later.
 
-1. On the Apple TV, open the **App Store**, search **Radio Crestin** and install it (the same app as on iPhone).
-2. Click a station: it plays and opens its page, and **Back** returns to the list. The remote's **Play/Pause**
+1. The Apple TV app is **not in the App Store yet**, and the Apple TV file on GitHub installs only on the owner's
+   registered Apple TV. Until then, play on your iPhone and send it to the TV with **AirPlay**.
+2. In the app, click a station: it plays and opens its page, and **Back** returns to the list. The remote's **Play/Pause**
    works everywhere, also from the system Now Playing.
 3. Click and hold a card to add it to or remove it from **Favorite**; in **Favorite**, **Mută** moves it.
 4. **Setări** (top right corner): **Încărcare în avans** (**În direct**, 2 or 5 minutes, as on the phone),
@@ -84,16 +85,10 @@ Needs macOS 13 or later.
 
 ## Windows
 
-<!-- say: On Windows, download the zip from the GitHub release, extract it, and open radio crestin dot exe. If Windows SmartScreen warns you, click More info, then Run anyway. -->
+<!-- slides: skip -->
 
-Needs 64-bit Windows 10 or 11.
-
-1. Download
-   [`radio-crestin-windows.zip`](https://github.com/radio-crestin/radiocrestin.ro/releases/latest/download/radio-crestin-windows.zip)
-   and extract it to a folder of your choice (keep every file together).
-2. Open **radio_crestin.exe**. If SmartScreen shows "Windows protected your PC", click **More info →
-   Run anyway** (the app is not code-signed yet).
-3. Optional: right-click `radio_crestin.exe` → **Pin to Start** or **Pin to taskbar**.
+Version 1.6.3 has no Windows app to download. On a Windows computer, listen at
+[radiocrestin.ro](https://www.radiocrestin.ro) in your browser.
 
 ## CarPlay
 
