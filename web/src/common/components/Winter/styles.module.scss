@@ -15,7 +15,7 @@
   pointer-events: none;
   background: url("./hill-dark.svg?no-inline") 100% 100% / 1350px 330px no-repeat;
 
-  // scene.ts has the same scale (PHONE_SCALE)
+  // scene.worker.ts has the same scale (PHONE_SCALE)
   @include mixinHelper.onTablet {
     background-size: 891px 217.8px;
   }
@@ -65,6 +65,13 @@
     left: calc(100% - 46px);
     top: 104px;
   }
+
+  // No room beside the text: a smaller star above it
+  @media screen and (max-width: 389px) {
+    left: calc(100% - 22px);
+    top: 84px;
+    scale: 0.42;
+  }
 }
 
 .station .star {
@@ -86,4 +93,9 @@
   width: calc(100% + 28px);
   height: 92px;
   pointer-events: none;
+
+  canvas {
+    width: 100%;
+    height: 100%;
+  }
 }

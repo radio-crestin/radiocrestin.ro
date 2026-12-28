@@ -1,6 +1,6 @@
 // The children on the hill, drawn with their feet (or the sled's runners) at 0,0, looking to the right.
 
-type Ctx = CanvasRenderingContext2D;
+type Ctx = OffscreenCanvasRenderingContext2D;
 
 const TAU = Math.PI * 2;
 const SKIN = "#e9b98e";

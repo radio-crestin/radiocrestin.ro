@@ -138,8 +138,8 @@
 - From December to February (the visitor's clock, `data-season="winter"` set in `BaseLayout`'s `<head>`) the home and station
   headers are a sledding hill at dusk, under a star like the one of Bethlehem: `components/Winter/`. The colours are dark and
   very warm, like in illustrated Bible stories (the owner's choice over blue), honey on the light theme; no nativity figures.
-- What stands still is CSS and SVG, there at first paint and loaded only in winter. What moves (`scene.ts`: snow, children,
-  the star's glow, smoke) is a lazy chunk. The ridge in `hill-*.svg` is `hillY()` in `sledding.ts`: change them together.
+- What stands still is CSS and SVG, there at first paint and loaded only in winter. What moves (snow, children,
+  the star's glow, smoke) is a lazy chunk that draws in a worker (`scene.worker.ts`), so it never holds up a tap. The ridge in `hill-*.svg` is `hillY()` in `sledding.ts`: change them together.
 - It must stay cheap, as people listen for hours: 30 frames a second, only while the header is in view and the tab visible, a
   still picture for reduced motion, no `backdrop-filter` over it, no DOM changes per frame (PostHog's recorder would send
   them). Keep it off the player: there it was in the listener's eyes all the time.

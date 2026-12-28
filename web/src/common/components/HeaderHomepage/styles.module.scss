@@ -621,13 +621,13 @@
 
 // Almost solid: blurring what moves behind it would cost more than all the snow
 :global(html[data-season="winter"]) .live_card {
-  background: color-mix(in srgb, #1c110d 90%, transparent);
+  background: color-mix(in srgb, #1c110d 96%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 :global(html[data-season="winter"][data-theme="light"]) .live_card {
-  background: color-mix(in srgb, #fffaf0 88%, transparent);
+  background: color-mix(in srgb, #fffaf0 96%, transparent);
 }
 
 :global(html[data-season="winter"][data-theme="light"]) .cta_secondary {

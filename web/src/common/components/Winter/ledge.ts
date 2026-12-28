@@ -116,7 +116,7 @@ export class Ledge {
 
   /** Draws the snow with the element's top left corner at 0,0 */
   draw(
-    ctx: CanvasRenderingContext2D,
+    ctx: OffscreenCanvasRenderingContext2D,
     look: { snow: [string, string, string]; shadow: string },
   ): void {
     const h = this.heights;
