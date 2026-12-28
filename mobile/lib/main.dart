@@ -36,7 +36,6 @@ import 'services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart'
     show CastMediaPlayerState;
 import 'services/tv_channel_service.dart';
-import 'services/tv_watch_next_service.dart';
 import 'package:flutter_airplay/flutter_airplay.dart' as flutter_airplay;
 import 'services/analytics_service.dart';
 import 'services/api_maintenance.dart';
@@ -633,9 +632,6 @@ Future<void> runRadioCrestin([
       final tvChannelService = TvChannelService();
       await tvChannelService.initialize();
       getIt.registerSingleton<TvChannelService>(tvChannelService);
-      // "Continue watching": the playlist items stopped partway through.
-      getIt.registerSingleton<TvWatchNextService>(
-          TvWatchNextService()..initialize());
     });
   }
 

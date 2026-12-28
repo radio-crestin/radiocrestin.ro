@@ -51,8 +51,8 @@
 
 ## 📲 Get the app
 
-[App Store](https://apps.apple.com/app/6451270471) (iPhone, iPad, Mac, Apple TV) ·
-[Google Play](https://play.google.com/store/apps/details?id=com.radiocrestin.radio_crestin) (Android, Android TV) ·
+[App Store](https://apps.apple.com/app/6451270471) (iPhone, iPad, Mac; Apple TV soon) ·
+[Google Play](https://play.google.com/store/apps/details?id=com.radiocrestin.radio_crestin) (Android; Android TV soon) ·
 [GitHub releases](https://github.com/radio-crestin/radiocrestin.ro/releases/latest) (APK, DMG, Windows ZIP)
 
 Setup for every device: [`release-notes/SETUP.md`](release-notes/SETUP.md).

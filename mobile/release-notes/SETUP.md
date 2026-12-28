@@ -50,8 +50,7 @@ Needs Android 7.0 or later.
 2. Open **Radio Crestin** from the apps row. Move with the remote's arrows; **OK** plays the station and opens
    its page, and **Back** returns to the list.
 3. Hold **OK** (or press **Menu**) on a station to add it to **Favorite**; in **Favorite**, **Mută** moves it.
-4. Your favorite stations appear as a channel on the TV's home screen, and a clip you stopped partway in its
-   **Play Next** row.
+4. Your favorite stations appear as a channel on the TV's home screen.
 
 ## Apple TV
 

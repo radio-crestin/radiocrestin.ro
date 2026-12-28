@@ -2794,10 +2794,10 @@ void main() {
 
   // Last: its link becomes the activity's intent, which every later
   // test's launch would open again (app_links' initial link).
-  group('Continue watching', () {
-    // The entry's link, opened as the TV's home screen does: an Android
-    // VIEW intent the app receives as a new intent.
-    test('its link resumes the item where the listener stopped', (app) async {
+  group('Link to a moment', () {
+    // Opened as another app does: an Android VIEW intent the app receives
+    // as a new intent.
+    test('plays the item from that moment', (app) async {
       const station = Stations.audioPlaylist;
       final link = Uri.parse('radiocrestin://${station.slug}'
           '?item=${station.audioItemId}&t=125');
