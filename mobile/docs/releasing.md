@@ -175,6 +175,11 @@ listeners until you release it:
   **Submit for review**. Once approved, it waits under "Changes ready to publish"
   for **Publish**. A versionCode already uploaded to another track can't be uploaded
   again, so a new AAB needs `make bump-build` first.
+- **The store page's changes** (texts, pictures) go in the same submission. Its last step asks whether AI made any
+  picture: the owner's answer, never a guess.
+- **Apple waits for the stations' approvals.** Apple refused the Apple TV app on December 9, 2026 (guideline 5.2.3:
+  proof of the right to play the stations). Submit it, and the iPhone app, only when the owner has the approvals to
+  attach under **App Review Information**.
 - Before submitting, read Play's Production → Release dashboard: an issue that
   "needs attention" (for example a 16 KB page-size library) is fixed first.
 
@@ -264,7 +269,8 @@ earlier launch (a first launch during a server maintenance): live API, then
 the saved catalog, then this file, which is never saved over the cache. It
 holds the stations the Apple TV may show, their streams, logos, playlists
 and categories; no songs, listeners or reviews. Refresh it before each TV
-release, and commit it:
+release, and commit it: only the stations that agreed to be on Apple TV may
+be in it, so `make upload-apple-tv` and `make deploy-apple-tv` refuse a stale one:
 
 ```bash
 python3 apple_tv/scripts/update_bundled_catalog.py            # from the API

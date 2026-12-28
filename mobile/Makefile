@@ -249,7 +249,7 @@ release-windows: | $(DIST)
 # ----- Apple TV (native SwiftUI, separate Xcode project) --------------------
 # The same App Store app as the iPhone's (one bundle ID), but its own build
 # and its own review. Signed by the Apple ID signed in to Xcode.
-.PHONY: archive-apple-tv release-apple-tv upload-apple-tv deploy-apple-tv
+.PHONY: archive-apple-tv release-apple-tv upload-apple-tv deploy-apple-tv check-apple-tv-catalog
 archive-apple-tv:
 	rm -rf $(APPLE_TV_ARCHIVE)
 	xcodebuild -project apple_tv/RadioCrestinTV.xcodeproj \
@@ -271,12 +271,23 @@ release-apple-tv: archive-apple-tv | $(DIST)
 	@cp build/apple_tv/export/*.ipa $(APPLE_TV_IPA)
 	@ls -lh $(APPLE_TV_IPA)
 
+# The app ships its own station list, and may only list the stations that agreed
+# to be on Apple TV: refuses a list that is not the API's of today.
+check-apple-tv-catalog:
+	@python3 apple_tv/scripts/update_bundled_catalog.py --check || { \
+	  echo "ERROR: the Apple TV app's station list is out of date. Run"; \
+	  echo "  python3 apple_tv/scripts/update_bundled_catalog.py"; \
+	  echo "commit it, then archive again."; exit 1; }
+
 # Sends the archive to App Store Connect/TestFlight, as upload-testflight-xcode
 # does for the iPhone. It refuses an archive whose numbers are not the ones in
 # apple_tv/project.yml, so a stale one never goes. Submits nothing for review.
-upload-apple-tv:
+upload-apple-tv: check-apple-tv-catalog
 	@[ -d "$(APPLE_TV_ARCHIVE)" ] || { \
 	  echo "ERROR: no $(APPLE_TV_ARCHIVE) — run make archive-apple-tv first"; exit 1; }
+	@cmp -s apple_tv/RadioCrestinTV/Resources/bundled-catalog.json \
+	  "$(APPLE_TV_ARCHIVE)/Products/Applications/RadioCrestinTV.app/bundled-catalog.json" || { \
+	  echo "ERROR: the archive holds another station list — run make archive-apple-tv again"; exit 1; }
 	@want="$$(sed -nE 's/.*&tv(Version|Build) "([^"]*)".*/\2/p' apple_tv/project.yml | paste -sd+ -)"; \
 	  props=":ApplicationProperties"; \
 	  ver="$$(/usr/libexec/PlistBuddy -c "Print $$props:CFBundleShortVersionString" \
@@ -297,7 +308,7 @@ upload-apple-tv:
 # The version of pubspec.yaml with the TV's next build number, committed (not
 # pushed), then a fresh archive, uploaded. NO_BUMP=1 keeps the build number:
 # to retry an upload that failed.
-deploy-apple-tv: check-clean-tree
+deploy-apple-tv: check-clean-tree check-apple-tv-catalog
 	apple_tv/scripts/set_version.py $(if $(filter 1,$(NO_BUMP)),--keep-build)
 	@git diff --quiet HEAD -- $(APPLE_TV_VERSION_FILES) || \
 	  git commit -q -m "Apple TV: version $$(sed -nE 's/.*&tv(Version|Build) "([^"]*)".*/\2/p' apple_tv/project.yml | paste -sd+ -)" \
@@ -344,7 +355,7 @@ release-notes: check-release-notes release-media-deps | $(DIST)
 	  printf -- "- Android AAB: %s/%s\n"   "$$base" "$$(basename $(ANDROID_AAB))"; \
 	  printf -- "- iOS IPA: %s/%s\n"       "$$base" "$$(basename $(IOS_IPA))"; \
 	  printf -- "- macOS DMG: %s/%s\n"     "$$base" "$$(basename $(MACOS_DMG))"; \
-	  printf -- "- Windows zip: %s/%s\n"   "$$base" "$$(basename $(WINDOWS_ZIP))"; \
+	  [ ! -f $(WINDOWS_ZIP) ] || printf -- "- Windows zip: %s/%s\n" "$$base" "$$(basename $(WINDOWS_ZIP))"; \
 	  printf -- "- Apple TV IPA: %s/%s\n"  "$$base" "$$(basename $(APPLE_TV_IPA))"; \
 	  printf "\n"; ../scripts/release/notes.sh $(GIT_TAG) --app; \
 	} > $(RELEASE_NOTES)
