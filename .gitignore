@@ -5,3 +5,5 @@
 !backend/radio-crestin-backend.iml
 .env
 .env.local
+# Claude Code writes this lock while a session runs.
+.claude/scheduled_tasks.lock
