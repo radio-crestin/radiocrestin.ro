@@ -232,7 +232,8 @@ A listener finds the TV app under the same listing as the phone's:
   [submitted and reviewed on its own](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/overview-of-submitting-for-review/),
   so a refused TV version never holds the iPhone app back. Once both are approved,
   [neither can be removed alone](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/).
-- **Google:** Android TV is turned on once, in Play Console → **Setup → Advanced settings → Form factors**. We keep
+- **Google:** Android TV is turned on once, in Play Console → **Setup → Advanced settings → Form factors**, together
+  with a public release of build 115 or later: older ones break the TV rules below, and Google reviews them once it is on. We keep
   one track for phones and TVs, not the separate TV track, which can't be undone. A refused TV review can hold up
   phone updates: turn Android TV off there until the fix is ready.
 - **What Google refuses on a TV:** a banner without the app's name, anything but films and TV
