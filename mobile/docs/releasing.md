@@ -264,7 +264,8 @@ earlier launch (a first launch during a server maintenance): live API, then
 the saved catalog, then this file, which is never saved over the cache. It
 holds the stations the Apple TV may show, their streams, logos, playlists
 and categories; no songs, listeners or reviews. Refresh it before each TV
-release, and commit it:
+release, and commit it: only the stations that agreed to be on Apple TV may
+be in it, so `make upload-apple-tv` and `make deploy-apple-tv` refuse a stale one:
 
 ```bash
 python3 apple_tv/scripts/update_bundled_catalog.py            # from the API
