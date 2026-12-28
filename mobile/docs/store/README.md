@@ -49,7 +49,7 @@ with the iPhone app.
 Android TV uses the phone's own app bundle. In Play Console the listing needs, under **Grow users → Store
 presence → Main store listing**:
 
-- **Android TV pictures** (`google-play/`, 1920 × 1080): `1-home`, `2-station`, `3-resting`. At least one.
+- **Android TV pictures** (`google-play/`, 1920 × 1080 JPEG): `1-home`, `2-station`, `3-resting`. At least one.
 - **TV banner** (`google-play/tv-banner.png`, 1280 × 720).
 - **Full description:** it must name Android TV. Add this paragraph:
 
@@ -65,4 +65,4 @@ garbled title.
 - **Apple TV:** a Debug build on the Apple TV 4K simulator, `xcrun simctl io <id> screenshot`. The launch
   arguments that open each screen are in `apple_tv/RadioCrestinTV/Sources/State/DebugLaunch.swift`. Remove the
   transparency by saving as JPEG: `ffmpeg -i in.png -pix_fmt yuvj420p -q:v 3 out.jpg`.
-- **Android TV:** a release build on a 1920 × 1080 Android TV emulator, `adb exec-out screencap -p`.
+- **Android TV:** a release build on a 1920 × 1080 Android TV emulator, `adb exec-out screencap -p`, saved as JPEG the same way.
