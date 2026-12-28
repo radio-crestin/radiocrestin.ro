@@ -593,37 +593,48 @@
 }
 
 
-// Winter (December to February): cold light and a few stars in the corner, in
-// place of the warm glows. Lighter than the station header's scene on purpose
+// Winter (December to February): the sledding hill (components/Winter), under a warm dusk, or a honey-coloured
+// morning on the light theme, in place of the glows. The station header has the same sky.
 :global(html[data-season="winter"]) .container {
-  --glow: 62% 62% at 100% 0;
-  background:
-    url("./winter/stars-dark.svg?no-inline") 0 0 / 100% 100% no-repeat,
-    radial-gradient(var(--glow), rgb(95 131 189 / 0.34), transparent),
-    var(--bg-header-container);
+  background: linear-gradient(#1b0f0d, #351a10 36%, #63301a 64%, #a4562a 84%, #cf8440);
 
   @include mixinHelper.onTablet {
-    --glow: 130% 44% at 100% 0;
+    // Room for the hill under the last button
+    padding-bottom: 150px;
   }
 }
 
 :global(html[data-season="winter"][data-theme="light"]) .container {
-  --glow: 78% 95% at 100% 0;
-  background:
-    url("./winter/stars-light.svg?no-inline") 0 0 / 100% 100% no-repeat,
-    radial-gradient(var(--glow), rgb(126 176 228 / 0.68), rgb(126 176 228 / 0.28) 50%, transparent),
-    #f1f6fb;
-
-  @include mixinHelper.onTablet {
-    --glow: 135% 52% at 100% 0;
-  }
+  background: linear-gradient(#f2c98d, #f7dbab 38%, #fdeed0 78%);
 }
 
 :global(html[data-season="winter"]) .decor {
   display: none;
 }
 
-// A shade darker, so the words read on blue as well as they did on cream
+// Where the snow lies (SnowLedge)
+.cta_primary,
+.cta_secondary,
+.live_card {
+  position: relative;
+}
+
+// Almost solid: blurring what moves behind it would cost more than all the snow
+:global(html[data-season="winter"]) .live_card {
+  background: color-mix(in srgb, #1c110d 90%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:global(html[data-season="winter"][data-theme="light"]) .live_card {
+  background: color-mix(in srgb, #fffaf0 88%, transparent);
+}
+
+:global(html[data-season="winter"][data-theme="light"]) .cta_secondary {
+  border-color: rgb(120 70 30 / 0.32);
+}
+
+// Darker, so the words read on honey as well as they did on cream
 :global(html[data-season="winter"][data-theme="light"]) .title_accent {
-  background-image: linear-gradient(115deg, #cc6c00 0%, #ba5b00 100%);
+  background-image: linear-gradient(115deg, #a84a08 0%, #933d05 100%);
 }

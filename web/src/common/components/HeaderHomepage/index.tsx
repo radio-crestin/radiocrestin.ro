@@ -3,6 +3,7 @@ import { useContext } from "react";
 import styles from "./styles.module.scss";
 import { Context } from "@/context/ContextProvider";
 import NavMenu from "@/components/NavMenu";
+import { SnowLedge, WinterScene } from "@/components/Winter";
 import HeadphoneIcon from "@/icons/Headphone";
 import PlayIcon from "@/icons/Play";
 import { getValidImageUrl, roPlural, stationThumbSmallImgProps, stepImageFallback } from "@/utils";
@@ -87,10 +88,11 @@ const HeaderHomepage = () => {
 
   return (
     <header className={styles.container}>
+      <WinterScene page="home" />
       <div className={styles.decor} aria-hidden="true" />
       <Navigation />
       <div className={styles.hero}>
-        <div className={styles.hero_left}>
+        <div className={styles.hero_left} data-snow-quiet="">
           {/* Fixed-height slot: stays empty until the first live fetch lands, so
               the badge fades in without ever moving the title below */}
           <div className={styles.eyebrow_slot}>
@@ -124,14 +126,17 @@ const HeaderHomepage = () => {
             >
               <PlayIcon />
               Ascultă acum
+              <SnowLedge />
             </a>
             <button className={styles.cta_secondary} onClick={scrollToStations}>
               Vezi toate posturile
+              <SnowLedge />
             </button>
           </div>
         </div>
         <aside className={styles.hero_right}>
           <div className={styles.live_card}>
+            <SnowLedge />
             <div className={styles.live_card_header}>
               <span className={styles.live_dot} />
               <span>Se ascultă acum</span>
