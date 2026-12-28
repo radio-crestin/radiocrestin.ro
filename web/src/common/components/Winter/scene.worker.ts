@@ -1,26 +1,21 @@
 // Everything that moves in the winter header, drawn in a worker of its own, so it never holds up a tap: falling snow, the
-// children on the hill, the star's glow and the smoke. scene.ts tells it what is where.
+// star's glow and the smoke. scene.ts tells it what is where.
 //
-// It must cost little while someone listens for hours, and the browser puts the page together again for every canvas
-// that changed. So the sky, as large as the header, is coarse and drawn 10 times a second, enough for what moves this
-// slowly; only the children, on a small canvas over their hill, get 20, and the worker sleeps in between. Nothing at
-// all runs while scene.ts says stop.
+// It must cost little while someone listens for hours, and the browser puts the page together again for every picture.
+// So the canvas, as large as the header, is coarse and drawn 10 times a second, enough for what moves this slowly, and
+// the worker sleeps in between. Nothing at all runs while scene.ts says stop.
 
-import { drawClimb, drawRide, SLEDS } from "./figures";
 import type { Box, ToWorker } from "./scene";
-import { SCENE_HEIGHT, SCENE_WIDTH, sledderAt } from "./sledding";
 import { type Flake, flakeCount, moveSnow, newFlake, wind } from "./snow";
 
 const TAU = Math.PI * 2;
-// A whole number of frames of a 60 Hz and of a 120 Hz screen
-const FRAME_MS = 50;
+const FRAME_MS = 100;
 const PHONE = 768;
 // As in styles.module.scss: the drawing's size on phones
 const PHONE_SCALE = 0.66;
-// The sky is drawn on every second frame
-const SKY_EVERY = 2;
-// The part of the drawing the children's canvas covers, down to its bottom right corner (styles.module.scss, .hill)
-const HILL = { x: 780, y: 120 };
+// hill.svg's size
+const SCENE_WIDTH = 1350;
+const SCENE_HEIGHT = 330;
 
 // In the drawing's units, as the SVGs have them
 const CABINS = [
@@ -38,7 +33,6 @@ const COLOURS = {
   flake: "226,236,255",
   star: "#dfe8ff",
   glow: "255,208,130",
-  sledShadow: "rgba(8,16,44,.32)",
 };
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
@@ -65,13 +59,9 @@ const softDot = (radius: number, rgb: string, stops: [number, number][]) => {
 
 type Ctx = OffscreenCanvasRenderingContext2D;
 let sky: Ctx | null = null;
-let hill: Ctx | null = null;
 let width = 0;
 let height = 0;
-let ratio = 1;
 let time = between(0, 60);
-let sinceSky = 0;
-let frames = 0;
 let sincePuff = 0;
 let star = { x: 0, y: 0 };
 let quiet: Box[] = [];
@@ -142,8 +132,6 @@ const drawFlakes = (ctx: Ctx) => {
   ctx.globalAlpha = 1;
 };
 
-const drawingScale = () => (width <= PHONE ? PHONE_SCALE : 1);
-
 const drawSky = (ctx: Ctx) => {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, width, height);
@@ -164,7 +152,7 @@ const drawSky = (ctx: Ctx) => {
   ctx.drawImage(glow, star.x - r, star.y - r, r * 2, r * 2);
 
   ctx.save();
-  const scale = drawingScale();
+  const scale = width <= PHONE ? PHONE_SCALE : 1;
   ctx.translate(width, height);
   ctx.scale(scale, scale);
   ctx.translate(-SCENE_WIDTH, -SCENE_HEIGHT);
@@ -184,61 +172,15 @@ const drawSky = (ctx: Ctx) => {
   drawFlakes(ctx);
 };
 
-const drawChildren = (ctx: Ctx) => {
-  const scale = drawingScale() * ratio;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.setTransform(scale, 0, 0, scale, -HILL.x * scale, -HILL.y * scale);
-  const children = SLEDS.map((sled, i) => ({
-    sled,
-    i,
-    at: sledderAt(i, time),
-  }));
-  // Those on the ridge are behind those on the face of the hill
-  for (const climbing of [true, false]) {
-    for (const { sled, i, at } of children) {
-      if (at.climbing !== climbing) continue;
-      ctx.save();
-      ctx.translate(at.x, at.y);
-      ctx.rotate(at.angle);
-      ctx.scale(at.facing * 1.26, 1.26);
-      if (climbing) drawClimb(ctx, sled[0], time + i);
-      else {
-        for (let k = 0; at.speed > 0.25 && k < 5; k++) {
-          const z = (time * 3 + k * 0.2 + i) % 1;
-          const size = 3 + z * 2.5;
-          ctx.globalAlpha = (1 - z) * 0.7 * at.speed;
-          ctx.drawImage(
-            dot,
-            -14 - z * 20 - size,
-            -2 - z * 9 * ((k % 2) + 0.5) - size,
-            size * 2,
-            size * 2,
-          );
-        }
-        ctx.globalAlpha = 1;
-        drawRide(ctx, sled, time, at.speed, COLOURS.sledShadow);
-      }
-      ctx.restore();
-    }
-  }
-};
-
 const draw = () => {
-  if (!width || !sky || !hill) return;
-  drawSky(sky);
-  drawChildren(hill);
+  if (width && sky) drawSky(sky);
 };
 
 const step = (dt: number) => {
-  if (!width || !sky || !hill) return;
+  if (!width) return;
   time += dt;
-  sinceSky += dt;
-  drawChildren(hill);
-  if (++frames % SKY_EVERY) return;
-  moveSky(sinceSky);
-  sinceSky = 0;
-  drawSky(sky);
+  moveSky(dt);
+  draw();
 };
 
 let frame = 0;
@@ -253,7 +195,7 @@ const show = (now: number) => {
     // Half a screen frame early, to be in time for the one that is due
     FRAME_MS - 8,
   );
-  step(last ? Math.min(0.1, (now - last) / 1000) : 0);
+  step(last ? Math.min(0.2, (now - last) / 1000) : 0);
   last = now;
 };
 const run = (on: boolean) => {
@@ -266,23 +208,15 @@ const run = (on: boolean) => {
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
   switch (data.type) {
     case "start":
-      sky = data.sky.getContext("2d");
-      hill = data.hill.getContext("2d");
+      sky = data.canvas.getContext("2d");
       break;
     case "places":
       star = data.star;
       quiet = data.quiet;
-      if (
-        sky &&
-        hill &&
-        (data.width !== width || data.height !== height || data.ratio !== ratio)
-      ) {
-        ({ width, height, ratio } = data);
+      if (sky && (data.width !== width || data.height !== height)) {
+        ({ width, height } = data);
         sky.canvas.width = Math.round(width);
         sky.canvas.height = Math.round(height);
-        const scale = drawingScale() * ratio;
-        hill.canvas.width = Math.round((SCENE_WIDTH - HILL.x) * scale);
-        hill.canvas.height = Math.round((SCENE_HEIGHT - HILL.y) * scale);
         const count = flakeCount(width, height);
         while (flakes.length < count)
           flakes.push(newFlake(width, height, false));

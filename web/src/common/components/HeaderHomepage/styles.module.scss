@@ -593,10 +593,10 @@
 }
 
 
-// Winter (December to February): the sledding hill (components/Winter) under a deep blue night, in both themes, with the
+// Winter (December to February): the snowy hill (components/Winter) under a deep blue night, in both themes, with the
 // dark theme's text (data-winter-night, public/styles/base.scss). The station header has the same sky.
 :global(html[data-season="winter"]) .container {
-  background: linear-gradient(#040815, #081027 38%, #0d1a3b 68%, #13244c 88%, #182c59);
+  background: linear-gradient(#02040b, #040817 38%, #070e21 68%, #0a142d 88%, #0d1834);
   color: var(--text-color);
 
   @include mixinHelper.onTablet {

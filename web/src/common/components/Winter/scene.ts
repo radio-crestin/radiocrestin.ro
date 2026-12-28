@@ -3,8 +3,6 @@
 //
 // No style or attribute changes while it runs: PostHog's recorder would send every one of them.
 
-import styles from "./styles.module.scss";
-
 export interface Box {
   x: number;
   y: number;
@@ -13,13 +11,12 @@ export interface Box {
 }
 
 export type ToWorker =
-  | { type: "start"; sky: OffscreenCanvas; hill: OffscreenCanvas }
+  | { type: "start"; canvas: OffscreenCanvas }
   | { type: "run"; on: boolean }
   | {
       type: "places";
       width: number;
       height: number;
-      ratio: number;
       star: { x: number; y: number };
       quiet: Box[];
     };
@@ -56,14 +53,10 @@ export function startScene(
   let sent = "";
 
   // A canvas can be handed to a worker only once, so each start makes its own
-  const canvases = [styles.sky, styles.hill].map((name) => {
-    const canvas = document.createElement("canvas");
-    canvas.className = name;
-    scene.append(canvas);
-    return canvas;
-  });
-  const [sky, hill] = canvases.map((c) => c.transferControlToOffscreen());
-  send({ type: "start", sky, hill }, [sky, hill]);
+  const canvas = document.createElement("canvas");
+  scene.append(canvas);
+  const offscreen = canvas.transferControlToOffscreen();
+  send({ type: "start", canvas: offscreen }, [offscreen]);
 
   const measure = () => {
     const origin = scene.getBoundingClientRect();
@@ -83,7 +76,6 @@ export function startScene(
       type: "places",
       width,
       height,
-      ratio: Math.min(devicePixelRatio || 1, 2),
       star: { x, y },
       quiet: [...head.querySelectorAll("[data-snow-quiet]")].map(box),
     };
@@ -127,7 +119,7 @@ export function startScene(
       document.removeEventListener("visibilitychange", update);
       still.removeEventListener("change", update);
       worker.terminate();
-      canvases.forEach((c) => c.remove());
+      canvas.remove();
     },
   };
 }

@@ -136,15 +136,16 @@
 
 ## Winter
 - From December to February (the visitor's clock, `data-season="winter"` set in `BaseLayout`'s `<head>`) the home and station
-  headers are a sledding hill in a very dark blue night, under a star like the one of Bethlehem: `components/Winter/`. The
+  headers are a snowy hill in a very dark blue night, under a star like the one of Bethlehem: `components/Winter/`. The
   owner chose it over warm colours: only the star and the windows are warm; no nativity figures. It is a night on the light
   theme too: `data-winter-night` on both headers gives them the dark theme's variables (`public/styles/base.scss`), so a
   colour written for `[data-theme="light"]` inside a header needs its winter exception.
-- What stands still is CSS and SVG, there at first paint and loaded only in winter. What moves (snow, children,
-  the star's glow, smoke) is a lazy chunk that draws in a worker (`scene.worker.ts`), so it never holds up a tap. The ridge in `hill.svg` is `hillY()` in `sledding.ts`: change them together.
-- The snow (`snow.ts`) is gentle and slow, and none lies on the buttons: the owner had both changed.
-- It must stay cheap, as people listen for hours: the header-sized sky is coarse and drawn 10 times a second, only the
-  children's small canvas 20, only while the header is in view and the tab visible, a still picture for reduced motion, no
+- What stands still is CSS and SVG, there at first paint and loaded only in winter. What moves (snow, the star's
+  glow, smoke) is a lazy chunk that draws in a worker (`scene.worker.ts`), so it never holds up a tap. Where the cabins stand is in `hill.svg` and in the worker: change them together.
+- The snow (`snow.ts`) is gentle and slow, none lies on the buttons, and there are no people or sleds: the owner had them removed, and
+  the colours made darker, twice.
+- It must stay cheap, as people listen for hours: the header-sized canvas is coarse and drawn 10 times a
+  second, only while the header is in view and the tab visible, a still picture for reduced motion, no
   `backdrop-filter` over it, no DOM changes per frame (PostHog's recorder would send them). Keep it off the player: there
   it was in the listener's eyes all the time.
 - The button in the header's bottom right corner pauses it (`winter-paused` in localStorage, until pressed again), and the

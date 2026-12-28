@@ -25,8 +25,7 @@ const keepPaused = (paused: boolean) => {
 };
 
 /**
- * The winter header (December to February): a hill at night with children on sleds, under a star like the one of
- * Bethlehem. The drawing is CSS, there at first paint; what moves comes after (scene.ts, drawn in a worker), with a
+ * The winter header (December to February): a snowy hill at night, under a star like the one of Bethlehem. The drawing is CSS, there at first paint; what moves comes after (scene.ts, drawn in a worker), with a
  * button that pauses it, on this device until it is pressed again. The rest of the year it is an empty element that
  * loads nothing. Goes first in a header, whose content stands above it.
  */
