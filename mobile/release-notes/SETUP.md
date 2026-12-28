@@ -54,12 +54,13 @@ Needs Android 7.0 or later.
 
 ## Apple TV
 
-<!-- say: The Apple T V app is not in the App Store yet. Until then, play Radio Crestin on your iPhone and send it to the T V with AirPlay. Once the app is on your Apple T V, click a station to play it and open its page. Click and hold a card to add it to your favorites. Settings is in the top right corner. -->
+<!-- say: The Apple T V app comes to the App Store as part of the same Radio Crestin app, once Apple has approved it. Until then, play Radio Crestin on your iPhone and send it to the T V with AirPlay. Once the app is on your Apple T V, click a station to play it and open its page. Click and hold a card to add it to your favorites. Settings is in the top right corner. -->
 
 Needs tvOS 17 or later.
 
-1. The Apple TV app is **not in the App Store yet**, and the Apple TV file on GitHub installs only on the owner's
-   registered Apple TV. Until then, play on your iPhone and send it to the TV with **AirPlay**.
+1. On the Apple TV, open the **App Store** and search **Radio Crestin**. It is listed there once Apple has approved
+   the TV app; the Apple TV file on GitHub installs only on the owner's registered Apple TV. Until then, play on
+   your iPhone and send it to the TV with **AirPlay**.
 2. In the app, click a station: it plays and opens its page, and **Back** returns to the list. The remote's **Play/Pause**
    works everywhere, also from the system Now Playing.
 3. Click and hold a card to add it to or remove it from **Favorite**; in **Favorite**, **Mută** moves it.
@@ -86,7 +87,7 @@ Needs macOS 13 or later.
 
 <!-- slides: skip -->
 
-Version 1.6.3 has no Windows app to download. On a Windows computer, listen at
+Version 1.6.5 has no Windows app to download. On a Windows computer, listen at
 [radiocrestin.ro](https://www.radiocrestin.ro) in your browser.
 
 ## CarPlay

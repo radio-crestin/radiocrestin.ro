@@ -344,7 +344,7 @@ release-notes: check-release-notes release-media-deps | $(DIST)
 	  printf -- "- Android AAB: %s/%s\n"   "$$base" "$$(basename $(ANDROID_AAB))"; \
 	  printf -- "- iOS IPA: %s/%s\n"       "$$base" "$$(basename $(IOS_IPA))"; \
 	  printf -- "- macOS DMG: %s/%s\n"     "$$base" "$$(basename $(MACOS_DMG))"; \
-	  printf -- "- Windows zip: %s/%s\n"   "$$base" "$$(basename $(WINDOWS_ZIP))"; \
+	  [ ! -f $(WINDOWS_ZIP) ] || printf -- "- Windows zip: %s/%s\n" "$$base" "$$(basename $(WINDOWS_ZIP))"; \
 	  printf -- "- Apple TV IPA: %s/%s\n"  "$$base" "$$(basename $(APPLE_TV_IPA))"; \
 	  printf "\n"; ../scripts/release/notes.sh $(GIT_TAG) --app; \
 	} > $(RELEASE_NOTES)
