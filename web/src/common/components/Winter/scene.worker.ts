@@ -1,24 +1,26 @@
 // Everything that moves in the winter header, drawn in a worker of its own, so it never holds up a tap: falling snow, the
-// children on the hill, the star's glow, the smoke, and the snow on the buttons. scene.ts tells it what is where.
+// children on the hill, the star's glow and the smoke. scene.ts tells it what is where.
 //
-// It must cost little while someone listens for hours: one canvas of the header's size at 30 frames a second, small ones
-// on the buttons that are redrawn only when their snow changed, and nothing at all while scene.ts says stop.
+// It must cost little while someone listens for hours, and the browser puts the page together again for every canvas
+// that changed. So the sky, as large as the header, is coarse and drawn 10 times a second, enough for what moves this
+// slowly; only the children, on a small canvas over their hill, get 20, and the worker sleeps in between. Nothing at
+// all runs while scene.ts says stop.
 
 import { drawClimb, drawRide, SLEDS } from "./figures";
-import { Ledge } from "./ledge";
 import type { Box, ToWorker } from "./scene";
 import { SCENE_HEIGHT, SCENE_WIDTH, sledderAt } from "./sledding";
+import { type Flake, flakeCount, moveSnow, newFlake, wind } from "./snow";
 
 const TAU = Math.PI * 2;
-const FRAME_MS = 1000 / 30;
+// A whole number of frames of a 60 Hz and of a 120 Hz screen
+const FRAME_MS = 50;
 const PHONE = 768;
 // As in styles.module.scss: the drawing's size on phones
 const PHONE_SCALE = 0.66;
-// Seconds between two drawings of the snow on the buttons
-const LEDGE_EVERY = 0.25;
-const LEDGE_GROWTH = 0.22;
-// The room a button's canvas has around it (styles.module.scss, .ledge)
-const LEDGE_MARGIN = { side: 14, top: 20 };
+// The sky is drawn on every second frame
+const SKY_EVERY = 2;
+// The part of the drawing the children's canvas covers, down to its bottom right corner (styles.module.scss, .hill)
+const HILL = { x: 780, y: 120 };
 
 // In the drawing's units, as the SVGs have them
 const CABINS = [
@@ -37,31 +39,7 @@ const COLOURS = {
   star: "#dfe8ff",
   glow: "255,208,130",
   sledShadow: "rgba(8,16,44,.32)",
-  ledge: {
-    snow: ["#ffffff", "#e4edfb", "#9fb5dc"] as [string, string, string],
-    shadow: "rgba(2,6,18,.55)",
-  },
 };
-
-interface Flake {
-  x: number;
-  y: number;
-  r: number;
-  fall: number;
-  drift: number;
-  alpha: number;
-  sway: number;
-  phase: number;
-  near: boolean;
-}
-
-interface Perch {
-  canvas: OffscreenCanvas;
-  ratio: number;
-  ledge: Ledge;
-  box: Box;
-  changed: boolean;
-}
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -81,27 +59,23 @@ const softDot = (radius: number, rgb: string, stops: [number, number][]) => {
   );
   ctx.fillStyle = fill;
   ctx.fillRect(0, 0, radius * 2, radius * 2);
-  return canvas;
+  // A canvas would be copied at every drawImage, for each flake
+  return canvas.transferToImageBitmap();
 };
 
-// Slow swells with a gust now and then
-const wind = (t: number) =>
-  Math.sin(t * 0.11) * 0.5 +
-  Math.sin(t * 0.047 + 2) * 0.5 +
-  Math.max(0, Math.sin(t * 0.19 + 1)) ** 6 * 1.1;
-
-let ctx: OffscreenCanvasRenderingContext2D | null = null;
+type Ctx = OffscreenCanvasRenderingContext2D;
+let sky: Ctx | null = null;
+let hill: Ctx | null = null;
 let width = 0;
 let height = 0;
 let ratio = 1;
 let time = between(0, 60);
-let sinceLedges = 0;
+let sinceSky = 0;
+let frames = 0;
 let sincePuff = 0;
 let star = { x: 0, y: 0 };
 let quiet: Box[] = [];
-let still = false;
 const flakes: Flake[] = [];
-const perches = new Map<number, Perch>();
 const puffs: { x: number; y: number; age: number; size: number }[] = [];
 const stars = Array.from({ length: 46 }, () => ({
   x: Math.random(),
@@ -110,20 +84,6 @@ const stars = Array.from({ length: 46 }, () => ({
   speed: between(0.4, 1.4),
   phase: between(0, TAU),
 }));
-
-const fall = (f: Partial<Flake>, fromTop: boolean): Flake => {
-  const depth = Math.random() ** 1.9;
-  f.near ??= flakes.length % 5 < 2;
-  f.r = f.near ? 1.2 + depth * 3.1 : 0.8 + depth * 1.6;
-  f.fall = (f.near ? 14 : 9) + depth * (f.near ? 38 : 24);
-  f.drift = 8 + depth * 30;
-  f.alpha = 0.3 + depth * 0.6;
-  f.sway = between(0.35, 0.9);
-  f.phase = between(0, TAU);
-  f.x = between(-60, width + 60);
-  f.y = fromTop ? -20 : between(-20, height);
-  return f as Flake;
-};
 
 const dot = softDot(16, COLOURS.flake, [
   [0, 1],
@@ -143,48 +103,9 @@ const puff = softDot(32, COLOURS.flake, [
   [1, 0],
 ]);
 
-const drawLedge = (p: Perch) => {
-  const c = p.canvas.getContext("2d");
-  if (!c) return;
-  const { ratio } = p;
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, p.canvas.width, p.canvas.height);
-  c.setTransform(
-    ratio,
-    0,
-    0,
-    ratio,
-    LEDGE_MARGIN.side * ratio,
-    LEDGE_MARGIN.top * ratio,
-  );
-  p.ledge.draw(c, COLOURS.ledge);
-  p.changed = false;
-};
-
-const move = (dt: number) => {
+const moveSky = (dt: number) => {
+  moveSnow(flakes, time, dt, width, height);
   const w = wind(time);
-  for (const f of flakes) {
-    const before = f.y;
-    f.y += f.fall * dt;
-    f.x += (w * f.drift + Math.sin(time * f.sway + f.phase) * 7) * dt;
-    if (f.y > height + 20) fall(f, true);
-    if (f.x < -70) f.x += width + 140;
-    else if (f.x > width + 70) f.x -= width + 140;
-    if (!f.near) continue;
-    for (const p of perches.values()) {
-      const { box, ledge } = p;
-      const x = f.x - box.x;
-      if (!box.w || x < 0 || x > box.w) continue;
-      const top = box.y + ledge.surfaceAt(x);
-      if (before <= top && f.y > top) {
-        ledge.land(x, f.r);
-        p.changed = true;
-        fall(f, true);
-        break;
-      }
-    }
-  }
-  for (const p of perches.values()) p.ledge.fall(dt);
 
   sincePuff += dt;
   if (sincePuff > 0.55) {
@@ -201,22 +122,10 @@ const move = (dt: number) => {
   }
 };
 
-const drawFlakes = (ctx: OffscreenCanvasRenderingContext2D, near: boolean) => {
+const drawFlakes = (ctx: Ctx) => {
   for (const f of flakes) {
-    if (f.near !== near) continue;
-    // Behind a button or a card it is out of sight, and behind the text it is fainter
-    let hidden = false;
-    for (const { box } of perches.values()) {
-      if (
-        f.x > box.x &&
-        f.x < box.x + box.w &&
-        f.y > box.y + 2 &&
-        f.y < box.y + box.h
-      )
-        hidden = true;
-    }
-    if (hidden) continue;
-    let alpha = f.alpha * 0.9 * Math.min(1, Math.max(0, (f.y + 20) / 60));
+    let alpha = f.alpha * Math.min(1, Math.max(0, (f.y + 20) / 60));
+    // Fainter behind the text
     for (const q of quiet) {
       const inside = Math.min(
         f.x - q.x,
@@ -233,9 +142,10 @@ const drawFlakes = (ctx: OffscreenCanvasRenderingContext2D, near: boolean) => {
   ctx.globalAlpha = 1;
 };
 
-const drawOn = (ctx: OffscreenCanvasRenderingContext2D) => {
-  if (!width) return;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+const drawingScale = () => (width <= PHONE ? PHONE_SCALE : 1);
+
+const drawSky = (ctx: Ctx) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
   ctx.fillStyle = COLOURS.star;
@@ -252,11 +162,9 @@ const drawOn = (ctx: OffscreenCanvasRenderingContext2D) => {
   const r = (width <= PHONE ? 78 : 130) * (0.9 + breath * 0.22);
   ctx.globalAlpha = 0.42 * (0.35 + breath * 0.65);
   ctx.drawImage(glow, star.x - r, star.y - r, r * 2, r * 2);
-  ctx.globalAlpha = 1;
-  drawFlakes(ctx, false);
 
   ctx.save();
-  const scale = width <= PHONE ? PHONE_SCALE : 1;
+  const scale = drawingScale();
   ctx.translate(width, height);
   ctx.scale(scale, scale);
   ctx.translate(-SCENE_WIDTH, -SCENE_HEIGHT);
@@ -272,13 +180,21 @@ const drawOn = (ctx: OffscreenCanvasRenderingContext2D) => {
       Math.sin(Math.min(1, p.age * 1.15 + 0.06) * Math.PI) * 0.16;
     ctx.drawImage(puff, p.x - size, p.y - size, size * 2, size * 2);
   }
-  ctx.globalAlpha = 1;
-  // Those on the ridge are behind those on the face of the hill
+  ctx.restore();
+  drawFlakes(ctx);
+};
+
+const drawChildren = (ctx: Ctx) => {
+  const scale = drawingScale() * ratio;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.setTransform(scale, 0, 0, scale, -HILL.x * scale, -HILL.y * scale);
   const children = SLEDS.map((sled, i) => ({
     sled,
     i,
     at: sledderAt(i, time),
   }));
+  // Those on the ridge are behind those on the face of the hill
   for (const climbing of [true, false]) {
     for (const { sled, i, at } of children) {
       if (at.climbing !== climbing) continue;
@@ -306,100 +222,76 @@ const drawOn = (ctx: OffscreenCanvasRenderingContext2D) => {
       ctx.restore();
     }
   }
-  ctx.restore();
-  drawFlakes(ctx, true);
 };
 
-const draw = () => ctx && drawOn(ctx);
+const draw = () => {
+  if (!width || !sky || !hill) return;
+  drawSky(sky);
+  drawChildren(hill);
+};
 
 const step = (dt: number) => {
-  if (!width) return;
+  if (!width || !sky || !hill) return;
   time += dt;
-  move(dt);
-  draw();
-  sinceLedges += dt;
-  const due = sinceLedges >= LEDGE_EVERY;
-  for (const p of perches.values()) {
-    if (due && p.box.w) {
-      p.ledge.grow(LEDGE_GROWTH * sinceLedges);
-      p.changed = true;
-    }
-    // Falling crumbs need every frame, and one more after the last of them
-    const falling = p.ledge.crumbs.length > 0;
-    if (falling || (due && p.changed)) drawLedge(p);
-    if (falling) p.changed = true;
-  }
-  if (due) sinceLedges = 0;
+  sinceSky += dt;
+  drawChildren(hill);
+  if (++frames % SKY_EVERY) return;
+  moveSky(sinceSky);
+  sinceSky = 0;
+  drawSky(sky);
 };
 
 let frame = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
 let last = 0;
-const loop = (now: number) => {
-  frame = requestAnimationFrame(loop);
-  // A little early is on time: a 60 Hz screen's frames come at 33.3 ms, give or take
-  if (now - last < FRAME_MS - 4) return;
+const show = (now: number) => {
+  // Not requestAnimationFrame alone: that wakes the worker at every frame of the screen, 60 or 120 a second
+  timer = setTimeout(
+    () => {
+      frame = requestAnimationFrame(show);
+    },
+    // Half a screen frame early, to be in time for the one that is due
+    FRAME_MS - 8,
+  );
   step(last ? Math.min(0.1, (now - last) / 1000) : 0);
   last = now;
 };
 const run = (on: boolean) => {
+  clearTimeout(timer);
   cancelAnimationFrame(frame);
   last = 0;
-  if (on) frame = requestAnimationFrame(loop);
-};
-
-const drawStill = () => {
-  draw();
-  perches.forEach(drawLedge);
+  if (on) frame = requestAnimationFrame(show);
 };
 
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
   switch (data.type) {
     case "start":
-      ctx = data.canvas.getContext("2d");
-      still = data.still;
-      break;
-    case "ledge": {
-      const { id, canvas, ratio, width, height, radius, box, side, top } = data;
-      canvas.width = Math.round((width + side * 2) * ratio);
-      canvas.height = Math.round((top + 72) * ratio);
-      const ledge = new Ledge(width, height, radius, between(0, 9));
-      if (still) ledge.grow(ledge.max * 0.6);
-      perches.set(id, { canvas, ratio, ledge, box, changed: true });
-      break;
-    }
-    case "drop":
-      perches.delete(data.id);
-      break;
-    case "touch":
-      if (!still) perches.get(data.id)?.ledge.shake();
+      sky = data.sky.getContext("2d");
+      hill = data.hill.getContext("2d");
       break;
     case "places":
       star = data.star;
       quiet = data.quiet;
-      for (const [id, box] of data.boxes) {
-        const perch = perches.get(id);
-        if (perch) perch.box = box;
-      }
       if (
-        ctx &&
+        sky &&
+        hill &&
         (data.width !== width || data.height !== height || data.ratio !== ratio)
       ) {
         ({ width, height, ratio } = data);
-        ctx.canvas.width = Math.round(width * ratio);
-        ctx.canvas.height = Math.round(height * ratio);
-        const count = Math.round(
-          Math.min(230, Math.max(75, (width * height) / 4000)),
-        );
-        while (flakes.length < count) flakes.push(fall({}, false));
+        sky.canvas.width = Math.round(width);
+        sky.canvas.height = Math.round(height);
+        const scale = drawingScale() * ratio;
+        hill.canvas.width = Math.round((SCENE_WIDTH - HILL.x) * scale);
+        hill.canvas.height = Math.round((SCENE_HEIGHT - HILL.y) * scale);
+        const count = flakeCount(width, height);
+        while (flakes.length < count)
+          flakes.push(newFlake(width, height, false));
         flakes.length = count;
-        draw();
       }
-      if (still) drawStill();
+      draw();
       break;
     case "run":
-      still = data.still;
-      run(data.on && !still);
-      if (still && data.on) drawStill();
+      run(data.on);
       break;
   }
 };

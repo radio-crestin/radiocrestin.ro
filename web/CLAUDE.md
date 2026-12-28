@@ -142,10 +142,13 @@
   colour written for `[data-theme="light"]` inside a header needs its winter exception.
 - What stands still is CSS and SVG, there at first paint and loaded only in winter. What moves (snow, children,
   the star's glow, smoke) is a lazy chunk that draws in a worker (`scene.worker.ts`), so it never holds up a tap. The ridge in `hill.svg` is `hillY()` in `sledding.ts`: change them together.
-- It must stay cheap, as people listen for hours: 30 frames a second, only while the header is in view and the tab visible, a
-  still picture for reduced motion, no `backdrop-filter` over it, no DOM changes per frame (PostHog's recorder would send
-  them). Keep it off the player: there it was in the listener's eyes all the time.
-- `<SnowLedge />` inside a button or card (`position: relative`) lets snow build up on it; touching it shakes the snow off.
+- The snow (`snow.ts`) is gentle and slow, and none lies on the buttons: the owner had both changed.
+- It must stay cheap, as people listen for hours: the header-sized sky is coarse and drawn 10 times a second, only the
+  children's small canvas 20, only while the header is in view and the tab visible, a still picture for reduced motion, no
+  `backdrop-filter` over it, no DOM changes per frame (PostHog's recorder would send them). Keep it off the player: there
+  it was in the listener's eyes all the time.
+- The button in the header's bottom right corner pauses it (`winter-paused` in localStorage, until pressed again), and the
+  live dot's ping with it.
   Flakes are fainter behind `data-snow-quiet` (the text).
 
 ## Announcements

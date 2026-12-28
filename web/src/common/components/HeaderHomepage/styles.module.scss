@@ -609,13 +609,6 @@
   display: none;
 }
 
-// Where the snow lies (SnowLedge)
-.cta_primary,
-.cta_secondary,
-.live_card {
-  position: relative;
-}
-
 // Almost solid: blurring what moves behind it would cost more than all the snow
 :global(html[data-season="winter"]) .live_card {
   background: color-mix(in srgb, #0a1022 96%, transparent);
@@ -626,4 +619,9 @@
 // On the light theme too: as on the dark one, whose text the night has
 :global(html[data-season="winter"]) .title_accent {
   background-image: linear-gradient(115deg, #ffca45 0%, #fdae1c 60%, #f79e0e 100%);
+}
+
+// Paused (components/Winter): the live dot's ping stops too, or the page would still draw 60 times a second
+:global(header:has([data-winter-paused])) .live_dot::before {
+  animation: none;
 }

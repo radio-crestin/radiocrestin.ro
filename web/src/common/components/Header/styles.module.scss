@@ -980,15 +980,14 @@
   opacity: 0.12;
 }
 
-// Where the snow lies (SnowLedge)
-.np_card,
-.play_cta {
-  position: relative;
-}
-
 // Almost solid: blurring what moves behind it would cost more than all the snow
 :global(html[data-season="winter"]) .np_card {
   background: color-mix(in srgb, #0a1022 96%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+// Paused (components/Winter): the live dot's ping stops too, or the page would still draw 60 times a second
+:global(header:has([data-winter-paused])) .live_dot::before {
+  animation: none;
 }

@@ -2,8 +2,7 @@
 
 // Winter (December to February, html[data-season="winter"], set before first paint in BaseLayout). The sky's colours
 // are on the headers themselves; the drawings load only in winter, as only then their elements are displayed.
-.scene,
-.ledge {
+.scene {
   display: none;
 }
 
@@ -19,12 +18,27 @@
   @include mixinHelper.onTablet {
     background-size: 891px 217.8px;
   }
+}
 
-  canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+// What moves (scene.worker.ts): the sky as large as the header, and the children on their part of the hill
+.sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hill {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  // The drawing from HILL in scene.worker.ts to its bottom right corner, at its scale
+  width: 570px;
+  height: 210px;
+
+  @include mixinHelper.onTablet {
+    width: 376.2px;
+    height: 138.6px;
   }
 }
 
@@ -76,18 +90,46 @@
   }
 }
 
-:global(html[data-season="winter"]) .ledge {
-  display: block;
+// Stops and starts what moves
+.pause {
   position: absolute;
-  // LEDGE_MARGIN in scene.ts
-  left: -14px;
-  top: -20px;
-  width: calc(100% + 28px);
-  height: 92px;
-  pointer-events: none;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 50%;
+  background: rgb(8 16 39 / 0.72);
+  color: #e6ecfa;
+  cursor: pointer;
 
-  canvas {
-    width: 100%;
-    height: 100%;
+  // Easy to hit with a finger: 44px
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  &:hover {
+    background: rgb(8 16 39 / 0.95);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #ffca45;
+    outline-offset: 2px;
+  }
+
+  @include mixinHelper.onTablet {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  // Nothing moves then
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
   }
 }

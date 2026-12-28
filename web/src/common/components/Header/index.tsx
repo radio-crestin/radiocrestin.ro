@@ -12,7 +12,7 @@ import styles from "./styles.module.scss";
 import { Context } from "@/context/ContextProvider";
 import ShareOnSocial from "@/components/ShareOnSocial";
 import NavMenu from "@/components/NavMenu";
-import { SnowLedge, WinterScene } from "@/components/Winter";
+import { WinterScene } from "@/components/Winter";
 import StationRating from "@/components/Reviews/StationRating";
 import { StationAnnouncementsBell } from "@/components/Announcements";
 import SongHistory from "@/components/SongHistory";
@@ -344,7 +344,6 @@ const ContentLeft = () => {
   return (
     <div className={styles.left_content}>
       <div className={styles.np_card}>
-        <SnowLedge />
         <div className={styles.np_header}>În difuzare acum</div>
         {songThumb ? (
           <div className={styles.container_img_plus_thumb}>
@@ -747,7 +746,6 @@ const ContentRight = () => {
               )}
             </span>
             {playLabel}
-            <SnowLedge />
           </button>
         </div>
       </div>
