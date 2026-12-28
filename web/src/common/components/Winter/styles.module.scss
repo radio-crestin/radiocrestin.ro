@@ -1,0 +1,93 @@
+@use "public/styles/mixinHelper";
+
+// Winter (December to February, html[data-season="winter"], set before first paint in BaseLayout). The sky's colours
+// are on the headers themselves; the drawings load only in winter, as only then their elements are displayed.
+.scene,
+.ledge {
+  display: none;
+}
+
+:global(html[data-season="winter"]) .scene {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("./hill.svg?no-inline") 100% 100% / 1350px 330px no-repeat;
+
+  // scene.worker.ts has the same scale (PHONE_SCALE)
+  @include mixinHelper.onTablet {
+    background-size: 891px 217.8px;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+// A point: the drawing hangs around it, so scene.ts finds the star's middle where this stands
+.star {
+  position: absolute;
+  width: 0;
+  height: 0;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: -200px;
+    top: -200px;
+    width: 400px;
+    height: 440px;
+    background: url("./star.svg?no-inline") no-repeat;
+  }
+
+  @include mixinHelper.onTablet {
+    scale: 0.62;
+  }
+}
+
+.home .star {
+  left: 60.5%;
+  top: 96px;
+
+  @include mixinHelper.onTablet {
+    left: calc(100% - 46px);
+    top: 104px;
+  }
+
+  // No room beside the text: a smaller star above it
+  @media screen and (max-width: 389px) {
+    left: calc(100% - 22px);
+    top: 84px;
+    scale: 0.42;
+  }
+}
+
+.station .star {
+  left: calc(100% - 190px);
+  top: 150px;
+
+  @include mixinHelper.onTablet {
+    left: calc(100% - 52px);
+    top: 118px;
+  }
+}
+
+:global(html[data-season="winter"]) .ledge {
+  display: block;
+  position: absolute;
+  // LEDGE_MARGIN in scene.ts
+  left: -14px;
+  top: -20px;
+  width: calc(100% + 28px);
+  height: 92px;
+  pointer-events: none;
+
+  canvas {
+    width: 100%;
+    height: 100%;
+  }
+}

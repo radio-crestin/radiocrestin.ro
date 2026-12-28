@@ -12,6 +12,7 @@ import styles from "./styles.module.scss";
 import { Context } from "@/context/ContextProvider";
 import ShareOnSocial from "@/components/ShareOnSocial";
 import NavMenu from "@/components/NavMenu";
+import { SnowLedge, WinterScene } from "@/components/Winter";
 import StationRating from "@/components/Reviews/StationRating";
 import { StationAnnouncementsBell } from "@/components/Announcements";
 import SongHistory from "@/components/SongHistory";
@@ -343,6 +344,7 @@ const ContentLeft = () => {
   return (
     <div className={styles.left_content}>
       <div className={styles.np_card}>
+        <SnowLedge />
         <div className={styles.np_header}>În difuzare acum</div>
         {songThumb ? (
           <div className={styles.container_img_plus_thumb}>
@@ -604,7 +606,7 @@ const ContentRight = () => {
           />
         </div>
       )}
-      <div className={styles.station_details}>
+      <div className={styles.station_details} data-snow-quiet="">
         <div className={styles.status_slot}>{statusPill}</div>
 
         <div className={styles.title_container}>
@@ -745,6 +747,7 @@ const ContentRight = () => {
               )}
             </span>
             {playLabel}
+            <SnowLedge />
           </button>
         </div>
       </div>
@@ -760,7 +763,8 @@ const Header = () => {
   const colors = getStationColors(ctx.selectedStation?.slug);
 
   return (
-    <header className={styles.container}>
+    <header className={styles.container} data-winter-night="">
+      <WinterScene page="station" />
       {colors && <StationWash primary={colors.primary} secondary={colors.secondary} />}
       <Navigation />
       <div className={styles.content_section}>

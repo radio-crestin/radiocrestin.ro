@@ -593,29 +593,15 @@
 }
 
 
-// Winter (December to February): cold light and a few stars in the corner, in
-// place of the warm glows. Lighter than the station header's scene on purpose
+// Winter (December to February): the sledding hill (components/Winter) under a deep blue night, in both themes, with the
+// dark theme's text (data-winter-night, public/styles/base.scss). The station header has the same sky.
 :global(html[data-season="winter"]) .container {
-  --glow: 62% 62% at 100% 0;
-  background:
-    url("./winter/stars-dark.svg?no-inline") 0 0 / 100% 100% no-repeat,
-    radial-gradient(var(--glow), rgb(95 131 189 / 0.34), transparent),
-    var(--bg-header-container);
+  background: linear-gradient(#040815, #081027 38%, #0d1a3b 68%, #13244c 88%, #182c59);
+  color: var(--text-color);
 
   @include mixinHelper.onTablet {
-    --glow: 130% 44% at 100% 0;
-  }
-}
-
-:global(html[data-season="winter"][data-theme="light"]) .container {
-  --glow: 78% 95% at 100% 0;
-  background:
-    url("./winter/stars-light.svg?no-inline") 0 0 / 100% 100% no-repeat,
-    radial-gradient(var(--glow), rgb(126 176 228 / 0.68), rgb(126 176 228 / 0.28) 50%, transparent),
-    #f1f6fb;
-
-  @include mixinHelper.onTablet {
-    --glow: 135% 52% at 100% 0;
+    // Room for the hill under the last button
+    padding-bottom: 150px;
   }
 }
 
@@ -623,7 +609,21 @@
   display: none;
 }
 
-// A shade darker, so the words read on blue as well as they did on cream
-:global(html[data-season="winter"][data-theme="light"]) .title_accent {
-  background-image: linear-gradient(115deg, #cc6c00 0%, #ba5b00 100%);
+// Where the snow lies (SnowLedge)
+.cta_primary,
+.cta_secondary,
+.live_card {
+  position: relative;
+}
+
+// Almost solid: blurring what moves behind it would cost more than all the snow
+:global(html[data-season="winter"]) .live_card {
+  background: color-mix(in srgb, #0a1022 96%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+// On the light theme too: as on the dark one, whose text the night has
+:global(html[data-season="winter"]) .title_accent {
+  background-image: linear-gradient(115deg, #ffca45 0%, #fdae1c 60%, #f79e0e 100%);
 }
