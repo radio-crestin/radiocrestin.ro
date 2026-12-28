@@ -140,6 +140,9 @@ targets:
         CFBundleShortVersionString: *tvVersion
         CFBundleVersion: *tvBuild
         CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        # App Store Connect refuses the upload without it.
+        UIRequiredDeviceCapabilities:
+          - arm64
         NSExtension:
           NSExtensionPointIdentifier: com.apple.tv-top-shelf
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider
