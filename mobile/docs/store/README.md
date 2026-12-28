@@ -12,7 +12,7 @@ The Apple TV app is the **tvOS App** in the sidebar of the same Radio Crestin ap
 its own description, pictures and review; name, category, price, age rating and privacy answers are shared
 with the iPhone app.
 
-- **Pictures** (`app-store/`, 3840 × 2160, no transparency): `1-home`, `2-station`, `3-resting`. Apple takes
+- **Pictures** (`app-store/`, 3840 × 2160 JPEG): `1-home`, `2-station`, `3-resting`. Apple takes
   1 to 10.
 - **Keywords** (at most 100 characters):
 
@@ -64,5 +64,5 @@ garbled title.
 
 - **Apple TV:** a Debug build on the Apple TV 4K simulator, `xcrun simctl io <id> screenshot`. The launch
   arguments that open each screen are in `apple_tv/RadioCrestinTV/Sources/State/DebugLaunch.swift`. Remove the
-  transparency: `ffmpeg -i in.png -pix_fmt rgb24 out.png`.
+  transparency by saving as JPEG: `ffmpeg -i in.png -pix_fmt yuvj420p -q:v 3 out.jpg`.
 - **Android TV:** a release build on a 1920 × 1080 Android TV emulator, `adb exec-out screencap -p`.
