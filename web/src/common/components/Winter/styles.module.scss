@@ -1,0 +1,73 @@
+@use "public/styles/mixinHelper";
+
+// Winter (December to February, html[data-season="winter"], set before first paint in BaseLayout). The sky's colours
+// are on the headers themselves; the drawings load only in winter, as only then their elements are displayed.
+.scene {
+  display: none;
+}
+
+:global(html[data-season="winter"]) .scene {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("./hill.svg?no-inline") 100% 100% / 1350px 330px no-repeat;
+
+  // scene.worker.ts has the same scale (PHONE_SCALE)
+  @include mixinHelper.onTablet {
+    background-size: 891px 217.8px;
+  }
+
+  // What moves (scene.worker.ts)
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+// Stops and starts what moves
+.pause {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 50%;
+  background: rgb(8 16 39 / 0.72);
+  color: #e6ecfa;
+  cursor: pointer;
+
+  // Easy to hit with a finger: 44px
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  &:hover {
+    background: rgb(8 16 39 / 0.95);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #ffca45;
+    outline-offset: 2px;
+  }
+
+  @include mixinHelper.onTablet {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  // Nothing moves then
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}

@@ -41,8 +41,8 @@
   }
 }
 
-// Solid: it opens over the station's name on phones and the winter moon on
-// wider screens, which would show through glass
+// Solid: it opens over the station's name on phones and the falling snow in
+// winter, which would show through glass
 .dropdown {
   position: absolute;
   right: 0;
@@ -156,6 +156,14 @@
 
   .label_copied {
     color: #1e8e4c;
+  }
+}
+
+// In a winter header, a night on the light theme too (components/Winter)
+:global(html[data-season="winter"] [data-winter-night]) {
+  .icon_copied,
+  .label_copied {
+    color: #34c471;
   }
 }
 

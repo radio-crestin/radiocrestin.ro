@@ -217,6 +217,11 @@
   color: #c47500;
 }
 
+// In a winter header, a night on the light theme too (components/Winter)
+:global(html[data-season="winter"] [data-winter-night]) .theme_option_active {
+  color: #f5a312;
+}
+
 @keyframes popoverIn {
   from {
     opacity: 0;

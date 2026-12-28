@@ -12,6 +12,7 @@ import styles from "./styles.module.scss";
 import { Context } from "@/context/ContextProvider";
 import ShareOnSocial from "@/components/ShareOnSocial";
 import NavMenu from "@/components/NavMenu";
+import { WinterScene } from "@/components/Winter";
 import StationRating from "@/components/Reviews/StationRating";
 import { StationAnnouncementsBell } from "@/components/Announcements";
 import SongHistory from "@/components/SongHistory";
@@ -604,7 +605,7 @@ const ContentRight = () => {
           />
         </div>
       )}
-      <div className={styles.station_details}>
+      <div className={styles.station_details} data-snow-quiet="">
         <div className={styles.status_slot}>{statusPill}</div>
 
         <div className={styles.title_container}>
@@ -760,7 +761,8 @@ const Header = () => {
   const colors = getStationColors(ctx.selectedStation?.slug);
 
   return (
-    <header className={styles.container}>
+    <header className={styles.container} data-winter-night="">
+      <WinterScene />
       {colors && <StationWash primary={colors.primary} secondary={colors.secondary} />}
       <Navigation />
       <div className={styles.content_section}>
