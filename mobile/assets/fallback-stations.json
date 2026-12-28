@@ -591,7 +591,7 @@
             "stream_url": "https://hls.radiocrestin.ro/hls/rve-cluj/index.m3u8"
           },
           {
-            "order": 0,
+            "order": 1,
             "type": "direct_stream",
             "stream_url": "https://cj.rve.ro/rvecj.mp3"
           }
@@ -1180,13 +1180,13 @@
         "station_streams": [
           {
             "order": 0,
-            "type": "direct_stream",
-            "stream_url": "https://tg.rve.ro/rvetg.mp3"
-          },
-          {
-            "order": 0,
             "type": "HLS",
             "stream_url": "https://hls.radiocrestin.ro/hls/rve-targoviste/index.m3u8"
+          },
+          {
+            "order": 1,
+            "type": "direct_stream",
+            "stream_url": "https://tg.rve.ro/rvetg.mp3"
           }
         ],
         "total_listeners": null,
@@ -1906,7 +1906,7 @@
           {
             "order": 1,
             "type": "direct_stream",
-            "stream_url": "https://c40.radioboss.fm/stream/170"
+            "stream_url": "https://c40.radioboss.fm/stream/170?_ic2=1"
           }
         ],
         "total_listeners": null,
@@ -2255,13 +2255,13 @@
         "station_streams": [
           {
             "order": 0,
-            "type": "direct_stream",
-            "stream_url": "https://stream.radio-flacararusaliilor.ro/stream"
-          },
-          {
-            "order": 0,
             "type": "HLS",
             "stream_url": "https://hls.radiocrestin.ro/hls/radio-flacara-rusaliilor/index.m3u8"
+          },
+          {
+            "order": 1,
+            "type": "direct_stream",
+            "stream_url": "https://stream.radio-flacararusaliilor.ro/stream"
           }
         ],
         "total_listeners": null,
