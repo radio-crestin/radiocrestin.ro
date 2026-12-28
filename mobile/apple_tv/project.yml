@@ -98,32 +98,23 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
       configs:
-        # No physical Apple TV is registered on the team, so Apple can't
-        # issue a Development profile. Both configs use Manual signing:
-        # Debug uses ad-hoc identity ("-") so the simulator build runs
-        # locally without requesting any profile. Release uses the App
-        # Store Distribution cert + a manually-created App Store profile
-        # (the profile is created at developer.apple.com — App Store
-        # profiles do NOT need registered devices).
-        #
-        # Why not Automatic for Release? xcodebuild's pre-archive
-        # provisioning sweep tries to fetch BOTH a Development AND a
-        # Distribution profile from Apple, and the Development fetch
-        # fails (no registered tvOS devices), blocking archive.
+        # Debug signs ad hoc ("-"), so the simulator needs no profile.
+        # Release is signed by Xcode itself, as the iPhone app is: for
+        # development when archived, and again for the App Store when
+        # `make upload-apple-tv` sends it. No profile is made by hand.
         Debug:
           CODE_SIGN_STYLE: Manual
           CODE_SIGN_IDENTITY: "-"
           PROVISIONING_PROFILE_SPECIFIER: ""
         Release:
-          CODE_SIGN_STYLE: Manual
-          CODE_SIGN_IDENTITY: "Apple Distribution"
-          PROVISIONING_PROFILE_SPECIFIER: "Radio Crestin TV App Store"
+          CODE_SIGN_STYLE: Automatic
+          CODE_SIGN_IDENTITY: "Apple Development"
+          PROVISIONING_PROFILE_SPECIFIER: ""
 
   # The Top Shelf: the favorites and the stations played lately, over the
   # app's icon in the home screen's top row (`ContentProvider`). Embedded
-  # in the app. Signed as the app is; for the App Store it needs its own
-  # App ID (com.radiocrestinsoftware.radioApp.TopShelf, with the App
-  # Group) and App Store profile, named below.
+  # in the app. Signed as the app is, under its own App ID
+  # (com.radiocrestinsoftware.radioApp.TopShelf, with the App Group).
   RadioCrestinTVTopShelf:
     # A plain app extension, as Xcode's "TV Top Shelf Extension" template
     # makes: `tv-app-extension` starts in `_TVExtensionMain`, the entry of
@@ -161,15 +152,13 @@ targets:
           CODE_SIGN_IDENTITY: "-"
           PROVISIONING_PROFILE_SPECIFIER: ""
         Release:
-          CODE_SIGN_STYLE: Manual
-          CODE_SIGN_IDENTITY: "Apple Distribution"
-          PROVISIONING_PROFILE_SPECIFIER: "Radio Crestin TV Top Shelf App Store"
+          CODE_SIGN_STYLE: Automatic
+          CODE_SIGN_IDENTITY: "Apple Development"
+          PROVISIONING_PROFILE_SPECIFIER: ""
 
   # Unit tests, run on the tvOS simulator only, through their own scheme
-  # below. They are deliberately NOT part of the RadioCrestinTV scheme:
-  # that scheme stays Release-only so archiving fetches nothing but the
-  # App Store profile (see 56d9dcc, which dropped the test target from it
-  # because its signing widened that fetch).
+  # below, apart from the RadioCrestinTV scheme: archiving that one then
+  # signs only the app and its Top Shelf (see 56d9dcc).
   RadioCrestinTVTests:
     type: bundle.unit-test
     platform: tvOS
@@ -225,11 +214,7 @@ schemes:
     build:
       targets:
         RadioCrestinTV: all
-    # Force every scheme action (Run, Test, Profile, Analyze, Archive) onto
-    # Release config so xcodebuild only ever provisions the App Store profile.
-    # Without this, xcodebuild's pre-build provisioning sweep also fetches
-    # the Debug/Development profile — which Apple refuses to issue because
-    # the team has no registered tvOS devices, blocking archive.
+    # Every action builds Release: what listeners run.
     run:
       config: Release
     test:

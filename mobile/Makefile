@@ -82,6 +82,9 @@ ANDROID_AAB         := $(DIST)/radio-crestin-android.aab
 IOS_IPA             := $(DIST)/radio-crestin-ios.ipa
 IOS_APPSTORE_IPA    := $(DIST)/radio-crestin-ios-appstore.ipa
 IOS_ARCHIVE         := build/ios/archive/Runner.xcarchive
+APPLE_TV_ARCHIVE    := build/apple_tv/RadioCrestinTV.xcarchive
+APPLE_TV_VERSION_FILES := apple_tv/project.yml apple_tv/RadioCrestinTV/Info.plist \
+  apple_tv/RadioCrestinTVTopShelf/Info.plist
 MACOS_DMG           := $(DIST)/radio-crestin-macos.dmg
 WINDOWS_ZIP         := $(DIST)/radio-crestin-windows.zip
 APPLE_TV_IPA        := $(DIST)/radio-crestin-tvos.ipa
@@ -149,6 +152,7 @@ release-help:
 	@echo "  make deploy-ios            build +1, fresh app-store IPA -> TestFlight via Xcode account"
 	@echo "  make deploy-android        build +1, fresh release AAB, shown in Finder to drop"
 	@echo "                             in Play Console -> Production (link printed)"
+	@echo "  make deploy-apple-tv       TV build +1, fresh archive -> TestFlight (tvOS) via Xcode account"
 	@echo "  make deploy                build +1 once, then both (same +N on both stores)"
 	@echo "                             after the upload, commit the new version (no push)"
 	@echo "                             NO_BUMP=1 keeps the build number (retry, other platform)"
@@ -243,25 +247,66 @@ release-windows: | $(DIST)
 	@ls -lh $(WINDOWS_ZIP)
 
 # ----- Apple TV (native SwiftUI, separate Xcode project) --------------------
-# Requires apple_tv/ExportOptions.plist (see docs/releasing.md).
-.PHONY: release-apple-tv
-release-apple-tv: | $(DIST)
-	@[ -f apple_tv/ExportOptions.plist ] || { \
-	  echo "ERROR: apple_tv/ExportOptions.plist missing. See docs/releasing.md — Apple TV."; \
-	  exit 1; }
+# The same App Store app as the iPhone's (one bundle ID), but its own build
+# and its own review. Signed by the Apple ID signed in to Xcode.
+.PHONY: archive-apple-tv release-apple-tv upload-apple-tv deploy-apple-tv
+archive-apple-tv:
+	rm -rf $(APPLE_TV_ARCHIVE)
 	xcodebuild -project apple_tv/RadioCrestinTV.xcodeproj \
 	  -scheme RadioCrestinTV -configuration Release \
 	  -destination "generic/platform=tvOS" \
-	  -archivePath build/apple_tv/RadioCrestinTV.xcarchive \
+	  -archivePath $(APPLE_TV_ARCHIVE) \
 	  -allowProvisioningUpdates \
 	  archive
+
+# The IPA on the GitHub release: development-signed, so it installs only on
+# the team's registered Apple TVs. Everyone else gets the App Store's.
+release-apple-tv: archive-apple-tv | $(DIST)
+	rm -rf build/apple_tv/export
 	xcodebuild -exportArchive \
-	  -archivePath build/apple_tv/RadioCrestinTV.xcarchive \
+	  -archivePath $(APPLE_TV_ARCHIVE) \
 	  -exportPath build/apple_tv/export \
 	  -exportOptionsPlist apple_tv/ExportOptions.plist \
 	  -allowProvisioningUpdates
 	@cp build/apple_tv/export/*.ipa $(APPLE_TV_IPA)
 	@ls -lh $(APPLE_TV_IPA)
+
+# Sends the archive to App Store Connect/TestFlight, as upload-testflight-xcode
+# does for the iPhone. It refuses an archive whose numbers are not the ones in
+# apple_tv/project.yml, so a stale one never goes. Submits nothing for review.
+upload-apple-tv:
+	@[ -d "$(APPLE_TV_ARCHIVE)" ] || { \
+	  echo "ERROR: no $(APPLE_TV_ARCHIVE) — run make archive-apple-tv first"; exit 1; }
+	@want="$$(sed -nE 's/.*&tv(Version|Build) "([^"]*)".*/\2/p' apple_tv/project.yml | paste -sd+ -)"; \
+	  props=":ApplicationProperties"; \
+	  ver="$$(/usr/libexec/PlistBuddy -c "Print $$props:CFBundleShortVersionString" \
+	    "$(APPLE_TV_ARCHIVE)/Info.plist")"; \
+	  build="$$(/usr/libexec/PlistBuddy -c "Print $$props:CFBundleVersion" \
+	    "$(APPLE_TV_ARCHIVE)/Info.plist")"; \
+	  [ "$$ver+$$build" = "$$want" ] || { \
+	    echo "ERROR: the archive is $$ver+$$build, apple_tv/project.yml says $$want"; \
+	    echo "Rebuild it: make archive-apple-tv"; exit 1; }; \
+	  echo "Uploading Apple TV $$want to App Store Connect as the Xcode account..."
+	rm -rf build/apple_tv/upload
+	xcodebuild -exportArchive \
+	  -archivePath $(APPLE_TV_ARCHIVE) \
+	  -exportPath build/apple_tv/upload \
+	  -exportOptionsPlist apple_tv/ExportOptionsUpload.plist \
+	  -allowProvisioningUpdates
+
+# The version of pubspec.yaml with the TV's next build number, committed (not
+# pushed), then a fresh archive, uploaded. NO_BUMP=1 keeps the build number:
+# to retry an upload that failed.
+deploy-apple-tv: check-clean-tree
+	apple_tv/scripts/set_version.py $(if $(filter 1,$(NO_BUMP)),--keep-build)
+	@git diff --quiet HEAD -- $(APPLE_TV_VERSION_FILES) || \
+	  git commit -q -m "Apple TV: version $$(sed -nE 's/.*&tv(Version|Build) "([^"]*)".*/\2/p' apple_tv/project.yml | paste -sd+ -)" \
+	    -- $(APPLE_TV_VERSION_FILES)
+	$(MAKE) archive-apple-tv
+	$(MAKE) upload-apple-tv
+	@echo
+	@echo "Uploaded. It shows up in TestFlight, under tvOS, once Apple processes it (5-15 min)."
+	@echo "To ship it: App Store Connect -> tvOS App -> pick this build -> Submit for Review."
 
 # Builds with development signing and installs on a paired Apple TV
 # (the first one, or TV=<udid>). How to pair: the script's header.
@@ -270,8 +315,7 @@ install-apple-tv:
 	apple_tv/scripts/install_on_apple_tv.sh $(TV)
 
 # ----- Aggregate (Mac host) --------------------------------------------------
-# Includes apple-tv. Requires apple_tv/ExportOptions.plist (committed to
-# the repo with the team ID — adjust there if you change export method).
+# Includes apple-tv.
 .PHONY: release-mac-platforms
 release-mac-platforms: release-android release-ios release-macos release-apple-tv
 	@ls -la $(DIST)

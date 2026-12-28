@@ -99,6 +99,7 @@
 		703ACB939A43B9F3FF53F7DD /* HomeHeroBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CE1A6F1A20606D80C4A92C /* HomeHeroBackdrop.swift */; };
 		703C4591AA1CE09800982B53 /* MaintenanceNoticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2FA61F5059492D99EE2B010 /* MaintenanceNoticeTests.swift */; };
 		7295F5CD13823707DC49EB1E /* RemoteStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38838B1471173DCF153919B1 /* RemoteStepTests.swift */; };
+		76ADB50566D9F8464DE6CEFF /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C153D39BEC7F8FFA2C03AF96 /* PrivacyInfo.xcprivacy */; };
 		77EA46B8737A44733A31B410 /* ReviewStub.swift in Sources */ = {isa = PBXBuildFile; fileRef = 349DC7ACCFD3F3E54F706FBB /* ReviewStub.swift */; };
 		77FFD0188532CF4A9FDFC780 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB674E14F4409CADBF502239 /* Theme.swift */; };
 		78E3FC7962BF10561DCEC902 /* HeardSongCategories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 575EC8D13F7F8B970D140230 /* HeardSongCategories.swift */; };
@@ -107,6 +108,7 @@
 		7D5FF1826882D1980D7792C7 /* SystemPlaybackEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D2FE3BD65D86A23A1AD869 /* SystemPlaybackEvents.swift */; };
 		7E51983FAD0C625FBC290432 /* ArtworkLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220A5854410B111D98A09F51 /* ArtworkLoader.swift */; };
 		7F081E2384A840C5D0160341 /* StationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2217B745B5247094D27CCEBD /* StationRepository.swift */; };
+		81F95EE6B7474140DFB350F2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 052B964A26504C1B0CA8BAA3 /* PrivacyInfo.xcprivacy */; };
 		8250BF426C58595A216E8E30 /* RomanianCount.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDBD9DAE58C471ED674C749B /* RomanianCount.swift */; };
 		8270AB9CDF885182B9A4F82C /* HlsHoldProxyHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD6BCD3DBAFB6590AE4F0EA2 /* HlsHoldProxyHTTP.swift */; };
 		830BC62CD732CACDFC804EAF /* StationSortTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850054D03F1079A3F9C2E876 /* StationSortTests.swift */; };
@@ -250,6 +252,7 @@
 		0054B91C15491A977EC8F554 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		00CE1A6F1A20606D80C4A92C /* HomeHeroBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeHeroBackdrop.swift; sourceTree = "<group>"; };
 		02CF4336047CA0F7342CCC25 /* MaintenanceNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaintenanceNotice.swift; sourceTree = "<group>"; };
+		052B964A26504C1B0CA8BAA3 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		07B6662BA53CE37EB155D4C7 /* RunLoopFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunLoopFrame.swift; sourceTree = "<group>"; };
 		07BE6D6E86414D3986EABFBD /* NowPlayingFlash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingFlash.swift; sourceTree = "<group>"; };
 		0A590CF903F84733D77BA4F8 /* SystemPlaybackEventsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPlaybackEventsTests.swift; sourceTree = "<group>"; };
@@ -404,6 +407,7 @@
 		BE5F2F226AA4859BEDB53B30 /* SongBoundariesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongBoundariesTests.swift; sourceTree = "<group>"; };
 		BEA1B36A6C3613EAE1D90A72 /* RadioCrestinTVTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RadioCrestinTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0E8036C8F40ACEB96C3F628 /* CircleControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircleControl.swift; sourceTree = "<group>"; };
+		C153D39BEC7F8FFA2C03AF96 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C165B909DA260BBEC4F78700 /* HomeDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeDisplayTests.swift; sourceTree = "<group>"; };
 		C47B4E412B00FF450C158E24 /* ActivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityMonitor.swift; sourceTree = "<group>"; };
 		C65D46B58FDD6E774691ADA9 /* LyricsReportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsReportService.swift; sourceTree = "<group>"; };
@@ -531,6 +535,7 @@
 			children = (
 				1D2518EA14E13FD106A01010 /* Assets.xcassets */,
 				3253254D306D06CDBD492627 /* bundled-catalog.json */,
+				C153D39BEC7F8FFA2C03AF96 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -670,6 +675,7 @@
 			children = (
 				37E53AE282A0360D0187B14F /* ContentProvider.swift */,
 				94F6BCA8564750C6C862F95D /* Info.plist */,
+				052B964A26504C1B0CA8BAA3 /* PrivacyInfo.xcprivacy */,
 				0D5939BB1AA5F8332CDAD6D2 /* RadioCrestinTVTopShelf.entitlements */,
 			);
 			path = RadioCrestinTVTopShelf;
@@ -853,6 +859,7 @@
 			buildConfigurationList = A9A1FA87553360111B93148A /* Build configuration list for PBXNativeTarget "RadioCrestinTVTopShelf" */;
 			buildPhases = (
 				7E55C445C4553FDFF3641CC5 /* Sources */,
+				CFBB8106D445D519FD03FF61 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -872,7 +879,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					0597384740B29866D339E195 = {
 						DevelopmentTeam = 2KNY2RZVGC;
@@ -880,7 +887,6 @@
 					};
 					700F3CC466A2B36F67DB4A00 = {
 						DevelopmentTeam = 2KNY2RZVGC;
-						ProvisioningStyle = Manual;
 					};
 					A4537B92190C8328E9C0995A = {
 						DevelopmentTeam = 2KNY2RZVGC;
@@ -889,7 +895,6 @@
 					};
 					F25238E0634D22C367B83D68 = {
 						DevelopmentTeam = 2KNY2RZVGC;
-						ProvisioningStyle = Manual;
 					};
 				};
 			};
@@ -924,7 +929,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				A887B27A16256552E63F0B7A /* Assets.xcassets in Resources */,
+				76ADB50566D9F8464DE6CEFF /* PrivacyInfo.xcprivacy in Resources */,
 				D3449BDE3AD3E22ADB9EBC96 /* bundled-catalog.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CFBB8106D445D519FD03FF61 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				81F95EE6B7474140DFB350F2 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1179,8 +1193,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = RadioCrestinTVTopShelf/RadioCrestinTVTopShelf.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Distribution";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = RadioCrestinTVTopShelf/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1188,7 +1202,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.radiocrestinsoftware.radioApp.TopShelf;
-				PROVISIONING_PROFILE_SPECIFIER = "Radio Crestin TV Top Shelf App Store";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
@@ -1242,8 +1256,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
 				CODE_SIGN_ENTITLEMENTS = RadioCrestinTV/RadioCrestinTV.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Distribution";
-				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = RadioCrestinTV/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1251,7 +1265,7 @@
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.radiocrestinsoftware.radioApp;
-				PROVISIONING_PROFILE_SPECIFIER = "Radio Crestin TV App Store";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
