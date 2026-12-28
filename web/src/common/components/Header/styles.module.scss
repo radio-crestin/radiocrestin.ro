@@ -963,9 +963,11 @@
 }
 
 /* ── Winter (December to February, html[data-season="winter"]) ──
-   The sledding hill (components/Winter) under the home header's winter sky. */
+   The sledding hill (components/Winter) under the home header's night sky: a night in both themes, with the dark
+   theme's text (data-winter-night, public/styles/base.scss). */
 :global(html[data-season="winter"]) .container {
-  background: linear-gradient(#1b0f0d, #351a10 36%, #63301a 64%, #a4562a 84%, #cf8440);
+  background: linear-gradient(#040815, #081027 38%, #0d1a3b 68%, #13244c 88%, #182c59);
+  color: var(--text-color);
 
   @include mixinHelper.onTablet {
     // Room for the hill under the play button
@@ -973,13 +975,9 @@
   }
 }
 
-:global(html[data-season="winter"][data-theme="light"]) .container {
-  background: linear-gradient(#f2c98d, #f7dbab 38%, #fdeed0 78%);
-}
-
 // The station's colours would stain the sky: only a hint of them stays
 :global(html[data-season="winter"]) .wash {
-  opacity: 0.16;
+  opacity: 0.12;
 }
 
 // Where the snow lies (SnowLedge)
@@ -990,11 +988,7 @@
 
 // Almost solid: blurring what moves behind it would cost more than all the snow
 :global(html[data-season="winter"]) .np_card {
-  background: color-mix(in srgb, #1c110d 96%, transparent);
+  background: color-mix(in srgb, #0a1022 96%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-}
-
-:global(html[data-season="winter"][data-theme="light"]) .np_card {
-  background: color-mix(in srgb, #fffaf0 96%, transparent);
 }

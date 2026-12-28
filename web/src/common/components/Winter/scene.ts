@@ -11,11 +11,8 @@ export interface Box {
   h: number;
 }
 
-type Theme = "dark" | "light";
-
 export type ToWorker =
-  | { type: "start"; canvas: OffscreenCanvas; theme: Theme; still: boolean }
-  | { type: "theme"; theme: Theme }
+  | { type: "start"; canvas: OffscreenCanvas; still: boolean }
   | { type: "run"; on: boolean; still: boolean }
   | {
       type: "places";
@@ -70,8 +67,6 @@ export function startScene(
   });
   const send = (message: ToWorker, transfer: Transferable[] = []) =>
     worker.postMessage(message, transfer);
-  const themeNow = (): Theme =>
-    document.documentElement.dataset.theme === "light" ? "light" : "dark";
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const perches = new Map<HTMLElement, Perch>();
   let inView = false;
@@ -86,7 +81,6 @@ export function startScene(
     {
       type: "start",
       canvas: offscreen,
-      theme: themeNow(),
       still: still.matches,
     },
     [offscreen],
@@ -206,17 +200,10 @@ export function startScene(
     inView = entries[entries.length - 1].isIntersecting;
     update();
   });
-  const theme = new MutationObserver(() =>
-    send({ type: "theme", theme: themeNow() }),
-  );
   const size = new ResizeObserver(measure);
 
   seen.observe(head);
   size.observe(head);
-  theme.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
   document.addEventListener("visibilitychange", update);
   still.addEventListener("change", update);
 
@@ -224,7 +211,6 @@ export function startScene(
     clearInterval(timer);
     seen.disconnect();
     size.disconnect();
-    theme.disconnect();
     document.removeEventListener("visibilitychange", update);
     still.removeEventListener("change", update);
     perches.forEach((p) => p.release());

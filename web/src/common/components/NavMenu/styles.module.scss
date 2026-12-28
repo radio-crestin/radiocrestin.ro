@@ -213,7 +213,8 @@
   }
 }
 
-:global([data-theme="light"]) .theme_option_active {
+// In winter the header it opens in is a night (components/Winter)
+:global(html[data-theme="light"]:not([data-season="winter"])) .theme_option_active {
   color: #c47500;
 }
 

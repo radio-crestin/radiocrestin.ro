@@ -96,7 +96,8 @@ body {
   }
 }
 
-:root, :root[data-theme='dark'] {
+// The winter headers are a night on the light theme too (components/Winter)
+:root, :root[data-theme='dark'], :root[data-season='winter'] [data-winter-night] {
   color-scheme: dark;
   --bg-body: #121212;
   --bg-header-container: #1E1E1E;

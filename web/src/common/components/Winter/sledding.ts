@@ -1,6 +1,6 @@
 // Where the children are on the hill. Pure: the drawing is in figures.ts.
 //
-// Positions are in the drawing's own units: hill-dark.svg and hill-light.svg, 1350 x 330, from its top left corner.
+// Positions are in the drawing's own units: hill.svg, 1350 x 330, from its top left corner.
 
 export const SCENE_WIDTH = 1350;
 export const SCENE_HEIGHT = 330;
@@ -16,7 +16,7 @@ const REST = 1.5;
 /** Seconds from one ride of a child to the next */
 export const CYCLE = 33;
 
-/** The ridge of the hill, as drawn in the SVGs: change one with the other */
+/** The ridge of the hill, as drawn in hill.svg: change one with the other */
 export const hillY = (x: number): number => {
   const u = Math.min(1, Math.max(0, (x - 800) / 480));
   return 304 - 126 * u * u * (3 - 2 * u);

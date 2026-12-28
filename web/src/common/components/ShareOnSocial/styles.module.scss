@@ -149,7 +149,7 @@
   color: #34c471;
 }
 
-:global([data-theme="light"]) {
+:global(html[data-theme="light"]:not([data-season="winter"])) {
   .icon_copied {
     color: #1e8e4c;
   }

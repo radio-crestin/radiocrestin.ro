@@ -763,7 +763,7 @@ const Header = () => {
   const colors = getStationColors(ctx.selectedStation?.slug);
 
   return (
-    <header className={styles.container}>
+    <header className={styles.container} data-winter-night="">
       <WinterScene page="station" />
       {colors && <StationWash primary={colors.primary} secondary={colors.secondary} />}
       <Navigation />

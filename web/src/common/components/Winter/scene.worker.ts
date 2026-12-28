@@ -31,40 +31,17 @@ const WINDOWS = CABINS.flatMap(({ x, y }) => [
   { x: x + 12, y: y - 7 },
 ]);
 
-const LOOKS = {
-  dark: {
-    flake: "255,240,217",
-    alpha: 0.92,
-    glow: "255,205,125",
-    glowAlpha: 0.42,
-    smoke: 0.2,
-    window: 0.55,
-    shadow: "rgba(84,44,20,.28)",
-    ledge: {
-      snow: ["#fffcf6", "#fcf1df", "#e2bf95"],
-      shadow: "rgba(20,8,3,.5)",
-    },
+// A deep blue night, where only the star and the windows are warm
+const COLOURS = {
+  flake: "226,236,255",
+  star: "#dfe8ff",
+  glow: "255,208,130",
+  sledShadow: "rgba(8,16,44,.32)",
+  ledge: {
+    snow: ["#ffffff", "#e4edfb", "#9fb5dc"] as [string, string, string],
+    shadow: "rgba(2,6,18,.55)",
   },
-  light: {
-    flake: "255,255,255",
-    alpha: 1,
-    glow: "255,196,92",
-    glowAlpha: 0.4,
-    smoke: 0.7,
-    window: 0.3,
-    shadow: "rgba(150,96,44,.2)",
-    ledge: {
-      snow: ["#ffffff", "#fffdf8", "#ecd0a6"],
-      shadow: "rgba(130,78,28,.4)",
-    },
-  },
-} satisfies Record<
-  string,
-  { ledge: { snow: [string, string, string]; shadow: string } } & Record<
-    string,
-    unknown
-  >
->;
+};
 
 interface Flake {
   x: number;
@@ -114,10 +91,6 @@ const wind = (t: number) =>
   Math.max(0, Math.sin(t * 0.19 + 1)) ** 6 * 1.1;
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
-let look: (typeof LOOKS)["dark" | "light"] = LOOKS.dark;
-let dot: OffscreenCanvas;
-let glow: OffscreenCanvas;
-let puff: OffscreenCanvas;
 let width = 0;
 let height = 0;
 let ratio = 1;
@@ -152,27 +125,23 @@ const fall = (f: Partial<Flake>, fromTop: boolean): Flake => {
   return f as Flake;
 };
 
-const paint = (theme: "dark" | "light") => {
-  look = LOOKS[theme];
-  dot = softDot(16, look.flake, [
-    [0, 1],
-    [0.35, 0.95],
-    [0.6, 0.45],
-    [1, 0],
-  ]);
-  glow = softDot(64, look.glow, [
-    [0, 0.9],
-    [0.15, 0.5],
-    [0.45, 0.14],
-    [1, 0],
-  ]);
-  puff = softDot(32, look.flake, [
-    [0, 0.5],
-    [0.5, 0.22],
-    [1, 0],
-  ]);
-  perches.forEach((p) => (p.changed = true));
-};
+const dot = softDot(16, COLOURS.flake, [
+  [0, 1],
+  [0.35, 0.95],
+  [0.6, 0.45],
+  [1, 0],
+]);
+const glow = softDot(64, COLOURS.glow, [
+  [0, 0.9],
+  [0.15, 0.5],
+  [0.45, 0.14],
+  [1, 0],
+]);
+const puff = softDot(32, COLOURS.flake, [
+  [0, 0.5],
+  [0.5, 0.22],
+  [1, 0],
+]);
 
 const drawLedge = (p: Perch) => {
   const c = p.canvas.getContext("2d");
@@ -188,7 +157,7 @@ const drawLedge = (p: Perch) => {
     LEDGE_MARGIN.side * ratio,
     LEDGE_MARGIN.top * ratio,
   );
-  p.ledge.draw(c, look.ledge);
+  p.ledge.draw(c, COLOURS.ledge);
   p.changed = false;
 };
 
@@ -247,8 +216,7 @@ const drawFlakes = (ctx: OffscreenCanvasRenderingContext2D, near: boolean) => {
         hidden = true;
     }
     if (hidden) continue;
-    let alpha =
-      f.alpha * look.alpha * Math.min(1, Math.max(0, (f.y + 20) / 60));
+    let alpha = f.alpha * 0.9 * Math.min(1, Math.max(0, (f.y + 20) / 60));
     for (const q of quiet) {
       const inside = Math.min(
         f.x - q.x,
@@ -270,21 +238,19 @@ const drawOn = (ctx: OffscreenCanvasRenderingContext2D) => {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
-  if (look === LOOKS.dark) {
-    ctx.fillStyle = "#ffe9c4";
-    for (const s of stars) {
-      ctx.globalAlpha =
-        (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase))) *
-        (s.r / 1.3) *
-        (1 - s.y);
-      ctx.beginPath();
-      ctx.arc(s.x * width, s.y * height, s.r, 0, TAU);
-      ctx.fill();
-    }
+  ctx.fillStyle = COLOURS.star;
+  for (const s of stars) {
+    ctx.globalAlpha =
+      (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase))) *
+      (s.r / 1.3) *
+      (1 - s.y);
+    ctx.beginPath();
+    ctx.arc(s.x * width, s.y * height, s.r, 0, TAU);
+    ctx.fill();
   }
   const breath = 0.5 + 0.5 * Math.sin(time * 0.9);
   const r = (width <= PHONE ? 78 : 130) * (0.9 + breath * 0.22);
-  ctx.globalAlpha = look.glowAlpha * (0.35 + breath * 0.65);
+  ctx.globalAlpha = 0.42 * (0.35 + breath * 0.65);
   ctx.drawImage(glow, star.x - r, star.y - r, r * 2, r * 2);
   ctx.globalAlpha = 1;
   drawFlakes(ctx, false);
@@ -296,14 +262,14 @@ const drawOn = (ctx: OffscreenCanvasRenderingContext2D) => {
   ctx.translate(-SCENE_WIDTH, -SCENE_HEIGHT);
   WINDOWS.forEach(({ x, y }, i) => {
     ctx.globalAlpha =
-      look.window *
+      0.6 *
       (0.75 + 0.25 * Math.sin(time * 1.7 + i * 2) * Math.sin(time * 0.6 + i));
     ctx.drawImage(glow, x - 24, y - 24, 48, 48);
   });
   for (const p of puffs) {
     const size = (3 + p.age * 15) * p.size;
     ctx.globalAlpha =
-      Math.sin(Math.min(1, p.age * 1.15 + 0.06) * Math.PI) * look.smoke;
+      Math.sin(Math.min(1, p.age * 1.15 + 0.06) * Math.PI) * 0.16;
     ctx.drawImage(puff, p.x - size, p.y - size, size * 2, size * 2);
   }
   ctx.globalAlpha = 1;
@@ -335,7 +301,7 @@ const drawOn = (ctx: OffscreenCanvasRenderingContext2D) => {
           );
         }
         ctx.globalAlpha = 1;
-        drawRide(ctx, sled, time, at.speed, look.shadow);
+        drawRide(ctx, sled, time, at.speed, COLOURS.sledShadow);
       }
       ctx.restore();
     }
@@ -391,11 +357,6 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     case "start":
       ctx = data.canvas.getContext("2d");
       still = data.still;
-      paint(data.theme);
-      break;
-    case "theme":
-      paint(data.theme);
-      if (still) drawStill();
       break;
     case "ledge": {
       const { id, canvas, ratio, width, height, radius, box, side, top } = data;

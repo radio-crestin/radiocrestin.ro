@@ -13,7 +13,7 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: url("./hill-dark.svg?no-inline") 100% 100% / 1350px 330px no-repeat;
+  background: url("./hill.svg?no-inline") 100% 100% / 1350px 330px no-repeat;
 
   // scene.worker.ts has the same scale (PHONE_SCALE)
   @include mixinHelper.onTablet {
@@ -26,10 +26,6 @@
     width: 100%;
     height: 100%;
   }
-}
-
-:global(html[data-season="winter"][data-theme="light"]) .scene {
-  background-image: url("./hill-light.svg?no-inline");
 }
 
 // A point: the drawing hangs around it, so scene.ts finds the star's middle where this stands
@@ -45,11 +41,7 @@
     top: -200px;
     width: 400px;
     height: 440px;
-    background: url("./star-dark.svg?no-inline") no-repeat;
-  }
-
-  :global(html[data-theme="light"]) &::before {
-    background-image: url("./star-light.svg?no-inline");
+    background: url("./star.svg?no-inline") no-repeat;
   }
 
   @include mixinHelper.onTablet {

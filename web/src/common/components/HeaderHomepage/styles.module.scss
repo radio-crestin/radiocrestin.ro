@@ -593,19 +593,16 @@
 }
 
 
-// Winter (December to February): the sledding hill (components/Winter), under a warm dusk, or a honey-coloured
-// morning on the light theme, in place of the glows. The station header has the same sky.
+// Winter (December to February): the sledding hill (components/Winter) under a deep blue night, in both themes, with the
+// dark theme's text (data-winter-night, public/styles/base.scss). The station header has the same sky.
 :global(html[data-season="winter"]) .container {
-  background: linear-gradient(#1b0f0d, #351a10 36%, #63301a 64%, #a4562a 84%, #cf8440);
+  background: linear-gradient(#040815, #081027 38%, #0d1a3b 68%, #13244c 88%, #182c59);
+  color: var(--text-color);
 
   @include mixinHelper.onTablet {
     // Room for the hill under the last button
     padding-bottom: 150px;
   }
-}
-
-:global(html[data-season="winter"][data-theme="light"]) .container {
-  background: linear-gradient(#f2c98d, #f7dbab 38%, #fdeed0 78%);
 }
 
 :global(html[data-season="winter"]) .decor {
@@ -621,20 +618,12 @@
 
 // Almost solid: blurring what moves behind it would cost more than all the snow
 :global(html[data-season="winter"]) .live_card {
-  background: color-mix(in srgb, #1c110d 96%, transparent);
+  background: color-mix(in srgb, #0a1022 96%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-:global(html[data-season="winter"][data-theme="light"]) .live_card {
-  background: color-mix(in srgb, #fffaf0 96%, transparent);
-}
-
-:global(html[data-season="winter"][data-theme="light"]) .cta_secondary {
-  border-color: rgb(120 70 30 / 0.32);
-}
-
-// Darker, so the words read on honey as well as they did on cream
-:global(html[data-season="winter"][data-theme="light"]) .title_accent {
-  background-image: linear-gradient(115deg, #a84a08 0%, #933d05 100%);
+// On the light theme too: as on the dark one, whose text the night has
+:global(html[data-season="winter"]) .title_accent {
+  background-image: linear-gradient(115deg, #ffca45 0%, #fdae1c 60%, #f79e0e 100%);
 }

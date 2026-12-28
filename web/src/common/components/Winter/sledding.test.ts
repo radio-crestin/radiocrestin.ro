@@ -60,8 +60,8 @@ describe("the children on the hill", () => {
     },
   );
 
-  it.each(["dark", "light"])("the %s drawing has the same ridge", (theme) => {
-    const svg = readFileSync(path.join(__dirname, `hill-${theme}.svg`), "utf8");
+  it("the drawing has the same ridge", () => {
+    const svg = readFileSync(path.join(__dirname, "hill.svg"), "utf8");
     const ridge = svg.match(
       /<path d="M-20 332([^"]+)V332Z" fill="url\(#c\)"/,
     )![1];

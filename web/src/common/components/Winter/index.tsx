@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import styles from "./styles.module.scss";
 
 /**
- * The winter header (December to February): a hill at dusk with children on sleds, under a star like the one of
+ * The winter header (December to February): a hill at night with children on sleds, under a star like the one of
  * Bethlehem. The drawing is CSS, there at first paint; what moves comes after (scene.ts, drawn in a worker). The rest of the year it is
  * an empty element that loads nothing. Goes first in a header, whose content stands above it.
  */
