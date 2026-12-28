@@ -149,13 +149,21 @@
   color: #34c471;
 }
 
-:global(html[data-theme="light"]:not([data-season="winter"])) {
+:global([data-theme="light"]) {
   .icon_copied {
     color: #1e8e4c;
   }
 
   .label_copied {
     color: #1e8e4c;
+  }
+}
+
+// In a winter header, a night on the light theme too (components/Winter)
+:global(html[data-season="winter"] [data-winter-night]) {
+  .icon_copied,
+  .label_copied {
+    color: #34c471;
   }
 }
 

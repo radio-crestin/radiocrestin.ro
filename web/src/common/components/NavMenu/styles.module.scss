@@ -213,9 +213,13 @@
   }
 }
 
-// In winter the header it opens in is a night (components/Winter)
-:global(html[data-theme="light"]:not([data-season="winter"])) .theme_option_active {
+:global([data-theme="light"]) .theme_option_active {
   color: #c47500;
+}
+
+// In a winter header, a night on the light theme too (components/Winter)
+:global(html[data-season="winter"] [data-winter-night]) .theme_option_active {
+  color: #f5a312;
 }
 
 @keyframes popoverIn {
