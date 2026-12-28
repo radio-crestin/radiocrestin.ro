@@ -216,12 +216,46 @@ posthog-cli --host https://eu.posthog.com login   # pick project radio-crestin-m
 In CI, set `POSTHOG_CLI_API_KEY` (personal API key with `error tracking
 write` + `organization read`) and `POSTHOG_CLI_PROJECT_ID=222020` instead.
 
+## One app per store, phone and TV
+
+A listener finds the TV app under the same listing as the phone's:
+
+| | App Store (Apple TV) | Google Play (Android TV) |
+|---|---|---|
+| What ties it to the phone app | The bundle ID `com.radiocrestinsoftware.radioApp` | The same app bundle |
+| Build | Its own, from `apple_tv/` (Swift) | None: the phone's bundle holds the TV screens |
+| Version | Its own build number, counted apart | The phone's |
+| Review | Its own, only when a new TV version is submitted | With each release, against Google's [TV rules](https://developer.android.com/docs/quality-guidelines/tv-app-quality) |
+| Texts and pictures | [`store/`](store/README.md) | [`store/`](store/README.md) |
+
+- **Apple:** each platform is
+  [submitted and reviewed on its own](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/overview-of-submitting-for-review/),
+  so a refused TV version never holds the iPhone app back. Once both are approved,
+  [neither can be removed alone](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/).
+- **Google:** Android TV is turned on once, in Play Console → **Setup → Advanced settings → Form factors**, together
+  with a public release of build 115 or later: older ones break the TV rules below, and Google reviews them once it is on. We keep
+  one track for phones and TVs, not the separate TV track, which can't be undone. A refused TV review can hold up
+  phone updates: turn Android TV off there until the fix is ready.
+- **What Google refuses on a TV:** a banner without the app's name, anything but films and TV
+  episodes in the home screen's Play Next row, a bundle without 32-bit, 64-bit and 16 KB page support.
+
 ## Apple TV (`apple_tv/`)
 The tvOS app is a separate native SwiftUI Xcode project, not a Flutter target.
-`apple_tv/ExportOptions.plist` is committed with team `2KNY2RZVGC` and
-`method=development` — adjust to `ad-hoc` or `app-store` when ready to
-distribute beyond registered dev devices. `make release-apple-tv` is included
-in `make release-mac-platforms` and `make release`.
+Xcode signs it as the Apple ID signed in to it (Xcode → Settings → Accounts); no
+profile or certificate is made by hand.
+
+```bash
+make deploy-apple-tv    # the version of pubspec.yaml with the TV's next build number,
+                        # committed (not pushed), a fresh archive, uploaded to TestFlight.
+                        # NO_BUMP=1 retries a failed upload with the same number
+make release-apple-tv   # the IPA for the GitHub release: installs only on the team's
+                        # registered Apple TVs (also part of make release)
+```
+
+An upload is not a release. To ship it: App Store Connect → Radio Crestin → **tvOS
+App** → the version → pick the build → **Submit for Review**, held with **Manually
+release this version**. After changing `apple_tv/project.yml`, run
+`cd apple_tv && xcodegen generate` and commit the project with it.
 
 ### The station list the TV app ships
 `apple_tv/RadioCrestinTV/Resources/bundled-catalog.json` is the last resort

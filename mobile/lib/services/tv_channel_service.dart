@@ -39,6 +39,8 @@ class TvChannelService {
       }
     });
 
+    unawaited(_clearPlayNext());
+
     // Publish ALL stations to the TV home screen channel so users can
     // pin any station they want. Listen on `.stream` (replays the seed
     // value to new subscribers) and skip empty seeds; debounce so we
@@ -82,6 +84,16 @@ class TvChannelService {
     } catch (e, st) {
       developer.log('sync failed: $e\n$st',
           name: 'TvChannelService', level: 900);
+    }
+  }
+
+  /// Takes out what versions up to 1.6.3 left in the home screen's Play
+  /// Next row, where Google Play allows only films and TV episodes.
+  Future<void> _clearPlayNext() async {
+    try {
+      await _channel.invokeMethod('clearPlayNext');
+    } catch (e) {
+      developer.log('clearPlayNext failed: $e', name: 'TvChannelService');
     }
   }
 
