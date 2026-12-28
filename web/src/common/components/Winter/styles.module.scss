@@ -28,54 +28,6 @@
   }
 }
 
-// A point: the drawing hangs around it, so scene.ts finds the star's middle where this stands
-.star {
-  position: absolute;
-  width: 0;
-  height: 0;
-
-  &::before {
-    content: "";
-    position: absolute;
-    left: -200px;
-    top: -200px;
-    width: 400px;
-    height: 440px;
-    background: url("./star.svg?no-inline") no-repeat;
-  }
-
-  @include mixinHelper.onTablet {
-    scale: 0.62;
-  }
-}
-
-.home .star {
-  left: 60.5%;
-  top: 96px;
-
-  @include mixinHelper.onTablet {
-    left: calc(100% - 46px);
-    top: 104px;
-  }
-
-  // No room beside the text: a smaller star above it
-  @media screen and (max-width: 389px) {
-    left: calc(100% - 22px);
-    top: 84px;
-    scale: 0.42;
-  }
-}
-
-.station .star {
-  left: calc(100% - 190px);
-  top: 150px;
-
-  @include mixinHelper.onTablet {
-    left: calc(100% - 52px);
-    top: 118px;
-  }
-}
-
 // Stops and starts what moves
 .pause {
   position: absolute;

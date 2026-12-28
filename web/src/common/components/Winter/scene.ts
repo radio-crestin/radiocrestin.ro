@@ -1,4 +1,4 @@
-// The winter header's moving part, on the page's side: says where the text and the star are, and when to stop. The
+// The winter header's moving part, on the page's side: says where the text is, and when to stop. The
 // drawing itself is in scene.worker.ts. Loaded only in winter, after the page is interactive (index.tsx).
 //
 // No style or attribute changes while it runs: PostHog's recorder would send every one of them.
@@ -17,7 +17,6 @@ export type ToWorker =
       type: "places";
       width: number;
       height: number;
-      star: { x: number; y: number };
       quiet: Box[];
     };
 
@@ -28,13 +27,12 @@ export interface Scene {
 }
 
 /**
- * Starts the scene in `head`, drawing inside `scene`; `star` is where the star stands. Null in a browser that can't
- * (Safari before 16.4), which keeps the still drawing.
+ * Starts the scene in `head`, drawing inside `scene`. Null in a browser that can't (Safari before 16.4), which keeps the
+ * still drawing.
  */
 export function startScene(
   head: HTMLElement,
   scene: HTMLElement,
-  star: HTMLElement,
   paused: boolean,
 ): Scene | null {
   if (
@@ -71,12 +69,10 @@ export function startScene(
         h: r.height,
       };
     };
-    const { x, y } = box(star);
     const places: ToWorker = {
       type: "places",
       width,
       height,
-      star: { x, y },
       quiet: [...head.querySelectorAll("[data-snow-quiet]")].map(box),
     };
     const key = JSON.stringify(places);

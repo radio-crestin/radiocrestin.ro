@@ -762,7 +762,7 @@ const Header = () => {
 
   return (
     <header className={styles.container} data-winter-night="">
-      <WinterScene page="station" />
+      <WinterScene />
       {colors && <StationWash primary={colors.primary} secondary={colors.secondary} />}
       <Navigation />
       <div className={styles.content_section}>

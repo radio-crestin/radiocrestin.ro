@@ -88,7 +88,7 @@ const HeaderHomepage = () => {
 
   return (
     <header className={styles.container} data-winter-night="">
-      <WinterScene page="home" />
+      <WinterScene />
       <div className={styles.decor} aria-hidden="true" />
       <Navigation />
       <div className={styles.hero}>

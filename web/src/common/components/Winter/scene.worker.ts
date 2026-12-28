@@ -1,5 +1,5 @@
-// Everything that moves in the winter header, drawn in a worker of its own, so it never holds up a tap: falling snow, the
-// star's glow and the smoke. scene.ts tells it what is where.
+// Everything that moves in the winter header, drawn in a worker of its own, so it never holds up a tap: falling snow,
+// the smoke, the small stars and the light in the windows. scene.ts tells it what is where.
 //
 // It must cost little while someone listens for hours, and the browser puts the page together again for every picture.
 // So the canvas, as large as the header, is coarse and drawn 10 times a second, enough for what moves this slowly, and
@@ -28,7 +28,7 @@ const WINDOWS = CABINS.flatMap(({ x, y }) => [
   { x: x + 12, y: y - 7 },
 ]);
 
-// A deep blue night, where only the star and the windows are warm
+// A deep blue night, where only the windows are warm
 const COLOURS = {
   flake: "226,236,255",
   star: "#dfe8ff",
@@ -63,7 +63,6 @@ let width = 0;
 let height = 0;
 let time = between(0, 60);
 let sincePuff = 0;
-let star = { x: 0, y: 0 };
 let quiet: Box[] = [];
 const flakes: Flake[] = [];
 const puffs: { x: number; y: number; age: number; size: number }[] = [];
@@ -146,10 +145,6 @@ const drawSky = (ctx: Ctx) => {
     ctx.arc(s.x * width, s.y * height, s.r, 0, TAU);
     ctx.fill();
   }
-  const breath = 0.5 + 0.5 * Math.sin(time * 0.9);
-  const r = (width <= PHONE ? 78 : 130) * (0.9 + breath * 0.22);
-  ctx.globalAlpha = 0.42 * (0.35 + breath * 0.65);
-  ctx.drawImage(glow, star.x - r, star.y - r, r * 2, r * 2);
 
   ctx.save();
   const scale = width <= PHONE ? PHONE_SCALE : 1;
@@ -211,7 +206,6 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
       sky = data.canvas.getContext("2d");
       break;
     case "places":
-      star = data.star;
       quiet = data.quiet;
       if (sky && (data.width !== width || data.height !== height)) {
         ({ width, height } = data);
