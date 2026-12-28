@@ -175,6 +175,11 @@ listeners until you release it:
   **Submit for review**. Once approved, it waits under "Changes ready to publish"
   for **Publish**. A versionCode already uploaded to another track can't be uploaded
   again, so a new AAB needs `make bump-build` first.
+- **The store page's changes** (texts, pictures) go in the same submission. Its last step asks whether AI made any
+  picture: the owner's answer, never a guess.
+- **Apple waits for the stations' approvals.** Apple refused the Apple TV app on December 9, 2026 (guideline 5.2.3:
+  proof of the right to play the stations). Submit it, and the iPhone app, only when the owner has the approvals to
+  attach under **App Review Information**.
 - Before submitting, read Play's Production → Release dashboard: an issue that
   "needs attention" (for example a 16 KB page-size library) is fixed first.
 
