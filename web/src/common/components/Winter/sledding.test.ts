@@ -38,6 +38,28 @@ describe("the children on the hill", () => {
     );
   });
 
+  it.each(["dark", "light"])(
+    "the %s drawing shows a cabin and a snowman on phones too",
+    (theme) => {
+      const svg = readFileSync(
+        path.join(__dirname, `hill-${theme}.svg`),
+        "utf8",
+      );
+      const places = [
+        ...svg.matchAll(/<g transform="translate\((\d+) \d+\)( scale)?/g),
+      ].map(([, x, scale]) => ({ x: +x, cabin: Boolean(scale) }));
+      for (const cabin of [true, false])
+        expect(
+          places.some(
+            (p) =>
+              p.cabin === cabin &&
+              p.x > 1350 - 320 / 0.66 + 36 &&
+              p.x < 1350 - 36,
+          ),
+        ).toBe(true);
+    },
+  );
+
   it.each(["dark", "light"])("the %s drawing has the same ridge", (theme) => {
     const svg = readFileSync(path.join(__dirname, `hill-${theme}.svg`), "utf8");
     const ridge = svg.match(
