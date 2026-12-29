@@ -327,3 +327,78 @@ class RetiredInboxTests(TestCase):
         reply.refresh_from_db()
         self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-9'))
         self.assertEqual(calls[-1][1]['json']['to'], [{'email': 'ana@example.com'}])
+
+    def test_a_reply_in_an_inbox_the_key_may_not_use_goes_out_unthreaded(self):
+        box = mailbox()
+        received = inbound.receive(box, telnyx.InboundMessage(
+            from_email='ana@example.com', subject='Q', text='Hi', provider_id='in-info', provider_inbox_id='inbox-info'))
+        reply = outbox.create(box, to=['ana@example.com'], subject='Re: Q', text='Answer', parent=received, kind='reply')
+        patches, _calls = telnyx_api({
+            'POST /email_inboxes/inbox-info/messages/in-info/drafts': FakeResponse(403, {'errors': [{'title': 'Forbidden'}]}),
+            'POST /email_messages': FakeResponse(202, {'data': {'id': 'out-10'}}),
+        })
+        with patches:
+            outbox.deliver(reply)
+        reply.refresh_from_db()
+        self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-10'))
+
+
+PROXY = 'https://email-api.example.com/v2'
+API_CONTENT_URL = 'https://api.telnyx.com/v2/email_content/m1.txt'
+
+
+@override_settings(TELNYX_API_KEY='proxy-key', TELNYX_API_URL=PROXY, SUPERAPP_EMAIL_STORAGE=STORAGE_PATH)
+class ApiUrlTests(TestCase):
+    """TELNYX_API_URL: the calls, and their key, go to that address and nowhere else."""
+
+    def send(self, base=PROXY):
+        box = mailbox()
+        email_obj = outbox.create(box, to=['ana@example.com'], subject='Hello', text='x')
+        patches, calls = telnyx_api({'POST /email_messages': FakeResponse(202, {'data': {'id': 'out-1'}})}, base)
+        with patches:
+            outbox.deliver(email_obj)
+        email_obj.refresh_from_db()
+        return email_obj, calls
+
+    def test_mail_is_sent_through_the_address_with_or_without_a_last_slash(self):
+        for url in (PROXY, f'{PROXY}/'):
+            with self.subTest(url), override_settings(TELNYX_API_URL=url):
+                email_obj, calls = self.send()
+                self.assertEqual(email_obj.status, Status.SENT)
+                self.assertEqual([key for key, _kwargs in calls], ['POST /email_messages'])
+                self.assertEqual(calls[0][1]['headers']['Authorization'], 'Bearer proxy-key')
+
+    @override_settings(TELNYX_API_URL='')
+    def test_without_an_address_calls_go_to_telnyx(self):
+        email_obj, calls = self.send(base='https://api.telnyx.com/v2')
+        self.assertEqual((email_obj.status, calls[0][0]), (Status.SENT, 'POST /email_messages'))
+
+    def test_an_address_that_is_not_https_gets_no_call_and_no_key(self):
+        for url in ('http://email-api.example.com/v2', 'email-api.example.com/v2'):
+            with self.subTest(url), override_settings(TELNYX_API_URL=url):
+                patches, calls = telnyx_api({}, url)
+                with patches, self.assertRaisesMessage(telnyx.ConnectorError, 'TELNYX_API_URL must be an https:// address'):
+                    telnyx.request('GET', '/email_inboxes')
+                self.assertEqual(calls, [])
+
+    def test_mail_is_read_through_the_address_and_its_key_never_reaches_telnyxs_hosts(self):
+        box = mailbox()
+        patches, calls = telnyx_api({
+            'GET /email_inboxes': FakeResponse(200, {'data': [{'id': 'inbox-1', 'address': box.email}], 'meta': {}}),
+            'GET /email_inboxes/inbox-1/messages': FakeResponse(
+                200, {'data': [inbox_record(text_body_url=API_CONTENT_URL)], 'meta': {}}),
+            API_CONTENT_URL: FakeResponse(content=b'Hello'),
+            FILE_URL: FakeResponse(content=PNG),
+        }, PROXY)
+        with patches:
+            self.assertEqual(inbound.sync(box), 1)
+        self.assertEqual(Email.objects.get().body_text, 'Hello')
+        downloads = [kwargs['headers'] for key, kwargs in calls if key.startswith('GET https://')]
+        self.assertEqual(downloads, [{}, {}])
+
+    @override_settings(TELNYX_API_URL='')
+    def test_straight_with_telnyx_its_own_api_still_gets_the_key_for_content(self):
+        patches, calls = telnyx_api({API_CONTENT_URL: FakeResponse(content=b'Hello')})
+        with patches:
+            telnyx.download(API_CONTENT_URL, 100)
+        self.assertEqual(calls[0][1]['headers'], {'Authorization': 'Bearer proxy-key'})

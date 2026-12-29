@@ -1,6 +1,7 @@
 """Telnyx Email: sends through POST /email_messages, receives from the mailbox's Telnyx inbox.
 
 TELNYX_API_KEY authorizes the calls; TELNYX_PUBLIC_KEY checks the webhooks' Ed25519 signatures.
+TELNYX_API_URL sends the calls to a proxy that takes Telnyx's own (and has its own key) instead.
 Bodies and attachments of received mail are fetched only over https from Telnyx's own hosts, without
 following redirects and up to a size limit: an email can't make the server fetch anything else.
 """
@@ -22,7 +23,7 @@ from .base import (
 
 logger = logging.getLogger(__name__)
 
-API = 'https://api.telnyx.com/v2'
+TELNYX_API = 'https://api.telnyx.com/v2'
 TIMEOUT = 20
 # Telnyx's documented hosts, and the storage that serves inbox bodies (us-east-1.telnyxcloudstorage.com).
 CONTENT_HOSTS = ('telnyx.com', 'telnyxstorage.com', 'telnyxcloudstorage.com')
@@ -40,11 +41,20 @@ def _api_key() -> str:
     return key
 
 
+def _api_url() -> str:
+    """Where the calls go: TELNYX_API_URL, else Telnyx. Only https: every call carries the key."""
+    url = (getattr(settings, 'TELNYX_API_URL', '') or TELNYX_API).strip().rstrip('/')
+    parts = urlsplit(url)
+    if parts.scheme != 'https' or not parts.hostname:
+        raise ConnectorError('TELNYX_API_URL must be an https:// address')
+    return url
+
+
 def request(method: str, path: str, *, json=None, params=None, headers=None) -> dict:
     """One Telnyx API call; a 5xx is tried once more (sends carry an Idempotency-Key, so never twice)."""
     for attempt in range(2):
         response = requests.request(
-            method, f'{API}{path}', json=json, params=params, timeout=TIMEOUT, allow_redirects=False,
+            method, f'{_api_url()}{path}', json=json, params=params, timeout=TIMEOUT, allow_redirects=False,
             headers={'Authorization': f'Bearer {_api_key()}', 'Accept': 'application/json', **(headers or {})},
         )
         if response.status_code < 500 or attempt:
@@ -173,10 +183,11 @@ def _send_reply_draft(email_obj, parent) -> SendResult:
     try:
         draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
     except ConnectorError as error:
-        if ' 404 ' not in str(error):
+        if ' 404 ' not in str(error) and ' 403 ' not in str(error):
             raise
-        # The parent's inbox is gone or isn't this mailbox's any more (an address retired): send it unthreaded.
-        logger.warning('Telnyx has no message %s in inbox %s; sending %s unthreaded', parent.provider_id, inbox, email_obj.id)
+        # The parent's inbox is gone or isn't this mailbox's any more (an address retired), or the key may not
+        # use it (a proxy's key is limited to some inboxes): send it unthreaded.
+        logger.warning('Telnyx gives no message %s in inbox %s; sending %s unthreaded', parent.provider_id, inbox, email_obj.id)
         data = request('POST', '/email_messages', json=message_body(email_obj), headers={'Idempotency-Key': str(email_obj.id)})
         return _sent(email_obj, data)
     sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
@@ -254,7 +265,9 @@ def download(url: str, limit: int) -> bytes:
     """Bytes from a Telnyx content URL, at most `limit` of them; anything else is refused."""
     if not is_content_url(url):
         raise ConnectorError(f'refused to fetch email content from {urlsplit(url or "").hostname!r}')
-    headers = {'Authorization': f'Bearer {_api_key()}'} if urlsplit(url).hostname == 'api.telnyx.com' else {}
+    # The key belongs to the API's own host: a proxy's key never goes to Telnyx.
+    own_host = urlsplit(url).hostname == urlsplit(_api_url()).hostname
+    headers = {'Authorization': f'Bearer {_api_key()}'} if own_host else {}
     with requests.get(url, headers=headers, timeout=TIMEOUT, allow_redirects=False, stream=True) as response:
         if response.status_code != 200:
             raise ConnectorError(f'Telnyx content: {response.status_code}')

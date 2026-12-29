@@ -53,6 +53,7 @@ Environment:
 | Variable | What for |
 |---|---|
 | `TELNYX_API_KEY` | Sending, and reading Telnyx inboxes |
+| `TELNYX_API_URL` | Where those calls go: `https://api.telnyx.com/v2` if empty, or a proxy that takes the same calls (https only) |
 | `TELNYX_PUBLIC_KEY` | Checking webhook signatures (Mission Control → Keys & Credentials → Public Key) |
 | `SUPERAPP_EMAIL_STORAGE` | Where attachments go: a `STORAGES` alias or a callable's dotted path (default storage if empty) |
 
@@ -73,6 +74,11 @@ Celery runs the syncs, the forwarding and the retries (`tasks.py`).
 Give the app a key that can do only this: a Telnyx API key with a scope (IAM enabled) of `email.send`,
 `email_inbox.list`, `email_inbox.create`, `email_inbox_message.list`, `email_draft.create_reply` and
 `email_draft.send`. Setting up the domain's webhook (`telnyx_email_webhook`) needs a broader key, once.
+
+Or give it no Telnyx key at all: set `TELNYX_API_URL` to a proxy that holds the key and takes Telnyx's calls
+(e.g. `https://email-api.example.com/v2`), and `TELNYX_API_KEY` to the key the proxy gave this app. The proxy
+must allow every inbox the mailbox receives, or their mail is not read. Webhooks still come from Telnyx, so
+`TELNYX_PUBLIC_KEY` stays Telnyx's; run `telnyx_email_webhook` straight against Telnyx, with its own key.
 
 ## Upgrading from 0.0.x
 
