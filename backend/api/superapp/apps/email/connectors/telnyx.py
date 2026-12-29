@@ -180,20 +180,30 @@ def _send_reply_draft(email_obj, parent) -> SendResult:
     body = {'from_email': email_obj.from_email, **_content(email_obj)}
     if email_obj.from_name:
         body['from_name'] = email_obj.from_name
+    key = {'Idempotency-Key': str(email_obj.id)}  # one key for both ways out: the same reply never goes twice
+    draft = None
     try:
         draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
-        sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
-                       headers={'Idempotency-Key': str(email_obj.id)})
+        sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send', headers=key)
     except ConnectorError as error:
-        if ' 404 ' not in str(error) and ' 403 ' not in str(error):
+        # Refused, so nothing was sent: the parent's inbox is gone or isn't this mailbox's any more (an address
+        # retired), or a proxy refuses this inbox or this draft. Send it unthreaded; the next reply tries again.
+        if ' 403 ' not in str(error) and (draft or ' 404 ' not in str(error)):
             raise
-        # The parent's inbox is gone or isn't this mailbox's any more (an address retired), or a proxy refuses
-        # this inbox or this draft. Nothing was sent: send it unthreaded.
         logger.warning('Reply %s to %s in inbox %s refused, sending it unthreaded: %s',
                        email_obj.id, parent.provider_id, inbox, error)
-        sent = request('POST', '/email_messages', json=message_body(email_obj),
-                       headers={'Idempotency-Key': f'{email_obj.id}-1'})
+        if draft:
+            _delete_draft(inbox, draft['id'])
+        sent = request('POST', '/email_messages', json=message_body(email_obj), headers=key)
     return _sent(email_obj, sent)
+
+
+def _delete_draft(inbox: str, draft_id: str) -> None:
+    """Best effort: a draft left behind must not stop the reply."""
+    try:
+        request('DELETE', f'/email_inboxes/{inbox}/drafts/{draft_id}')
+    except (ConnectorError, requests.RequestException) as error:
+        logger.warning('Draft %s in inbox %s not deleted: %s', draft_id, inbox, error)
 
 
 def send(email_obj) -> SendResult:
@@ -350,17 +360,25 @@ def message_from_record(record: dict, inbox: str = '') -> InboundMessage:
 
 
 def fetch_new(mailbox):
-    """The inbox's messages received since the last sync (with an overlap: the caller skips known ones)."""
+    """The inboxes' messages received since the last sync (with an overlap: the caller skips known ones). An inbox
+    that can't be read doesn't stop the others."""
     params = {'page[size]': 50}
     if mailbox.last_synced_at:
         since = mailbox.last_synced_at.timestamp() - SYNC_OVERLAP_SECONDS
         params['filter[received_after]'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(since))
+    failed = None
     for inbox in inboxes(mailbox):
-        for record in _pages(f'/email_inboxes/{inbox}/messages', params, 'page[after]'):
-            if record.get('direction', 'inbound') != 'inbound' or not record.get('id'):
-                continue
-            yield Candidate(provider_id=str(record['id']),
-                            load=lambda record=record, inbox=inbox: message_from_record(record, inbox))
+        try:
+            for record in _pages(f'/email_inboxes/{inbox}/messages', params, 'page[after]'):
+                if record.get('direction', 'inbound') != 'inbound' or not record.get('id'):
+                    continue
+                yield Candidate(provider_id=str(record['id']),
+                                load=lambda record=record, inbox=inbox: message_from_record(record, inbox))
+        except ConnectorError as error:
+            logger.warning('Inbox %s of %s not read: %s', inbox, mailbox.email, error)
+            failed = error
+    if failed:  # raised once the others are read: the next sync looks again from the same time
+        raise failed
 
 
 def mailbox_for_event(payload: dict, mailboxes) -> object | None:

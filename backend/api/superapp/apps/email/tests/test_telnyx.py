@@ -342,21 +342,42 @@ class RetiredInboxTests(TestCase):
         reply.refresh_from_db()
         self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-10'))
 
-    def test_a_reply_draft_that_is_refused_when_sent_goes_out_once_unthreaded(self):
+    def test_a_refused_reply_goes_out_once_as_a_new_email_and_the_next_one_as_a_real_reply(self):
         box = mailbox()
         received = inbound.receive(box, telnyx.InboundMessage(from_email='ana@example.com', subject='Q', text='Hi', provider_id='in-1'))
-        reply = outbox.create(box, to=['ana@example.com'], cc=['ion@example.com'], subject='Re: Q', text='Answer', parent=received, kind='reply')
-        patches, calls = telnyx_api({
-            'POST /email_inboxes/inbox-1/messages/in-1/drafts': FakeResponse(201, {'data': {'id': 'd-1'}}),
-            'POST /email_inboxes/inbox-1/drafts/d-1/send': FakeResponse(403, {'errors': [{'title': 'Forbidden'}]}),
-            'POST /email_messages': FakeResponse(202, {'data': {'id': 'out-11'}}),
-        })
-        with patches:
-            outbox.deliver(reply)
-        reply.refresh_from_db()
-        self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-11'))
-        self.assertEqual([key for key, _kwargs in calls].count('POST /email_messages'), 1)
+        drafts = '/email_inboxes/inbox-1/drafts/d-1'
+        create, send, plain = 'POST /email_inboxes/inbox-1/messages/in-1/drafts', f'POST {drafts}/send', 'POST /email_messages'
+
+        def deliver(send_answer, delete_answer=None):
+            reply = outbox.create(box, to=['ana@example.com'], cc=['ion@example.com'], subject='Re: Q', text='Answer', parent=received, kind='reply')
+            patches, calls = telnyx_api({
+                create: FakeResponse(201, {'data': {'id': 'd-1'}}), send: send_answer, plain: FakeResponse(202, {'data': {'id': f'new-{reply.pk}'}}),
+                f'DELETE {drafts}': delete_answer or FakeResponse(204),
+            })
+            with patches:
+                try:
+                    outbox.deliver(reply)
+                except telnyx.ConnectorError:
+                    pass
+            reply.refresh_from_db()
+            return reply, calls
+
+        refused = FakeResponse(403, {'errors': [{'title': 'Forbidden'}]})
+        reply, calls = deliver(refused)
+        self.assertEqual([key for key, _kwargs in calls], [create, send, f'DELETE {drafts}', plain])
+        self.assertEqual((reply.status, reply.provider_id), (Status.SENT, f'new-{reply.pk}'))
         self.assertEqual(calls[-1][1]['json']['cc'], [{'email': 'ion@example.com'}])
+        # One send-once key for both ways out.
+        self.assertEqual({calls[at][1]['headers']['Idempotency-Key'] for at in (1, 3)}, {str(reply.pk)})
+
+        self.assertEqual(deliver(refused, delete_answer=refused)[0].status, Status.SENT)  # a draft it can't delete
+
+        reply, calls = deliver(FakeResponse(200, {'data': {'id': 'out-real'}}))  # accepted again: a real reply
+        self.assertEqual([key for key, _kwargs in calls], [create, send])
+        self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-real'))
+
+        reply, calls = deliver(FakeResponse(422, {'errors': [{'title': 'Unprocessable'}]}))  # not a refusal
+        self.assertEqual((reply.status, plain in [key for key, _kwargs in calls]), (Status.FAILED, False))
 
 
 PROXY = 'https://email-api.example.com/v2'
@@ -426,6 +447,33 @@ class ApiUrlTests(TestCase):
         self.assertEqual(Email.objects.get().body_text, 'Hello')
         downloads = [kwargs['headers'] for key, kwargs in calls if key.startswith('GET https://')]
         self.assertEqual(downloads, [{}, {}])
+
+    def test_mail_to_any_other_address_is_read_and_an_inbox_that_is_refused_stops_no_other(self):
+        box = mailbox()
+        refused = FakeResponse(403, {'errors': [{'title': 'Forbidden'}]})
+
+        def sync(first, other):
+            patches, _calls = telnyx_api({
+                'GET /email_inboxes': FakeResponse(200, {'data': [
+                    {'id': 'inbox-1', 'address': box.email}, {'id': 'inbox-any', 'address': 'anything-else@mail.example.org'}], 'meta': {}}),
+                'GET /email_inboxes/inbox-1/messages': first, 'GET /email_inboxes/inbox-any/messages': other,
+            }, PROXY)
+            with patches:
+                inbound.sync(box)
+
+        def page(record_id, to):
+            record = inbox_record(id=record_id, to=[{'email': to}], text_body='Hello', text_body_url=None, attachments=[])
+            return FakeResponse(200, {'data': [record], 'meta': {}})
+
+        info = page('in-info', 'info@mail.example.org')
+        with self.assertRaises(telnyx.ConnectorError):
+            sync(refused, info)
+        self.assertEqual(Email.objects.get().to_emails, ['info@mail.example.org'])
+        self.assertIsNone(box.last_synced_at)  # what was refused is looked for again
+
+        sync(page('in-own', box.email), info)
+        self.assertEqual(sorted(Email.objects.values_list('provider_id', flat=True)), ['in-info', 'in-own'])
+        self.assertIsNotNone(box.last_synced_at)
 
     def test_replies_and_forwards_go_through_the_address(self):
         box = mailbox()
