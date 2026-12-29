@@ -342,6 +342,22 @@ class RetiredInboxTests(TestCase):
         reply.refresh_from_db()
         self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-10'))
 
+    def test_a_reply_draft_that_is_refused_when_sent_goes_out_once_unthreaded(self):
+        box = mailbox()
+        received = inbound.receive(box, telnyx.InboundMessage(from_email='ana@example.com', subject='Q', text='Hi', provider_id='in-1'))
+        reply = outbox.create(box, to=['ana@example.com'], cc=['ion@example.com'], subject='Re: Q', text='Answer', parent=received, kind='reply')
+        patches, calls = telnyx_api({
+            'POST /email_inboxes/inbox-1/messages/in-1/drafts': FakeResponse(201, {'data': {'id': 'd-1'}}),
+            'POST /email_inboxes/inbox-1/drafts/d-1/send': FakeResponse(403, {'errors': [{'title': 'Forbidden'}]}),
+            'POST /email_messages': FakeResponse(202, {'data': {'id': 'out-11'}}),
+        })
+        with patches:
+            outbox.deliver(reply)
+        reply.refresh_from_db()
+        self.assertEqual((reply.status, reply.provider_id), (Status.SENT, 'out-11'))
+        self.assertEqual([key for key, _kwargs in calls].count('POST /email_messages'), 1)
+        self.assertEqual(calls[-1][1]['json']['cc'], [{'email': 'ion@example.com'}])
+
 
 PROXY = 'https://email-api.example.com/v2'
 API_CONTENT_URL = 'https://api.telnyx.com/v2/email_content/m1.txt'
@@ -381,6 +397,21 @@ class ApiUrlTests(TestCase):
                     telnyx.request('GET', '/email_inboxes')
                 self.assertEqual(calls, [])
 
+    def test_mail_the_address_redirects_is_not_recorded_as_sent(self):
+        for status in (301, 302, 307, 308):
+            with self.subTest(status):
+                patches, calls = telnyx_api({'POST /email_messages': FakeResponse(status)}, PROXY)
+                email_obj = outbox.create(mailbox(), to=['ana@example.com'], subject='Hello', text='x')
+                with patches:
+                    try:
+                        outbox.deliver(email_obj)
+                    except telnyx.ConnectorError:
+                        pass
+                email_obj.refresh_from_db()
+                self.assertNotEqual(email_obj.status, Status.SENT)
+                self.assertIn(str(status), email_obj.error_message)
+                self.assertEqual(len(calls), 1)
+
     def test_mail_is_read_through_the_address_and_its_key_never_reaches_telnyxs_hosts(self):
         box = mailbox()
         patches, calls = telnyx_api({
@@ -395,6 +426,25 @@ class ApiUrlTests(TestCase):
         self.assertEqual(Email.objects.get().body_text, 'Hello')
         downloads = [kwargs['headers'] for key, kwargs in calls if key.startswith('GET https://')]
         self.assertEqual(downloads, [{}, {}])
+
+    def test_replies_and_forwards_go_through_the_address(self):
+        box = mailbox()
+        received = inbound.receive(box, telnyx.InboundMessage(
+            from_email='ana@example.com', subject='Q', text='Hi', provider_id='in-1', provider_inbox_id='inbox-1'))
+        drafts = '/email_inboxes/inbox-1/messages/in-1/drafts'
+        for kind, expected in (('reply', [f'POST {drafts}', 'POST /email_inboxes/inbox-1/drafts/d-1/send']),
+                               ('forward', ['POST /email_messages'])):
+            with self.subTest(kind):
+                email_obj = outbox.create(box, to=['ana@example.com'], subject='Q', text='x', parent=received, kind=kind)
+                sent = FakeResponse(202, {'data': {'id': f'out-{kind}'}})
+                patches, calls = telnyx_api({
+                    f'POST {drafts}': FakeResponse(201, {'data': {'id': 'd-1'}}),
+                    'POST /email_inboxes/inbox-1/drafts/d-1/send': sent, 'POST /email_messages': sent,
+                }, PROXY)
+                with patches:
+                    outbox.deliver(email_obj)
+                self.assertEqual([key for key, _kwargs in calls], expected)
+                self.assertEqual({kwargs['headers']['Authorization'] for _key, kwargs in calls}, {'Bearer proxy-key'})
 
     @override_settings(TELNYX_API_URL='')
     def test_straight_with_telnyx_its_own_api_still_gets_the_key_for_content(self):

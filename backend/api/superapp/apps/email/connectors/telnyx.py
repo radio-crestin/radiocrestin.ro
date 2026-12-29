@@ -60,7 +60,7 @@ def request(method: str, path: str, *, json=None, params=None, headers=None) -> 
         if response.status_code < 500 or attempt:
             break
         time.sleep(RETRY_AFTER_SECONDS)
-    if response.status_code >= 400:
+    if response.status_code >= 300:  # a redirect too: it is not followed, so nothing was sent
         raise ConnectorError(f'Telnyx {method} {path}: {response.status_code} {response.text[:500]}')
     return response.json() if response.content else {}
 
@@ -182,16 +182,17 @@ def _send_reply_draft(email_obj, parent) -> SendResult:
         body['from_name'] = email_obj.from_name
     try:
         draft = request('POST', f'/email_inboxes/{inbox}/messages/{parent.provider_id}/drafts', json=body)['data']
+        sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
+                       headers={'Idempotency-Key': str(email_obj.id)})
     except ConnectorError as error:
         if ' 404 ' not in str(error) and ' 403 ' not in str(error):
             raise
-        # The parent's inbox is gone or isn't this mailbox's any more (an address retired), or the key may not
-        # use it (a proxy's key is limited to some inboxes): send it unthreaded.
-        logger.warning('Telnyx gives no message %s in inbox %s; sending %s unthreaded', parent.provider_id, inbox, email_obj.id)
-        data = request('POST', '/email_messages', json=message_body(email_obj), headers={'Idempotency-Key': str(email_obj.id)})
-        return _sent(email_obj, data)
-    sent = request('POST', f'/email_inboxes/{inbox}/drafts/{draft["id"]}/send',
-                   headers={'Idempotency-Key': str(email_obj.id)})
+        # The parent's inbox is gone or isn't this mailbox's any more (an address retired), or a proxy refuses
+        # this inbox or this draft. Nothing was sent: send it unthreaded.
+        logger.warning('Reply %s to %s in inbox %s refused, sending it unthreaded: %s',
+                       email_obj.id, parent.provider_id, inbox, error)
+        sent = request('POST', '/email_messages', json=message_body(email_obj),
+                       headers={'Idempotency-Key': f'{email_obj.id}-1'})
     return _sent(email_obj, sent)
 
 
