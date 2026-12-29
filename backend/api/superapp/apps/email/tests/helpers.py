@@ -66,12 +66,12 @@ class FakeResponse:
         return False
 
 
-def telnyx_api(responses: dict):
-    """Patches Telnyx's HTTP calls: `responses` maps 'METHOD path' (or a content URL) to a FakeResponse."""
+def telnyx_api(responses: dict, base='https://api.telnyx.com/v2'):
+    """Patches Telnyx's HTTP calls: `responses` maps 'METHOD path' (under `base`) or a content URL to a FakeResponse."""
     calls = []
 
     def request(method, url, **kwargs):
-        key = f"{method} {url.removeprefix('https://api.telnyx.com/v2')}"
+        key = f"{method} {url.removeprefix(base)}"
         calls.append((key, kwargs))
         return responses.get(key) or FakeResponse(404, {'errors': [{'detail': 'not found'}]})
 
