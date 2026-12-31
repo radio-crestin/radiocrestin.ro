@@ -31,15 +31,17 @@ setup:
     - backend/streaming/requirements.txt
 install: bash scripts/superfactory/worktree-install.sh
 # How to try a change in the running app. No production data: the website and the app ask the API on the next port,
-# $PORT+1. Start `api` there first (`export PORT=$((PORT+1))` in its shell); without it the website shows its bundled
-# copy of the stations and the app has none. The website still takes logos and its analytics from the live services.
+# $PORT+1, and the app itself takes $PORT+2, so all three run side by side. Start `api` there first, as
+# `(export PORT=$((PORT+1)); <its command>)`; without it the website shows its bundled copy of the stations and the
+# app has none. The website still takes logos and its analytics from the live services.
 # Not here: the Apple TV app (Xcode, on a Mac), the streaming servers (Docker: make -C backend/streaming dev) and the
 # image proxy (it needs the bucket).
 dev:
   web:
     run: >-
-      cd web && API=http://127.0.0.1:$((PORT+1))/api/v1 && ASTRO_DEV_BACKGROUND=1 PUBLIC_API_BASE=$API
-      PUBLIC_CONTACT_API_URL=$API/contact/ npx astro dev --host 127.0.0.1 --port $PORT
+      cd web && API=http://127.0.0.1:$((PORT+1)) && ASTRO_DEV_BACKGROUND=1 PUBLIC_API_BASE=$API/api/v1
+      PUBLIC_CONTACT_API_URL=$API/api/v1/contact/ PUBLIC_GRAPHQL_URL=$API/v1/graphql
+      npx astro dev --host 127.0.0.1 --port $PORT
     reload: hot
     for: web/. Its stations come from `api` started on $PORT+1, else from the bundled copy
   api:
@@ -48,7 +50,7 @@ dev:
     for: "backend/api and its admin (/portal/, admin@example.com, password admin), on a local database with sample data; reload the page"
   app:
     run: >-
-      sf build --memory 10 -- scripts/superfactory/dev-app.sh --dds-port $PORT
+      sf build --memory 10 -- scripts/superfactory/dev-app.sh --dds-port $((PORT+2))
       --dart-define=API_BASE_URL=http://127.0.0.1:$((PORT+1))/api/v1
     reload: hot
     for: "mobile/lib, on a headless Android emulator, with `api` on $PORT+1; its script says how to take a screenshot and restart it"

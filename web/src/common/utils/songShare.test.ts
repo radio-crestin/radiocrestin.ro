@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchSharedSong,
   parseSongLink,
@@ -195,6 +195,23 @@ describe("fetchSharedSong", () => {
     const unreachable = fakeApi(null);
     expect(await fetchSharedSong(5, unreachable.getJson)).toBeNull();
     expect(unreachable.urls).toHaveLength(1);
+  });
+
+  describe("the API it asks", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    });
+
+    it("is production's, unless PUBLIC_GRAPHQL_URL names a local one", async () => {
+      const api = fakeApi(found, found);
+      await fetchSharedSong(5, api.getJson);
+      vi.stubEnv("PUBLIC_GRAPHQL_URL", "http://127.0.0.1:3006/v1/graphql");
+      vi.resetModules();
+      await (await import("./songShare")).fetchSharedSong(5, api.getJson);
+      expect(api.urls[0]).toMatch(/^https:\/\/api\.radiocrestin\.ro\/v1\/graphql\?/);
+      expect(api.urls[1]).toMatch(/^http:\/\/127\.0\.0\.1:3006\/v1\/graphql\?/);
+    });
   });
 });
 

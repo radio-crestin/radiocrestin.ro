@@ -26,6 +26,7 @@ done
 # Only this database, and no Redis: the cache is in-process, and background tasks are queued in memory and never run.
 unset DATABASE_DIRECT_URL REDIS_BROKER_URL
 export CELERY_BROKER_URL=memory://
+export GRAPHQL_CORS_ALLOW_ALL_ORIGINS=true # the website on another port asks it for a shared song
 export DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$port/postgres"
 export SECRET_KEY=${SECRET_KEY:-dev-only-not-secret} DEBUG=true SETUP_SCHEDULED_TASKS=false
 echo "dev-api: database $name on 127.0.0.1:$port"

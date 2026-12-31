@@ -39,6 +39,8 @@ export default defineConfig({
     domains: ["fsn1.your-objectstorage.com"],
   },
   vite: {
+    // Dev-only: a busy port is an error, not a silent move to the next one, where another server is expected.
+    server: { strictPort: true },
     build: {
       // ios15 keeps Lightning CSS from stripping -webkit-text-size-adjust
       cssTarget: ["chrome100", "edge100", "firefox115", "safari15", "ios15"],
