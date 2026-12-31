@@ -30,6 +30,27 @@ setup:
     - backend/api/superapp/**/requirements.txt
     - backend/streaming/requirements.txt
 install: bash scripts/superfactory/worktree-install.sh
+# How to try a change in the running app. Nothing here touches production: the website and the app ask the API on the
+# next port, $PORT+1. Start `api` there for its stations (`PORT=$((PORT+1))` before its command); without it the website
+# shows its bundled copy and the app has none. Not here: the Apple TV app (Xcode, on a Mac), the streaming servers
+# (Docker: make -C backend/streaming dev) and the image proxy (it needs the bucket): their tests check them.
+dev:
+  web:
+    run: >-
+      cd web && API=http://127.0.0.1:$((PORT+1))/api/v1 && ASTRO_DEV_BACKGROUND=1 PUBLIC_API_BASE=$API
+      PUBLIC_CONTACT_API_URL=$API/contact/ npx astro dev --host 127.0.0.1 --port $PORT
+    reload: hot
+    for: web/. Its stations come from `api` on $PORT+1, else from the bundled copy
+  api:
+    run: scripts/superfactory/dev-api.sh runserver 127.0.0.1:$PORT
+    reload: restart
+    for: "backend/api and its admin (/portal/, admin@example.com, password admin), on a local database with sample data; reload the page"
+  app:
+    run: >-
+      scripts/superfactory/dev-app.sh --dds-port $PORT
+      --dart-define=API_BASE_URL=http://127.0.0.1:$((PORT+1))/api/v1
+    reload: hot
+    for: "mobile/lib, on a headless Android emulator, with `api` on $PORT+1; its script says how to take a screenshot, restart and stop it"
 tests:
   # Every check and test that needs no device; a release runs it once. The Apple TV's and the app's e2e tests need
   # a Mac or an emulator: scripts/test-all.sh says how to run them.

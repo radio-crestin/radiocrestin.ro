@@ -1,6 +1,7 @@
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import cloudflare from "@astrojs/cloudflare";
+import { stationThumbnailsInDev } from "./scripts/dev-station-thumbnails.mjs";
 
 export default defineConfig({
   site: "https://www.radiocrestin.ro",
@@ -57,6 +58,7 @@ export default defineConfig({
           });
         },
       },
+      stationThumbnailsInDev(),
     ],
     environments: {
       client: {
