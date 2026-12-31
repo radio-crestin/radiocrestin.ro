@@ -9,7 +9,9 @@ export const SONG_SEGMENT = "melodie";
 // the Worker reads the station's name back from it.
 export const STATION_TITLE_SUFFIX = " live | Ascultă Radio Creștin online";
 
-const GRAPHQL_URL = "https://api.radiocrestin.ro/v1/graphql";
+// PUBLIC_GRAPHQL_URL (build time) points it at a local backend, as PUBLIC_API_BASE does for the rest (services/http.ts).
+const GRAPHQL_URL: string =
+  import.meta.env.PUBLIC_GRAPHQL_URL || "https://api.radiocrestin.ro/v1/graphql";
 const SLUG = /^[a-z0-9][a-z0-9-]*$/i;
 
 export interface SharedSong {
