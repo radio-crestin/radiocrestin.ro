@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Runs the app on a headless Android emulator of this worktree's own and reloads it at every change saved in
-# mobile/lib: superfactory.yaml's `dev` starts it. The arguments go to `flutter run`. Open it when the app doesn't
-# start for a task.
-#   scripts/superfactory/dev-app.sh --dds-port $PORT --dart-define=API_BASE_URL=http://127.0.0.1:$((PORT+1))/api/v1
-#   scripts/superfactory/dev-app.sh adb exec-out screencap -p >screen.png   # adb on that emulator
-#   scripts/superfactory/dev-app.sh stop                                    # stops it: it takes 4 GB
-#   kill -USR2 "$(cat mobile/build/run.pid)"                                # starts the app again, for a change in main()
+# mobile/lib: superfactory.yaml's `dev` starts it, through `sf build` (the machine's queue: it takes about 10 GB). The
+# arguments go to `flutter run`. The emulator stops with it. Open it when the app doesn't start for a task.
+# With the two variables it prints, `adb` reaches the emulator: adb exec-out screencap -p >screen.png
+# A change in main() needs the app started again: kill -USR2 "$(cat mobile/build/run.pid)"
 # $ANDROID_SERIAL, when set, names another device to use instead.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -20,13 +18,9 @@ if [ -z "${ANDROID_SERIAL:-}" ]; then
   export ANDROID_ADB_SERVER_PORT=$((port + 8))
   # The worktree's ports (10 each) choose the emulator's, an even one from 5554 to 5680.
   export ANDROID_SERIAL=emulator-$((5554 + port / 10 % 64 * 2))
+  echo "dev-app: export ANDROID_ADB_SERVER_PORT=$ANDROID_ADB_SERVER_PORT ANDROID_SERIAL=$ANDROID_SERIAL"
 fi
 adb() { "$sdk/platform-tools/adb" "$@"; }
-
-case "${1:-}" in
-  adb) shift && adb "$@" && exit ;;
-  stop) adb emu kill && adb kill-server && exit ;;
-esac
 
 if [ "$(adb get-state 2>/dev/null)" != device ]; then
   mkdir -p "$avd/$name.avd"
@@ -46,10 +40,9 @@ disk.dataPartition.size=4G
 image.sysdir.1=$image/
 tag.id=google_apis
 CONFIG
-  start=()
-  if command -v sf >/dev/null; then start=(sf build --); fi # it waits until the machine has the memory
   echo "dev-app: starting $ANDROID_SERIAL, log in $avd/$name.log"
-  ANDROID_HOME=$sdk ANDROID_AVD_HOME=$avd setsid nohup ${start[@]+"${start[@]}"} "$sdk/emulator/emulator" \
+  trap 'adb emu kill >/dev/null 2>&1; adb kill-server' EXIT
+  ANDROID_HOME=$sdk ANDROID_AVD_HOME=$avd "$sdk/emulator/emulator" \
     -avd "$name" -port "${ANDROID_SERIAL#emulator-}" -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect >"$avd/$name.log" 2>&1 </dev/null &
 fi
@@ -66,12 +59,13 @@ pid=build/run.pid
 rm -f "$pid"
 # Hot reload at each save, once the app runs (flutter writes the pid file then) and as long as this script does.
 (
-  touch build/reloaded
-  while kill -0 $$ 2>/dev/null; do
-    sleep 0.3
-    [ -f "$pid" ] && [ -n "$(find lib -name '*.dart' -newer build/reloaded -print -quit)" ] || continue
-    touch build/reloaded
+  touch build/seen
+  while sleep 0.3 && kill -0 $$ 2>/dev/null; do
+    touch build/seen.next # before looking, so a save meanwhile counts for the next round
+    [ -f "$pid" ] && [ -n "$(find lib -name '*.dart' -newer build/seen -print -quit)" ] || continue
+    mv build/seen.next build/seen
     kill -USR1 "$(cat "$pid")" 2>/dev/null || true
+    sleep 2 # flutter ignores the signal while it still reloads
   done
 ) &
-exec flutter run -d "$ANDROID_SERIAL" -t integration_test/tool/dev_main.dart --pid-file "$pid" "$@"
+flutter run -d "$ANDROID_SERIAL" -t integration_test/tool/dev_main.dart --pid-file "$pid" "$@"

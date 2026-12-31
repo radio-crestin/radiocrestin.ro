@@ -8,7 +8,7 @@ void main() => runRadioCrestin(
       const AppLaunchOptions(
         apiBaseUrl: String.fromEnvironment(
           'API_BASE_URL',
-          defaultValue: 'http://127.0.0.1:20101/api/v1',
+          defaultValue: 'http://127.0.0.1:8080/api/v1',
         ),
         reportsAnalytics: false,
         registersForPush: false,
