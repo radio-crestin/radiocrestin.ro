@@ -366,6 +366,7 @@ class StationsList extends StatelessWidget {
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(width: 3),
                                   if (station.averageRating > 0) ...[
                                     const SizedBox(width: 6),
                                     Icon(
