@@ -74,10 +74,13 @@ const toResponse = (data: any): IAnnouncementsResponse | null =>
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** A URL no CDN edge has cached: an edge may answer with a list up to a day old (stale-while-revalidate). */
+const uncachedListUrl = () => `${LIST_URL}?build=${Date.now()}`;
+
 /** One build-time read of the list: the list, or why there is none. */
 const readListForBuild = async (): Promise<IAnnouncementsResponse | string> => {
   try {
-    const response = await fetch(LIST_URL, {
+    const response = await fetch(uncachedListUrl(), {
       headers: { accept: "application/json" },
       signal: timeoutSignal(BUILD_TIMEOUT_MS),
     });
