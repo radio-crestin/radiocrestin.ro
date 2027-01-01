@@ -22,6 +22,11 @@ ICON_REJECTIONS = {
 }
 # Choices with a default the form fills when they come empty.
 OPTIONAL_CHOICES = {'hide_click_target': HideClickTarget.MAIN, 'count_on': CountOn.VISITS}
+# What an A/B test was sent with, and how its winner is picked.
+SENT_TEST_FIELDS = ('push_enabled', 'push_schedule', 'push_title', 'push_body', 'push_image', 'push_subtitle',
+                    'push_color', 'push_ab_test', 'push_ab_percent')
+WINNER_FIELDS = ('push_ab_winner', 'push_ab_hours')
+OPTIONAL_PUSH = ('push_ab_percent', *WINNER_FIELDS)
 RESERVED_SLUGS = {'events'}  # /api/v1/announcements/events/ is the events endpoint
 LOCALE_PATTERN = re.compile(r'^[a-z]{2,3}([-_][a-z0-9]{2,8})*$', re.IGNORECASE)
 
@@ -138,11 +143,20 @@ class AnnouncementAdminForm(forms.ModelForm):
             ),
             'push_title': _('Plain text. Empty uses the announcement title.'),
             'push_body': _('Plain text. Empty uses the description without markdown.'),
+            'push_image': _('Android shows it; iPhones show only the text.'),
+            'push_subtitle': _('A second bold line under the title, only on iPhones.'),
+            'push_color': _("Colors the app's small icon, such as #0F6E63. Empty: the app's own color."),
+            'push_ab_test': _('Send several variants of this notification, each to other phones, and see which one '
+                              'is opened more. Add the variants below; this notification is variant A.'),
+            'push_ab_percent': _('Picked at random and split evenly between the variants. The rest get the winner; '
+                                 '100 tests on everyone, with no winner to send.'),
+            'push_ab_hours': _('Most opens come in the first hours. A winner due at night (22:00 to 8:00) waits for '
+                               'the morning.'),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in OPTIONAL_CHOICES:  # hidden when unused (and absent from older forms): the default applies
+        for name in (*OPTIONAL_CHOICES, *OPTIONAL_PUSH):  # hidden when unused (and absent from older forms): the default applies
             if name in self.fields:
                 self.fields[name].required = False
         if 'hide_preset' not in self.initial:
@@ -150,6 +164,19 @@ class AnnouncementAdminForm(forms.ModelForm):
                 self.instance.hide_after_clicks, self.instance.impressions_after_click)
         if 'hide_preset' in self.fields:  # the record page reads the preset's words (admin_portal's ui_value)
             self.fields['hide_preset'].ui_read = lambda value: dict(HidePreset.CHOICES).get(value, value)
+
+        self._lock_sent_test()
+
+    def _lock_sent_test(self):
+        """Once the A/B test was sent its notification stays as it was sent; who picks the winner can change until one
+        is picked. Disabled, not read-only: the form's conditions (conditional_fields) read these fields."""
+        test = getattr(self.instance, 'push_test', None) if self.instance.pk else None
+        if test is None:
+            return
+        locked = SENT_TEST_FIELDS + (WINNER_FIELDS if test.decided_at or not test.has_rest else ())
+        for name in locked:
+            if name in self.fields:
+                self.fields[name].disabled = True
 
     def clean_slug(self):
         slug = self.cleaned_data['slug']
@@ -175,7 +202,14 @@ class AnnouncementAdminForm(forms.ModelForm):
         self._check_button(data)
         self._require_body_or_button(data)
         self._apply_hide_preset(data)
+        self._apply_push_defaults(data)
         return data
+
+    def _apply_push_defaults(self, data):
+        """A form without the A/B test's fields, or with one left empty while hidden, keeps the defaults."""
+        for name in ('push_ab_percent', 'push_ab_hours', 'push_ab_winner'):
+            if name in self.fields and not data.get(name) and name not in self.errors:
+                data[name] = Announcement._meta.get_field(name).default
 
     def _apply_hide_preset(self, data):
         """The preset decides which of the click fields apply; the ones it hides are cleared, not kept."""

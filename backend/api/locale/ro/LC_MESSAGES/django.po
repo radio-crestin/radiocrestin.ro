@@ -15579,6 +15579,404 @@ msgstr "Confirmat. Notificarea va fi trimisă la ora de început."
 msgid "The notification is being sent. The count appears here when it is done."
 msgstr "Se trimite notificarea. Numărul de telefoane notificate va apărea aici după încheierea trimiterii."
 
+#: superapp/apps/radio_crestin/admin/announcement_push_test.py
+#, python-format
+msgid "Variant %(letter)s looks the same as variant %(other)s: change its text or how it looks."
+msgstr "Varianta %(letter)s arată la fel ca varianta %(other)s: schimbați-i textul sau aspectul."
+
+#: superapp/apps/radio_crestin/admin/announcement_push_test.py
+msgid "Add at least one variant to compare with the notification, or turn the A/B test off."
+msgstr "Adăugați cel puțin o variantă cu care să comparați notificarea sau dezactivați testul A/B."
+
+#: superapp/apps/radio_crestin/admin/announcement_push_test.py
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Variant"
+msgstr "Variantă"
+
+#: superapp/apps/radio_crestin/admin/announcement_push_test.py
+msgid "Variants of the notification (variant A is the notification above)"
+msgstr "Variantele notificării (varianta A este notificarea de mai sus)"
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+msgid "It was sent as an A/B test: each phone gets it once. To send another, make a new announcement."
+msgstr "A fost trimisă ca test A/B: fiecare telefon o primește o singură dată. Ca să trimiteți alta, creați un anunț nou."
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+msgid "The rest already got a winner, or there is no rest to send it to."
+msgstr "Celelalte telefoane au primit deja varianta câștigătoare sau nu mai există telefoane cărora să le fie trimisă."
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+#, python-format
+msgid "A/B test sent to %(count)s phones"
+msgstr "Test A/B trimis; telefoane: %(count)s"
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+msgid "With an A/B test"
+msgstr "Cu test A/B"
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+msgid "Start the A/B test"
+msgstr "Pornește testul A/B"
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+msgid "Use \"Start the A/B test\" at the top of the page to send it."
+msgstr "Folosiți „Pornește testul A/B” din partea de sus a paginii ca să o trimiteți."
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+#, python-format
+msgid "Send variant %(letter)s to the rest"
+msgstr "Trimite varianta %(letter)s celorlalte telefoane"
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+msgid "The variant is being sent to the rest."
+msgstr "Varianta se trimite celorlalte telefoane."
+
+#: superapp/apps/radio_crestin/admin/announcements.py
+msgid "Start the test"
+msgstr "Pornește testul"
+
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
+msgid "Android shows it; iPhones show only the text."
+msgstr "Apare pe Android; pe iPhone apare doar textul."
+
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
+msgid "A second bold line under the title, only on iPhones."
+msgstr "Un al doilea rând îngroșat, sub titlu, doar pe iPhone."
+
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
+msgid "Colors the app's small icon, such as #0F6E63. Empty: the app's own color."
+msgstr "Colorează pictograma mică a aplicației, de exemplu #0F6E63. Dacă e gol, rămâne culoarea aplicației."
+
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
+msgid "Send several variants of this notification, each to other phones, and see which one is opened more. Add the variants below; this notification is variant A."
+msgstr "Trimiteți mai multe variante ale acestei notificări, fiecare către alte telefoane, și vedeți care este deschisă mai des. Adăugați variantele mai jos; notificarea de aici este varianta A."
+
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
+msgid "Picked at random and split evenly between the variants. The rest get the winner; 100 tests on everyone, with no winner to send."
+msgstr "Alese la întâmplare și împărțite egal între variante. Celelalte primesc varianta câștigătoare; la 100 intră toate în test și nu mai rămâne cui să fie trimisă."
+
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
+msgid "Most opens come in the first hours. A winner due at night (22:00 to 8:00) waits for the morning."
+msgstr "Cele mai multe deschideri vin în primele ore. Dacă ora cade noaptea (22:00–8:00), varianta câștigătoare pleacă dimineața."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Empty: the same as variant A."
+msgstr "Dacă e gol, e ca la varianta A."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Empty: the same as variant A. Android shows it; iPhones show only the text."
+msgstr "Dacă e gol, e ca la varianta A. Apare pe Android; pe iPhone apare doar textul."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Without an image"
+msgstr "Fără imagine"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "For when variant A has an image and this one shouldn't."
+msgstr "Pentru când varianta A are imagine, iar aceasta nu trebuie să aibă."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+#: superapp/apps/radio_crestin/models/announcements.py
+msgid "Subtitle on iPhone"
+msgstr "Subtitlu pe iPhone"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "A second bold line under the title, only on iPhones. Empty: the same as variant A."
+msgstr "Un al doilea rând îngroșat, sub titlu, doar pe iPhone. Dacă e gol, e ca la varianta A."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+#: superapp/apps/radio_crestin/models/announcements.py
+msgid "Accent color on Android"
+msgstr "Culoarea de accent pe Android"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Colors the app's small icon, such as #0F6E63. Empty: the same as variant A."
+msgstr "Colorează pictograma mică a aplicației, de exemplu #0F6E63. Dacă e gol, e ca la varianta A."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Sent content"
+msgstr "Conținut trimis"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Phones"
+msgstr "Telefoane"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "notification variant"
+msgstr "variantă a notificării"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "notification variants"
+msgstr "variante ale notificărilor"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/test_confirmation.html
+#, python-format
+msgid "Variant %(letter)s"
+msgstr "Varianta %(letter)s"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Remove the image, or untick this."
+msgstr "Scoateți imaginea sau debifați această opțiune."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+#: superapp/apps/radio_crestin/models/announcements.py
+msgid "Phones in the test (%)"
+msgstr "Telefoane în test (%)"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Queued at"
+msgstr "Pusă în coadă la"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "When its send was last handed to a worker."
+msgstr "Când a fost pornită ultima dată trimiterea."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Test sent at"
+msgstr "Test trimis la"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+#: superapp/apps/radio_crestin/models/announcements.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "Winner"
+msgstr "Câștigătoare"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Winner picked at"
+msgstr "Câștigătoare aleasă la"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Picked by staff"
+msgstr "Aleasă de echipă"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Winner sent at"
+msgstr "Câștigătoare trimisă la"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Winner sent to"
+msgstr "Câștigătoare trimisă către"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "notification A/B test"
+msgstr "test A/B al notificării"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "notification A/B tests"
+msgstr "teste A/B ale notificărilor"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+#: superapp/apps/radio_crestin/models/announcements.py
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "A/B test"
+msgstr "Test A/B"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Got the winner after the test"
+msgstr "A primit varianta câștigătoare după test"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Set just before it is sent, so it is never sent twice."
+msgstr "Se completează chiar înainte de trimitere, ca notificarea să nu plece de două ori."
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "Opened at"
+msgstr "Deschisă la"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "A/B test phone"
+msgstr "telefon din testul A/B"
+
+#: superapp/apps/radio_crestin/models/announcement_push_tests.py
+msgid "A/B test phones"
+msgstr "telefoane din testul A/B"
+
+#: superapp/apps/radio_crestin/models/announcements.py
+msgid "By itself: the best open rate"
+msgstr "Automat: cea mai bună rată de deschidere"
+
+#: superapp/apps/radio_crestin/models/announcements.py
+msgid "I pick it from the results"
+msgstr "O aleg eu, din rezultate"
+
+#: superapp/apps/radio_crestin/models/announcements.py
+msgid "Send the winner after (hours)"
+msgstr "Trimite câștigătoarea după (ore)"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/pick_winner_confirmation.html
+#, python-format
+msgid "In the test, %(opened)s of %(sent)s phones opened it."
+msgstr "În test, au deschis-o %(opened)s din %(sent)s telefoane."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/pick_winner_confirmation.html
+#, python-format
+msgid "Variant %(letter)s has a better open rate so far."
+msgstr "Până acum, varianta %(letter)s are o rată de deschidere mai bună."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/pick_winner_confirmation.html
+msgid "It goes now to every matching phone that wasn't in the test. This can't be undone."
+msgstr "Ajunge acum la toate telefoanele potrivite care nu au fost în test. Acțiunea nu poate fi anulată."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Not sent yet. %(count)s variant goes to %(percent)s%% of the phones, split evenly."
+msgid_plural "Not sent yet. %(count)s variants go to %(percent)s%% of the phones, split evenly."
+msgstr[0] "Încă netrimis. %(count)s variantă ajunge la %(percent)s%% din telefoane, împărțite egal."
+msgstr[1] "Încă netrimis. %(count)s variante ajung la %(percent)s%% din telefoane, împărțite egal."
+msgstr[2] "Încă netrimis. %(count)s de variante ajung la %(percent)s%% din telefoane, împărțite egal."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "After %(hours)s hour, the one with the best open rate goes to the rest."
+msgid_plural "After %(hours)s hours, the one with the best open rate goes to the rest."
+msgstr[0] "După %(hours)s oră, cea cu rata de deschidere cea mai bună ajunge la celelalte telefoane."
+msgstr[1] "După %(hours)s ore, cea cu rata de deschidere cea mai bună ajunge la celelalte telefoane."
+msgstr[2] "După %(hours)s de ore, cea cu rata de deschidere cea mai bună ajunge la celelalte telefoane."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "Then you pick the one the rest get."
+msgstr "Apoi alegeți dumneavoastră varianta pe care o primesc celelalte."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "The test is being sent: %(sent)s phones so far."
+msgstr "Testul se trimite; telefoane până acum: %(sent)s."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Variant %(letter)s won: picked by your team."
+msgstr "A câștigat varianta %(letter)s, aleasă de echipă."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Variant %(letter)s won: the best open rate."
+msgstr "A câștigat varianta %(letter)s, cu cea mai bună rată de deschidere."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "It went to the other %(sent)s phones; %(opened)s opened it (%(rate)s)."
+msgstr "A fost trimisă celorlalte telefoane (%(sent)s); au deschis-o %(opened)s (%(rate)s)."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "It is being sent to the rest: %(sent)s phones so far."
+msgstr "Se trimite celorlalte telefoane; trimise până acum: %(sent)s."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Sent to %(percent)s%% of the phones. The best open rate goes to the rest on %(when)s, or pick one now."
+msgstr "Trimis la %(percent)s%% din telefoane. Varianta cu cea mai bună rată de deschidere ajunge la celelalte pe %(when)s sau puteți alege una acum."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Sent to %(percent)s%% of the phones. Pick the variant the rest get."
+msgstr "Trimis la %(percent)s%% din telefoane. Alegeți varianta pe care o primesc celelalte."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Sent to %(percent)s%% of the phones. The announcement isn't showing now, so the winner doesn't go to the rest by itself."
+msgstr "Trimis la %(percent)s%% din telefoane. Anunțul nu este afișat acum, așa că varianta câștigătoare nu se trimite automat celorlalte."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Sent to %(percent)s%% of the phones. The announcement wasn't showing when the winner was due, so it didn't go out. Pick the variant the rest get."
+msgstr "Trimis la %(percent)s%% din telefoane. Anunțul nu era afișat când trebuia să plece varianta câștigătoare, așa că nu s-a trimis. Alegeți varianta pe care o primesc celelalte."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Sent to %(percent)s%% of the phones. It is too late to send a winner to the rest."
+msgstr "Trimis la %(percent)s%% din telefoane. E prea târziu pentru a mai trimite o variantă câștigătoare celorlalte."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "Sent to all the phones."
+msgstr "Trimis la toate telefoanele."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "Nobody opened it yet."
+msgstr "Încă nu a deschis-o nimeni."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "The difference is clear: the best variant beats the others with 95%% confidence."
+msgstr "Diferența este clară: cea mai bună variantă le întrece pe celelalte cu o încredere de 95%%."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "The difference may still be chance: too few opens, or too close."
+msgstr "Diferența poate fi încă întâmplătoare: sunt prea puține deschideri sau rezultatele sunt prea apropiate."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "Best so far"
+msgstr "Cea mai bună până acum"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "opened it"
+msgstr "au deschis-o"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "%(opened)s of %(sent)s phones"
+msgstr "%(opened)s din %(sent)s telefoane"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Send %(letter)s to the rest"
+msgstr "Trimite %(letter)s celorlalte"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+msgid "Fewer phones match its filters than there are variants, so there is nothing to compare."
+msgstr "Filtrelor le corespund mai puține telefoane decât variante, așa că nu există ce compara."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+#, python-format
+msgid "%(count)s variant, each to about %(each)s phones picked at random."
+msgid_plural "%(count)s variants, each to about %(each)s phones picked at random."
+msgstr[0] "%(count)s variantă; telefoane alese la întâmplare pentru fiecare: aproximativ %(each)s."
+msgstr[1] "%(count)s variante; telefoane alese la întâmplare pentru fiecare: aproximativ %(each)s."
+msgstr[2] "%(count)s de variante; telefoane alese la întâmplare pentru fiecare: aproximativ %(each)s."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+msgid "Every phone is in the test, so nobody is left to get a winner."
+msgstr "Toate telefoanele intră în test, așa că nu mai rămâne cui să fie trimisă varianta câștigătoare."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+#, python-format
+msgid "The one with the best open rate goes to the other %(rest)s phones on %(when)s."
+msgstr "Cea cu rata de deschidere cea mai bună ajunge la celelalte telefoane (%(rest)s) pe %(when)s."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+#, python-format
+msgid "You then pick the one the other %(rest)s phones get."
+msgstr "Apoi alegeți dumneavoastră varianta pentru celelalte telefoane (%(rest)s)."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+msgid "No phone gets two variants."
+msgstr "Niciun telefon nu primește două variante."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+msgid "The announcement ends before the winner would go out, so the rest won't get it. Shorten the wait or move the end."
+msgstr "Anunțul se termină înainte să plece varianta câștigătoare, așa că celelalte telefoane nu o vor primi. Scurtați așteptarea sau mutați sfârșitul."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+#, python-format
+msgid "On iPhones these variants look the same: %(letters)s. Only Android phones will tell them apart."
+msgstr "Pe iPhone, aceste variante arată la fel: %(letters)s. Doar telefoanele Android le pot deosebi."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+#, python-format
+msgid "On Android these variants look the same: %(letters)s. Only iPhones will tell them apart."
+msgstr "Pe Android, aceste variante arată la fel: %(letters)s. Doar telefoanele iPhone le pot deosebi."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test_confirmation.html
+msgid "With fewer than 1,000 phones per variant, only a big difference can be told from chance."
+msgstr "Cu mai puțin de 1.000 de telefoane pentru fiecare variantă, doar o diferență mare poate fi deosebită de întâmplare."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/test_confirmation.html
+msgid "Each device gets every variant."
+msgstr "Fiecare dispozitiv primește toate variantele."
+
 #: superapp/apps/radio_crestin/admin/app_users.py
 msgid "Registered"
 msgstr "Înregistrat"
