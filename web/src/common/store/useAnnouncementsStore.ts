@@ -23,6 +23,8 @@ interface AnnouncementsStore extends AnnouncementsLocalState {
   /** A station started playing, for the waits that count playbacks. */
   countPlayback: (announcements: IAnnouncement[], stationSlug: string) => void;
   advanceRotation: () => void;
+  /** The next load starts on the home announcement at this place in the order. */
+  startRotationAt: (index: number) => void;
   markSeen: (slugs: string[]) => void;
   setCountry: (country: string | null) => void;
 }
@@ -76,6 +78,8 @@ const useAnnouncementsStore = create<AnnouncementsStore>()(
       setCountry: (country) => set({ country }),
 
       advanceRotation: () => set((state) => ({ rotationCursor: state.rotationCursor + 1 })),
+
+      startRotationAt: (index) => set({ rotationCursor: index }),
 
       markSeen: (slugs) =>
         set((state) => {

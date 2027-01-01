@@ -97,7 +97,7 @@ const FormHost = () => {
 };
 
 export interface SlotState {
-  /** Nothing left to show (all dismissed): the slot collapses. */
+  /** Nothing to show (closed with "Ascunde", or none left): the slot collapses. */
   empty: boolean;
   /** hide_after_seconds on the only announcement: hidden, but keeps its space. */
   faded: boolean;

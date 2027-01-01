@@ -33,7 +33,7 @@ interface View {
   preview: IAnnouncementsSnapshot | null;
 }
 
-const useView = create<View>(() => ({ result: null, mobile: false, removed: new Set(), preview: null }));
+export const useView = create<View>(() => ({ result: null, mobile: false, removed: new Set(), preview: null }));
 
 /** A JSON value from localStorage, read the way the pre-paint script reads it. */
 const readStored = <T,>(key: string): T | null => {
@@ -44,9 +44,18 @@ const readStored = <T,>(key: string): T | null => {
   }
 };
 
+/** "Ascunde" closed the home card: it stays away until the next page load (closeCard). */
+let cardClosed = false;
+
+/** `result` with nothing in the home card; the station bells stay. */
+const withoutCard = ({ m, d }: PrepaintResult): PrepaintResult => {
+  const strip = (view: PrepaintView): PrepaintView => ({ v: view.v.filter((s) => !view.h.includes(s)), h: [], k: 0 });
+  return { m: strip(m), d: strip(d) };
+};
+
 /** The same computation the pre-paint script ran, for when it couldn't (or for a preview). */
-const computeEligibility = (snapshot: IAnnouncementsSnapshot): PrepaintResult =>
-  annEligibility(
+const computeEligibility = (snapshot: IAnnouncementsSnapshot): PrepaintResult => {
+  const result = annEligibility(
     toPrepaintData(snapshot),
     { ...useAnnouncementsStore.getState(), w: readStored(LEGACY_DISMISSED_KEY) },
     readStored<PrepaintFeed>(FEED_KEY),
@@ -54,6 +63,8 @@ const computeEligibility = (snapshot: IAnnouncementsSnapshot): PrepaintResult =>
     Date.now(),
     Math.random(),
   );
+  return cardClosed ? withoutCard(result) : result;
+};
 
 /** Store the fresh list (it can only remove items, on the next load) and learn the country. */
 const refreshInBackground = async () => {
@@ -122,7 +133,8 @@ const start = (snapshot: IAnnouncementsSnapshot) => {
 
 /**
  * Another station (or the home page) without a page load (RadioApp): decided again, as a new
- * load would, so the home card also moves on to its next announcement.
+ * load would, so the home card also moves on to its next announcement. It isn't a load for a
+ * card closed with "Ascunde", which stays closed.
  */
 const decideAgain = (snapshot: IAnnouncementsSnapshot) => {
   decidedFor = snapshot;
@@ -135,7 +147,7 @@ const decideAgain = (snapshot: IAnnouncementsSnapshot) => {
   countVisit(snapshot, result);
 };
 
-const decideFor = (snapshot: IAnnouncementsSnapshot) => {
+export const decideFor = (snapshot: IAnnouncementsSnapshot) => {
   if (!decidedFor) start(snapshot);
   else if (snapshot !== decidedFor) decideAgain(snapshot);
 };
@@ -165,3 +177,18 @@ export const useAnnouncements = () => {
 /** Takes an announcement out of this page view. */
 export const removeAnnouncement = (slug: string) =>
   useView.setState((s) => ({ removed: new Set(s.removed).add(slug) }));
+
+/**
+ * "Ascunde" on `slug` in the home card: the whole card leaves until the next page load, so no
+ * other announcement takes its place. That load starts on the one after it: with it gone, its
+ * place in the order is the next one's.
+ */
+export const closeCard = (slug: string) => {
+  const { result, mobile, removed, preview } = useView.getState();
+  if ((preview ?? decidedFor)?.settings.rotation_mode === "rotate") {
+    const index = (result?.[mobile ? "m" : "d"].h ?? []).filter((s) => !removed.has(s)).indexOf(slug);
+    if (index >= 0) useAnnouncementsStore.getState().startRotationAt(index);
+  }
+  cardClosed = true;
+  useView.setState({ result: result && withoutCard(result) });
+};
