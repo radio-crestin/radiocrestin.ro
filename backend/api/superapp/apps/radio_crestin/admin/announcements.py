@@ -5,7 +5,8 @@ The list (the apps' order) shows each one's state as a badge (Draft, Preview, Sc
 its notification, with a view per state; "Change order" (the list's "…" menu and its notice) opens the page that
 drags them into the order the apps show. An announcement's page shows its results (counted after the page loads),
 its history, its settings as modules and its notification; "Send push notification" and "Send test notification"
-confirm in a dialog and act on POST. Editing opens Unfold's form (its tabs, the fields that show for the chosen
+confirm in a dialog and act on POST. A notification with variants is an A/B test (admin/announcement_push_test.py): the
+same button starts it, and its module compares them. Editing opens Unfold's form (its tabs, the fields that show for the chosen
 button or placement, the markdown preview)."""
 
 import unfold.decorators
@@ -24,7 +25,7 @@ from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from superapp.apps.admin_portal.ui import crumbs, record
+from superapp.apps.admin_portal.ui import containers, crumbs, record
 from superapp.apps.admin_portal.ui.pages import Action, DetailCard, DetailRow, MenuItem, QuickFilter, Stat
 from superapp.apps.admin_portal.ui.record import DetailSection, time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
@@ -32,10 +33,10 @@ from superapp.apps.admin_portal.ui.table import short_date
 from superapp.apps.admin_portal.utils.post_actions import shows_own_page
 
 from ..forms.announcement_admin import AnnouncementAdminForm, HidePreset
-from ..models import Announcement, AnnouncementImage, AnnouncementSettings, AnnouncementStatus, PushSchedule
+from ..models import Announcement, AnnouncementImage, AnnouncementSettings, AnnouncementStatus, PushSchedule, PushWinner
 from ..models.announcement_events import AnnouncementEventTarget, AnnouncementEventType
-from ..services import announcement_order, announcement_push, announcement_stats
-from . import announcement_history, confirm
+from ..services import announcement_order, announcement_push, announcement_push_test, announcement_stats
+from . import announcement_history, announcement_push_test as push_test_admin, confirm
 from .picture_cells import picture_name
 
 HTTP_ACTIONS = "action_type == 'external' || action_type == 'in_app_browser'"
@@ -47,6 +48,9 @@ STATE_TEXT = {
 # The card's icon (models ICON_NAMES) as the theme's icon in the list, where the theme has one.
 ICONS = {'calendar': 'calendar', 'heart': 'heart', 'star': 'star', 'bell': 'bell', 'info': 'info',
          'warning': 'warning', 'play': 'play', 'bible': 'book'}
+START_TEST = _('Start the A/B test')
+ALREADY_TESTED = _('It was sent as an A/B test: each phone gets it once. To send another, make a new announcement.')
+NOTHING_TO_PICK = _('The rest already got a winner, or there is no rest to send it to.')
 NOT_CONFIGURED = _('Push is not configured: set FIREBASE_SERVICE_ACCOUNT_JSON to send notifications.')
 TARGET_LABELS = {
     AnnouncementEventTarget.CARD: _('card'), AnnouncementEventTarget.BUTTON: _('button'),
@@ -64,6 +68,14 @@ def _button(a):
 
 def _push(a):
     return a.push_enabled
+
+
+def _ab_test(a):
+    return a.push_enabled and a.push_ab_test
+
+
+def _ab_winner(a):
+    return _ab_test(a) and a.push_ab_percent < 100
 
 
 # The record page shows a field only where the form would (conditional_fields, the same rules on the saved values;
@@ -88,6 +100,12 @@ SHOWN_WHEN = {
     'push_title': _push,
     'push_body': _push,
     'push_image': _push,
+    'push_subtitle': _push,
+    'push_color': _push,
+    'push_ab_test': _push,
+    'push_ab_percent': _ab_test,
+    'push_ab_winner': _ab_winner,
+    'push_ab_hours': lambda a: _ab_winner(a) and a.push_ab_winner == PushWinner.AUTO,
     'hide_after_clicks': lambda a: a.hide_after_clicks is not None,
     'impressions_after_click': lambda a: a.impressions_after_click is not None,
     'hide_click_target': lambda a: a.hide_after_clicks is not None,
@@ -152,6 +170,9 @@ def _number(value):
 
 def push_state(obj):
     """The notification in words: sent (when, to how many), waiting for the start time, being sent, or not sent."""
+    test = push_test_admin.sent_test(obj)
+    if test is not None and (test.sent_at is None or announcement_push_test.can_pick(test)):
+        return _('A/B test sent to %(count)s phones') % {'count': _number(obj.push_sent_count)}
     if obj.push_sent_at:
         return format_html(_('Sent {when} to {count} phones'), when=short_date(obj.push_sent_at),
                            count=_number(obj.push_sent_count))
@@ -179,7 +200,7 @@ class AnnouncementImageInline(SuperAppTabularInline):
 @admin.register(Announcement, site=superapp_admin_site)
 class AnnouncementAdmin(SuperAppModelAdmin):
     form = AnnouncementAdminForm
-    inlines = [AnnouncementImageInline]
+    inlines = [push_test_admin.PushVariantInline, AnnouncementImageInline]
     list_display = [
         'title_cell', 'state_badge', 'placement', 'runs_cell', 'impressions', 'unique_viewers_display',
         'click_rate_display', 'push_cell', 'category', 'slug', 'starts_at', 'ends_at', 'unique_clickers_display',
@@ -190,7 +211,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         'category', 'slug', 'starts_at', 'ends_at', 'unique_clickers_display', 'dismissals', 'push_sent_count',
         'placement', 'unique_viewers_display', 'push_cell',
     )
-    list_select_related = ['category']
+    list_select_related = ['category', 'push_test']
     # The apps' order (drag them on the "Change order" page).
     ordering = ['position', 'id']
     # Unfold's full add page: the admin theme's add dialog has no tabs or conditional fields.
@@ -206,6 +227,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         QuickFilter('draft', _('Draft'), q=Q(status=AnnouncementStatus.DRAFT)),
         QuickFilter('ended', _('Ended'), q=ended_q),
         QuickFilter('notifications', _('With a notification'), q=Q(push_enabled=True), more=True),
+        QuickFilter('ab_tests', _('With an A/B test'), q=Q(push_enabled=True, push_ab_test=True), more=True),
         QuickFilter('owners', _('From station owners'), q=Q(owner__isnull=False), more=True),
     )
     ui_empty_text = _('Announcements show as a card above the stations on the website and in the apps.')
@@ -243,6 +265,13 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         'push_title': 'push_enabled == true',
         'push_body': 'push_enabled == true',
         'push_image': 'push_enabled == true',
+        'push_subtitle': 'push_enabled == true',
+        'push_color': 'push_enabled == true',
+        'push_ab_test': 'push_enabled == true',
+        'push_ab_percent': 'push_enabled == true && push_ab_test == true',
+        'push_ab_winner': 'push_enabled == true && push_ab_test == true && push_ab_percent < 100',
+        'push_ab_hours': "push_enabled == true && push_ab_test == true && push_ab_percent < 100 && "
+                         f"push_ab_winner == '{PushWinner.AUTO}'",
         'hide_after_clicks': f"hide_preset == '{HidePreset.CLICKS}' || hide_preset == '{HidePreset.CLICKS_THEN_IMPRESSIONS}'",
         'impressions_after_click': f"hide_preset == '{HidePreset.CLICKS_THEN_IMPRESSIONS}'",
         'hide_click_target': f"hide_preset && hide_preset != '{HidePreset.NEVER}'",
@@ -277,8 +306,9 @@ class AnnouncementAdmin(SuperAppModelAdmin):
             ('min_app_version', 'max_app_version'),
         ]}),
         (_('Notification'), {'classes': ['tab'], 'fields': [
-            'push_enabled', 'push_schedule', 'push_title', 'push_body', 'push_image', 'push_status_display',
-            'test_devices',
+            'push_enabled', 'push_schedule', 'push_title', 'push_body', 'push_image', 'push_subtitle', 'push_color',
+            'push_ab_test', 'push_ab_percent', 'push_ab_winner', 'push_ab_hours',
+            'push_status_display', 'test_devices',
         ]}),
         # The rail's Details shows them.
         (_('Timestamps'), {'classes': ['ui-form-only'], 'fields': ['created_at', 'updated_at']}),
@@ -293,6 +323,16 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         # The record page: only the fields that apply to this announcement; the preview links are a rail section
         # (Preview status only).
         return [(name, {**options, 'fields': shown_fields(options['fields'], obj)}) for name, options in fieldsets]
+
+    def get_inlines(self, request, obj):
+        inlines = super().get_inlines(request, obj)
+        if obj is not None and record.wants_record_page(request):  # its A/B test module shows the variants
+            return [inline for inline in inlines if inline is not push_test_admin.PushVariantInline]
+        return inlines
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        announcement_push_test.name_variants(form.instance)
 
     def _ui_form_request(self, request, add):
         # Editing an announcement is Unfold's form, never the theme's: only it shows the fields that depend on the
@@ -328,7 +368,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         return redirect(back or request.get_full_path())
 
     def get_queryset(self, request):
-        queryset = super().get_queryset(request).select_related('category')
+        queryset = super().get_queryset(request).select_related('category', 'push_test')
         # Only the list shows the unique counts; the record page has its own Results module.
         if request.resolver_match and request.resolver_match.url_name.endswith('_changelist'):
             queryset = announcement_stats.with_unique_counts(queryset)
@@ -454,7 +494,8 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         history = announcement_history.render(
             obj, announcement_stats.history(obj), _once(obj, 'settings', AnnouncementSettings.load).stats_updated_until,
             request.GET.get('history', 'days'), request=request)
-        return [DetailCard(results, before=_('Content')), DetailCard(history, before=_('Content'))]
+        ab_test = push_test_admin.module(obj, self.has_change_permission(request, obj), request)
+        return [DetailCard(html, before=_('Content')) for html in (ab_test, results, history) if html]
 
     def get_object_actions(self, request, obj):
         """Send the notification (primary while it is on and not sent), send a test, then Edit, history, Delete.
@@ -468,14 +509,34 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         reason = None if configured else NOT_CONFIGURED
         fresh = obj.push_enabled and not obj.push_sent_at and not obj.push_confirmed_at
         label = _('Send push notification again') if obj.push_sent_at else _('Send push notification')
+        if push_test_admin.sent_test(obj) is not None:
+            label, reason_to_send = _('Send push notification'), reason or ALREADY_TESTED
+        else:
+            reason_to_send = reason
+            if announcement_push_test.is_on(obj):
+                label = START_TEST
+                # Later than that no worker took it: it can be started again.
+                if push_test_admin.is_starting(obj) and (
+                        obj.push_confirmed_at > timezone.now() - announcement_push_test.STUCK_AFTER):
+                    reason_to_send = reason or _('The test is starting…')
         test_reason = reason or (None if obj.test_devices.exists() else _('Pick the test devices in Notification first.'))
         return [
             ObjectAction(label, send_url, kind='primary' if fresh else 'secondary', container='dialog', icon='send',
-                         disabled_reason=reason),
+                         disabled_reason=reason_to_send),
             ObjectAction(_('Send test notification'), test_url, container='dialog', icon='send',
                          group=_('Notification'), disabled_reason=test_reason),
             *rest,
         ]
+
+    def get_actions_detail(self, request, object_id):
+        """The edit form's buttons: an A/B test's is called as on its page."""
+        actions = super().get_actions_detail(request, object_id)
+        announcement = Announcement.objects.select_related('push_test').filter(pk=object_id).first()
+        if announcement and push_test_admin.sent_test(announcement) is None and announcement_push_test.is_on(announcement):
+            for action in actions:
+                if action.action_name.endswith('_send_push_notification'):
+                    action.description = START_TEST
+        return actions
 
     def results_view(self, request, object_id):
         """The Results module, loaded after the record page (counting unique devices reads the raw events)."""
@@ -530,7 +591,10 @@ class AnnouncementAdmin(SuperAppModelAdmin):
             })
         elif obj.push_confirmed_at and obj.push_schedule == PushSchedule.AT_START:
             lines.append(_('Confirmed; it will be sent at the start time.'))
-        lines.append(_('Use "Send push notification" at the top of the page to send it.'))
+        if push_test_admin.sent_test(obj) is None:
+            lines.append(_('Use "Start the A/B test" at the top of the page to send it.')
+                         if announcement_push_test.is_on(obj) else
+                         _('Use "Send push notification" at the top of the page to send it.'))
         return format_html_join('', '<div>{}</div>', ((line,) for line in lines))
 
     @admin.display(description=_('Preview links'))
@@ -560,14 +624,18 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         if len(devices) > self.MAX_TEST_DEVICES:
             return confirm.refused(self, request, object_id,
                                    _('At most %(max)s test devices.') % {'max': self.MAX_TEST_DEVICES})
+        # An A/B test: every device gets each variant, to see them all.
+        contents = list(announcement_push_test.contents(announcement).values()) if (
+            announcement_push_test.is_on(announcement)) else None
         if request.method == 'GET' or request.POST.get('confirm') != 'yes':
             return confirm.confirm(self, request, announcement, title=_('Send a test notification to these devices'),
                                    submit=_('Send test notification'), size='md',
                                    template='admin/radio_crestin/announcement/test_confirmation.html',
                                    lines=[announcement_push.notification_title(announcement),
                                           announcement_push.notification_body(announcement)],
+                                   previews=push_test_admin.previews(announcement) if contents else None,
                                    items=[str(device) for device in devices])
-        result = announcement_push.send_test(announcement)
+        result = announcement_push.send_test(announcement, contents)
         without_token = len(devices) - result['sent'] - result['failed']
         return confirm.done(self, request, announcement, _(
             'Test notification sent to %(sent)s device(s); %(failed)s failed; %(without)s without a push token.'
@@ -579,6 +647,9 @@ class AnnouncementAdmin(SuperAppModelAdmin):
             path('reorder/', view(self.reorder_view), name='radio_crestin_announcement_reorder'),
             path('<path:object_id>/push-reach/', view(self.push_reach_view),
                  name='radio_crestin_announcement_push_reach'),
+            path('<path:object_id>/push-test/', view(self.push_test_view), name='radio_crestin_announcement_push_test'),
+            path('<path:object_id>/pick-winner/<str:letter>/', view(self.pick_winner_view),
+                 name='radio_crestin_announcement_pick_winner'),
             path('<path:object_id>/results/', view(self.results_view), name='radio_crestin_announcement_results'),
             path('<path:object_id>/stats-history/', view(self.stats_history_view),
                  name='radio_crestin_announcement_stats_history'),
@@ -611,6 +682,46 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         response['Cache-Control'] = 'private, no-store'
         return response
 
+    # ------------------------------------------------------------ A/B test
+
+    def push_test_view(self, request, object_id):
+        """The A/B test module by itself: it asks for its numbers again while a send runs and while opens come. Once
+        the test moved on from the stage the page shows (?stage=), the whole page is drawn again instead."""
+        announcement = get_object_or_404(Announcement.objects.select_related('push_test'), pk=object_id)
+        if not self.has_view_permission(request, announcement):
+            raise PermissionDenied
+        if request.GET.get('stage', push_test_admin.stage(announcement)) != push_test_admin.stage(announcement):
+            return containers.saved()
+        response = HttpResponse(push_test_admin.module(
+            announcement, self.has_change_permission(request, announcement), request))
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+    def pick_winner_view(self, request, object_id, letter):
+        """"Send B to the rest": asks first, then makes it the winner and sends it to the phones left out."""
+        announcement = get_object_or_404(Announcement.objects.select_related('push_test'), pk=object_id)
+        if not self.has_change_permission(request, announcement):
+            raise PermissionDenied
+        if request.method not in ('GET', 'POST'):
+            return HttpResponseNotAllowed(['GET', 'POST'])
+        if not announcement_push.is_configured():
+            return confirm.refused(self, request, object_id, NOT_CONFIGURED)
+        variant = get_object_or_404(announcement.push_variants, letter=letter)
+        test = push_test_admin.sent_test(announcement)
+        if test is None or not announcement_push_test.can_pick(test):
+            return confirm.refused(self, request, object_id, NOTHING_TO_PICK)
+        if request.method == 'GET' or request.POST.get('confirm') != 'yes':
+            return confirm.confirm(
+                self, request, announcement, title=_('Send variant %(letter)s to the rest') % {'letter': letter},
+                submit=_('Send now'), size='md', cautious=True,
+                template='admin/radio_crestin/announcement/pick_winner_confirmation.html',
+                item=push_test_admin.sent_preview(variant), variant=variant,
+                best=announcement_push_test.best(list(announcement.push_variants.all())),
+                not_live=not announcement.is_live())
+        if not announcement_push_test.pick(test, variant, by_staff=True):
+            return confirm.refused(self, request, object_id, NOTHING_TO_PICK)
+        return confirm.done(self, request, announcement, _('The variant is being sent to the rest.'))
+
     @shows_own_page
     @unfold.decorators.action(description=_('Send push notification'), permissions=['change'])
     def send_push_notification(self, request, object_id):
@@ -619,6 +730,8 @@ class AnnouncementAdmin(SuperAppModelAdmin):
             return confirm.refused(self, request, object_id, NOT_CONFIGURED)
         if request.method not in ('GET', 'POST'):
             return HttpResponseNotAllowed(['GET', 'POST'])
+        if push_test_admin.sent_test(announcement) is not None:
+            return confirm.refused(self, request, object_id, ALREADY_TESTED)
         if request.method == 'POST' and request.POST.get('confirm') == 'yes':
             return self._confirm_push(request, announcement)
         return self._push_confirmation(request, announcement)
@@ -629,6 +742,16 @@ class AnnouncementAdmin(SuperAppModelAdmin):
     def _push_confirmation(self, request, announcement):
         reach = announcement_push.reach(announcement)
         waits = self._waits_for_start(announcement)
+        if announcement_push_test.is_on(announcement):
+            plan = push_test_admin.plan(announcement, reach)
+            return confirm.confirm(
+                self, request, announcement, title=START_TEST, size='md', cautious=True,
+                submit=(_('Confirm for the start time') if waits else _('Start the test'))
+                if waits or not plan['too_few'] else None,
+                template='admin/radio_crestin/announcement/push_test_confirmation.html',
+                announcement=announcement, plan=plan, waits_for_start=waits,
+                not_live=not announcement.is_live() and not waits,
+            )
         can_send = bool(reach['total'] or waits)
         return confirm.confirm(
             self, request, announcement, title=_('Send push notification'), size='md', cautious=True,

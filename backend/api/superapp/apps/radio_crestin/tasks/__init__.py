@@ -9,7 +9,10 @@ from .delete_old_anonymous_users import delete_old_anonymous_users
 from .delete_old_now_playing_history import delete_old_now_playing_history
 from .copy_thumbnail import copy_thumbnail
 from .copy_picture import copy_background_image, copy_daily_verse_image
-from .send_announcement_push import send_announcement_push, send_scheduled_announcement_pushes
+from .send_announcement_push import (
+    advance_announcement_push_tests, send_announcement_push, send_announcement_push_winner,
+    send_scheduled_announcement_pushes,
+)
 from .delete_old_announcement_events import delete_old_announcement_events
 from .trigger_web_deploy import trigger_web_deploy
 from .notify_contact_message import notify_contact_message
@@ -38,6 +41,8 @@ __all__ = [
     'copy_daily_verse_image',
     'send_announcement_push',
     'send_scheduled_announcement_pushes',
+    'send_announcement_push_winner',
+    'advance_announcement_push_tests',
     'delete_old_announcement_events',
     'trigger_web_deploy',
     'notify_contact_message',

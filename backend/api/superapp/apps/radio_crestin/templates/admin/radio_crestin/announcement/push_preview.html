@@ -1,0 +1,18 @@
+{% load i18n static %}{% comment %}
+One variant's notification, as a phone shows it (item: letter, content, image). What only one kind of phone shows says
+so: the accent color and the image are Android's, the subtitle is iPhone's.
+{% endcomment %}<div class="rounded-xl border border-border bg-bg-sub p-3 min-w-0">
+    <div class="flex items-center gap-2 text-xs text-text-2">
+        <img src="{% static 'radio_crestin/brand/favicon-32x32.png' %}" alt="" width="16" height="16" class="rounded">
+        <span>Radio Creștin</span>
+        {% if item.content.color %}<span class="ml-auto inline-flex items-center gap-1"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill="{{ item.content.color }}"/></svg>{{ item.content.color }} · Android</span>{% endif %}
+    </div>
+    <div class="mt-2 flex items-start gap-3">
+        <div class="min-w-0 flex-1 break-words">
+            <p class="font-semibold">{{ item.content.title }}</p>
+            {% if item.content.subtitle %}<p class="font-semibold">{{ item.content.subtitle }} <span class="text-xs font-normal text-text-2">· iPhone</span></p>{% endif %}
+            {% if item.content.body %}<p>{{ item.content.body }}</p>{% endif %}
+        </div>
+        {% if item.image %}<figure class="shrink-0 text-center"><img src="{{ item.image }}" alt="{% trans 'Notification image' %}" width="64" height="64" class="size-16 rounded object-cover"><figcaption class="text-xs text-text-2">Android</figcaption></figure>{% endif %}
+    </div>
+</div>

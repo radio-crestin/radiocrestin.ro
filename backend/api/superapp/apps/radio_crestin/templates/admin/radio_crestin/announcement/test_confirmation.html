@@ -1,6 +1,11 @@
 {% load i18n unfold %}{% comment %}"Send a test notification": the notification and the picked devices. In a dialog, a page without scripts.{% endcomment %}<input type="hidden" name="confirm" value="yes">
 <div class="flex flex-col gap-4">
-    {% component "ui/components/callout.html" with heading=lines.0 text=lines.1|default:"—" icon="bell" %}{% endcomponent %}
+    {% if previews %}
+        <p>{% trans "Each device gets every variant." %}</p>
+        {% for item in previews %}<div><p class="mb-1 font-semibold">{% blocktrans with letter=item.letter %}Variant {{ letter }}{% endblocktrans %}</p>{% include "admin/radio_crestin/announcement/push_preview.html" %}</div>{% endfor %}
+    {% else %}
+        {% component "ui/components/callout.html" with heading=lines.0 text=lines.1|default:"—" icon="bell" %}{% endcomponent %}
+    {% endif %}
     <div>
         <p class="font-semibold mb-2">{% trans "Test devices" %}</p>
         <ul class="flex flex-col gap-1">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>

@@ -173,7 +173,9 @@ class AnnouncementAdminPagesTests(TestCase):
             category=AnnouncementCategory.objects.get(slug='prayer').pk,
             action_type='station', action_label='Listen now', station=station.pk, button_style='outline',
             **{'images-TOTAL_FORMS': '0', 'images-INITIAL_FORMS': '0',
-               'images-MIN_NUM_FORMS': '0', 'images-MAX_NUM_FORMS': '1000'},
+               'images-MIN_NUM_FORMS': '0', 'images-MAX_NUM_FORMS': '1000',
+               'push_variants-TOTAL_FORMS': '0', 'push_variants-INITIAL_FORMS': '0',
+               'push_variants-MIN_NUM_FORMS': '0', 'push_variants-MAX_NUM_FORMS': '9'},
         )
         del data['starts_at']
         data.update({'starts_at_0': '2026-11-12', 'starts_at_1': '10:00:00'})
