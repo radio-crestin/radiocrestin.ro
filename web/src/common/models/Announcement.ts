@@ -157,6 +157,8 @@ export interface IAnnouncementsSnapshot extends IAnnouncementsResponse {
   built_at: number;
   /** The station page it was built for; its own announcements lead the card there (stationFirst). */
   station_slug?: string;
+  /** How many of `announcements`, from the first, are that station's own. */
+  lead_count?: number;
 }
 
 export interface IAnnouncementEvent {

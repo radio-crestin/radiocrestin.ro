@@ -88,7 +88,7 @@ const refreshInBackground = async () => {
 /** Rotate mode starts one slide further on the next load (or station change). */
 const advanceRotationIfShown = (snapshot: IAnnouncementsSnapshot, result: PrepaintResult) => {
   if (result.m.h.length + result.d.h.length && snapshot.settings.rotation_mode === "rotate") {
-    useAnnouncementsStore.getState().advanceRotation();
+    useAnnouncementsStore.getState().advanceRotation(decidedView().k);
   }
 };
 
@@ -187,14 +187,14 @@ export const removeAnnouncement = (slug: string) =>
 
 /**
  * "Ascunde" on `slug` in the home card: the whole card leaves until the next page load, so no
- * other announcement takes its place. That load starts on the one after it: with it gone, its
- * place in the order is the next one's.
+ * other announcement takes its place. That load starts on the next one in the order. One of the
+ * station's own, which lead the card on its pages, has no place in it and changes nothing there.
  */
 export const closeCard = (slug: string) => {
-  const { result, removed, preview } = useView.getState();
-  if ((preview ?? decidedFor)?.settings.rotation_mode === "rotate") {
-    const index = decidedView().h.filter((s) => !removed.has(s)).indexOf(slug);
-    if (index >= 0) useAnnouncementsStore.getState().startRotationAt(index);
+  const { result, preview } = useView.getState();
+  const { announcements = [], lead_count = 0 } = preview ?? decidedFor ?? {};
+  if (announcements.findIndex((a) => a.slug === slug) >= lead_count) {
+    useAnnouncementsStore.getState().startRotationFrom(slug);
   }
   cardClosed = true;
   useView.setState({ result: result && withoutCard(result) });

@@ -3,7 +3,7 @@
 // autoplay runs only when nobody is looking at or using the card.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IAnnouncementsSnapshot } from "@/models/Announcement";
-import { autoplaySeconds, pageTarget, rotateFrom } from "@/utils/announcements";
+import { autoplaySeconds, pageTarget, rotateFrom, stationFirst } from "@/utils/announcements";
 import { renderCard } from "./ssr";
 import { autoplayCanRun, type AutoplayState } from "./useAutoplay";
 
@@ -147,7 +147,9 @@ describe('"Ascunde" on the home card', () => {
       };
       renderToStaticMarkup(createElement(Host));
     };
-    return { card, hide, pick: view.decideFor, all: () => view.decidedView().v };
+    const { default: store } = await import("@/store/useAnnouncementsStore");
+    const see = (slug: string) => store.getState().countImpression(slug);
+    return { card, hide, see, pick: view.decideFor, all: () => view.decidedView().v };
   };
 
   it("empties the card, and the next loads show the ones not hidden, each in its turn", async () => {
@@ -176,6 +178,36 @@ describe('"Ascunde" on the home card', () => {
     expect(page.card()).toEqual(["b", "a"]);
     page.hide("b");
     expect((await load(snapshot(abc))).card()).toEqual(["a"]);
+  });
+
+  it("goes on with the one after it, also when others were seen for the last time", async () => {
+    const once = (slug: string) => ({ ...item(slug), max_impressions: 1 });
+    const list = snapshot([once("a"), item("b"), once("c"), item("d"), item("e")]);
+    const page = await load(list);
+    page.see("a");
+    page.see("c");
+    page.hide("b");
+    expect((await load(list)).card()).toEqual(["d", "e"]);
+    expect((await load(list)).card()).toEqual(["e", "d"]);
+  });
+
+  it("goes on with the one after it from a station's page too, whose own ones change no turn", async () => {
+    const all = snapshot([...abc, item("more", "radio-x")]);
+    let page = await load(stationFirst(all, "radio-x"));
+    expect(page.card()).toEqual(["news", "more", "a", "b", "c"]);
+    page.hide("b");
+    page = await load(stationFirst(all, "radio-x"));
+    page.hide("news");
+    expect((await load(all)).card()).toEqual(["c", "a"]);
+  });
+
+  it("stays hidden when a tab opened before it goes on counting", async () => {
+    const first = await load(snapshot(abc));
+    const second = await load(snapshot(abc));
+    first.hide("a");
+    second.see("b");
+    second.pick(snapshot(abc));
+    expect((await load(snapshot(abc))).card()).not.toContain("a");
   });
 
   it("stays away when another station is picked, until a page load", async () => {

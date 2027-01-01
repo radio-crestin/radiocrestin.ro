@@ -28,6 +28,8 @@ export interface AnnouncementsLocalState {
    */
   waited: Record<string, number>;
   rotationCursor: number;
+  /** The home slug the next load starts from (annEligibility), until a load shows the card. */
+  rotationFrom: string | null;
   seen: Record<string, string>;
   /** From Cloudflare via the events API: undefined = never asked, null = unknown. */
   country?: string | null;
@@ -203,7 +205,7 @@ export const isForStation = (a: IAnnouncement, stationSlug: string): boolean =>
 export const stationFirst = (snapshot: IAnnouncementsSnapshot, stationSlug?: string): IAnnouncementsSnapshot => {
   if (!stationSlug) return snapshot;
   const own = snapshot.announcements.filter((a) => isForStation(a, stationSlug));
-  const result = { ...snapshot, station_slug: stationSlug };
+  const result = { ...snapshot, station_slug: stationSlug, lead_count: own.length };
   if (!own.length) return result;
   return {
     ...result,
