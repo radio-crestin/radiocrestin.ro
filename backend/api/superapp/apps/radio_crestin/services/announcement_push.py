@@ -70,6 +70,16 @@ def _firebase_app():
         raise RuntimeError(f'{CREDENTIALS_ENV} is not a valid service account ({type(error).__name__})') from None
 
 
+def sign_in(app):
+    """Signs in to Google when the last sign-in ran out (an hour). Firebase does it by itself in the middle of a batch,
+    where a failure comes after some phones got theirs; done ahead of the batch, it comes before any did."""
+    from google.auth.transport.requests import Request
+
+    credential = app.credential.get_credential()
+    if not credential.valid:
+        credential.refresh(Request())
+
+
 # ---------------------------------------------------------------- audience
 
 HAS_TOKEN = Q(device_fcm_token__isnull=False) & ~Q(device_fcm_token='')

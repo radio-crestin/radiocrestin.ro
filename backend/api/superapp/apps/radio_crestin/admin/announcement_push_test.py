@@ -173,12 +173,12 @@ def _rows(announcement, test, can_pick):
 
 def _waiting(announcement, now):
     """When the winner goes out by itself, or why it won't."""
-    due = announcement_push_test.winner_due_at(announcement.push_test.sent_at, announcement.push_ab_hours)
     if announcement.push_ab_winner != PushWinner.AUTO:
         return {'state': 'manual'}
-    if now > due + announcement_push_test.WINNER_EXPIRES:
+    goes_at = announcement_push_test.winner_goes_at(announcement.push_test, now)
+    if goes_at is None:
         return {'state': 'expired'}
-    return {'state': 'automatic' if announcement.is_live(now) else 'hidden', 'due': short_date(due)}
+    return {'state': 'automatic' if announcement.is_live(now) else 'hidden', 'due': short_date(goes_at)}
 
 
 def context(announcement, can_change):
@@ -200,6 +200,8 @@ def context(announcement, can_change):
     return {
         'announcement': announcement, 'test': test, 'rows': rows, 'clear': clear, 'opened': opened,
         'tested': sum(row['sent'] for row in rows), 'sending': sending,
+        'stopped': sending and (test.queued_at or test.created_at) < now - announcement_push_test.STUCK_AFTER
+        and not announcement_push_test.can_go_on(test, now),
         'waiting': _waiting(announcement, now) if can_pick else None,
         'rest_rate': _rate(test.rest_open_count / test.rest_sent_count if test.rest_sent_count else None),
         # A send that is running counts up by itself; the page asks for the numbers until it ends.

@@ -35,8 +35,9 @@ logger = logging.getLogger(__name__)
 QUIET_FROM, QUIET_TO = 22, 8
 # An automatic winner that couldn't go out (the announcement was hidden) is dropped after this long, not sent later.
 WINNER_EXPIRES = timedelta(days=1)
-# A send without an end after this long is handed to a worker again.
+# A send without an end after this long is handed to a worker again, until it is GOES_ON_FOR old.
 STUCK_AFTER = timedelta(minutes=15)
+GOES_ON_FOR = timedelta(days=1)
 # After this long the phones of a test are forgotten, so the rest can't be told from them any more.
 KEPT = timedelta(days=RETENTION_DAYS)
 SURE = 0.05  # a difference is clear when chance alone gives it less often than this (95% confidence)
@@ -180,6 +181,7 @@ def _send_unsent(test: AnnouncementPushTest):
 
 def _send_next(test, announcement, variant, in_rest, app) -> bool:
     """One batch of a variant's phones; False when none is left."""
+    announcement_push.sign_in(app)  # refused, or no network: it stops here, before this batch is marked
     with transaction.atomic():
         unsent = test.recipients.filter(variant=variant, sent_at__isnull=True)
         batch = {row.token: row for row in unsent.select_for_update(skip_locked=True).order_by('id')[:BATCH_SIZE]}
@@ -190,8 +192,10 @@ def _send_next(test, announcement, variant, in_rest, app) -> bool:
     devices = [Device(id=row.pk, platform=row.platform, token=row.token) for row in batch.values()]
     try:
         result = announcement_push.send_batch(announcement, Content(**variant.content), devices, app)
-    except Exception:  # refused as a whole (the key, the network): none of them went out
-        rows.update(sent_at=None)
+    except Exception:
+        # Firebase sends a batch's messages side by side and raises for all of them when one breaks: the others may
+        # have arrived. So these phones are never sent to again, and aren't counted.
+        rows.update(failed=True)
         raise
     if result.failed:
         AnnouncementPushRecipient.objects.filter(pk__in=[device.id for device in result.failed]).update(failed=True)
@@ -275,14 +279,32 @@ def is_clear(variants) -> bool:
 
 # ---------------------------------------------------------------- the winner
 
+def by_day(moment: datetime) -> datetime:
+    """`moment`, or the next morning when it is at night."""
+    moment = moment.astimezone(DAY_TIME_ZONE)
+    if QUIET_TO <= moment.hour < QUIET_FROM:
+        return moment
+    if moment.hour >= QUIET_FROM:
+        moment += timedelta(days=1)
+    return moment.replace(hour=QUIET_TO, minute=0, second=0, microsecond=0)
+
+
 def winner_due_at(sent_at: datetime, hours: int) -> datetime:
     """When the winner goes out by itself: the hours after the test, never at night."""
-    due = (sent_at + timedelta(hours=hours)).astimezone(DAY_TIME_ZONE)
-    if QUIET_TO <= due.hour < QUIET_FROM:
-        return due
-    if due.hour >= QUIET_FROM:
-        due += timedelta(days=1)
-    return due.replace(hour=QUIET_TO, minute=0, second=0, microsecond=0)
+    return by_day(sent_at + timedelta(hours=hours))
+
+
+def winner_goes_at(test: AnnouncementPushTest, now: datetime) -> Optional[datetime]:
+    """When the winner goes out by itself, seen from `now`: an overdue one at once, or in the morning; None when that
+    is too late. Whether the announcement shows then is the caller's to ask."""
+    due = winner_due_at(test.sent_at, test.announcement.push_ab_hours)
+    goes_at = by_day(max(due, now))
+    return goes_at if goes_at < due + WINNER_EXPIRES else None
+
+
+def can_go_on(test: AnnouncementPushTest, now: datetime) -> bool:
+    """Whether a send that stopped halfway still goes on by itself: while the announcement shows, for a day."""
+    return test.announcement.is_live(now) and now - (test.decided_at or test.created_at) < GOES_ON_FOR
 
 
 def can_pick(test: AnnouncementPushTest, now: Optional[datetime] = None) -> bool:
@@ -330,6 +352,9 @@ def advance(now: Optional[datetime] = None) -> dict:
              .filter(Q(sent_at__isnull=True) | Q(percent__lt=100)).select_related('announcement'))
     for test in tests:
         if test.sent_at is None or test.decided_at is not None:
+            at_night = test.decided_at is not None and not test.decided_by_staff and by_day(now) != now
+            if at_night or not can_go_on(test, now):
+                continue
             stuck = AnnouncementPushTest.objects.filter(pk=test.pk, queued_at__lt=now - STUCK_AFTER)
             if stuck.update(queued_at=now):
                 if test.sent_at is None:
@@ -347,4 +372,4 @@ def _is_due(test: AnnouncementPushTest, now: datetime) -> bool:
     announcement = test.announcement
     if announcement.push_ab_winner != PushWinner.AUTO or not announcement.is_live(now):
         return False
-    return timedelta() <= now - winner_due_at(test.sent_at, announcement.push_ab_hours) <= WINNER_EXPIRES
+    return winner_goes_at(test, now) == now

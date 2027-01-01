@@ -3,7 +3,8 @@ import os
 import random
 from collections import Counter
 from datetime import datetime, timedelta
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
@@ -113,13 +114,36 @@ class ResultTests(SimpleTestCase):
             self.assertEqual(announcement_push_test.winner_due_at(sent, hours), due)
 
 
+    def test_an_overdue_winner_goes_at_once_by_day_in_the_morning_at_night_and_never_a_day_late(self):
+        test = AnnouncementPushTest(
+            announcement=Announcement(push_ab_hours=4), sent_at=datetime(2027, 1, 5, 18, 0, tzinfo=DAY_TIME_ZONE))
+        for now, goes_at in (  # due on the 6th at 8:00
+                ((5, 20, 0), (6, 8, 0)), ((6, 12, 30), (6, 12, 30)), ((6, 21, 59), (6, 21, 59)),
+                ((6, 23, 0), None), ((7, 2, 0), None), ((7, 8, 0), None)):
+            now = datetime(2027, 1, *now, tzinfo=DAY_TIME_ZONE)
+            goes_at = goes_at and datetime(2027, 1, *goes_at, tzinfo=DAY_TIME_ZONE)
+            self.assertEqual(announcement_push_test.winner_goes_at(test, now), goes_at, now)
+
+
+class SignInTests(SimpleTestCase):
+    def test_it_signs_in_only_when_the_last_sign_in_ran_out_and_says_when_it_is_refused(self):
+        credential = MagicMock(valid=True)
+        app = SimpleNamespace(credential=SimpleNamespace(get_credential=lambda: credential))
+        announcement_push.sign_in(app)
+        credential.refresh.assert_not_called()
+        credential.valid, credential.refresh.side_effect = False, TransportError('no network')
+        with self.assertRaises(TransportError):
+            announcement_push.sign_in(app)
+
+
 @override_settings(CACHES=LOCMEM_CACHE)
 class PushTestCase(TestCase):
     def setUp(self):
-        self.fcm = FakeFcm()
+        self.fcm, self.sign_in = FakeFcm(), lambda app: None
         for context in (
                 patch.dict(os.environ, CONFIGURED),
                 patch.object(announcement_push, '_firebase_app', return_value=object()),
+                patch.object(announcement_push, 'sign_in', side_effect=lambda app: self.sign_in(app)),
                 patch.object(messaging, 'send_each_for_multicast', side_effect=lambda *a, **k: self.fcm(*a, **k))):
             context.start()
             self.addCleanup(context.stop)
@@ -207,20 +231,21 @@ class SendTests(PushTestCase):
     def test_a_send_that_stops_halfway_goes_on_with_the_phones_left(self):
         self.make_users(40)
         announcement = self.make_test()
-        fake, calls = self.fcm, []
+        calls = []
 
-        def breaks(message, app=None):
-            calls.append(message)
+        def breaks(app):
+            calls.append(app)
             if len(calls) == 2:
                 raise ConnectionError('no network')
-            return fake(message, app)
 
         with patch.object(announcement_push_test, 'BATCH_SIZE', 4):
-            self.fcm = breaks
+            self.sign_in = breaks
             with self.assertRaises(ConnectionError):
                 send_announcement_push(announcement.pk)
             self.assertIsNone(self.sent_test(announcement).sent_at)
-            self.fcm = fake
+            self.assertEqual(len(self.received()), 4)
+            self.assertEqual(AnnouncementPushRecipient.objects.filter(sent_at=None, failed=False).count(), 16)
+            self.sign_in = lambda app: None
             send_announcement_push(announcement.pk)
         self.assertEqual(len(self.received()), 20)
         self.assertTrue(all(len(titles) == 1 for titles in self.received().values()))
@@ -251,6 +276,9 @@ class SendTests(PushTestCase):
                     self.assertIn('connection dropped', str(error))
         self.assertEqual(failures, [])
         self.assertEqual({token: count for token, count in Counter(reached).items() if count > 1}, {})
+        # The other variant went on; who of the broken batch got it isn't known, so its variant counts none of them.
+        self.assertIsNotNone(self.sent_test(announcement).sent_at)
+        self.assertEqual(sorted(self.variant(announcement, letter).sent_count for letter in 'AB'), [0, 10])
 
     def test_a_phone_with_two_rows_gets_one_notification(self):
         self.make_users(10)
@@ -448,6 +476,26 @@ class WinnerTests(PushTestCase):
                 self.advance(timezone.now() + timedelta(days=3))
                 self.assertEqual(self.received(), {})
 
+    def test_a_stuck_winner_goes_on_by_day_while_the_announcement_shows_for_a_day(self):
+        self.sent(hours_ago=4)
+        test, hour = AnnouncementPushTest.objects.get(), timedelta(hours=1)
+        midnight = (self.noon + timedelta(days=1)).replace(hour=0, minute=0, second=0)
+        pick = {'winner': self.variant(test.announcement, 'B'), 'decided_at': self.noon, 'queued_at': self.noon}
+        for by_staff, now, fields, goes_on in (
+                (False, self.noon + hour, {}, True),
+                (False, self.noon + hour, {'status': 'draft'}, False),
+                (False, self.noon + hour, {'ends_at': self.noon}, False),
+                (False, midnight, {}, False),
+                (True, midnight, {}, True),  # staff sent it: what they started goes on
+                (False, midnight + 8 * hour, {}, True),
+                (True, self.noon + 24 * hour, {}, False)):
+            with self.subTest(by_staff=by_staff, now=now, **fields):
+                AnnouncementPushTest.objects.update(decided_by_staff=by_staff, **pick)
+                Announcement.objects.update(**{'status': 'active', 'ends_at': None, **fields})
+                with patch(f'{TASKS}.send_announcement_push_winner.delay') as delay:
+                    self.assertEqual(announcement_push_test.advance(now), {'picked': 0, 'resumed': int(goes_on)})
+                self.assertEqual(delay.call_count, int(goes_on))
+
     def test_the_phones_are_forgotten_with_the_events_and_the_numbers_stay(self):
         announcement = self.sent(hours_ago=1)
         AnnouncementPushTest.objects.update(created_at=timezone.now() - timedelta(days=181))
@@ -572,6 +620,20 @@ class AdminTests(PushTestCase):
         self.assertContains(page, 'Variant B won: picked by your team.')
         self.assertContains(page, 'It went to the other 20 phones')
         self.assertNotContains(page, pick)
+
+    def test_the_page_says_when_sending_stopped_for_good(self):
+        self.make_users(40)
+        announcement = self.make_test()
+        send_announcement_push(announcement.pk)
+        stopped = 'It goes on by itself only while the announcement is showing'
+        long_ago = timezone.now() - timedelta(minutes=16)
+        for fields in ({'sent_at': None}, {'winner': self.variant(announcement, 'B'), 'decided_at': long_ago}):
+            AnnouncementPushTest.objects.update(**{'sent_at': long_ago, 'queued_at': long_ago, **fields})
+            for status, says in (('active', False), ('draft', True)):
+                with self.subTest(status=status, fields=list(fields)):
+                    Announcement.objects.update(status=status)
+                    page = self.client.get(self.url('push_test', announcement.pk))
+                    (self.assertContains if says else self.assertNotContains)(page, stopped)
 
     def test_what_was_sent_cannot_be_edited(self):
         self.make_users(40)

@@ -20,8 +20,8 @@ A few choices of ours:
 
 - **The split is even within Android and within iPhone**: their open rates differ, so an uneven deal would favor a
   variant.
-- **No winner goes out between 22:00 and 8:00** (Romania's time) by itself: it waits for 8:00. An announcement that is
-  hidden or has ended then sends nothing, and a winner a day late is left for staff to send.
+- **No winner goes out between 22:00 and 8:00** (Romania's time) by itself, overdue or not: it waits for 8:00. An
+  announcement that is hidden or has ended then sends nothing, and a winner a day late is left for staff to send.
 - **The best open rate wins even when the difference isn't clear**: the rest must get one of them, and equals or no
   opens give A. The page says when it may be chance.
 - **A notification is tested once.** What was sent can't be edited after, and there is no "send again".
@@ -30,9 +30,16 @@ A few choices of ours:
 
 `AnnouncementPushRecipient` has a row per phone of the test, written before anything is sent and stamped just before its
 batch goes out. So a phone is in a test once (a unique constraint), a worker that stops halfway leaves phones without
-the notification and never one with two, and the next run goes on with those left (`advance`, every minute, hands a
-send stuck for 15 minutes to a worker again). The phone is its `device_id`, never its `AppUsers` row: that row is
-deleted after a week and made again when the app opens.
+the notification and never one with two, and the next run goes on with those left: `advance`, every minute, hands a
+send stuck for 15 minutes to a worker again, while the announcement shows and for a day at most (an automatic winner
+only by day). Then it stays stopped, and the page says so.
+
+Firebase sends a batch's 500 messages side by side and raises for all of them when one breaks (Google's sign-in, say),
+though others arrived. So we sign in before each batch, where a failure leaves every phone for the next run, and never
+send again to a batch that broke: its phones are marked not delivered and left out of the open rate.
+
+The phone is its `device_id`, never its `AppUsers` row: that row is deleted after a week and made again when the app
+opens.
 
 Who matches is asked again when the winner goes out: new phones are in, phones without a token are out. The rows are
 deleted with the raw events, after 180 days; the counts stay on the variants and the test, and no winner can be sent

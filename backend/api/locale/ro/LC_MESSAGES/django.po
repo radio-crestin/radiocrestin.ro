@@ -15856,6 +15856,11 @@ msgstr "Testul se trimite; telefoane până acum: %(sent)s."
 
 #: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
 #, python-format
+msgid "Sending stopped after %(sent)s phones. It goes on by itself only while the announcement is showing, for a day at most."
+msgstr "Trimiterea s-a oprit; telefoane la care a ajuns: %(sent)s. Continuă automat doar cât timp anunțul este afișat, cel mult o zi."
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
 msgid "Variant %(letter)s won: picked by your team."
 msgstr "A câștigat varianta %(letter)s, aleasă de echipă."
 
