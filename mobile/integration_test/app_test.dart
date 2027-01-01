@@ -1993,7 +1993,7 @@ void main() {
     });
 
     announcementTest(
-        'autoplay stops for good after a swipe, an arrow or "Ascunde", and '
+        'autoplay stops for good after a swipe or an arrow, and '
         'is off with reduced motion', (app) async {
       final items = [
         AnnouncementFixtures.verse(),
@@ -2166,6 +2166,28 @@ void main() {
       await launchWith(app, items, settings: rotate, shown: 2);
       expect(app.showsText(AnnouncementFixtures.verseTitle), isTrue,
           reason: 'after the last, the first; card: ${app.describeCard()}');
+    });
+
+    announcementTest(
+        "\"Ascunde\" on the playing station's own one closes the card too, and "
+        'the next launch starts with the home one that was behind it',
+        (app) async {
+      final items = [
+        AnnouncementFixtures.verse(),
+        AnnouncementFixtures.shareAThon(Stations.alpha.slug),
+        AnnouncementFixtures.concert(),
+      ];
+      const rotate = {'rotation_mode': 'rotate'};
+      await app.tapStation(Stations.alpha);
+      await launchWith(app, items, settings: rotate);
+      expect(app.showsText(AnnouncementFixtures.shareAThonTitle), isTrue,
+          reason: 'its own leads; card: ${app.describeCard()}');
+      await app.tapDismiss();
+      await app.waitFor(() => RadioApp.announcementCard.evaluate().isEmpty,
+          reason: 'the card to close');
+      await launchWith(app, items, settings: rotate, shown: 2);
+      expect(app.showsText(AnnouncementFixtures.verseTitle), isTrue,
+          reason: 'the first home one; card: ${app.describeCard()}');
     });
 
     test("the hide rules agree with the backend's shared cases", (_) async {
