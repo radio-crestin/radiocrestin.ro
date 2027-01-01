@@ -21,7 +21,6 @@ class AnnouncementStore {
   static const startedKey = 'announcements_started';
   static const waitedKey = 'announcements_waited';
   static const rotationCursorKey = 'announcements_rotation_cursor';
-  static const rotationFromKey = 'announcements_rotation_from';
   static const seenKey = 'announcements_seen';
   static const countryKey = 'announcements_country';
   static const previewTokenKey = 'announcements_preview_token';
@@ -175,19 +174,11 @@ class AnnouncementStore {
 
   int get rotationCursor => _prefs.getInt(rotationCursorKey) ?? 0;
 
-  /// The home announcement the next load starts from, or null to start at
-  /// [rotationCursor].
-  String? get rotationFrom => _prefs.getString(rotationFromKey);
+  Future<void> advanceRotationCursor() =>
+      saveRotationCursor(rotationCursor + 1);
 
-  Future<void> saveRotationFrom(String slug) =>
-      _prefs.setString(rotationFromKey, slug);
-
-  /// The card showed, starting at [start]: the next load starts on the one
-  /// after.
-  Future<void> advanceRotation(int start) => Future.wait([
-        _prefs.setInt(rotationCursorKey, start + 1),
-        _prefs.remove(rotationFromKey),
-      ]);
+  Future<void> saveRotationCursor(int cursor) =>
+      _prefs.setInt(rotationCursorKey, cursor);
 
   Map<String, Object?> _readMap(String key) {
     try {
