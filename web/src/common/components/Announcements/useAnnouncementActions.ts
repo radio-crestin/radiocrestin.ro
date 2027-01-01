@@ -5,7 +5,7 @@ import useAnnouncementsStore from "@/store/useAnnouncementsStore";
 import { openAnnouncementPage, openForm } from "@/store/useAnnouncementsUi";
 import { resolveWebAction } from "@/utils/announcements";
 import { shareLink } from "./share";
-import { decidedAnnouncements } from "./view";
+import { closeCard, decidedAnnouncements } from "./view";
 
 /** Runs an action that wasn't triggered by its own link (a whole-card tap). */
 const followAction = (announcement: IAnnouncement, action: IAnnouncementAction | null | undefined) => {
@@ -87,13 +87,16 @@ export default function useAnnouncementActions({ stationSlug = null, positionOf,
     [record, onClicked],
   );
 
+  /** "Ascunde" hides only this one for good: the home card then leaves until the next load, a
+   * station's sheet goes on with the rest. */
   const onDismiss = useCallback(
     (a: IAnnouncement) => {
       useAnnouncementsStore.getState().dismiss(a.slug);
       record(a, "dismissed");
-      remove(a.slug);
+      if (stationSlug === null) closeCard(a.slug);
+      else remove(a.slug);
     },
-    [record, remove],
+    [record, remove, stationSlug],
   );
 
   return { onPrimary, onDismiss, onLink, onImpression, onClicked };

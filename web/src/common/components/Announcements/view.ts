@@ -18,6 +18,7 @@ import {
   toPrepaintData,
   type PrepaintFeed,
   type PrepaintResult,
+  type PrepaintView,
 } from "@/utils/announcementsPrepaint";
 import { useSnapshot } from "./context";
 import { countPlaybacksWith } from "./playbacks";
@@ -44,9 +45,18 @@ const readStored = <T,>(key: string): T | null => {
   }
 };
 
+/** "Ascunde" closed the home card: it stays away until the next page load (closeCard). */
+let cardClosed = false;
+
+/** `result` with nothing in the home card; the station bells stay. */
+const withoutCard = ({ m, d }: PrepaintResult): PrepaintResult => {
+  const strip = (view: PrepaintView): PrepaintView => ({ v: view.v.filter((s) => !view.h.includes(s)), h: [], k: 0 });
+  return { m: strip(m), d: strip(d) };
+};
+
 /** The same computation the pre-paint script ran, for when it couldn't (or for a preview). */
-const computeEligibility = (snapshot: IAnnouncementsSnapshot): PrepaintResult =>
-  annEligibility(
+const computeEligibility = (snapshot: IAnnouncementsSnapshot): PrepaintResult => {
+  const result = annEligibility(
     toPrepaintData(snapshot),
     { ...useAnnouncementsStore.getState(), w: readStored(LEGACY_DISMISSED_KEY) },
     readStored<PrepaintFeed>(FEED_KEY),
@@ -54,6 +64,8 @@ const computeEligibility = (snapshot: IAnnouncementsSnapshot): PrepaintResult =>
     Date.now(),
     Math.random(),
   );
+  return cardClosed ? withoutCard(result) : result;
+};
 
 /** Store the fresh list (it can only remove items, on the next load) and learn the country. */
 const refreshInBackground = async () => {
@@ -76,7 +88,7 @@ const refreshInBackground = async () => {
 /** Rotate mode starts one slide further on the next load (or station change). */
 const advanceRotationIfShown = (snapshot: IAnnouncementsSnapshot, result: PrepaintResult) => {
   if (result.m.h.length + result.d.h.length && snapshot.settings.rotation_mode === "rotate") {
-    useAnnouncementsStore.getState().advanceRotation();
+    useAnnouncementsStore.getState().advanceRotation(decidedView().k);
   }
 };
 
@@ -93,6 +105,12 @@ let decidedFor: IAnnouncementsSnapshot | null = null;
 
 /** The announcements this page view decides on (the preview's, with ?anunturi-preview). */
 export const decidedAnnouncements = () => (useView.getState().preview ?? decidedFor)?.announcements ?? [];
+
+/** What shows at this viewport, as decided (without what left since: `removed`). */
+export const decidedView = (): PrepaintView => {
+  const { result, mobile } = useView.getState();
+  return result?.[mobile ? "m" : "d"] ?? { v: [], h: [], k: 0 };
+};
 
 /** Once per page view, when the first announcements component takes over. */
 const start = (snapshot: IAnnouncementsSnapshot) => {
@@ -122,7 +140,8 @@ const start = (snapshot: IAnnouncementsSnapshot) => {
 
 /**
  * Another station (or the home page) without a page load (RadioApp): decided again, as a new
- * load would, so the home card also moves on to its next announcement.
+ * load would, so the home card also moves on to its next announcement. It isn't a load for a
+ * card closed with "Ascunde", which stays closed.
  */
 const decideAgain = (snapshot: IAnnouncementsSnapshot) => {
   decidedFor = snapshot;
@@ -135,7 +154,7 @@ const decideAgain = (snapshot: IAnnouncementsSnapshot) => {
   countVisit(snapshot, result);
 };
 
-const decideFor = (snapshot: IAnnouncementsSnapshot) => {
+export const decideFor = (snapshot: IAnnouncementsSnapshot) => {
   if (!decidedFor) start(snapshot);
   else if (snapshot !== decidedFor) decideAgain(snapshot);
 };
@@ -165,3 +184,18 @@ export const useAnnouncements = () => {
 /** Takes an announcement out of this page view. */
 export const removeAnnouncement = (slug: string) =>
   useView.setState((s) => ({ removed: new Set(s.removed).add(slug) }));
+
+/**
+ * "Ascunde" on `slug` in the home card: the whole card leaves until the next page load, so no
+ * other announcement takes its place. That load starts on the next one in the order. One of the
+ * station's own, which lead the card on its pages, has no place in it and changes nothing there.
+ */
+export const closeCard = (slug: string) => {
+  const { result, preview } = useView.getState();
+  const { announcements = [], lead_count = 0 } = preview ?? decidedFor ?? {};
+  if (announcements.findIndex((a) => a.slug === slug) >= lead_count) {
+    useAnnouncementsStore.getState().startRotationFrom(slug);
+  }
+  cardClosed = true;
+  useView.setState({ result: result && withoutCard(result) });
+};

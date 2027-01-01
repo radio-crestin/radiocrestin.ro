@@ -62,6 +62,8 @@ export interface PrepaintLocal {
   /** count_on events while it waits (show_after, show_again_after) */
   waited?: Record<string, number>;
   rotationCursor?: number;
+  /** start on this home slug, or the first one after it that may show; before rotationCursor */
+  rotationFrom?: string | null;
   country?: string | null;
   /** the LEGACY_DISMISSED_KEY value; set means the old banner was closed */
   w?: unknown;
@@ -107,8 +109,11 @@ export function annEligibility(
 ): PrepaintResult {
   const view = (vp: string): PrepaintView => {
     let homeCount = 0;
+    let cursor = local.rotationCursor || 0;
     const v = d.i.filter((it) => {
       const s = it.s;
+      // as many show before it: the place of the first one from it on
+      if (s == local.rotationFrom) cursor = homeCount;
       const f = it.f || {};
       const c = local.country;
       // this slug's entry in one of the local maps
@@ -135,8 +140,8 @@ export function annEligibility(
     });
     const h = v.filter((it) => !it.st).map((it) => it.s);
     const n = h.length;
-    // with n = 0 the modulo is NaN, hence the `|| 0`
-    const k = d.r == 1 ? (local.rotationCursor || 0) % n || 0 : d.r == 2 ? (x * n) | 0 : 0;
+    // with n = 0 the modulo is NaN, hence the `|| 0`; past the last one it goes back to the first
+    const k = d.r == 1 ? cursor % n || 0 : d.r == 2 ? (x * n) | 0 : 0;
     return { v: v.map((it) => it.s), h, k };
   };
   return { m: view("m"), d: view("d") };

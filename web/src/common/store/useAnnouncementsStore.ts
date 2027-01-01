@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create, type StateCreator } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { ClickTarget, IAnnouncement } from "@/models/Announcement";
 import {
@@ -22,14 +22,55 @@ interface AnnouncementsStore extends AnnouncementsLocalState {
   countVisit: (announcements: IAnnouncement[], shown: string[]) => void;
   /** A station started playing, for the waits that count playbacks. */
   countPlayback: (announcements: IAnnouncement[], stationSlug: string) => void;
-  advanceRotation: () => void;
+  /** The card showed, starting at this place: the next load starts on the one after. */
+  advanceRotation: (start: number) => void;
+  /** The next load starts on this home announcement, or the first one after it that may show. */
+  startRotationFrom: (slug: string) => void;
   markSeen: (slugs: string[]) => void;
   setCountry: (country: string | null) => void;
 }
 
+const STORE_KEY = "announcements-store";
+
+const readRaw = () => {
+  try {
+    return localStorage.getItem(STORE_KEY);
+  } catch {
+    return null; // storage blocked
+  }
+};
+
+/**
+ * Every change is saved whole, so each one starts from what is saved now: another tab may have
+ * changed it since this one loaded, and an announcement closed there would come back.
+ */
+const onSavedState =
+  (create: StateCreator<AnnouncementsStore>): StateCreator<AnnouncementsStore> =>
+  (set, get, api) => {
+    let known = readRaw();
+    const sync = () => {
+      const raw = readRaw();
+      if (raw === known) return;
+      known = raw;
+      void (api as Partial<typeof useAnnouncementsStore> & typeof api).persist?.rehydrate();
+    };
+    return create(
+      (change) => {
+        sync();
+        set(change as Partial<AnnouncementsStore>);
+        known = readRaw();
+      },
+      () => {
+        sync();
+        return get();
+      },
+      api,
+    );
+  };
+
 const useAnnouncementsStore = create<AnnouncementsStore>()(
   persist(
-    (set, get) => ({
+    onSavedState((set, get) => ({
       dismissed: {},
       impressions: {},
       clicks: {},
@@ -38,6 +79,7 @@ const useAnnouncementsStore = create<AnnouncementsStore>()(
       started: {},
       waited: {},
       rotationCursor: 0,
+      rotationFrom: null,
       seen: {},
       country: undefined,
 
@@ -75,7 +117,9 @@ const useAnnouncementsStore = create<AnnouncementsStore>()(
 
       setCountry: (country) => set({ country }),
 
-      advanceRotation: () => set((state) => ({ rotationCursor: state.rotationCursor + 1 })),
+      advanceRotation: (start) => set({ rotationCursor: start + 1, rotationFrom: null }),
+
+      startRotationFrom: (slug) => set({ rotationFrom: slug }),
 
       markSeen: (slugs) =>
         set((state) => {
@@ -84,11 +128,11 @@ const useAnnouncementsStore = create<AnnouncementsStore>()(
           if (!fresh.length) return state;
           return { seen: { ...state.seen, ...Object.fromEntries(fresh.map((slug) => [slug, now])) } };
         }),
-    }),
+    })),
     {
-      name: "announcements-store",
+      name: STORE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ dismissed, impressions, clicks, afterClicks, started, returns, waited, rotationCursor, seen, country }) => ({
+      partialize: ({ dismissed, impressions, clicks, afterClicks, started, returns, waited, rotationCursor, rotationFrom, seen, country }) => ({
         dismissed,
         impressions,
         clicks,
@@ -97,6 +141,7 @@ const useAnnouncementsStore = create<AnnouncementsStore>()(
         returns,
         waited,
         rotationCursor,
+        rotationFrom,
         seen,
         country,
       }),
