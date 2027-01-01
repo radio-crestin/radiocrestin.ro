@@ -112,7 +112,7 @@ export default function Card({ onSlot }: { onSlot: (state: SlotState) => void })
   const { snapshot, visible, start, remove } = useAnnouncements();
   const items = useMemo(() => homeItems(snapshot).map(withRenderedMarkup), [snapshot]);
   // The visit's sequence: the server's order rotated to begin at the start item (SPEC "Order and
-  // rotation"). It is anchored on that item when the card takes over, so dismissing one later
+  // rotation"). It is anchored on that item when the card takes over, so one leaving later
   // never shifts what comes next.
   const anchorRef = useRef<string | null>(null);
   if (visible && anchorRef.current === null) {

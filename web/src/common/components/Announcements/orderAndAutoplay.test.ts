@@ -1,7 +1,7 @@
 // SPEC "Order and rotation": the server's order is kept, the visit starts at the rotation's item
 // with the rest following in order, paging stops at the ends of that sequence, and the optional
 // autoplay runs only when nobody is looking at or using the card.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IAnnouncementsSnapshot } from "@/models/Announcement";
 import { autoplaySeconds, pageTarget, rotateFrom } from "@/utils/announcements";
 import { renderCard } from "./ssr";
@@ -100,5 +100,99 @@ describe("the card's markup", () => {
     expect(html).not.toContain("ann-stack");
     const [, ...rest] = slides(html);
     for (const [, attrs] of rest) expect(attrs).toContain("display:none");
+  });
+});
+
+describe('"Ascunde" on the home card', () => {
+  const item = (slug: string, station?: string) =>
+    ({ slug, title: slug, dismissible: true, ...(station && { placement: "station", station_slugs: [station] }) });
+  const snapshot = (announcements: object[], rotation_mode = "rotate") =>
+    ({ built_at: 1, settings: { rotation_mode }, announcements }) as unknown as IAnnouncementsSnapshot;
+  const abc = [item("a"), item("b"), item("c"), item("news", "radio-x")];
+
+  beforeEach(() => {
+    const data = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    });
+    const addEventListener = () => {};
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false, addEventListener }), addEventListener, setInterval: () => 0, setTimeout: () => 0 });
+    vi.stubGlobal("document", { addEventListener, visibilityState: "visible" });
+    vi.stubGlobal("location", { search: "", origin: "https://www.radiocrestin.ro" });
+    vi.stubGlobal("navigator", { language: "ro-RO" });
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A page load on the same device: fresh modules, the same localStorage. */
+  const load = async (page: IAnnouncementsSnapshot) => {
+    vi.resetModules();
+    const view = await import("./view");
+    const { default: useActions } = await import("./useAnnouncementActions");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    view.decideFor(page);
+    /** The home card's sequence, from the slide it starts on. */
+    const card = () => {
+      const { h, k } = view.decidedView();
+      return rotateFrom(h, k);
+    };
+    const hide = (slug: string, stationSlug: string | null = null) => {
+      const Host = () => {
+        const actions = useActions({ stationSlug, positionOf: () => 0, remove: view.removeAnnouncement });
+        actions.onDismiss(page.announcements.find((a) => a.slug === slug)!);
+        return null;
+      };
+      renderToStaticMarkup(createElement(Host));
+    };
+    return { card, hide, pick: view.decideFor, all: () => view.decidedView().v };
+  };
+
+  it("empties the card, and the next loads show the ones not hidden, each in its turn", async () => {
+    let page = await load(snapshot(abc));
+    expect(page.card()).toEqual(["a", "b", "c"]);
+    page.hide("a");
+    expect(page.card()).toEqual([]);
+
+    page = await load(snapshot(abc));
+    expect(page.card()).toEqual(["b", "c"]);
+    page.hide("b");
+    expect(page.card()).toEqual([]);
+
+    page = await load(snapshot(abc));
+    expect(page.card()).toEqual(["c"]);
+    page.hide("c");
+    expect((await load(snapshot(abc))).card()).toEqual([]);
+  });
+
+  it("goes on with the one after it when the visitor paged to it first, also from the last", async () => {
+    let page = await load(snapshot(abc));
+    page.hide("c");
+    page = await load(snapshot(abc));
+    expect(page.card()).toEqual(["a", "b"]);
+    page = await load(snapshot(abc));
+    expect(page.card()).toEqual(["b", "a"]);
+    page.hide("b");
+    expect((await load(snapshot(abc))).card()).toEqual(["a"]);
+  });
+
+  it("stays away when another station is picked, until a page load", async () => {
+    const page = await load(snapshot(abc));
+    page.hide("a");
+    page.pick(snapshot(abc));
+    page.pick(snapshot([item("own"), ...abc], "fixed"));
+    expect(page.card()).toEqual([]);
+    expect((await load(snapshot(abc))).card()).toEqual(["b", "c"]);
+  });
+
+  it("leaves the station bells alone, and a station's sheet leaves the card alone", async () => {
+    const page = await load(snapshot(abc));
+    page.hide("news", "radio-x");
+    expect(page.card()).toEqual(["a", "b", "c"]);
+    const other = await load(snapshot([...abc, item("more", "radio-x")]));
+    other.hide("b");
+    expect(other.all()).toEqual(["more"]);
   });
 });

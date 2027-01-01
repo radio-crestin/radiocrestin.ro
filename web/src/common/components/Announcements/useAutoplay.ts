@@ -63,7 +63,7 @@ const useTabHidden = () => {
 
 /**
  * Schedules `advance` while autoplay may run; any pause restarts the full interval. Returns
- * `stop` (call it on a user page or dismiss) and the handlers that mark the card as engaged.
+ * `stop` (call it on a user page) and the handlers that mark the card as engaged.
  */
 export const useAutoplay = (
   { seconds, count, active, onScreen }: Pick<AutoplayState, "seconds" | "count" | "active" | "onScreen">,

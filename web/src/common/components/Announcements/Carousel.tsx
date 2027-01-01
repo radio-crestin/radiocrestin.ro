@@ -30,7 +30,7 @@ const stacked = { "--h": "hidden" } as React.CSSProperties;
 
 /**
  * Animates the viewport from its current height to the new slide's height. Only user actions
- * (swipe, arrow, keyboard, dismiss) call `prepare`, so first paint and hydration never move anything.
+ * (swipe, arrow, keyboard) call `prepare`, so first paint and hydration never move anything.
  */
 const useHeightAnimation = (viewport: React.RefObject<HTMLDivElement | null>, key: string | undefined) => {
   const from = useRef<number | null>(null);
@@ -181,18 +181,6 @@ export default function Carousel({ items, sequence, autoplay, onDismiss, onImpre
     [onPrimary],
   );
 
-  // Dismissing changes the height too: animate it like a navigation.
-  const stopAutoplay = autoplayState.stop;
-  const onDismissAnimated = useCallback(
-    (a: IAnnouncement) => {
-      stopAutoplay();
-      prepareHeight();
-      setEntering(null);
-      onDismiss(a);
-    },
-    [onDismiss, prepareHeight, stopAutoplay],
-  );
-
   // Before takeover the server's first slide shows (data-ann-a), unless the pre-paint style
   // picks another; afterwards only the current slide is displayed.
   // In the autoplay stack the others stay laid out but invisible instead.
@@ -272,7 +260,7 @@ export default function Carousel({ items, sequence, autoplay, onDismiss, onImpre
             active={active === null ? i === 0 : a === current}
             style={slideStyle(a, i)}
             onPrimary={onPrimaryUnlessSwiped}
-            onDismiss={onDismissAnimated}
+            onDismiss={onDismiss}
             onLink={onLink}
           />
         ))}

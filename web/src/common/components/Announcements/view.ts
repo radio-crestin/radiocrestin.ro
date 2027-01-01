@@ -18,6 +18,7 @@ import {
   toPrepaintData,
   type PrepaintFeed,
   type PrepaintResult,
+  type PrepaintView,
 } from "@/utils/announcementsPrepaint";
 import { useSnapshot } from "./context";
 import { countPlaybacksWith } from "./playbacks";
@@ -33,7 +34,7 @@ interface View {
   preview: IAnnouncementsSnapshot | null;
 }
 
-export const useView = create<View>(() => ({ result: null, mobile: false, removed: new Set(), preview: null }));
+const useView = create<View>(() => ({ result: null, mobile: false, removed: new Set(), preview: null }));
 
 /** A JSON value from localStorage, read the way the pre-paint script reads it. */
 const readStored = <T,>(key: string): T | null => {
@@ -104,6 +105,12 @@ let decidedFor: IAnnouncementsSnapshot | null = null;
 
 /** The announcements this page view decides on (the preview's, with ?anunturi-preview). */
 export const decidedAnnouncements = () => (useView.getState().preview ?? decidedFor)?.announcements ?? [];
+
+/** What shows at this viewport, as decided (without what left since: `removed`). */
+export const decidedView = (): PrepaintView => {
+  const { result, mobile } = useView.getState();
+  return result?.[mobile ? "m" : "d"] ?? { v: [], h: [], k: 0 };
+};
 
 /** Once per page view, when the first announcements component takes over. */
 const start = (snapshot: IAnnouncementsSnapshot) => {
@@ -184,9 +191,9 @@ export const removeAnnouncement = (slug: string) =>
  * place in the order is the next one's.
  */
 export const closeCard = (slug: string) => {
-  const { result, mobile, removed, preview } = useView.getState();
+  const { result, removed, preview } = useView.getState();
   if ((preview ?? decidedFor)?.settings.rotation_mode === "rotate") {
-    const index = (result?.[mobile ? "m" : "d"].h ?? []).filter((s) => !removed.has(s)).indexOf(slug);
+    const index = decidedView().h.filter((s) => !removed.has(s)).indexOf(slug);
     if (index >= 0) useAnnouncementsStore.getState().startRotationAt(index);
   }
   cardClosed = true;
