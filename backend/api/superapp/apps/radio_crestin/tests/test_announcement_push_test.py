@@ -11,7 +11,9 @@ from django.contrib.auth.models import Permission
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from firebase_admin import messaging
+from firebase_admin import credentials, delete_app, initialize_app, messaging
+from google.auth import credentials as google_credentials
+from google.auth.exceptions import TransportError
 
 from ..admin import announcement_push_test as push_test_admin
 from ..models import (
@@ -29,6 +31,12 @@ from .test_announcement_admin import form_data
 from .test_announcement_push import CONFIGURED, LOCMEM_CACHE, FakeFcm, make_announcement, make_user
 
 TASKS = 'superapp.apps.radio_crestin.tasks.send_announcement_push'
+real_send = messaging.send_each_for_multicast  # the SDK's own: PushTestCase puts a fake in its place
+
+
+class NoSignIn(credentials.Base):
+    def get_credential(self):
+        return google_credentials.AnonymousCredentials()
 
 
 def phones(android, ios):
@@ -218,6 +226,32 @@ class SendTests(PushTestCase):
         self.assertTrue(all(len(titles) == 1 for titles in self.received().values()))
         self.assertEqual([self.variant(announcement, letter).sent_count for letter in 'AB'], [10, 10])
 
+    def test_phones_a_broken_batch_did_reach_do_not_get_it_again(self):
+        """The SDK sends a batch's messages apart and raises when Google's sign-in fails for one: the others went."""
+        self.make_users(20)
+        announcement = self.make_test(push_ab_percent=100)
+        sdk = initialize_app(NoSignIn(), {'projectId': 'test'}, name='test-broken-batch')
+        self.addCleanup(delete_app, sdk)
+        reached, failures = [], ['token-p7']
+
+        def post(client, method, url, headers=None, json=None):
+            token = json['message']['token']
+            if token in failures:
+                failures.remove(token)
+                raise TransportError('connection dropped')
+            reached.append(token)
+            return {'name': 'projects/test/messages/1'}
+
+        self.fcm = lambda message, app=None: real_send(message, app=sdk)
+        with patch('firebase_admin._http_client.JsonHttpClient.body', autospec=True, side_effect=post):
+            for _run in range(2):  # the second as the beat task hands it on
+                try:
+                    send_announcement_push(announcement.pk)
+                except Exception as error:
+                    self.assertIn('connection dropped', str(error))
+        self.assertEqual(failures, [])
+        self.assertEqual({token: count for token, count in Counter(reached).items() if count > 1}, {})
+
     def test_a_phone_with_two_rows_gets_one_notification(self):
         self.make_users(10)
         make_user('again', token='token-p1')
@@ -387,6 +421,32 @@ class WinnerTests(PushTestCase):
             self.assertEqual(announcement_push_test.advance(self.noon), {'picked': 0, 'resumed': 1})
             self.assertEqual(announcement_push_test.advance(self.noon), {'picked': 0, 'resumed': 0})
         delay.assert_called_once_with(announcement.pk)
+
+    def test_a_winner_overdue_at_night_waits_for_the_morning(self):
+        """It was due by day but couldn't go: the announcement starts at midnight, or staff shorten the wait at night."""
+        announcement = self.sent(hours_ago=0)  # at noon, so due at 16:00
+        midnight = (self.noon + timedelta(days=1)).replace(hour=0, minute=0, second=0)
+        Announcement.objects.filter(pk=announcement.pk).update(starts_at=midnight)
+        for now in (midnight, midnight + timedelta(hours=7, minutes=59)):
+            self.assertEqual(self.advance(now)['picked'], 0, now)
+        self.assertEqual(len(self.received()), 20)
+        self.assertEqual(self.advance(midnight + timedelta(hours=8))['picked'], 1)
+
+    def test_a_stuck_send_does_not_go_on_once_the_announcement_is_hidden_or_over(self):
+        for fields in ({'status': 'draft'}, {'ends_at': timezone.now() - timedelta(hours=1)}):
+            with self.subTest(fields):
+                AppUsers.objects.all().delete()
+                self.make_users(10)
+                announcement = self.make_test(slug=f'hidden-{next(iter(fields))}',
+                                              starts_at=timezone.now() - timedelta(days=1))
+                fake = self.fcm
+                self.fcm = lambda *a, **k: (_ for _ in ()).throw(ConnectionError('no network'))
+                with self.assertRaises(ConnectionError):
+                    send_announcement_push(announcement.pk)
+                self.fcm = fake
+                Announcement.objects.filter(pk=announcement.pk).update(**fields)
+                self.advance(timezone.now() + timedelta(days=3))
+                self.assertEqual(self.received(), {})
 
     def test_the_phones_are_forgotten_with_the_events_and_the_numbers_stay(self):
         announcement = self.sent(hours_ago=1)
