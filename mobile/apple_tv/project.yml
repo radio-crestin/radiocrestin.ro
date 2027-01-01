@@ -55,7 +55,7 @@ targets:
       properties:
         CFBundleDisplayName: Radio Crestin
         # The Top Shelf extension takes the same two (YAML anchors).
-        CFBundleShortVersionString: &tvVersion "1.6.10"
+        CFBundleShortVersionString: &tvVersion "1.6.11"
         CFBundleVersion: &tvBuild "93"
         # No encryption beyond the system's HTTPS, which is exempt, as the
         # iOS app declares: App Store Connect then skips the export
