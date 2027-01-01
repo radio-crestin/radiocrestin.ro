@@ -34,7 +34,7 @@ with "Send this one to the rest" while the rest waits. While a send runs the mod
         {% for item in rows %}
             <li class="grid gap-3 {% if test %}md:grid-cols-2 md:gap-6 md:items-center{% endif %}">
                 <div class="min-w-0">
-                    <p class="mb-1 font-semibold">{% blocktrans with letter=item.letter %}Variant {{ letter }}{% endblocktrans %}{% if item.winner %}{% trans "Winner" as winner %}{% include "ui/components/badge.html" with tone="positive" text=winner icon="check" %}{% elif item.leads %}{% trans "Best so far" as leads %}{% include "ui/components/badge.html" with tone="info" text=leads %}{% endif %}</p>
+                    <p class="mb-1 font-semibold">{% blocktrans with letter=item.letter %}Variant {{ letter }}{% endblocktrans %}{% if item.winner %}{% trans "Winner" as winner %}{% include "ui/components/badge.html" with tone="positive" text=winner icon="check" css="ml-2" %}{% elif item.leads %}{% trans "Best so far" as leads %}{% include "ui/components/badge.html" with tone="info" text=leads css="ml-2" %}{% endif %}</p>
                     {% include "admin/radio_crestin/announcement/push_preview.html" %}
                 </div>
                 {% if test %}

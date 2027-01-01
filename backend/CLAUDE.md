@@ -266,6 +266,9 @@ def extend_superapp_settings(main_settings):
   that listeners see only once staff approve it in Partners › "De aprobat"; the team gets an email per version
   waiting, the owner one per decision; an approved article is never overwritten by the feed. How it works:
   [docs/partner-portal.md#articles-and-announcements-live-once-approved](docs/partner-portal.md#articles-and-announcements-live-once-approved).
+- An announcement's notification can be an A/B test: variants (`AnnouncementPushVariant`) go to an even, random split
+  of a share of the phones, and the best open rate, or the one staff pick, to the rest; each phone once. How it works:
+  [docs/push-ab-tests.md](docs/push-ab-tests.md).
 - A station owner's home in the admin is its own dashboard (partners `dashboard_widgets.py`: listeners, listening
   hours, busiest hours, most played songs) and "Songs" lists what its stations played with plays, listeners and
   reviews (`admin/partner_songs.py`); aggregates only, from the daily roll-ups. How they count:

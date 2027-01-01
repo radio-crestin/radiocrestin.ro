@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from firebase_admin import messaging
 
+from ..admin import announcement_push_test as push_test_admin
 from ..models import (
     Announcement, AnnouncementPushRecipient, AnnouncementPushTest, AnnouncementPushVariant, AppUsers,
 )
@@ -87,6 +88,10 @@ class ResultTests(SimpleTestCase):
         # 100 of 2000 against 130 of 2000: chi-squared 4.152, p = 0.0416.
         chance = announcement_push_test.chance(self.variant('A', 2000, 100), self.variant('B', 2000, 130))
         self.assertAlmostEqual(chance, 0.0416, places=4)
+
+    def test_a_rate_is_rounded(self):
+        self.assertEqual(push_test_admin._rate(65 / 1067), '6.1%')  # 6.09
+        self.assertEqual(push_test_admin._rate(None), '—')
 
     def test_the_winner_waits_for_the_morning(self):
         for sent, hours, due in (
@@ -256,10 +261,12 @@ class OpenTests(PushTestCase):
         self.make_users(20)
         announcement = self.make_test()
         send_announcement_push(announcement.pk)
-        got_b = AnnouncementPushRecipient.objects.filter(variant__letter='B').first()
-        self.open(announcement, got_b.device_id)
+        # The id the app reports is its own (anonymous_id): the phone that token-p7 reaches says "p7".
+        got_b = next(token for token, titles in self.received().items() if titles == ['Starts at 19:00'])
+        device_id = got_b.removeprefix('token-')
+        self.open(announcement, device_id)
         with patch.object(announcement_events, '_first_in_window', return_value=True):  # a minute later
-            self.open(announcement, got_b.device_id)
+            self.open(announcement, device_id)
         self.assertEqual([self.variant(announcement, letter).open_count for letter in 'AB'], [0, 1])
         announcement.refresh_from_db()
         self.assertEqual(announcement.push_opens, 2)  # the announcement's own total counts as before
@@ -351,11 +358,15 @@ class WinnerTests(PushTestCase):
     def test_a_phone_whose_record_was_deleted_and_made_again_is_not_notified_twice(self):
         # delete_old_anonymous_users drops a phone's row after a week; opening the app makes a new one.
         self.sent(hours_ago=4)
+        tested = {token.removeprefix('token-') for token in self.received()}
         AppUsers.objects.all().delete()
         self.make_users(40)
+        for user in AppUsers.objects.all():  # with a new push token too
+            AppUsers.objects.filter(pk=user.pk).update(device_fcm_token=f'new-{user.anonymous_id}')
         self.advance()
-        self.assertEqual(len(self.received()), 40)
-        self.assertTrue(all(len(titles) == 1 for titles in self.received().values()))
+        later = {token.removeprefix('new-') for token in self.received() if token.startswith('new-')}
+        self.assertEqual(len(later), 20)
+        self.assertEqual(later & tested, set())
 
     def test_phones_that_joined_since_get_the_winner_and_those_that_left_do_not(self):
         self.sent(hours_ago=4)

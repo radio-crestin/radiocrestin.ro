@@ -10,6 +10,7 @@ from django.forms.models import BaseInlineFormSet
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 
 from superapp.apps.admin_portal.admin import SuperAppStackedInline
@@ -140,7 +141,7 @@ def plan(announcement, reach):
 # ---------------------------------------------------------------- the module of the record page
 
 def _rate(rate):
-    return '—' if rate is None else f'{rate * 100:.1f}%'
+    return '—' if rate is None else f'{number_format(round(rate * 100, 1), 1)}%'  # number_format alone cuts, never rounds
 
 
 def sent_preview(variant):
