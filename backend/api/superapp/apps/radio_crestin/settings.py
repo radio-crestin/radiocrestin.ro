@@ -129,6 +129,10 @@ def extend_superapp_settings(main_settings):
                 'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.send_scheduled_announcement_pushes',
                 'schedule': crontab(minute='*'),  # Every minute
             },
+            'advance-announcement-push-tests': {
+                'task': 'superapp.apps.radio_crestin.tasks.send_announcement_push.advance_announcement_push_tests',
+                'schedule': crontab(minute='*'),  # Every minute
+            },
         })
 
 

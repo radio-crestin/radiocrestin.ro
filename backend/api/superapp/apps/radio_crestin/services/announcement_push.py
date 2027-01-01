@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import re
+from collections import Counter
 from dataclasses import dataclass
 
 from django.db.models import Count, Q, Value
@@ -28,6 +29,25 @@ class Device:
     id: int
     platform: str
     token: str
+    device_id: str = ''
+
+
+@dataclass(frozen=True)
+class Content:
+    """What a notification shows. Image and color: Android only (the iPhone app has no extension to fetch a picture);
+    subtitle: iPhone only."""
+    title: str
+    body: str = ''
+    image: str = ''
+    subtitle: str = ''
+    color: str = ''
+
+
+@dataclass(frozen=True)
+class BatchResult:
+    sent: list
+    failed: list
+    cleared_tokens: int
 
 
 def is_configured() -> bool:
@@ -48,6 +68,16 @@ def _firebase_app():
     except Exception as error:
         # The message could quote the service-account key: report only the error type.
         raise RuntimeError(f'{CREDENTIALS_ENV} is not a valid service account ({type(error).__name__})') from None
+
+
+def sign_in(app):
+    """Signs in to Google when the last sign-in ran out (an hour). Firebase does it by itself in the middle of a batch,
+    where a failure comes after some phones got theirs; done ahead of the batch, it comes before any did."""
+    from google.auth.transport.requests import Request
+
+    credential = app.credential.get_credential()
+    if not credential.valid:
+        credential.refresh(Request())
 
 
 # ---------------------------------------------------------------- audience
@@ -92,11 +122,12 @@ def matching_devices(announcement: Announcement):
     users = audience(announcement).filter(HAS_TOKEN).order_by('id')
     last_id = 0
     while True:
-        page = list(users.filter(id__gt=last_id).values_list('id', 'platform_key', 'device_fcm_token')[:PAGE_SIZE])
+        page = list(users.filter(id__gt=last_id).values_list(
+            'id', 'platform_key', 'device_fcm_token', 'anonymous_id')[:PAGE_SIZE])
         if not page:
             return
-        for user_id, platform, token in page:
-            yield Device(id=user_id, platform=platform, token=token.strip())
+        for user_id, platform, token, device_id in page:
+            yield Device(id=user_id, platform=platform, token=token.strip(), device_id=device_id)
         last_id = page[-1][0]
 
 
@@ -129,9 +160,19 @@ def notification_body(announcement: Announcement) -> str:
     return announcement.push_body or markdown_to_plain_text(announcement.body_markdown)
 
 
-def _image_url(announcement: Announcement):
-    url = announcement.push_image.url if announcement.push_image else ''
-    return url if url.startswith('https://') else None
+def image_url(image) -> str:
+    """An uploaded image's address as FCM takes it (https only), or ''."""
+    url = image.url if image else ''
+    return url if url.startswith('https://') else ''
+
+
+def content_of(announcement: Announcement) -> Content:
+    """The notification's own content: what everyone gets, and variant A of an A/B test."""
+    return Content(
+        title=notification_title(announcement), body=notification_body(announcement),
+        image=image_url(announcement.push_image), subtitle=announcement.push_subtitle.strip(),
+        color=announcement.push_color,
+    )
 
 
 def push_data(announcement: Announcement) -> dict:
@@ -142,21 +183,23 @@ def push_data(announcement: Announcement) -> dict:
     return data
 
 
-def build_message(announcement: Announcement, tokens):
+def build_message(announcement: Announcement, tokens, content: Content | None = None):
     from firebase_admin import messaging
 
-    image = _image_url(announcement)
+    content = content or content_of(announcement)
+    # Only a subtitle needs iPhone's own alert; without one, iPhone shows the notification's title and text.
+    alert = messaging.ApsAlert(
+        title=content.title, subtitle=content.subtitle, body=content.body) if content.subtitle else None
     return messaging.MulticastMessage(
         tokens=list(tokens),
-        notification=messaging.Notification(
-            title=notification_title(announcement), body=notification_body(announcement), image=image,
-        ),
+        notification=messaging.Notification(title=content.title, body=content.body, image=content.image or None),
         data=push_data(announcement),
         android=messaging.AndroidConfig(
-            notification=messaging.AndroidNotification(channel_id=ANDROID_CHANNEL_ID),
+            notification=messaging.AndroidNotification(channel_id=ANDROID_CHANNEL_ID, color=content.color or None),
         ),
         apns=messaging.APNSConfig(
-            payload=messaging.APNSPayload(aps=messaging.Aps(sound='default', mutable_content=bool(image))),
+            payload=messaging.APNSPayload(
+                aps=messaging.Aps(alert=alert, sound='default', mutable_content=bool(content.image))),
         ),
     )
 
@@ -179,55 +222,64 @@ def send(announcement: Announcement) -> dict:
     """Sends the notification to every device its filters match; records and reports the count."""
     result = _deliver(announcement, matching_devices(announcement))
     Announcement.objects.filter(pk=announcement.pk).update(push_sent_at=timezone.now(), push_sent_count=result['sent'])
-    _capture_sent(announcement, result)
+    capture_sent(announcement, result)
     logger.info('Announcement %s push sent: %s', announcement.slug, result)
     return result
 
 
-def send_test(announcement: Announcement) -> dict:
-    """Sends the notification to the test devices only; nothing is recorded on the announcement."""
-    result = _deliver(announcement, picked_test_devices(announcement))
+def send_test(announcement: Announcement, contents=None) -> dict:
+    """Sends the notification to the test devices only, each of `contents` (an A/B test's variants) when given;
+    nothing is recorded on the announcement. The numbers are per device, not per variant."""
+    for content in contents or [content_of(announcement)]:
+        result = _deliver(announcement, picked_test_devices(announcement), content)
     logger.info('Announcement %s test push sent: %s', announcement.slug, result)
     return result
 
 
-def _deliver(announcement: Announcement, devices) -> dict:
-    """Sends to each device with a token in batches of 500; clears the tokens FCM no longer knows."""
+def unique_phones(devices) -> list:
+    """One device per token, even when several rows share it: the newest row (read by id), with a token."""
+    return list({device.token: device for device in devices if device.token}.values())
+
+
+def send_batch(announcement: Announcement, content: Content, devices, app) -> BatchResult:
+    """Sends one content to at most 500 devices; clears the tokens FCM no longer knows."""
     from firebase_admin import messaging
 
+    message = build_message(announcement, [device.token for device in devices], content)
+    responses = messaging.send_each_for_multicast(message, app=app).responses
+    sent, failed, unregistered_tokens = [], [], []
+    for device, result in zip(devices, responses):
+        (sent if result.success else failed).append(device)
+        if not result.success and isinstance(result.exception, messaging.UnregisteredError):
+            unregistered_tokens.append(device.token)
+    if unregistered_tokens:
+        AppUsers.objects.filter(device_fcm_token__in=unregistered_tokens).update(device_fcm_token=None)
+    return BatchResult(sent, failed, len(unregistered_tokens))
+
+
+def _deliver(announcement: Announcement, devices, content: Content | None = None) -> dict:
+    """Sends to each device with a token in batches of 500."""
     if not is_configured():
         raise RuntimeError(f'Push is not configured: {CREDENTIALS_ENV} is missing.')
 
-    # One message per token, even when several rows share it.
-    devices = list({device.token: device for device in devices if device.token}.values())
+    content = content or content_of(announcement)
     app = _firebase_app()
-    sent = {'android': 0, 'ios': 0, 'other': 0}
-    failed = 0
-    unregistered_tokens = []
-
-    for batch in _batches(devices):
-        response = messaging.send_each_for_multicast(build_message(announcement, [d.token for d in batch]), app=app)
-        for device, result in zip(batch, response.responses):
-            if result.success:
-                sent[device.platform if device.platform in sent else 'other'] += 1
-                continue
-            failed += 1
-            if isinstance(result.exception, messaging.UnregisteredError):
-                unregistered_tokens.append(device.token)
-
-    if unregistered_tokens:
-        AppUsers.objects.filter(device_fcm_token__in=unregistered_tokens).update(device_fcm_token=None)
-
+    sent, failed, cleared_tokens = Counter(), 0, 0
+    for batch in _batches(unique_phones(devices)):
+        result = send_batch(announcement, content, batch, app)
+        sent.update(device.platform for device in result.sent)
+        failed += len(result.failed)
+        cleared_tokens += result.cleared_tokens
     return {
-        'sent': sum(sent.values()),
+        'sent': sent.total(),
         'android': sent['android'],
         'ios': sent['ios'],
         'failed': failed,
-        'cleared_tokens': len(unregistered_tokens),
+        'cleared_tokens': cleared_tokens,
     }
 
 
-def _capture_sent(announcement: Announcement, result: dict):
+def capture_sent(announcement: Announcement, result: dict, **properties):
     track_event(POSTHOG_DISTINCT_ID, 'announcement_push_sent', {
         'announcement_slug': announcement.slug,
         'announcement_category': announcement.category.slug if announcement.category_id else None,
@@ -239,4 +291,5 @@ def _capture_sent(announcement: Announcement, result: dict):
         'failed_count': result['failed'],
         'cleared_tokens': result['cleared_tokens'],
         '$process_person_profile': False,
+        **properties,
     })

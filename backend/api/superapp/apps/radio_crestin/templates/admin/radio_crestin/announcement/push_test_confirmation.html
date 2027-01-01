@@ -1,0 +1,42 @@
+{% load i18n ui unfold humanize %}{% comment %}
+"Start the A/B test": what each variant shows, how the phones are split and when the winner goes out, then what to know
+first (few phones, variants that look the same on one kind of phone, not showing now). The POST with confirm=yes sends.
+{% endcomment %}<input type="hidden" name="confirm" value="yes">
+<div class="flex flex-col gap-4">
+    {% if plan.too_few %}
+        <p class="font-semibold">{% trans "Fewer phones match its filters than there are variants, so there is nothing to compare." %}</p>
+    {% else %}
+        <p class="font-semibold">{% blocktrans with each=plan.per_variant|intcomma count count=plan.previews|length %}{{ count }} variant, each to about {{ each }} phones picked at random.{% plural %}{{ count }} variants, each to about {{ each }} phones picked at random.{% endblocktrans %}</p>
+        <p>{% if not plan.rest %}{% trans "Every phone is in the test, so nobody is left to get a winner." %}{% elif plan.automatic %}{% blocktrans with rest=plan.rest|intcomma when=plan.due %}The one with the best open rate goes to the other {{ rest }} phones on {{ when }}.{% endblocktrans %}{% else %}{% blocktrans with rest=plan.rest|intcomma %}You then pick the one the other {{ rest }} phones get.{% endblocktrans %}{% endif %} {% trans "No phone gets two variants." %}</p>
+    {% endif %}
+    {% if waits_for_start %}
+        <p class="font-semibold">{% blocktrans with when=announcement.starts_at %}It will be sent automatically at the start time, {{ when }}.{% endblocktrans %}</p>
+    {% endif %}
+    {% if announcement.push_sent_at %}
+        {% blocktrans with when=announcement.push_sent_at sent_count=announcement.push_sent_count asvar again %}It was already sent on {{ when }} to {{ sent_count }} phones. Confirming sends it again.{% endblocktrans %}
+        {% component "ui/components/callout.html" with tone="caution" text=again %}{% endcomponent %}
+    {% endif %}
+    {% if not_live %}
+        {% trans "This announcement is not showing right now (inactive or outside its dates), so tapping the notification will find nothing to open." as not_showing %}
+        {% component "ui/components/callout.html" with tone="critical" text=not_showing %}{% endcomponent %}
+    {% endif %}
+    {% if plan.ends_before %}
+        {% trans "The announcement ends before the winner would go out, so the rest won't get it. Shorten the wait or move the end." as ends_before %}
+        {% component "ui/components/callout.html" with tone="caution" text=ends_before %}{% endcomponent %}
+    {% endif %}
+    {% if plan.same_on_iphone %}
+        {% blocktrans with letters=plan.same_on_iphone asvar same %}On iPhones these variants look the same: {{ letters }}. Only Android phones will tell them apart.{% endblocktrans %}
+        {% component "ui/components/callout.html" with text=same %}{% endcomponent %}
+    {% endif %}
+    {% if plan.same_on_android %}
+        {% blocktrans with letters=plan.same_on_android asvar same %}On Android these variants look the same: {{ letters }}. Only iPhones will tell them apart.{% endblocktrans %}
+        {% component "ui/components/callout.html" with text=same %}{% endcomponent %}
+    {% endif %}
+    {% if plan.few_phones and not plan.too_few %}
+        {% trans "With fewer than 1,000 phones per variant, only a big difference can be told from chance." as few %}
+        {% component "ui/components/callout.html" with text=few %}{% endcomponent %}
+    {% endif %}
+    {% for item in plan.previews %}
+        <div><p class="mb-1 font-semibold">{% blocktrans with letter=item.letter %}Variant {{ letter }}{% endblocktrans %}</p>{% include "admin/radio_crestin/announcement/push_preview.html" %}</div>
+    {% endfor %}
+</div>

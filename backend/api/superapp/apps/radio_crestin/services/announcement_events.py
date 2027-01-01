@@ -20,7 +20,7 @@ from django.utils.dateparse import parse_datetime
 
 from ..models import Announcement, AnnouncementEvent, AnnouncementEventTarget, AnnouncementEventType
 from ..models.announcement_events import COUNTER_FIELD_BY_EVENT_TYPE
-from . import youtube_embeds
+from . import announcement_push_test, youtube_embeds
 
 MAX_EVENTS_PER_REQUEST = 100
 MAX_EVENT_AGE = timedelta(hours=24)
@@ -151,6 +151,9 @@ def ingest(payload: dict, *, country: str = '', ip: Optional[str] = None) -> int
     with transaction.atomic():
         saved = AnnouncementEvent.objects.bulk_create(events) + _save_new_dismissals(dismissals)
         _bump_counters(saved)
+        announcement_push_test.record_opens(
+            {event.announcement_id for event in saved if event.type == AnnouncementEventType.PUSH_OPENED},
+            common['device_id'])
     return len(saved)
 
 

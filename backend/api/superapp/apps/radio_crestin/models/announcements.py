@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator, MinValueValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -85,6 +85,12 @@ class AnnouncementStatus(models.TextChoices):
 class PushSchedule(models.TextChoices):
     MANUAL = 'manual', _('Send with the "Send push notification" button')
     AT_START = 'at_start', _('Send automatically at the start time')
+
+
+class PushWinner(models.TextChoices):
+    """Who picks the variant the rest of the phones get, once the A/B test was sent."""
+    AUTO = 'auto', _('By itself: the best open rate')
+    MANUAL = 'manual', _('I pick it from the results')
 
 
 class Announcement(models.Model):
@@ -269,6 +275,21 @@ class Announcement(models.Model):
     push_body = models.CharField(_("Notification text"), max_length=240, blank=True, default='')
     push_image = models.ImageField(
         _("Notification image"), storage=get_public_storage, upload_to='announcements/push/', blank=True, null=True,
+    )
+    push_subtitle = models.CharField(_("Subtitle on iPhone"), max_length=120, blank=True, default='')
+    push_color = models.CharField(
+        _("Accent color on Android"), max_length=7, blank=True, default='', validators=[hex_color_validator],
+    )
+    # The A/B test: these settings and the variants (announcement_push_tests.py); what was sent is the test's own row.
+    push_ab_test = models.BooleanField(_("A/B test"), default=False)
+    push_ab_percent = models.PositiveSmallIntegerField(
+        _("Phones in the test (%)"), default=50, validators=[MinValueValidator(1), MaxValueValidator(100)],
+    )
+    push_ab_winner = models.CharField(
+        _("Winner"), max_length=8, choices=PushWinner.choices, default=PushWinner.AUTO,
+    )
+    push_ab_hours = models.PositiveSmallIntegerField(
+        _("Send the winner after (hours)"), default=4, validators=[MinValueValidator(1), MaxValueValidator(72)],
     )
     push_confirmed_at = models.DateTimeField(
         _("Notification confirmed at"), null=True, blank=True,

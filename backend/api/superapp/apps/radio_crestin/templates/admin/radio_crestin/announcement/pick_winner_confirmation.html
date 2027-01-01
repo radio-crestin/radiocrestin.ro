@@ -1,0 +1,10 @@
+{% load i18n ui unfold humanize %}{% comment %}"Send variant B to the rest": the variant, its numbers so far, and who gets it. The POST with confirm=yes sends.{% endcomment %}<input type="hidden" name="confirm" value="yes">
+<div class="flex flex-col gap-4">
+    <p>{% blocktrans with opened=variant.open_count|intcomma sent=variant.sent_count|intcomma %}In the test, {{ opened }} of {{ sent }} phones opened it.{% endblocktrans %} {% if best.pk != variant.pk and best.open_count %}{% blocktrans with letter=best.letter %}Variant {{ letter }} has a better open rate so far.{% endblocktrans %}{% endif %}</p>
+    <p>{% trans "It goes now to every matching phone that wasn't in the test. This can't be undone." %}</p>
+    {% if not_live %}
+        {% trans "This announcement is not showing right now (inactive or outside its dates), so tapping the notification will find nothing to open." as not_showing %}
+        {% component "ui/components/callout.html" with tone="critical" text=not_showing %}{% endcomponent %}
+    {% endif %}
+    {% include "admin/radio_crestin/announcement/push_preview.html" %}
+</div>

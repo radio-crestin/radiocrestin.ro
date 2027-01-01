@@ -183,7 +183,9 @@ class AdminPageTests(TestCase):
         data = form_data(slug='reminders', hide_preset='clicks_then_impressions', hide_after_clicks='2',
                          impressions_after_click='3', hide_click_target='any', **BUTTON, **{
                              'images-TOTAL_FORMS': '0', 'images-INITIAL_FORMS': '0',
-                             'images-MIN_NUM_FORMS': '0', 'images-MAX_NUM_FORMS': '1000'})
+                             'images-MIN_NUM_FORMS': '0', 'images-MAX_NUM_FORMS': '1000',
+                             'push_variants-TOTAL_FORMS': '0', 'push_variants-INITIAL_FORMS': '0',
+                             'push_variants-MIN_NUM_FORMS': '0', 'push_variants-MAX_NUM_FORMS': '9'})
         del data['starts_at']
         data.update({'starts_at_0': '2026-11-12', 'starts_at_1': '10:00:00'})
         response = self.client.post(reverse('admin:radio_crestin_announcement_add'), data)

@@ -1,0 +1,55 @@
+{% load i18n ui unfold humanize %}{% comment %}
+The "A/B test" module of an announcement's page (admin/announcement_push_test.py context): where the test is, in one or
+two sentences, then a row per variant: what it shows, and once sent its phones, opens and open rate on the same scale,
+with "Send this one to the rest" while the rest waits. The module asks for itself again while a send runs and, less often, while opens come (not
+in a hidden tab: data-ui-live).
+{% endcomment %}<section class="el-module" id="ui-announcement-push-test" aria-labelledby="ui-announcement-push-test-title"{% if refresh_url %} hx-get="{{ refresh_url }}" hx-trigger="every {{ refresh_every }}s" hx-swap="outerHTML" data-ui-live{% endif %}>
+    <div class="el-module-head"><h2 id="ui-announcement-push-test-title">{% trans "A/B test" %}</h2></div>
+    <div class="flex flex-col gap-1 mb-4">
+        {% if queued %}
+            <p class="font-semibold">{% trans "The test is starting…" %}</p>
+        {% elif not test %}
+            {% if at_start %}<p class="font-semibold">{% blocktrans with when=at_start %}Confirmed: it starts by itself on {{ when }}.{% endblocktrans %}</p>{% endif %}
+            <p>{% blocktrans with percent=announcement.push_ab_percent count count=rows|length %}Not sent yet. {{ count }} variant goes to {{ percent }}% of the phones, split evenly.{% plural %}Not sent yet. {{ count }} variants go to {{ percent }}% of the phones, split evenly.{% endblocktrans %}
+            {% if announcement.push_ab_percent < 100 %}{% if automatic %}{% blocktrans with hours=announcement.push_ab_hours count count=announcement.push_ab_hours %}After {{ hours }} hour, the one with the best open rate goes to the rest.{% plural %}After {{ hours }} hours, the one with the best open rate goes to the rest.{% endblocktrans %}{% else %}{% trans "Then you pick the one the rest get." %}{% endif %}{% endif %}</p>
+        {% else %}
+            {% if not test.sent_at %}
+                <p class="font-semibold">{% if stopped %}{% blocktrans with sent=tested|intcomma %}Sending stopped after {{ sent }} phones. It goes on by itself only while the announcement is showing, for a day at most.{% endblocktrans %}{% else %}{% blocktrans with sent=tested|intcomma %}The test is being sent: {{ sent }} phones so far.{% endblocktrans %}{% endif %}</p>
+            {% elif test.decided_at %}
+                <p class="font-semibold">{% if test.decided_by_staff %}{% blocktrans with letter=test.winner.letter %}Variant {{ letter }} won: picked by your team.{% endblocktrans %}{% else %}{% blocktrans with letter=test.winner.letter %}Variant {{ letter }} won: the best open rate.{% endblocktrans %}{% endif %}
+                {% if test.rest_sent_at %}{% blocktrans with sent=test.rest_sent_count|intcomma opened=test.rest_open_count|intcomma rate=rest_rate %}It went to the other {{ sent }} phones; {{ opened }} opened it ({{ rate }}).{% endblocktrans %}{% elif stopped %}{% blocktrans with sent=test.rest_sent_count|intcomma %}Sending stopped after {{ sent }} phones. It goes on by itself only while the announcement is showing, for a day at most.{% endblocktrans %}{% else %}{% blocktrans with sent=test.rest_sent_count|intcomma %}It is being sent to the rest: {{ sent }} phones so far.{% endblocktrans %}{% endif %}</p>
+            {% elif waiting.state == "automatic" %}
+                <p class="font-semibold">{% blocktrans with when=waiting.due percent=test.percent %}Sent to {{ percent }}% of the phones. The best open rate goes to the rest on {{ when }}, or pick one now.{% endblocktrans %}</p>
+            {% elif waiting.state == "manual" %}
+                <p class="font-semibold">{% blocktrans with percent=test.percent %}Sent to {{ percent }}% of the phones. Pick the variant the rest get.{% endblocktrans %}</p>
+            {% elif waiting.state == "hidden" %}
+                <p class="font-semibold">{% blocktrans with percent=test.percent %}Sent to {{ percent }}% of the phones. The announcement isn't showing now, so the winner doesn't go to the rest by itself.{% endblocktrans %}</p>
+            {% elif waiting.state == "expired" %}
+                <p class="font-semibold">{% blocktrans with percent=test.percent %}Sent to {{ percent }}% of the phones. The announcement wasn't showing when the winner was due, so it didn't go out. Pick the variant the rest get.{% endblocktrans %}</p>
+            {% elif test.has_rest %}
+                <p class="font-semibold">{% blocktrans with percent=test.percent %}Sent to {{ percent }}% of the phones. It is too late to send a winner to the rest.{% endblocktrans %}</p>
+            {% else %}
+                <p class="font-semibold">{% trans "Sent to all the phones." %}</p>
+            {% endif %}
+            {% if test.sent_at %}<p class="text-text-2">{% if not opened %}{% trans "Nobody opened it yet." %}{% elif clear %}{% trans "The difference is clear: the best variant beats the others with 95% confidence." %}{% else %}{% trans "The difference may still be chance: too few opens, or too close." %}{% endif %}</p>{% endif %}
+        {% endif %}
+    </div>
+    <ul class="flex flex-col gap-4">
+        {% for item in rows %}
+            <li class="grid gap-3 {% if test %}md:grid-cols-2 md:gap-6 md:items-center{% endif %}">
+                <div class="min-w-0">
+                    <p class="mb-1 font-semibold">{% blocktrans with letter=item.letter %}Variant {{ letter }}{% endblocktrans %}{% if item.winner %}{% trans "Winner" as winner %}{% include "ui/components/badge.html" with tone="positive" text=winner icon="check" css="ml-2" %}{% elif item.leads %}{% trans "Best so far" as leads %}{% include "ui/components/badge.html" with tone="info" text=leads css="ml-2" %}{% endif %}</p>
+                    {% include "admin/radio_crestin/announcement/push_preview.html" %}
+                </div>
+                {% if test %}
+                    <div class="min-w-0">
+                        <p><b class="text-xl el-num">{{ item.rate }}</b> <span class="text-text-2">{% trans "opened it" %}</span></p>
+                        <div class="my-2">{% include "ui/components/bar.html" with percent=item.percent %}</div>
+                        <p class="text-text-2">{% blocktrans with opened=item.opened|intcomma sent=item.sent|intcomma %}{{ opened }} of {{ sent }} phones{% endblocktrans %}</p>
+                        {% if item.pick_url %}<p class="mt-2"><a class="el-btn el-btn-sm" id="ui-push-pick-{{ item.letter }}" href="{{ item.pick_url }}" data-ui-dialog data-ui-size="md" data-no-prefetch>{% blocktrans with letter=item.letter %}Send {{ letter }} to the rest{% endblocktrans %}</a></p>{% endif %}
+                    </div>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+</section>
