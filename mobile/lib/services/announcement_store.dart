@@ -175,7 +175,10 @@ class AnnouncementStore {
   int get rotationCursor => _prefs.getInt(rotationCursorKey) ?? 0;
 
   Future<void> advanceRotationCursor() =>
-      _prefs.setInt(rotationCursorKey, rotationCursor + 1);
+      saveRotationCursor(rotationCursor + 1);
+
+  Future<void> saveRotationCursor(int cursor) =>
+      _prefs.setInt(rotationCursorKey, cursor);
 
   Map<String, Object?> _readMap(String key) {
     try {

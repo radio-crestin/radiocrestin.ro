@@ -8,6 +8,7 @@ class AnnouncementFixtures {
   static const verseSlug = 'e2e-verse';
   static const verseTitle = 'Daily verse on WhatsApp';
   static const concertSlug = 'e2e-concert';
+  static const newestSlug = 'e2e-newest';
   static const concertTitle = 'Christmas concert, live';
   static const concertButton = 'See the program';
   static const pageTitle = 'The Christmas concert program';
@@ -334,7 +335,7 @@ Or open it [on YouTube](https://www.youtube.com/watch?v=dQw4w9WgXcQ) yourself.
   /// Published after the others, first in the list.
   static Map<String, Object?> newest() => {
         ...verse(),
-        'slug': 'e2e-newest',
+        'slug': newestSlug,
         'title': newestTitle,
         'position': 2,
       };
