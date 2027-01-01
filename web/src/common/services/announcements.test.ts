@@ -120,6 +120,12 @@ describe("getAnnouncementsSnapshot", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("reads past the CDN, which may hold a list from before the change that started the build", async () => {
+    const fetchMock = setFetch(async () => makeResponse(200, LIST));
+    await (await freshSnapshot())();
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/announcements\/\?build=\d+$/);
+  });
+
   it("retries a failed read and uses the list once it comes", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => {});
