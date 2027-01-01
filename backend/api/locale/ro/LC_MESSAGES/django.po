@@ -15589,6 +15589,15 @@ msgid "Add at least one variant to compare with the notification, or turn the A/
 msgstr "Adăugați cel puțin o variantă cu care să comparați notificarea sau dezactivați testul A/B."
 
 #: superapp/apps/radio_crestin/admin/announcement_push_test.py
+msgid "Correct the variants below."
+msgstr "Corectați variantele de mai jos."
+
+#: superapp/apps/radio_crestin/admin/announcement_push_test.py
+#, python-format
+msgid "Variant %(letter)s is empty: change at least one thing, or remove it."
+msgstr "Varianta %(letter)s este goală: schimbați cel puțin un lucru sau ștergeți-o."
+
+#: superapp/apps/radio_crestin/admin/announcement_push_test.py
 #: superapp/apps/radio_crestin/models/announcement_push_tests.py
 msgid "Variant"
 msgstr "Variantă"
@@ -19419,6 +19428,10 @@ msgstr "Activ: apare pentru toți cei vizați"
 #: superapp/apps/radio_crestin/models/announcements.py
 msgid "Send with the \"Send push notification\" button"
 msgstr "Trimite cu butonul „Trimite notificarea push”"
+
+#: superapp/apps/radio_crestin/forms/announcement_admin.py
+msgid "Send with the \"Start the A/B test\" button"
+msgstr "Trimite cu butonul „Pornește testul A/B”"
 
 #: superapp/apps/radio_crestin/models/announcements.py
 msgid "Send automatically at the start time"

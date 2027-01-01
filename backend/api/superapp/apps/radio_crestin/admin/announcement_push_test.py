@@ -22,8 +22,10 @@ from ..services import announcement_push, announcement_push_test
 
 # Fewer phones per variant than this: a small difference is often chance, so the send dialog says so.
 FEW_PHONES = 1000
-# How long after it was started the page keeps asking how a send goes.
-REFRESH_FOR = timedelta(hours=1)
+# While a send runs the page asks how it goes every few seconds, for an hour at most; then for new opens every half
+# minute, while most of them come.
+REFRESH_FOR, SEND_EVERY = timedelta(hours=1), 5
+OPENS_FOR, OPENS_EVERY = timedelta(days=7), 30
 
 
 def sent_test(announcement):
@@ -40,14 +42,31 @@ def _look(content, image):
 class PushVariantFormSet(BaseInlineFormSet):
     """With the A/B test on, there is a variant to compare, and each looks different from A and from the others."""
 
+    def full_clean(self):
+        """What is wrong with the variants is said at the switch too: the form opens on its tab, which counts it."""
+        super().full_clean()
+        form = getattr(self.instance, 'edit_form', None)
+        if form is None or not self.is_bound or not self._is_tested() or not self.total_error_count():
+            return
+        if 'push_ab_test' in form.fields:
+            form.add_error('push_ab_test', list(self.non_form_errors()) or _('Correct the variants below.'))
+
+    def _is_tested(self):
+        return self.instance.push_ab_test and self.instance.push_enabled
+
     def clean(self):
         super().clean()
         announcement = self.instance
-        kept = [form for form in self.forms
-                if form not in self.deleted_forms and (form.instance.pk or form.has_changed())]
-        for index, form in enumerate(kept, start=1):
+        kept = [form for form in self.forms if form not in self.deleted_forms]
+        for index, form in enumerate(kept, start=1):  # the letters the page shows (push_variants.js)
             form.instance.letter = chr(ord(ORIGINAL) + index)
-        if any(self.errors) or not announcement.push_ab_test or not announcement.push_enabled:
+        if not self._is_tested():
+            return
+        for form in kept:
+            if not form.instance.pk and not form.has_changed():
+                form.add_error(None, _('Variant %(letter)s is empty: change at least one thing, or remove it.') % {
+                    'letter': form.instance.letter})
+        if any(self.errors):
             return
         original = announcement_push.content_of(announcement)
         seen = {_look(original, str(announcement.push_image or '')): ORIGINAL}
@@ -73,6 +92,9 @@ class PushVariantInline(SuperAppStackedInline):
     fields = ['title', 'body', 'image', 'no_image', 'subtitle', 'color']
     verbose_name = _('Variant')
     verbose_name_plural = _('Variants of the notification (variant A is the notification above)')
+
+    class Media:
+        js = ('radio_crestin/announcements/push_variants.js',)
 
     def get_queryset(self, request):
         return super().get_queryset(request).exclude(letter=ORIGINAL)
@@ -181,31 +203,62 @@ def _waiting(announcement, now):
     return {'state': 'automatic' if announcement.is_live(now) else 'hidden', 'due': short_date(goes_at)}
 
 
+def _waits_for_start(announcement, now):
+    return announcement.push_schedule == PushSchedule.AT_START and announcement.starts_at > now
+
+
+def is_starting(announcement, now=None):
+    """Whether the test was started and no worker took it yet."""
+    now = now or timezone.now()
+    return (sent_test(announcement) is None and announcement.push_sent_at is None
+            and announcement.push_confirmed_at is not None and not _waits_for_start(announcement, now))
+
+
+def stage(announcement):
+    """Where the test is. The module asks for itself with the stage it shows, and once that is over the whole page is
+    drawn again: its header, its button and its counts changed too (AnnouncementAdmin.push_test_view)."""
+    test = sent_test(announcement)
+    if test is None:
+        return 'starting' if is_starting(announcement) else 'ready'
+    if test.sent_at is None:
+        return 'sending'
+    if test.decided_at is None:
+        return 'sent'
+    return 'done' if test.rest_sent_at else 'sending-winner'
+
+
+def _refresh(announcement, now, since, every):
+    """The module's own refresh: {} once nothing changes any more."""
+    if since is None or since < now - (REFRESH_FOR if every == SEND_EVERY else OPENS_FOR):
+        return {}
+    url = reverse('admin:radio_crestin_announcement_push_test', args=(announcement.pk,))
+    return {'refresh_url': f'{url}?stage={stage(announcement)}', 'refresh_every': every}
+
+
 def context(announcement, can_change):
     test, now = sent_test(announcement), timezone.now()
-    refresh_url = reverse('admin:radio_crestin_announcement_push_test', args=(announcement.pk,))
     if test is None:
-        confirmed = None if announcement.push_sent_at else announcement.push_confirmed_at
-        at_start = announcement.push_schedule == PushSchedule.AT_START and announcement.starts_at > now
-        queued = bool(confirmed) and not at_start
+        queued = is_starting(announcement, now)
+        waits = bool(announcement.push_confirmed_at) and not queued and not announcement.push_sent_at
         return {
             'announcement': announcement, 'rows': previews(announcement), 'queued': queued,
-            'at_start': short_date(announcement.starts_at) if confirmed and at_start else '',
+            'at_start': short_date(announcement.starts_at) if waits else '',
             'automatic': announcement.push_ab_winner == PushWinner.AUTO,
-            'refresh_url': refresh_url if queued and confirmed > now - REFRESH_FOR else '',
+            **_refresh(announcement, now, announcement.push_confirmed_at if queued else None, SEND_EVERY),
         }
     can_pick = announcement_push_test.can_pick(test, now)
     rows, clear, opened = _rows(announcement, test, can_pick and can_change)
     sending = test.sent_at is None or bool(test.decided_at and test.rest_sent_at is None)
+    queued_at = test.queued_at or test.created_at
+    runs = sending and queued_at > now - REFRESH_FOR
     return {
         'announcement': announcement, 'test': test, 'rows': rows, 'clear': clear, 'opened': opened,
         'tested': sum(row['sent'] for row in rows), 'sending': sending,
-        'stopped': sending and (test.queued_at or test.created_at) < now - announcement_push_test.STUCK_AFTER
+        'stopped': sending and queued_at < now - announcement_push_test.STUCK_AFTER
         and not announcement_push_test.can_go_on(test, now),
         'waiting': _waiting(announcement, now) if can_pick else None,
         'rest_rate': _rate(test.rest_open_count / test.rest_sent_count if test.rest_sent_count else None),
-        # A send that is running counts up by itself; the page asks for the numbers until it ends.
-        'refresh_url': refresh_url if sending and test.queued_at and test.queued_at > now - REFRESH_FOR else '',
+        **_refresh(announcement, now, queued_at, SEND_EVERY if runs else OPENS_EVERY),
     }
 
 

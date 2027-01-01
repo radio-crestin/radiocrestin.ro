@@ -987,6 +987,17 @@ function onAfterSettle(event) {
   if (pendingFocus && focus(pendingFocus)) pendingFocus = null;
 }
 
+/* A page that loads its content again in place keeps the person's place. The new content goes in before the old one
+ * leaves, and the browser's scroll anchoring follows the old one down, to the page's end. radiocrestin.ro, for
+ * upstream. */
+let place = 0;
+
+function keepPlace(event) {
+  if (!event.detail.target?.matches?.(SELF_REFRESH)) return;
+  if (event.type === "htmx:beforeSwap") place = window.scrollY;
+  else if (window.scrollY !== place) window.scrollTo({ top: place, behavior: "instant" });
+}
+
 function onFailed(event) {
   const target = event.detail.target;
   const container = Object.values(containers).find((c) => c.slot === target);
@@ -1026,6 +1037,8 @@ export function initContainers() {
   document.addEventListener("keydown", onSelect2Escape, true);
   document.addEventListener("focusin", onFocusIn);
   document.addEventListener("htmx:beforeSwap", onBeforeSwap);
+  document.addEventListener("htmx:beforeSwap", keepPlace);
+  document.addEventListener("htmx:afterSwap", keepPlace);
   document.addEventListener("htmx:afterSettle", onAfterSettle);
   document.addEventListener("htmx:responseError", onFailed);
   document.addEventListener("htmx:sendError", onFailed);

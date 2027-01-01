@@ -567,8 +567,70 @@ class AdminTests(PushTestCase):
             variants=[{'title': 'Hello'}, {'title': 'Hello', 'body': 'At 19:00'}])))
         self.assertIn('Add at least one variant', self.errors(self.save()))
         self.assertIn('Enter a hex color', self.errors(self.save(variants=[{'color': 'green'}])))
+        self.assertIn('Variant C is empty', self.errors(self.save(variants=[{'title': 'Hello'}, {}])))
         self.assertFalse(Announcement.objects.filter(slug='concert').exists())
-        self.assertEqual(self.save(push_ab_test=None).status_code, 302)  # off: no variants needed
+        self.assertEqual(self.save(push_ab_test=None, variants=[{}]).status_code, 302)  # off: no variants needed
+
+    def test_what_is_wrong_with_the_variants_shows_on_the_notification_tab(self):
+        for variants, says in (
+                ([], 'Add at least one variant'), ([{}], 'Correct the variants below'),
+                ([{'title': 'Tonight'}], 'Correct the variants below'), ([{'color': 'green'}], 'Correct the variants')):
+            with self.subTest(says=says, variants=variants):
+                page = self.save(variants=variants)
+                self.assertContains(page, "activeFieldsetTab: 'notification'")
+                self.assertIn(says, page.context['adminform'].form.errors['push_ab_test'][0])
+
+    def test_a_zero_is_refused_and_an_empty_number_is_the_default(self):
+        variants = [{'title': 'Hello'}]
+        for field in ('push_ab_percent', 'push_ab_hours'):
+            page = self.save(variants=variants, **{field: '0'})
+            self.assertEqual(page.status_code, 200)
+            self.assertIn('greater than or equal to 1', page.context['adminform'].form.errors[field][0])
+        self.assertEqual(self.save(variants=variants, push_ab_percent='', push_ab_hours='').status_code, 302)
+        saved = Announcement.objects.get(slug='concert')
+        self.assertEqual((saved.push_ab_percent, saved.push_ab_hours), (50, 4))
+        # Off, its fields are hidden: a 0 left in one doesn't hold the form.
+        self.assertEqual(self.save(slug='other', push_ab_test=None, push_ab_percent='0').status_code, 302)
+
+    def test_the_form_calls_the_button_and_the_variants_as_the_page_does(self):
+        test, plain = self.make_test(), make_announcement(slug='plain', push_enabled=True)
+        form = self.client.get(self.url('change', test.pk), {'_edit': 1})
+        # The button, when to send it and the status, which both name it.
+        self.assertContains(form, 'Start the A/B test', count=3)
+        self.assertNotContains(form, 'Send push notification')
+        self.assertContains(form, 'data-variant-title="Variant *"')
+        self.assertContains(form, 'announcements/push_variants.js')
+        self.assertNotContains(self.client.get(self.url('change', plain.pk), {'_edit': 1}), 'Start the A/B test')
+
+    def test_the_page_is_drawn_again_when_the_test_moves_on_and_counts_opens_meanwhile(self):
+        self.make_users(40)
+        announcement = self.make_test()
+        url, long_ago = self.url('push_test', announcement.pk), timezone.now() - timedelta(days=8)
+
+        def moved_on(stage):
+            answer = self.client.get(url, {'stage': stage})
+            if answer.status_code == 204:
+                self.assertIn('ui:saved', answer.headers['HX-Trigger'])
+                return True
+            self.assertContains(answer, 'ui-announcement-push-test')
+            return False
+
+        Announcement.objects.update(push_confirmed_at=timezone.now())
+        self.assertFalse(moved_on('starting'))
+        self.assertContains(self.client.get(url), 'every 5s')
+        page = self.client.get(self.url('change', announcement.pk))
+        self.assertContains(page, 'aria-disabled="true" data-tip="The test is starting…"')
+        send_announcement_push(announcement.pk)
+        self.assertTrue(moved_on('starting'))
+        self.assertFalse(moved_on('sent'))
+        self.assertContains(self.client.get(url), 'every 30s')
+        AnnouncementPushTest.objects.update(winner=self.variant(announcement, 'B'), decided_at=timezone.now())
+        self.assertTrue(moved_on('sent'))
+        self.assertContains(self.client.get(url), 'every 5s')
+        AnnouncementPushTest.objects.update(rest_sent_at=timezone.now())
+        self.assertTrue(moved_on('sending-winner'))
+        AnnouncementPushTest.objects.update(queued_at=long_ago)
+        self.assertNotContains(self.client.get(url), 'hx-get')
 
     def test_the_whole_test_from_the_page(self):
         self.make_users(40)
@@ -591,9 +653,8 @@ class AdminTests(PushTestCase):
         page = self.client.get(self.url('change', announcement.pk))
         self.assertContains(page, 'The test is starting')
         self.assertNotContains(page, 'Not sent yet. 2 variants')
-        self.assertContains(page, f'hx-get="{self.url("push_test", announcement.pk)}"')
+        self.assertContains(page, f'hx-get="{self.url("push_test", announcement.pk)}?stage=starting"')
         send_announcement_push(announcement.pk)
-        self.assertNotContains(self.client.get(self.url('push_test', announcement.pk)), 'hx-get')
         self.assertEqual(len(self.received()), 20)
         for row in AnnouncementPushRecipient.objects.filter(variant__letter='B')[:3]:
             self.open(announcement, row.device_id)

@@ -25,7 +25,7 @@ from unfold.decorators import display
 
 from superapp.apps.admin_portal.admin import SuperAppModelAdmin, SuperAppTabularInline
 from superapp.apps.admin_portal.sites import superapp_admin_site
-from superapp.apps.admin_portal.ui import crumbs, record
+from superapp.apps.admin_portal.ui import containers, crumbs, record
 from superapp.apps.admin_portal.ui.pages import Action, DetailCard, DetailRow, MenuItem, QuickFilter, Stat
 from superapp.apps.admin_portal.ui.record import DetailSection, time_html
 from superapp.apps.admin_portal.ui.record_actions import ObjectAction
@@ -48,6 +48,7 @@ STATE_TEXT = {
 # The card's icon (models ICON_NAMES) as the theme's icon in the list, where the theme has one.
 ICONS = {'calendar': 'calendar', 'heart': 'heart', 'star': 'star', 'bell': 'bell', 'info': 'info',
          'warning': 'warning', 'play': 'play', 'bible': 'book'}
+START_TEST = _('Start the A/B test')
 ALREADY_TESTED = _('It was sent as an A/B test: each phone gets it once. To send another, make a new announcement.')
 NOTHING_TO_PICK = _('The rest already got a winner, or there is no rest to send it to.')
 NOT_CONFIGURED = _('Push is not configured: set FIREBASE_SERVICE_ACCOUNT_JSON to send notifications.')
@@ -513,7 +514,11 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         else:
             reason_to_send = reason
             if announcement_push_test.is_on(obj):
-                label = _('Start the A/B test')
+                label = START_TEST
+                # Later than that no worker took it: it can be started again.
+                if push_test_admin.is_starting(obj) and (
+                        obj.push_confirmed_at > timezone.now() - announcement_push_test.STUCK_AFTER):
+                    reason_to_send = reason or _('The test is starting…')
         test_reason = reason or (None if obj.test_devices.exists() else _('Pick the test devices in Notification first.'))
         return [
             ObjectAction(label, send_url, kind='primary' if fresh else 'secondary', container='dialog', icon='send',
@@ -522,6 +527,16 @@ class AnnouncementAdmin(SuperAppModelAdmin):
                          group=_('Notification'), disabled_reason=test_reason),
             *rest,
         ]
+
+    def get_actions_detail(self, request, object_id):
+        """The edit form's buttons: an A/B test's is called as on its page."""
+        actions = super().get_actions_detail(request, object_id)
+        announcement = Announcement.objects.select_related('push_test').filter(pk=object_id).first()
+        if announcement and push_test_admin.sent_test(announcement) is None and announcement_push_test.is_on(announcement):
+            for action in actions:
+                if action.action_name.endswith('_send_push_notification'):
+                    action.description = START_TEST
+        return actions
 
     def results_view(self, request, object_id):
         """The Results module, loaded after the record page (counting unique devices reads the raw events)."""
@@ -670,10 +685,13 @@ class AnnouncementAdmin(SuperAppModelAdmin):
     # ------------------------------------------------------------ A/B test
 
     def push_test_view(self, request, object_id):
-        """The A/B test module by itself: it asks for its numbers again while a send runs."""
+        """The A/B test module by itself: it asks for its numbers again while a send runs and while opens come. Once
+        the test moved on from the stage the page shows (?stage=), the whole page is drawn again instead."""
         announcement = get_object_or_404(Announcement.objects.select_related('push_test'), pk=object_id)
         if not self.has_view_permission(request, announcement):
             raise PermissionDenied
+        if request.GET.get('stage', push_test_admin.stage(announcement)) != push_test_admin.stage(announcement):
+            return containers.saved()
         response = HttpResponse(push_test_admin.module(
             announcement, self.has_change_permission(request, announcement), request))
         response['Cache-Control'] = 'private, no-store'
@@ -702,7 +720,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
                 not_live=not announcement.is_live())
         if not announcement_push_test.pick(test, variant, by_staff=True):
             return confirm.refused(self, request, object_id, NOTHING_TO_PICK)
-        return confirm.done(self, request, announcement, _('The variant is being sent to the rest.'), shown=True)
+        return confirm.done(self, request, announcement, _('The variant is being sent to the rest.'))
 
     @shows_own_page
     @unfold.decorators.action(description=_('Send push notification'), permissions=['change'])
@@ -727,7 +745,7 @@ class AnnouncementAdmin(SuperAppModelAdmin):
         if announcement_push_test.is_on(announcement):
             plan = push_test_admin.plan(announcement, reach)
             return confirm.confirm(
-                self, request, announcement, title=_('Start the A/B test'), size='md', cautious=True,
+                self, request, announcement, title=START_TEST, size='md', cautious=True,
                 submit=(_('Confirm for the start time') if waits else _('Start the test'))
                 if waits or not plan['too_few'] else None,
                 template='admin/radio_crestin/announcement/push_test_confirmation.html',

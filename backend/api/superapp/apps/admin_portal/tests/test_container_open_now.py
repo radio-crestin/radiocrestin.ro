@@ -1,6 +1,7 @@
-"""Two container rules (containers.js, checked in the built ui.js; radiocrestin.ro, for upstream): a link marked
+"""Three container rules (containers.js, checked in the built ui.js; radiocrestin.ro, for upstream): a link marked
 data-ui-open-now opens its container as the page loads and its address param leaves the address; a drawer opened
-from inside the dialog takes the dialog's place (a review's "Change details")."""
+from inside the dialog takes the dialog's place (a review's "Change details"); a page that loads its content again
+after a save stays where the person was."""
 
 import re
 from pathlib import Path
@@ -24,3 +25,10 @@ class ContainerOpenNowScriptTests(SimpleTestCase):
     def test_a_drawer_opened_from_the_dialog_closes_the_dialog(self):
         self.assertRegex(self.js, r'if\(\w+==="drawer"\)\{[^}]*\.open&&\w+\.opener&&\w+\.slot\.contains\(\w+\.opener\)'
                                   r'&&\w+\.close\(\{refocus:!1\}\)')
+
+    def test_a_page_that_loads_its_content_again_keeps_the_place(self):
+        match = re.search(r'function ([\w$]+)\(\w+\)\{[^{}]*"htmx:beforeSwap"\?[\w$]+=window\.scrollY:[^{}]*'
+                          r'window\.scrollTo\(\{top:[\w$]+,behavior:"instant"\}\)', self.js)
+        self.assertIsNotNone(match, "nothing keeps the place in ui.js")
+        for event in ("htmx:beforeSwap", "htmx:afterSwap"):
+            self.assertIn(f'document.addEventListener("{event}",{match.group(1)})', self.js)

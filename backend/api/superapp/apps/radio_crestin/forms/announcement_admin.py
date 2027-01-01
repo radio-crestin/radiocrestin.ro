@@ -9,7 +9,10 @@ from unfold.widgets import (
     UnfoldAdminCheckboxSelectMultipleWidget, UnfoldAdminRadioSelectWidget, UnfoldAdminTextareaWidget,
 )
 
-from ..models import ActionType, Announcement, ButtonStyle, CountOn, HideClickTarget, Placement, TargetPlatform
+from ..models import (
+    ActionType, Announcement, ButtonStyle, CountOn, HideClickTarget, Placement, PushSchedule, TargetPlatform,
+)
+from ..services import announcement_push_test
 from ..services.announcement_icons import ImageRejected, clean_icon
 
 ICON_REJECTIONS = {
@@ -165,7 +168,14 @@ class AnnouncementAdminForm(forms.ModelForm):
         if 'hide_preset' in self.fields:  # the record page reads the preset's words (admin_portal's ui_value)
             self.fields['hide_preset'].ui_read = lambda value: dict(HidePreset.CHOICES).get(value, value)
 
+        if 'push_schedule' in self.fields and self.instance.pk and announcement_push_test.is_on(self.instance):
+            # The button at the top is called so then (AnnouncementAdmin.get_actions_detail).
+            self.fields['push_schedule'].choices = [
+                (value, _('Send with the "Start the A/B test" button') if value == PushSchedule.MANUAL else label)
+                for value, label in PushSchedule.choices]
         self._lock_sent_test()
+        # An error in the variants, a form of their own, shows on the Notification tab too (PushVariantFormSet).
+        self.instance.edit_form = self
 
     def _lock_sent_test(self):
         """Once the A/B test was sent its notification stays as it was sent; who picks the winner can change until one
@@ -206,9 +216,11 @@ class AnnouncementAdminForm(forms.ModelForm):
         return data
 
     def _apply_push_defaults(self, data):
-        """A form without the A/B test's fields, or with one left empty while hidden, keeps the defaults."""
-        for name in ('push_ab_percent', 'push_ab_hours', 'push_ab_winner'):
-            if name in self.fields and not data.get(name) and name not in self.errors:
+        """A form without the A/B test's fields, or with one left empty, keeps the defaults. A typed 0 is refused as any
+        other number out of range (the model's), unless the test is off and its fields are hidden."""
+        empty = (None, '') if data.get('push_ab_test') else (None, '', 0)
+        for name in OPTIONAL_PUSH:
+            if name in self.fields and data.get(name) in empty and name not in self.errors:
                 data[name] = Announcement._meta.get_field(name).default
 
     def _apply_hide_preset(self, data):

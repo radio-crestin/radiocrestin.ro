@@ -1,8 +1,9 @@
 {% load i18n ui unfold humanize %}{% comment %}
 The "A/B test" module of an announcement's page (admin/announcement_push_test.py context): where the test is, in one or
 two sentences, then a row per variant: what it shows, and once sent its phones, opens and open rate on the same scale,
-with "Send this one to the rest" while the rest waits. While a send runs the module asks for itself again.
-{% endcomment %}<section class="el-module" id="ui-announcement-push-test" aria-labelledby="ui-announcement-push-test-title"{% if refresh_url %} hx-get="{{ refresh_url }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+with "Send this one to the rest" while the rest waits. The module asks for itself again while a send runs and, less often, while opens come (not
+in a hidden tab: data-ui-live).
+{% endcomment %}<section class="el-module" id="ui-announcement-push-test" aria-labelledby="ui-announcement-push-test-title"{% if refresh_url %} hx-get="{{ refresh_url }}" hx-trigger="every {{ refresh_every }}s" hx-swap="outerHTML" data-ui-live{% endif %}>
     <div class="el-module-head"><h2 id="ui-announcement-push-test-title">{% trans "A/B test" %}</h2></div>
     <div class="flex flex-col gap-1 mb-4">
         {% if queued %}
@@ -45,7 +46,7 @@ with "Send this one to the rest" while the rest waits. While a send runs the mod
                         <p><b class="text-xl el-num">{{ item.rate }}</b> <span class="text-text-2">{% trans "opened it" %}</span></p>
                         <div class="my-2">{% include "ui/components/bar.html" with percent=item.percent %}</div>
                         <p class="text-text-2">{% blocktrans with opened=item.opened|intcomma sent=item.sent|intcomma %}{{ opened }} of {{ sent }} phones{% endblocktrans %}</p>
-                        {% if item.pick_url %}<p class="mt-2"><a class="el-btn el-btn-sm" href="{{ item.pick_url }}" data-ui-dialog data-ui-size="md" data-no-prefetch>{% blocktrans with letter=item.letter %}Send {{ letter }} to the rest{% endblocktrans %}</a></p>{% endif %}
+                        {% if item.pick_url %}<p class="mt-2"><a class="el-btn el-btn-sm" id="ui-push-pick-{{ item.letter }}" href="{{ item.pick_url }}" data-ui-dialog data-ui-size="md" data-no-prefetch>{% blocktrans with letter=item.letter %}Send {{ letter }} to the rest{% endblocktrans %}</a></p>{% endif %}
                     </div>
                 {% endif %}
             </li>

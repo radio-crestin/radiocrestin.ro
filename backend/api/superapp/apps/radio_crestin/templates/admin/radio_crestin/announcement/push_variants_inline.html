@@ -1,2 +1,3 @@
 {% comment %}The variants of an announcement's notification (admin/announcement_push_test.py PushVariantInline): Unfold's
-stacked inline, shown while the form's "A/B test" switch is on.{% endcomment %}<div x-show="push_enabled && push_ab_test">{% include "admin/edit_inline/stacked.html" %}</div>
+stacked inline, shown while the form's "A/B test" switch is on. Each is headed by its letter (push_variants.js).
+{% endcomment %}{% load i18n %}<div x-show="push_enabled && push_ab_test" data-variant-title="{% blocktrans with letter="*" %}Variant {{ letter }}{% endblocktrans %}">{% include "admin/edit_inline/stacked.html" %}</div>
