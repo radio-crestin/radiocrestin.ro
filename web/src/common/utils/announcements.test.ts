@@ -40,6 +40,7 @@ const emptyState = (extra: Partial<AnnouncementsLocalState> = {}): Announcements
   started: {},
   waited: {},
   rotationCursor: 0,
+  rotationFrom: null,
   seen: {},
   ...extra,
 });

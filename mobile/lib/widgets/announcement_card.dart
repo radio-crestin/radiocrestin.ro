@@ -494,7 +494,10 @@ class _Slide extends StatelessWidget {
   }
 
   void _onDismiss() {
-    unawaited(service.dismiss(item, position, station: station));
+    // Hidden in the station's sheet, it leaves the home card alone.
+    final inStationSheet = station != null && !stationTile;
+    unawaited(service.dismiss(item, position,
+        station: station, closesCard: !inStationSheet));
     onDone?.call();
   }
 

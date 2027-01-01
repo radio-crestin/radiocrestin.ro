@@ -14,7 +14,7 @@ is not set is left out, so older clients see exactly what they saw before.
 
 | Key | Values | Meaning |
 |---|---|---|
-| `dismissible` | `true` / `false` | Can be closed; closing hides it for good on that device. |
+| `dismissible` | `true` / `false` | Can be closed; closing hides it for good on that device. On the home card, closing one also takes the whole card away until the next load (website: a page load; app: a launch or a pull-to-refresh), which starts with the one after it. |
 | `max_impressions` | absent or ≥ 1 | Hide it once it was shown this many times on the device. |
 | `hide_after_clicks` | absent or ≥ 1 | Hide it once it was clicked this many times on the device (1: after the first click). |
 | `impressions_after_click` | absent or ≥ 1 | Only with `hide_after_clicks`: after those clicks, show it this many more times as a reminder, then hide it. Absent: hide right after the click. |

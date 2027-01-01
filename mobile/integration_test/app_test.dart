@@ -1993,7 +1993,7 @@ void main() {
     });
 
     announcementTest(
-        'autoplay stops for good after a swipe, an arrow or "Ascunde", and '
+        'autoplay stops for good after a swipe or an arrow, and '
         'is off with reduced motion', (app) async {
       final items = [
         AnnouncementFixtures.verse(),
@@ -2020,11 +2020,6 @@ void main() {
         dispatcher.clearAccessibilityFeaturesTestValue();
       }
 
-      // Last: the closed announcement stays closed.
-      await launchWith(app, items, settings: autoplay);
-      await app.tapDismiss();
-      await app.waitFor(() => app.showsPosition('1 din 2'), reason: 'closed');
-      await expectStays(app, '1 din 2', reason: 'stopped by "Ascunde"');
     });
 
     announcementTest(
@@ -2084,22 +2079,57 @@ void main() {
           reason: 'Home with the card, after the page');
     });
 
-    announcementTest('"Ascunde" hides an announcement for good', (app) async {
-      await showAnnouncements(app);
+    announcementTest(
+        '"Ascunde" hides one announcement for good and closes the card: the '
+        'next one comes at the next launch or pull-to-refresh', (app) async {
+      Future<void> hideAndExpectNoCard() async {
+        await app.tapDismiss();
+        await app.waitFor(() => RadioApp.announcementCard.evaluate().isEmpty,
+            reason: 'the card to close, with others left to show');
+      }
 
-      await app.tapDismiss();
-      await app.waitFor(() => app.showsText(AnnouncementFixtures.concertTitle),
-          reason: 'the next announcement after hiding the first');
-      await app.tapDismiss();
-      await app.waitFor(() => RadioApp.announcementCard.evaluate().isEmpty,
-          reason: 'the card to go once both are hidden');
+      final items = [
+        AnnouncementFixtures.verse(),
+        AnnouncementFixtures.concert(),
+        AnnouncementFixtures.newest(),
+      ];
+      const rotate = {'rotation_mode': 'rotate'};
+      await launchWith(app, items, settings: rotate);
+      expect(app.showsText(AnnouncementFixtures.verseTitle), isTrue);
+      await hideAndExpectNoCard();
+
+      // Neither another station nor the list read again (a return to the
+      // app) is a load.
+      await app.tapStation(Stations.beta);
+      await GetIt.instance<AnnouncementsService>().refresh();
+      await app.pumpFor(const Duration(seconds: 2));
+      await app.scrollToTop();
+      expect(RadioApp.announcementCard, findsNothing,
+          reason: 'nothing takes its place before the next load');
+
+      await app.pullToRefresh();
+      await app.waitFor(
+          () =>
+              app.showsPosition('1 din 2') &&
+              app.showsText(AnnouncementFixtures.concertTitle),
+          reason: 'the next one after a pull; card: ${app.describeCard()}');
+      await hideAndExpectNoCard();
+
+      await app.coldStartAnnouncements();
+      await app.waitFor(() => app.showsText(AnnouncementFixtures.newestTitle),
+          reason: 'the last one at the next launch');
+      expect(app.showsPosition('1 din 1'), isFalse, reason: 'it is alone');
+      await hideAndExpectNoCard();
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
       expect(
         prefs.getStringList('announcements_dismissed'),
-        containsAll(
-            [AnnouncementFixtures.verseSlug, AnnouncementFixtures.concertSlug]),
+        unorderedEquals([
+          AnnouncementFixtures.verseSlug,
+          AnnouncementFixtures.concertSlug,
+          AnnouncementFixtures.newestSlug,
+        ]),
         reason: 'the hidden slugs are saved on the device',
       );
 
@@ -2112,9 +2142,83 @@ void main() {
               server.announcementEvents
                   .where((e) => e['type'] == 'dismissed')
                   .length ==
-              2,
-          reason: 'both dismissals to reach the backend',
+              3,
+          reason: 'the three dismissals to reach the backend',
           timeout: const Duration(seconds: 15));
+    });
+
+    announcementTest(
+        'after "Ascunde" on one the listener paged to, the next launch goes '
+        'on with the one after it', (app) async {
+      final items = [
+        AnnouncementFixtures.verse(),
+        AnnouncementFixtures.concert(),
+        AnnouncementFixtures.newest(),
+      ];
+      const rotate = {'rotation_mode': 'rotate'};
+      await launchWith(app, items, settings: rotate);
+      await app.tapKey('announcement-next');
+      await app.tapKey('announcement-next');
+      await app.waitFor(() => app.showsPosition('3 din 3'), reason: 'the last');
+      await app.tapDismiss();
+      await app.waitFor(() => RadioApp.announcementCard.evaluate().isEmpty,
+          reason: 'the card to close');
+      await launchWith(app, items, settings: rotate, shown: 2);
+      expect(app.showsText(AnnouncementFixtures.verseTitle), isTrue,
+          reason: 'after the last, the first; card: ${app.describeCard()}');
+    });
+
+    for (final (gone, rule, left) in [
+      ('was seen for the last time', {'max_impressions': 1}, 2),
+      ('left after its seconds', {'hide_after_seconds': 2}, 3),
+    ]) {
+      announcementTest(
+          'after "Ascunde", the next launch goes on with the one after it, '
+          'also when the one before it $gone', (app) async {
+        final items = [
+          {...AnnouncementFixtures.verse(), ...rule},
+          AnnouncementFixtures.concert(),
+          AnnouncementFixtures.newest(),
+          AnnouncementFixtures.poll(),
+        ];
+        const rotate = {'rotation_mode': 'rotate'};
+        await launchWith(app, items, settings: rotate);
+        await app.pumpFor(const Duration(seconds: 4));
+        if (!app.showsText(AnnouncementFixtures.concertTitle)) {
+          await app.tapKey('announcement-next');
+        }
+        await app.waitFor(
+            () => app.showsText(AnnouncementFixtures.concertTitle),
+            reason: 'the second; card: ${app.describeCard()}');
+        await app.tapDismiss();
+        await app.waitFor(() => RadioApp.announcementCard.evaluate().isEmpty,
+            reason: 'the card to close');
+        await launchWith(app, items, settings: rotate, shown: left);
+        expect(app.showsText(AnnouncementFixtures.newestTitle), isTrue,
+            reason: 'the third; card: ${app.describeCard()}');
+      });
+    }
+
+    announcementTest(
+        "\"Ascunde\" on the playing station's own one closes the card too, and "
+        'the next launch starts with the home one that was behind it',
+        (app) async {
+      final items = [
+        AnnouncementFixtures.verse(),
+        AnnouncementFixtures.shareAThon(Stations.alpha.slug),
+        AnnouncementFixtures.concert(),
+      ];
+      const rotate = {'rotation_mode': 'rotate'};
+      await app.tapStation(Stations.alpha);
+      await launchWith(app, items, settings: rotate);
+      expect(app.showsText(AnnouncementFixtures.shareAThonTitle), isTrue,
+          reason: 'its own leads; card: ${app.describeCard()}');
+      await app.tapDismiss();
+      await app.waitFor(() => RadioApp.announcementCard.evaluate().isEmpty,
+          reason: 'the card to close');
+      await launchWith(app, items, settings: rotate, shown: 2);
+      expect(app.showsText(AnnouncementFixtures.verseTitle), isTrue,
+          reason: 'the first home one; card: ${app.describeCard()}');
     });
 
     test("the hide rules agree with the backend's shared cases", (_) async {
@@ -2449,6 +2553,36 @@ void main() {
       await app.pumpFor(const Duration(seconds: 1));
       expect(app.findsKey('station-announcements-bell'), isTrue,
           reason: 'the bell stays');
+    });
+
+    announcementTest(
+        "\"Ascunde\" in a station's sheet hides that one alone: the sheet and "
+        'the home card go on with the rest', (app) async {
+      final news = AnnouncementFixtures.stationNews(Stations.alpha.slug);
+      await app.tapStation(Stations.alpha);
+      await launchWith(app, [
+        AnnouncementFixtures.verse(),
+        news,
+        AnnouncementFixtures.shareAThon(Stations.alpha.slug),
+      ]);
+      await app.tapKey('station-announcements-bell');
+      await app.waitFor(() => app.showsText('Anunțuri ale postului'),
+          reason: "the station's announcements sheet");
+      await app.tester.tap(find
+          .descendant(
+              of: find.byKey(ValueKey('announcement-static-${news['slug']}')),
+              matching: find.byKey(const ValueKey('announcement-dismiss')))
+          .hitTestable());
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(app.showsText(AnnouncementFixtures.stationNewsTitle), isFalse,
+          reason: 'hidden in the sheet');
+      if (app.showsText('Anunțuri ale postului')) {
+        await app.tapTooltip('Închide');
+      }
+      await app.waitFor(() => app.showsPosition('1 din 2'),
+          reason: 'the home card with the other two; '
+              'card: ${app.describeCard()}');
+      expect(app.showsText(AnnouncementFixtures.shareAThonTitle), isTrue);
     });
 
     announcementTest(

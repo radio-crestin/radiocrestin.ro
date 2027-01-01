@@ -97,7 +97,7 @@ const FormHost = () => {
 };
 
 export interface SlotState {
-  /** Nothing left to show (all dismissed): the slot collapses. */
+  /** Nothing to show (closed with "Ascunde", or none left): the slot collapses. */
   empty: boolean;
   /** hide_after_seconds on the only announcement: hidden, but keeps its space. */
   faded: boolean;
@@ -112,7 +112,7 @@ export default function Card({ onSlot }: { onSlot: (state: SlotState) => void })
   const { snapshot, visible, start, remove } = useAnnouncements();
   const items = useMemo(() => homeItems(snapshot).map(withRenderedMarkup), [snapshot]);
   // The visit's sequence: the server's order rotated to begin at the start item (SPEC "Order and
-  // rotation"). It is anchored on that item when the card takes over, so dismissing one later
+  // rotation"). It is anchored on that item when the card takes over, so one leaving later
   // never shifts what comes next.
   const anchorRef = useRef<string | null>(null);
   if (visible && anchorRef.current === null) {
