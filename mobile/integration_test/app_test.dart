@@ -2168,6 +2168,37 @@ void main() {
           reason: 'after the last, the first; card: ${app.describeCard()}');
     });
 
+    for (final (gone, rule, left) in [
+      ('was seen for the last time', {'max_impressions': 1}, 2),
+      ('left after its seconds', {'hide_after_seconds': 2}, 3),
+    ]) {
+      announcementTest(
+          'after "Ascunde", the next launch goes on with the one after it, '
+          'also when the one before it $gone', (app) async {
+        final items = [
+          {...AnnouncementFixtures.verse(), ...rule},
+          AnnouncementFixtures.concert(),
+          AnnouncementFixtures.newest(),
+          AnnouncementFixtures.poll(),
+        ];
+        const rotate = {'rotation_mode': 'rotate'};
+        await launchWith(app, items, settings: rotate);
+        await app.pumpFor(const Duration(seconds: 4));
+        if (!app.showsText(AnnouncementFixtures.concertTitle)) {
+          await app.tapKey('announcement-next');
+        }
+        await app.waitFor(
+            () => app.showsText(AnnouncementFixtures.concertTitle),
+            reason: 'the second; card: ${app.describeCard()}');
+        await app.tapDismiss();
+        await app.waitFor(() => RadioApp.announcementCard.evaluate().isEmpty,
+            reason: 'the card to close');
+        await launchWith(app, items, settings: rotate, shown: left);
+        expect(app.showsText(AnnouncementFixtures.newestTitle), isTrue,
+            reason: 'the third; card: ${app.describeCard()}');
+      });
+    }
+
     announcementTest(
         "\"Ascunde\" on the playing station's own one closes the card too, and "
         'the next launch starts with the home one that was behind it',
@@ -2522,6 +2553,36 @@ void main() {
       await app.pumpFor(const Duration(seconds: 1));
       expect(app.findsKey('station-announcements-bell'), isTrue,
           reason: 'the bell stays');
+    });
+
+    announcementTest(
+        "\"Ascunde\" in a station's sheet hides that one alone: the sheet and "
+        'the home card go on with the rest', (app) async {
+      final news = AnnouncementFixtures.stationNews(Stations.alpha.slug);
+      await app.tapStation(Stations.alpha);
+      await launchWith(app, [
+        AnnouncementFixtures.verse(),
+        news,
+        AnnouncementFixtures.shareAThon(Stations.alpha.slug),
+      ]);
+      await app.tapKey('station-announcements-bell');
+      await app.waitFor(() => app.showsText('Anunțuri ale postului'),
+          reason: "the station's announcements sheet");
+      await app.tester.tap(find
+          .descendant(
+              of: find.byKey(ValueKey('announcement-static-${news['slug']}')),
+              matching: find.byKey(const ValueKey('announcement-dismiss')))
+          .hitTestable());
+      await app.pumpFor(const Duration(seconds: 1));
+      expect(app.showsText(AnnouncementFixtures.stationNewsTitle), isFalse,
+          reason: 'hidden in the sheet');
+      if (app.showsText('Anunțuri ale postului')) {
+        await app.tapTooltip('Închide');
+      }
+      await app.waitFor(() => app.showsPosition('1 din 2'),
+          reason: 'the home card with the other two; '
+              'card: ${app.describeCard()}');
+      expect(app.showsText(AnnouncementFixtures.shareAThonTitle), isTrue);
     });
 
     announcementTest(

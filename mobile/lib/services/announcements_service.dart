@@ -465,16 +465,27 @@ class AnnouncementsService with WidgetsBindingObserver {
     final mode = _feed.settings.rotationMode;
     if (items.length < 2 || mode == RotationMode.fixed) return items;
     var start = items.indexWhere((item) => item.slug == _rotationStartSlug);
-    if (start < 0) start = _pickStart(items.length, mode);
+    if (start < 0) start = _pickStart(items, mode);
     _rotationStartSlug = items[start].slug;
     return [...items.skip(start), ...items.take(start)];
   }
 
-  int _pickStart(int count, RotationMode mode) {
-    if (mode == RotationMode.random) return Random().nextInt(count);
-    final start = _store.rotationCursor % count;
-    unawaited(_store.advanceRotationCursor());
+  int _pickStart(List<Announcement> items, RotationMode mode) {
+    if (mode == RotationMode.random) return Random().nextInt(items.length);
+    final start = _startFrom(items) ?? _store.rotationCursor % items.length;
+    unawaited(_store.advanceRotation(start));
     return start;
+  }
+
+  /// The place in [items] of the announcement to start from
+  /// ([_closeCardOf]), or of the first one after it when it no longer
+  /// shows; null without one.
+  int? _startFrom(List<Announcement> items) {
+    final order = _feed.items.map((item) => item.slug).toList();
+    final from = order.indexOf(_store.rotationFrom ?? '');
+    if (from < 0) return null;
+    return max(
+        0, items.indexWhere((item) => order.indexOf(item.slug) >= from));
   }
 
   // ── What the listener does ─────────────────────────────────────────────
@@ -497,35 +508,27 @@ class AnnouncementsService with WidgetsBindingObserver {
   }
 
   /// Hides [item] for good on this device ("Ascunde"); with [alwaysShow],
-  /// until the next launch. Hidden from the home card, the whole card
-  /// leaves until the next load.
+  /// until the next launch. With [closesCard], the home card showing it
+  /// leaves whole until the next load; else only [item] leaves it.
   Future<void> dismiss(Announcement item, int position,
-      {String? station}) async {
+      {String? station, bool closesCard = true}) async {
     report(AnnouncementEvent.dismissed, item, position, station: station);
-    _closeCardOf(item);
+    if (closesCard) _closeCardOf(item);
     if (alwaysShow) return hideForThisLaunch(item);
     await _store.dismiss(item.slug);
     _removeFromScreen(item.slug);
   }
 
   /// Closes the home card when [item] is in it. The next load starts with
-  /// the home announcement after it: with it gone, its place in the order
-  /// is the next one's. After one of the station playing's own, the home
-  /// ones start where they did.
+  /// the home announcement after it; after one of the station playing's
+  /// own, the home ones start where they did.
   void _closeCardOf(Announcement item) {
     final card = announcements.value;
     if (!card.items.any((shown) => shown.slug == item.slug)) return;
-    if (_feed.settings.rotationMode == RotationMode.rotate) {
-      final inCard = card.items.map((shown) => shown.slug).toSet();
-      final order = _feed.items
-          .where((home) => home.placement == AnnouncementPlacement.home)
-          .map((home) => home.slug)
-          .where(inCard.contains)
-          .toList();
-      final place = order.indexOf(
-          order.contains(item.slug) ? item.slug : _rotationStartSlug ?? '');
-      if (place >= 0) unawaited(_store.saveRotationCursor(place));
-    }
+    final from = item.placement == AnnouncementPlacement.home
+        ? item.slug
+        : _rotationStartSlug;
+    if (from != null) unawaited(_store.saveRotationFrom(from));
     _cardClosed = true;
     announcements.add(AnnouncementList(const [], card.settings));
   }
