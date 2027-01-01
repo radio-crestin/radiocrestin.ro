@@ -5,6 +5,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -443,6 +444,7 @@ class AdminTests(PushTestCase):
         self.assertTrue(announcement.push_ab_test)
         self.assertEqual([(v.letter, v.title, v.color) for v in announcement.push_variants.all()],
                          [('B', 'Starts at 19:00', ''), ('C', '', '#0F6E63')])
+        self.assertIn('"object": "C"', LogEntry.objects.latest('id').change_message)
 
         # B is deleted: C takes its letter.
         rows = [{'id': v.pk, 'announcement': announcement.pk, 'title': v.title, 'color': v.color}
@@ -474,8 +476,16 @@ class AdminTests(PushTestCase):
         self.assertContains(asks, 'With fewer than 1,000 phones per variant')
         self.assertFalse(AnnouncementPushTest.objects.exists())
 
-        with patch(f'{TASKS}.send_announcement_push.delay', side_effect=send_announcement_push):
+        # Until a worker takes it, the page says it is starting, and asks again by itself.
+        with patch(f'{TASKS}.send_announcement_push.delay') as delay:
             self.client.post(send, {'confirm': 'yes'})
+        delay.assert_called_once_with(announcement.pk)
+        page = self.client.get(self.url('change', announcement.pk))
+        self.assertContains(page, 'The test is starting')
+        self.assertNotContains(page, 'Not sent yet. 2 variants')
+        self.assertContains(page, f'hx-get="{self.url("push_test", announcement.pk)}"')
+        send_announcement_push(announcement.pk)
+        self.assertNotContains(self.client.get(self.url('push_test', announcement.pk)), 'hx-get')
         self.assertEqual(len(self.received()), 20)
         for row in AnnouncementPushRecipient.objects.filter(variant__letter='B')[:3]:
             self.open(announcement, row.device_id)
@@ -525,6 +535,8 @@ class AdminTests(PushTestCase):
         announcement = self.make_test(push_schedule='at_start', starts_at=timezone.now() + timedelta(hours=1))
         self.client.post(self.url('send_push_notification', announcement.pk), {'confirm': 'yes'})
         self.assertEqual(self.received(), {})
+        page = self.client.get(self.url('change', announcement.pk))
+        self.assertContains(page, 'Confirmed: it starts by itself on')
         Announcement.objects.update(starts_at=timezone.now() - timedelta(minutes=1))
         with patch(f'{TASKS}.send_announcement_push.delay', side_effect=send_announcement_push):
             send_scheduled_announcement_pushes()

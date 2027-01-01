@@ -5,7 +5,10 @@ with "Send this one to the rest" while the rest waits. While a send runs the mod
 {% endcomment %}<section class="el-module" id="ui-announcement-push-test" aria-labelledby="ui-announcement-push-test-title"{% if refresh_url %} hx-get="{{ refresh_url }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
     <div class="el-module-head"><h2 id="ui-announcement-push-test-title">{% trans "A/B test" %}</h2></div>
     <div class="flex flex-col gap-1 mb-4">
-        {% if not test %}
+        {% if queued %}
+            <p class="font-semibold">{% trans "The test is starting…" %}</p>
+        {% elif not test %}
+            {% if at_start %}<p class="font-semibold">{% blocktrans with when=at_start %}Confirmed: it starts by itself on {{ when }}.{% endblocktrans %}</p>{% endif %}
             <p>{% blocktrans with percent=announcement.push_ab_percent count count=rows|length %}Not sent yet. {{ count }} variant goes to {{ percent }}% of the phones, split evenly.{% plural %}Not sent yet. {{ count }} variants go to {{ percent }}% of the phones, split evenly.{% endblocktrans %}
             {% if announcement.push_ab_percent < 100 %}{% if automatic %}{% blocktrans with hours=announcement.push_ab_hours count count=announcement.push_ab_hours %}After {{ hours }} hour, the one with the best open rate goes to the rest.{% plural %}After {{ hours }} hours, the one with the best open rate goes to the rest.{% endblocktrans %}{% else %}{% trans "Then you pick the one the rest get." %}{% endif %}{% endif %}</p>
         {% else %}

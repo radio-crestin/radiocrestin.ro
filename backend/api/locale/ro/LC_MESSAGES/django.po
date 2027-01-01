@@ -15597,6 +15597,15 @@ msgstr "Variantă"
 msgid "Variants of the notification (variant A is the notification above)"
 msgstr "Variantele notificării (varianta A este notificarea de mai sus)"
 
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+msgid "The test is starting…"
+msgstr "Testul pornește…"
+
+#: superapp/apps/radio_crestin/templates/admin/radio_crestin/announcement/push_test.html
+#, python-format
+msgid "Confirmed: it starts by itself on %(when)s."
+msgstr "Confirmat: pornește automat pe %(when)s."
+
 #: superapp/apps/radio_crestin/admin/announcements.py
 msgid "It was sent as an A/B test: each phone gets it once. To send another, make a new announcement."
 msgstr "A fost trimisă ca test A/B: fiecare telefon o primește o singură dată. Ca să trimiteți alta, creați un anunț nou."

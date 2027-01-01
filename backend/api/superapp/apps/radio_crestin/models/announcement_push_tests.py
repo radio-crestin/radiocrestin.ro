@@ -55,7 +55,10 @@ class AnnouncementPushVariant(models.Model):
         verbose_name_plural = _("notification variants")
 
     def __str__(self):
-        return str(_('Variant %(letter)s') % {'letter': self.letter})
+        return self.letter  # the change log stores it, so no language in it
+
+    def get_inline_title(self):
+        return _('Variant %(letter)s') % {'letter': self.letter}
 
     def clean(self):
         super().clean()
