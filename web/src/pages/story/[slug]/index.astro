@@ -17,6 +17,6 @@ export async function getStaticPaths() {
 const { story } = Astro.props as { story: StoryView };
 ---
 
-<BaseLayout {...seoStory(story, DEFAULT_SHARE_IMAGE)}>
+<BaseLayout {...seoStory(story, DEFAULT_SHARE_IMAGE)} appPlace={`story/${story.slug}`}>
   <StoryPage client:load story={story} />
 </BaseLayout>

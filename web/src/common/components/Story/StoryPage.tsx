@@ -4,6 +4,7 @@
 // (/story/?s=<slug>, for stories added after the deploy) arrives without one and asks only.
 import React, { useCallback, useEffect, useState } from "react";
 import { fetchStory } from "@/services/stories";
+import { setAppPlace } from "@/utils/appBar";
 import { STORY_PATH, STORY_SLUG, appLinks, type StoryView } from "@/utils/stories";
 import StoryPlayer from "./StoryPlayer";
 import styles from "./StoryPage.module.scss";
@@ -57,6 +58,7 @@ export default function StoryPage({ story }: Props) {
   useEffect(() => {
     if (state.kind === "story") document.title = `${state.story.title} | Radio Creștin`;
     else if (state.kind === "gone") document.title = "Povestea nu mai este disponibilă | Radio Creștin";
+    if (state.kind !== "loading") setAppPlace(state.kind === "story" ? `story/${state.story.slug}` : "");
   }, [state]);
 
   return (

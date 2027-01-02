@@ -35,7 +35,7 @@ const announcements = await getRadioBuildSnapshot();
 const stories = await getStoryBubblesForBuild();
 ---
 
-<BaseLayout {...SEO_DEFAULT}>
+<BaseLayout {...SEO_DEFAULT} winterNight>
   <script type="application/ld+json" set:html={stationListSchema} slot="head" />
   <RadioApp client:load stories={stories} announcements={announcements} stations={toIslandStations(stations)} maintenance={maintenance} />
   <FavoritesPrepaint stations={stations} />
