@@ -50,6 +50,7 @@
 
   // A phone: the player fills the screen (it has its own close button); the app box is below it.
   @media (max-width: 600px) {
+    --above-player: var(--app-bar-height, 0px);
     padding: 0 0 32px;
 
     .home {

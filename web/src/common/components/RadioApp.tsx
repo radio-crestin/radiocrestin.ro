@@ -20,6 +20,7 @@ import type { InitialReviews } from "@/components/Reviews/reviewPages";
 import { Context } from "@/context/ContextProvider";
 import type { IStation } from "@/models/Station";
 import { initPostHog } from "@/utils/events";
+import { setAppPlace } from "@/utils/appBar";
 import { getPrepaintFavouriteStations } from "@/utils/prepaintFavourites";
 import { stationTitle } from "@/utils/seo";
 import { stationFirst } from "@/utils/announcements";
@@ -66,6 +67,10 @@ function RadioContent({ showReviews, initialStationId, initialReviews }: RadioCo
       document.title = pageTitleRef.current;
     }
   }, [ctx.selectedStation?.title]);
+
+  useEffect(() => {
+    setAppPlace(ctx.selectedStation?.slug ?? "");
+  }, [ctx.selectedStation?.slug]);
 
   return (
     <NoInternetConnection>

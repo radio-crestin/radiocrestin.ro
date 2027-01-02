@@ -1,6 +1,8 @@
 ---
 import "../../public/styles/_all.scss";
+import AndroidAppBar from "./AndroidAppBar.astro";
 import { SITE_URL } from "@/constants/constants";
+import { appleBannerContent, inlineCall, showAppBar } from "@/utils/appBar";
 import { DEFAULT_SHARE_IMAGE, jsonLd } from "@/utils/seo";
 
 interface Props {
@@ -16,6 +18,10 @@ interface Props {
   // "summary" fits the square logos used by most pages; pages with a wide
   // share image (screenshots) pass "summary_large_image".
   twitterCard?: "summary" | "summary_large_image";
+  // What the offer of our app opens in it (utils/appBar.ts); a station's pages: that station.
+  appPlace?: string;
+  // The page's header is the winter night (components/Winter): a station's pages, and those that say so.
+  winterNight?: boolean;
   extraHead?: string;
 }
 
@@ -28,6 +34,8 @@ const {
   analytics = true,
   announcements = true,
   twitterCard = "summary",
+  appPlace = Astro.params.station_slug ?? "",
+  winterNight = Astro.params.station_slug !== undefined,
   extraHead,
 } = Astro.props;
 
@@ -60,6 +68,7 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
     <meta name="MobileOptimized" content="width" />
     <meta name="HandheldFriendly" content="true" />
     <meta name="theme-color" content="#2196f3" />
+    <meta name="apple-itunes-app" content={appleBannerContent(appPlace)} />
 
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -167,6 +176,9 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
       if ([11, 0, 1].includes(new Date().getMonth())) document.documentElement.setAttribute('data-season', 'winter');
     </script>
 
+    <!-- Pre-paint flag: our app's bar, on Android -->
+    <script is:inline set:html={inlineCall(showAppBar)} />
+
     <!-- Announcements: hide the ones this visitor shouldn't see before first paint (no layout shift) -->
     {announcementsPrepaint && <script is:inline set:html={announcementsPrepaint} />}
 
@@ -192,6 +204,7 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
     </script>}
   </head>
   <body>
+    <AndroidAppBar place={appPlace} winterNight={winterNight} />
     <main style="font-family: 'Inter', 'Inter Fallback', sans-serif;">
       <slot />
     </main>

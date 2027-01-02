@@ -31,7 +31,8 @@ $text-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
 
   @media (max-width: 600px) {
     width: 100vw;
-    height: 100dvh;
+    // The story page leaves room for our app's bar
+    height: calc(100dvh - var(--above-player, 0px));
     aspect-ratio: auto;
     border-radius: 0;
     box-shadow: none;

@@ -17,7 +17,7 @@ const announcements = await getBuildSnapshot();
 const stories = await getStoryBubblesForBuild();
 ---
 
-<BaseLayout {...SEO_404}>
+<BaseLayout {...SEO_404} winterNight>
   <!-- A story's share link without a built page (added after the deploy): its fallback page reads it from the API. -->
   <script is:inline slot="head">
     (function () {
