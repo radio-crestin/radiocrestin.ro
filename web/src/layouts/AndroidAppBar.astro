@@ -5,23 +5,26 @@ import { inlineCall, wireAppBar } from "@/utils/appBar";
 
 interface Props {
   place: string;
+  // On a page whose header is a night sky in winter: the bar is part of that sky, in both themes.
+  winterNight: boolean;
 }
 
-const { href } = appLink(Astro.props.place, "android", "app_bar");
+const { place, winterNight } = Astro.props;
+const { href } = appLink(place, "android", "app_bar");
 ---
 
-<aside id="app-bar" aria-label="Aplicația Radio Creștin">
+<aside id="app-bar" aria-label="Aplicația Radio Creștin" data-winter-night={winterNight ? "" : undefined}>
   <button type="button" aria-label="Închide">
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-      <path d="M2 2l10 10M12 2L2 12" />
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M2 2l8 8M10 2L2 10" />
     </svg>
   </button>
-  <img src="/favicon/android-chrome-192x192.png" alt="" width="44" height="44" loading="lazy" />
+  <img src="/favicon/android-chrome-192x192.png" alt="" width="40" height="40" loading="lazy" />
   <p>
     <strong>Radio Creștin</strong>
-    <span>Gratuit în Google Play</span>
+    <span>Gratuit<i> în Google Play</i></span>
   </p>
-  <a href={href}>Deschide</a>
+  <a href={href}>Deschide aplicația</a>
 </aside>
 <script is:inline set:html={inlineCall(wireAppBar)} />
 
@@ -34,12 +37,18 @@ const { href } = appLink(Astro.props.place, "android", "app_bar");
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 14px 8px 2px;
+    padding: 8px 14px 8px 4px;
     background: var(--bg-header-container);
     color: var(--text-color);
     font-family: "Inter", "Inter Fallback", sans-serif;
   }
 
+  /* The first colour of the winter headers' sky, which goes on right below */
+  :global(html[data-app-bar][data-season="winter"]) #app-bar[data-winter-night] {
+    background: #02040b;
+  }
+
+  /* A small round X in a finger-sized button */
   button {
     display: grid;
     place-items: center;
@@ -49,8 +58,8 @@ const { href } = appLink(Astro.props.place, "android", "app_bar");
     margin-right: -8px;
     padding: 0;
     border: 0;
-    background: none;
-    color: var(--subtext-metadata-color);
+    background: radial-gradient(circle, color-mix(in srgb, var(--text-color) 14%, transparent) 13.5px, transparent 14px);
+    color: var(--text-color);
     cursor: pointer;
   }
 
@@ -85,39 +94,85 @@ const { href } = appLink(Astro.props.place, "android", "app_bar");
     color: var(--subtext-metadata-color);
   }
 
+  i {
+    color: inherit;
+    font-style: normal;
+  }
+
+  /* The look of the home page's main button */
   a {
+    position: relative;
     flex: none;
-    padding: 12px 18px;
+    padding: 10px 16px;
     border-radius: 999px;
-    background: #fdae1c;
-    color: #121212;
+    background: linear-gradient(135deg, #ffc53d 0%, #fdae1c 100%);
+    box-shadow: 0 6px 16px -8px rgb(253 174 28 / 0.3);
+    color: #1a1a1a;
     font-size: 14px;
     font-weight: 700;
     line-height: 20px;
     text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.15s ease;
   }
 
-  @media (max-width: 350px) {
+  /* Easy to hit with a finger: 48px */
+  a::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  a:active {
+    transform: scale(0.97);
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid #fdae1c;
+    outline-offset: 2px;
+  }
+
+  /* The button's words come first: the store's name only where it fits */
+  @media (max-width: 400px) {
+    i {
+      display: none;
+    }
+  }
+
+  @media (max-width: 380px) {
     :global(html[data-app-bar]) #app-bar {
       gap: 8px;
-      padding-right: 8px;
-    }
-
-    img {
-      width: 36px;
-      height: 36px;
+      padding-right: 10px;
     }
 
     strong {
       font-size: 14px;
     }
 
-    span {
-      font-size: 11.5px;
+    a {
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+  }
+
+  @media (max-width: 350px) {
+    :global(html[data-app-bar]) #app-bar {
+      gap: 7px;
+      padding: 8px 8px 8px 0;
+    }
+
+    img {
+      width: 32px;
+      height: 32px;
+    }
+
+    strong {
+      font-size: 12.5px;
     }
 
     a {
-      padding: 12px 14px;
+      padding: 10px;
     }
   }
 </style>

@@ -20,6 +20,8 @@ interface Props {
   twitterCard?: "summary" | "summary_large_image";
   // What the offer of our app opens in it (utils/appBar.ts); a station's pages: that station.
   appPlace?: string;
+  // The page's header is the winter night (components/Winter): a station's pages, and those that say so.
+  winterNight?: boolean;
   extraHead?: string;
 }
 
@@ -33,6 +35,7 @@ const {
   announcements = true,
   twitterCard = "summary",
   appPlace = Astro.params.station_slug ?? "",
+  winterNight = Astro.params.station_slug !== undefined,
   extraHead,
 } = Astro.props;
 
@@ -201,7 +204,7 @@ const announcementsPrepaint = announcements ? await announcementsPrepaintScript(
     </script>}
   </head>
   <body>
-    <AndroidAppBar place={appPlace} />
+    <AndroidAppBar place={appPlace} winterNight={winterNight} />
     <main style="font-family: 'Inter', 'Inter Fallback', sans-serif;">
       <slot />
     </main>

@@ -56,6 +56,14 @@ describe("Android's bar", () => {
     expect(page({ standalone: true }).shown()).toBe(false);
   });
 
+  it("is part of the winter night on every page whose header is one", () => {
+    const night = Object.entries(astroFiles).filter(([, source]) => source.includes("<RadioApp "));
+    expect(night.length).toBeGreaterThan(0);
+    // A station's pages are by themselves (BaseLayout's default)
+    const silent = night.filter(([file, source]) => !file.includes("[station_slug]") && !/<BaseLayout [^>]*winterNight>/.test(source));
+    expect(silent.map(([file]) => file)).toEqual([]);
+  });
+
   it("stays away once closed", () => {
     const storage = new Map<string, string>();
     const first = page({ storage });
