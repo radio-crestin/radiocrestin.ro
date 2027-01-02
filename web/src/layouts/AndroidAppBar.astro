@@ -1,0 +1,123 @@
+---
+// Android's counterpart of Safari's app banner (utils/appBar.ts). In every page's HTML, seen only on Android.
+import { appLink } from "@/utils/appLink";
+import { inlineCall, wireAppBar } from "@/utils/appBar";
+
+interface Props {
+  place: string;
+}
+
+const { href } = appLink(Astro.props.place, "android", "app_bar");
+---
+
+<aside id="app-bar" aria-label="Aplicația Radio Creștin">
+  <button type="button" aria-label="Închide">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M2 2l10 10M12 2L2 12" />
+    </svg>
+  </button>
+  <img src="/favicon/android-chrome-192x192.png" alt="" width="44" height="44" loading="lazy" />
+  <p>
+    <strong>Radio Creștin</strong>
+    <span>Gratuit în Google Play</span>
+  </p>
+  <a href={href}>Deschide</a>
+</aside>
+<script is:inline set:html={inlineCall(wireAppBar)} />
+
+<style>
+  #app-bar {
+    display: none;
+  }
+
+  :global(html[data-app-bar]) #app-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px 8px 2px;
+    background: var(--bg-header-container);
+    color: var(--text-color);
+    font-family: "Inter", "Inter Fallback", sans-serif;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--subtext-metadata-color);
+    cursor: pointer;
+  }
+
+  img {
+    flex: none;
+    border-radius: 10px;
+  }
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  strong,
+  span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: var(--text-color);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  span {
+    font-size: 12.5px;
+    color: var(--subtext-metadata-color);
+  }
+
+  a {
+    flex: none;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: #fdae1c;
+    color: #121212;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    text-decoration: none;
+  }
+
+  @media (max-width: 350px) {
+    :global(html[data-app-bar]) #app-bar {
+      gap: 8px;
+      padding-right: 8px;
+    }
+
+    img {
+      width: 36px;
+      height: 36px;
+    }
+
+    strong {
+      font-size: 14px;
+    }
+
+    span {
+      font-size: 11.5px;
+    }
+
+    a {
+      padding: 12px 14px;
+    }
+  }
+</style>
