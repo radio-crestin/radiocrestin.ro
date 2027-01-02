@@ -1,33 +1,36 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appleBannerContent, inlineCall, showAppBar, wireAppBar } from "./appBar";
-import { appLink } from "./appLink";
+import { appBarHref, appleBannerContent, inlineCall, setAppPlace, showAppBar, wireAppBar } from "./appBar";
 
 const astroFiles = import.meta.glob<string>("/src/**/*.astro", { query: "?raw", import: "default", eager: true });
 const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1";
 const COMPUTER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36";
 
-/** A page with the bar, as far as the two inline scripts see it. They run from their text, as in the page. */
-function page({ userAgent = ANDROID, path = "/", place = "", standalone = false, storage = new Map<string, string>() as Map<string, string> | null } = {}) {
+/** A page with both offers, as far as the code sees it. The inline scripts run from their text, as in the page. */
+function page({ userAgent = ANDROID, place = "", standalone = false, storage = new Map<string, string>() as Map<string, string> | null } = {}) {
   const attributes = new Set<string>();
   const button = { click: () => {}, addEventListener: (_: string, fn: () => void) => { button.click = fn; } };
-  const link = { href: appLink(place, "android", "app_bar").href, click: () => {}, addEventListener: (_: string, fn: () => void) => { link.click = fn; } };
+  const link = { value: appBarHref(place), setAttribute: (_: string, value: string) => { link.value = value; } };
+  const tag = { value: appleBannerContent(place), setAttribute: (_: string, value: string) => { tag.value = value; } };
+  const elements: Record<string, unknown> = { "#app-bar button": button, "#app-bar a": link, 'meta[name="apple-itunes-app"]': tag };
   const store = () => {
     if (!storage) throw new Error("storage is blocked");
     return storage;
   };
-  const location = { pathname: path };
   vi.stubGlobal("navigator", { userAgent });
   vi.stubGlobal("matchMedia", () => ({ matches: standalone }));
   vi.stubGlobal("localStorage", { getItem: (k: string) => store().get(k) ?? null, setItem: (k: string, v: string) => store().set(k, v) });
-  vi.stubGlobal("location", location);
   vi.stubGlobal("document", {
     documentElement: { setAttribute: (name: string) => attributes.add(name), removeAttribute: (name: string) => attributes.delete(name) },
-    getElementById: () => ({ querySelector: (tag: string) => (tag === "a" ? link : button) }),
+    querySelector: (selector: string) => elements[selector] ?? null,
+  });
+  const back = { toThisPage: () => {} };
+  vi.stubGlobal("window", {
+    addEventListener: (_: string, fn: (event: { persisted: boolean }) => void) => { back.toThisPage = () => fn({ persisted: true }); },
   });
   (0, eval)(inlineCall(showAppBar));
   (0, eval)(inlineCall(wireAppBar));
-  return { shown: () => attributes.has("data-app-bar"), button, link, location };
+  return { shown: () => attributes.has("data-app-bar"), button, link, tag, back };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -72,6 +75,16 @@ describe("Android's bar", () => {
     expect(page({ storage }).shown()).toBe(false);
   });
 
+  it("stays away on an earlier page that Back brings as it was left", () => {
+    const storage = new Map<string, string>();
+    const earlier = page({ storage });
+    earlier.back.toThisPage();
+    expect(earlier.shown()).toBe(true);
+    storage.set("app-bar-closed", "1");
+    earlier.back.toThisPage();
+    expect(earlier.shown()).toBe(false);
+  });
+
   it("shows and closes where the browser blocks storage", () => {
     const blocked = page({ storage: null });
     expect(blocked.shown()).toBe(true);
@@ -79,26 +92,21 @@ describe("Android's bar", () => {
     expect(blocked.shown()).toBe(false);
   });
 
-  it("opens what the page shows, also after another station or story was chosen", () => {
-    const opens = (bar: ReturnType<typeof page>, path?: string) => {
-      if (path) bar.location.pathname = path;
-      bar.link.click();
-      expect(bar.link.href).toContain(";package=com.radiocrestin.radio_crestin;S.browser_fallback_url=https%3A%2F%2Fplay.google.com");
-      return bar.link.href.split("#")[0];
-    };
-    expect(opens(page())).toBe("intent://");
-    expect(opens(page({ path: "/contact/" }))).toBe("intent://");
-    expect(opens(page({ path: "/radio-gosen/reviews/", place: "radio-gosen" }))).toBe("intent://radio-gosen");
-    const home = page();
-    expect(opens(home, "/radio-gosen/")).toBe("intent://radio-gosen");
-    expect(opens(home, "/radio-vocea-evangheliei/")).toBe("intent://radio-vocea-evangheliei");
-    expect(opens(page({ path: "/story/" }), "/story/cantec-nou/")).toBe("intent://story/cantec-nou");
+  it("leads to the page's place in the app, else to our Google Play page", () => {
+    for (const place of ["", "radio-gosen", "story/cantec-nou"]) {
+      expect(appBarHref(place).split("#")[0]).toBe(`intent://${place}`);
+      expect(appBarHref(place)).toContain(";scheme=radiocrestin;package=com.radiocrestin.radio_crestin;S.browser_fallback_url=https%3A%2F%2Fplay.google.com");
+    }
   });
+});
 
-  it("goes back to the app's home when the page does", () => {
-    const bar = page({ path: "/radio-gosen/", place: "radio-gosen" });
-    bar.location.pathname = "/";
-    bar.link.click();
-    expect(bar.link.href).toMatch(/^intent:\/\/#Intent/);
+describe("another station or story chosen without loading a page", () => {
+  it("moves both offers to it, also back to the one the page was loaded with", () => {
+    const shown = page({ place: "radio-gosen" });
+    for (const place of ["radio-eldad", "radio-gosen", "", "story/cantec-nou"]) {
+      setAppPlace(place);
+      expect(shown.link.value).toBe(appBarHref(place));
+      expect(shown.tag.value).toBe(appleBannerContent(place));
+    }
   });
 });

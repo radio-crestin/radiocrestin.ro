@@ -1,7 +1,6 @@
 ---
 // Android's counterpart of Safari's app banner (utils/appBar.ts). In every page's HTML, seen only on Android.
-import { appLink } from "@/utils/appLink";
-import { inlineCall, wireAppBar } from "@/utils/appBar";
+import { appBarHref, inlineCall, wireAppBar } from "@/utils/appBar";
 
 interface Props {
   place: string;
@@ -10,7 +9,6 @@ interface Props {
 }
 
 const { place, winterNight } = Astro.props;
-const { href } = appLink(place, "android", "app_bar");
 ---
 
 <aside id="app-bar" aria-label="Aplicația Radio Creștin" data-winter-night={winterNight ? "" : undefined}>
@@ -24,7 +22,7 @@ const { href } = appLink(place, "android", "app_bar");
     <strong>Radio Creștin</strong>
     <span>Gratuit<i> în Google Play</i></span>
   </p>
-  <a href={href}>Deschide aplicația</a>
+  <a href={appBarHref(place)}>Deschide aplicația</a>
 </aside>
 <script is:inline set:html={inlineCall(wireAppBar)} />
 
@@ -33,11 +31,17 @@ const { href } = appLink(place, "android", "app_bar");
     display: none;
   }
 
+  :global(html[data-app-bar]) {
+    --app-bar-height: 60px;
+  }
+
   :global(html[data-app-bar]) #app-bar {
     display: flex;
+    box-sizing: border-box;
+    height: var(--app-bar-height);
     align-items: center;
     gap: 10px;
-    padding: 8px 14px 8px 4px;
+    padding: 0 14px 0 4px;
     background: var(--bg-header-container);
     color: var(--text-color);
     font-family: "Inter", "Inter Fallback", sans-serif;
@@ -134,13 +138,13 @@ const { href } = appLink(place, "android", "app_bar");
   }
 
   /* The button's words come first: the store's name only where it fits */
-  @media (max-width: 400px) {
+  @media (max-width: 428px) {
     i {
       display: none;
     }
   }
 
-  @media (max-width: 380px) {
+  @media (max-width: 400px) {
     :global(html[data-app-bar]) #app-bar {
       gap: 8px;
       padding-right: 10px;
@@ -151,28 +155,41 @@ const { href } = appLink(place, "android", "app_bar");
     }
 
     a {
-      padding: 10px 14px;
+      padding: 10px 12px;
       font-size: 13px;
     }
   }
 
-  @media (max-width: 350px) {
-    :global(html[data-app-bar]) #app-bar {
-      gap: 7px;
-      padding: 8px 8px 8px 0;
-    }
-
+  @media (max-width: 370px) {
     img {
       width: 32px;
       height: 32px;
     }
 
     strong {
-      font-size: 12.5px;
+      font-size: 13px;
+    }
+  }
+
+  @media (max-width: 350px) {
+    :global(html[data-app-bar]) #app-bar {
+      gap: 6px;
+      padding: 0 6px 0 0;
+    }
+
+    img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+    }
+
+    strong {
+      font-size: 12px;
     }
 
     a {
-      padding: 10px;
+      padding: 10px 9px;
+      font-size: 12.5px;
     }
   }
 </style>

@@ -2,10 +2,23 @@
 // Android, which has no such tag, a bar of ours that looks and works the same (layouts/AndroidAppBar.astro).
 // `place` is what both open in the app: a station's slug, "story/<slug>", or "" for the app itself.
 import { IOS_APP_ID } from "@/constants/constants";
+import { appLink } from "@/utils/appLink";
 
 /** `content` of <meta name="apple-itunes-app">: the banner's Open button hands `app-argument` to the app. */
 export const appleBannerContent = (place: string): string =>
   `app-id=${IOS_APP_ID}${place ? `, app-argument=radiocrestin://${place}` : ""}`;
+
+/** Where the Android bar's button leads: the app, else Google Play. */
+export const appBarHref = (place: string): string => appLink(place, "android", "app_bar").href;
+
+/**
+ * Keeps both on what the page shows now: choosing another station, or a story that arrives later, loads no page.
+ * (Safari may still open the place it read when the page loaded.)
+ */
+export const setAppPlace = (place: string): void => {
+  document.querySelector('meta[name="apple-itunes-app"]')?.setAttribute("content", appleBannerContent(place));
+  document.querySelector("#app-bar a")?.setAttribute("href", appBarHref(place));
+};
 
 // Both functions below are written into the page as text (`inlineCall`), so they use nothing from outside themselves.
 
@@ -22,25 +35,24 @@ export function showAppBar() {
   document.documentElement.setAttribute("data-app-bar", "");
 }
 
-/** Right after the bar: its close button, and its link kept on what the page shows now. */
+/** Right after the bar: its close button. */
 export function wireAppBar() {
-  const bar = document.getElementById("app-bar")!;
-  const link = bar.querySelector("a")!;
-  const loadedPath = location.pathname;
-  bar.querySelector("button")!.addEventListener("click", () => {
-    document.documentElement.removeAttribute("data-app-bar");
+  const hide = () => document.documentElement.removeAttribute("data-app-bar");
+  document.querySelector("#app-bar button")!.addEventListener("click", () => {
+    hide();
     try {
       localStorage.setItem("app-bar-closed", "1");
     } catch {
       // See showAppBar.
     }
   });
-  link.addEventListener("click", () => {
-    // Choosing another station or story changes the address without loading a page.
-    if (location.pathname === loadedPath) return;
-    const [first = "", second = ""] = location.pathname.split("/").filter(Boolean);
-    const place = first === "story" ? `story/${second}` : first;
-    link.href = link.href.replace(/^intent:\/\/[^#]*/, `intent://${place}`);
+  // Back brings an earlier page as it was left, with the bar that was closed since.
+  window.addEventListener("pageshow", (event) => {
+    try {
+      if (event.persisted && localStorage.getItem("app-bar-closed")) hide();
+    } catch {
+      // See showAppBar.
+    }
   });
 }
 
